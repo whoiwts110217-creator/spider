@@ -1,0 +1,40 @@
+body {
+  margin: 0;
+  font: 15px/1.6 "Segoe UI", system-ui, sans-serif;
+  color: #eef3ff;
+  background: radial-gradient(1100px 620px at 80% -10%, #1a2150 0%, transparent 60%),
+              radial-gradient(850px 520px at -10% 105%, #2b1048 0%, transparent 55%),
+              #060916;
+  min-height: 100vh;
+}
+main {
+  max-width: 740px;
+  margin: 28px auto;
+  background: rgba(14, 22, 48, .86);
+  border: 1px solid rgba(120, 160, 255, .24);
+  backdrop-filter: blur(8px);
+  padding: 28px 32px;
+  border-radius: 16px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, .45);
+}
+h1 { margin: 0 0 8px; font-size: 26px; letter-spacing: .02em; }
+.ver { display: inline-block; font-size: 12px; padding: 2px 9px; border-radius: 99px; background: rgba(77, 171, 247, .18); color: #74c0fc; border: 1px solid rgba(77, 171, 247, .35); vertical-align: middle; margin-left: 8px; }
+h2 { margin-top: 26px; font-size: 16px; color: #74c0fc; letter-spacing: .04em; text-transform: uppercase; }
+.lead { color: #b8c7e6; font-size: 15.5px; margin-top: 4px; }
+.steps { padding-left: 22px; }
+.steps li { margin: 12px 0; }
+.alt { margin-top: 8px; }
+button {
+  font: inherit; font-weight: 600;
+  background: linear-gradient(135deg, #f76707, #e8590c);
+  color: #fff; border: 0; border-radius: 9px;
+  padding: 8px 15px; cursor: pointer;
+}
+button:hover { filter: brightness(1.08); }
+kbd {
+  background: rgba(120, 160, 255, .15);
+  border: 1px solid rgba(120, 160, 255, .35);
+  border-radius: 5px; padding: 1px 6px; font-size: 13px; color: #ffd43b;
+}
+ul li { margin: 6px 0; color: #d6e1f7; }
+b { color: #fff; }

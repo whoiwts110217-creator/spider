@@ -1,0 +1,380 @@
+// engine-research.js -- a brick of the Engine: Ask AIs, Research and Read a site: the same question to several AIs, web research with sources, reading one site politely (robots.txt), and checking which AIs are ready.
+// It snaps onto the Engine class in engine.js (Object.assign onto its prototype), so
+// every method here works exactly as if it were written inside the class.
+
+import { Tab } from './tab.js';
+import { AIChat } from './ai.js';
+import * as B from './brain.js';
+import * as R from './records.js';
+import { sleep, norm, StopError, isWebUrl, host } from './util.js';
+
+const SKIP_EXT = /\.(png|jpe?g|gif|webp|svg|ico|pdf|zip|exe|msi|mp[34]|mov|avi|css|js|woff2?)(\?|$)/i;
+
+async function fetchT(url, ms, opts) {
+  const c = new AbortController();
+  const t = setTimeout(() => c.abort(), ms);
+  try { return await fetch(url, Object.assign({ signal: c.signal, credentials: 'omit', redirect: 'follow' }, opts || {})); }
+  finally { clearTimeout(t); }
+}
+
+function parseRobots(txt) {
+  const groups = [];
+  let cur = null, lastUA = false;
+  for (let line of txt.split(/\r?\n/)) {
+    line = line.replace(/#.*/, '').trim();
+    if (!line) continue;
+    const i = line.indexOf(':');
+    if (i < 0) continue;
+    const k = line.slice(0, i).trim().toLowerCase(), v = line.slice(i + 1).trim();
+    if (k === 'user-agent') {
+      if (!lastUA) { cur = { agents: [], rules: [] }; groups.push(cur); }
+      cur.agents.push(v.toLowerCase());
+      lastUA = true;
+      continue;
+    }
+    lastUA = false;
+    if (!cur) continue;
+    if (k === 'disallow' && v) cur.rules.push({ allow: false, path: v });
+    else if (k === 'allow' && v) cur.rules.push({ allow: true, path: v });
+  }
+  const g = groups.find((x) => x.agents.some((a) => a.includes('spider'))) || groups.find((x) => x.agents.includes('*'));
+  return g ? g.rules : [];
+}
+
+function extractHtml(html, base) {
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  const title = norm(doc.title);
+  const links = [];
+  for (const a of doc.querySelectorAll('a[href]')) {
+    try {
+      const u = new URL(a.getAttribute('href'), base).href.split('#')[0];
+      if (/^https?:/.test(u)) links.push(u);
+    } catch (e) { /* bad link */ }
+  }
+  doc.querySelectorAll('script,style,noscript,svg,template,iframe,nav,footer,aside,form,head').forEach((n) => n.remove());
+  doc.querySelectorAll('p,div,li,h1,h2,h3,h4,h5,h6,tr,br,section,article,pre,blockquote,td,th,dd,dt,main').forEach((n) => { n.before('\n'); n.after('\n'); });
+  const text = (doc.body ? doc.body.textContent : '').split('\n').map(norm).filter(Boolean).join('\n');
+  return { title, text, links };
+}
+
+function unwrap(href) {
+  try {
+    if (href.includes('uddg=')) {
+      const q = new URL(href, 'https://duckduckgo.com').searchParams.get('uddg');
+      if (q) return q;
+    }
+  } catch (e) { /* not a redirect */ }
+  return href.startsWith('//') ? 'https:' + href : href;
+}
+
+export const Research = {
+  // ---------------------------------------------------------------- ASK AIs
+  async askOne(name, prompt) {
+    const chat = await this.openChat(name);
+    if (!chat) return { ai: name, label: this.label(name), status: 'SKIPPED', text: '' };
+    try {
+      this.ui.status(`Asking ${chat.label()}`, 'work');
+      let r = await chat.send(prompt);
+      if (r.status === 'BLOCKED') {
+        const pick = await this.ui.choice(`Ask ${chat.label()} again?`,
+          `You sent this exact message to ${chat.label()} before and no answer was recorded, so Spider won't resend it on its own. ` +
+          'You can look at that chat first, then decide.',
+          [{ id: 'again', label: 'Ask again', kind: 'go' }, { id: 'skip', label: 'Skip this AI' }, { id: 'stop', label: 'Stop', kind: 'stop' }]);
+        if (pick === 'stop') throw new StopError();
+        if (pick === 'again') {
+          await this.silk.append('KEEPER', 'DECISION', `CLEAR fp=${r.fp} resend allowed`);
+          r = await chat.send(prompt);
+        }
+      }
+      if (r.status === 'NEEDS_YOU') {                // a notice that may mean agreeing to something: only you click it
+        await chat.show();
+        const pick = await this.ui.choice(`${chat.label()} needs you`,
+          `${r.error}. Spider did not click it for you. Click its button yourself if you agree, then click "Send again". Nothing was sent yet.`,
+          [{ id: 'again', label: 'Send again', kind: 'go' }, { id: 'skip', label: 'Skip this AI' }, { id: 'stop', label: 'Stop', kind: 'stop' }]);
+        if (pick === 'stop') throw new StopError();
+        if (pick === 'again') r = await chat.send(prompt);
+      }
+      this.ui.log(r.status === 'OK' ? '✓' : '⚠', `${chat.label()}: ${r.status === 'OK' ? `answered (${r.text.length} characters)` : (r.error || r.status)}`);
+      return Object.assign({ ai: name, label: chat.label() }, r);
+    } finally {
+      await chat.release();
+    }
+  },
+
+  async judgeAnswers(judge, question, answers) {
+    if (!judge || Object.keys(answers).length < 2) return null;
+    const parts = Object.values(answers).map((t, i) => `ANSWER ${String.fromCharCode(65 + i)}:\n${t.slice(0, 6000)}`);
+    const r = await this.askOne(judge, B.JUDGE(question, parts.join('\n\n')));
+    return r.text ? { ai: judge, label: r.label, text: r.text } : null;
+  },
+
+  async askAll(question, ais, judge) {
+    const plan = [`Send your question, word for word, to: ${ais.map((n) => this.label(n)).join(', ')}`,
+      judge ? `Then ${this.label(judge)} compares the answers` : '', 'Cross-check the answers here, on this PC'].filter(Boolean);
+    const go = await this.ui.plan('Ask several AIs', plan, { auto: this.autoSecs(false) });
+    if (!go) return { status: 'CANCELLED' };
+    await this.begin('ask', question, 'ais=' + ais.join(',') + (go === 'auto' ? ' plan=auto-allowed' : ''));
+    let status = 'DONE', note = '';
+    try {
+      const rows = [], answers = {};
+      for (const n of ais) {
+        this.check();
+        const r = await this.askOne(n, question);
+        rows.push(r);
+        if (r.text) answers[r.label || n] = r.text;
+      }
+      const cc = B.crosscheck(answers);
+      const jd = await this.judgeAnswers(judge, question, answers);
+      note = cc.summary;
+      this.ui.result({ title: jd ? 'Answers (reconciled)' : 'Answers', text: jd ? jd.text : cc.summary,
+        report: this.report({ question, mode: 'Ask AIs', rows, cc, judge: jd }) });
+    } catch (e) {
+      [status, note] = this.failed(e);
+    } finally {
+      await this.endBrain();
+      await this.end(status, note);
+      this.finish(status);
+    }
+    return { status, note };
+  },
+
+  // ---------------------------------------------------------------- RESEARCH
+  async robotsAllow(url) {
+    let u;
+    try { u = new URL(url); } catch (e) { return false; }
+    if (!this.robots.has(u.origin)) {
+      let rules = [];
+      try { const r = await fetchT(u.origin + '/robots.txt', 8000); if (r.ok) rules = parseRobots(await r.text()); } catch (e) { /* none */ }
+      this.robots.set(u.origin, rules);
+    }
+    const path = u.pathname + u.search;
+    let best = null;
+    for (const r of this.robots.get(u.origin)) if (path.startsWith(r.path) && (!best || r.path.length > best.path.length)) best = r;
+    return !best || best.allow;
+  },
+
+  async polite(url) {
+    const h = host(url);
+    const wait = (this.lastFetch.get(h) || 0) + (this.settings.crawlDelayMs == null ? 1000 : this.settings.crawlDelayMs) - Date.now();
+    if (wait > 0) await sleep(wait);
+    this.lastFetch.set(h, Date.now());
+  },
+
+  async fetchPage(url) {
+    if (!(await this.robotsAllow(url))) return { url, ok: false, error: 'robots.txt says no' };
+    this.check();
+    await this.polite(url);
+    let page;
+    try {
+      const r = await fetchT(url, 20000);
+      const ct = r.headers.get('content-type') || '';
+      if (!r.ok) return { url, ok: false, error: 'HTTP ' + r.status };
+      if (ct && !/html|text|xml/.test(ct)) return { url, ok: false, error: 'not a web page' };
+      let body = await r.text();
+      if (body.length > 2000000) body = body.slice(0, 2000000);
+      page = Object.assign({ url: r.url || url, ok: true, via: 'light' }, extractHtml(body, r.url || url));
+    } catch (e) {
+      page = { url, ok: false, error: String(e.message || e), text: '', links: [] };
+    }
+    if ((!page.ok || page.text.length < 400) && this.settings.renderThin !== false) {
+      const full = await this.renderPage(url);
+      if (full.ok && full.text.length > (page.text || '').length) page = full;
+    }
+    return page;
+  },
+
+  // Load a page in the brain tab (instead of opening more windows or tabs).
+  async brainPage(url) {
+    const host = await this.brainHost();
+    const t = new Tab(host.tab);
+    await t.navigate(url, 30000);
+    await sleep(1200);
+    return t;
+  },
+
+  async renderPage(url) {
+    try {
+      const t = await this.brainPage(url);
+      const info = await t.info();
+      const text = String((await t.dom('body')) || '').split('\n').map(norm).filter(Boolean).join('\n');
+      const links = ((await t.dom('links', { max: 500 })) || []).map((x) => x.url);
+      return { url: info.url, ok: true, via: 'browser', title: info.title || '', text, links };
+    } catch (e) {
+      return { url, ok: false, error: String(e.message || e), text: '', links: [] };
+    }
+  },
+
+  async search(q) {
+    const url = (this.settings.searchUrl || 'https://html.duckduckgo.com/html/?q={q}').replace('{q}', encodeURIComponent(q));
+    let res = [];
+    try {
+      const r = await fetchT(url, 15000, { credentials: 'include' });
+      const doc = new DOMParser().parseFromString(await r.text(), 'text/html');
+      res = [...doc.querySelectorAll('a.result__a')].map((a) => ({ url: unwrap(a.getAttribute('href') || ''), title: norm(a.textContent) }));
+    } catch (e) { /* fall back below */ }
+    if (!res.length) {
+      try {
+        const t = await this.brainPage('https://www.bing.com/search?q=' + encodeURIComponent(q));
+        res = (await t.dom('links', { sel: 'li.b_algo h2 a', max: 15 })) || [];
+      } catch (e) { /* no results */ }
+    }
+    const seen = new Set();
+    return res.filter((r) => isWebUrl(r.url) && !/duckduckgo\.com|bing\.com\/(aclk|ck)/.test(r.url) && !seen.has(r.url) && seen.add(r.url));
+  },
+
+  async research(question, ais, judge) {
+    const n = this.settings.pages || 6;
+    const plan = [`Search the web for: "${question}"`, `Read up to ${n} public pages from the results (robots.txt honoured)`,
+      `Send your question plus up to 6 short excerpts to: ${ais.map((x) => this.label(x)).join(', ')}`,
+      judge ? `Then ${this.label(judge)} compares the answers` : '', 'Cross-check the answers here, on this PC'].filter(Boolean);
+    const go = await this.ui.plan('Research', plan, { auto: this.autoSecs(false) });
+    if (!go) return { status: 'CANCELLED' };
+    await this.begin('research', question, 'ais=' + ais.join(',') + (go === 'auto' ? ' plan=auto-allowed' : ''));
+    let status = 'DONE', note = '';
+    try {
+      this.ui.status('Searching', 'work');
+      const results = await this.search(question);
+      await this.silk.append('SPIDER', 'RESULT', `TASK ${this.tid} SEARCH ${results.length} results`);
+      this.ui.log(results.length ? '✓' : '⚠', `Search found ${results.length} results`);
+      if (!results.length) throw new Error('the search found nothing (the search site may be blocking requests). Try again in a minute, or use Do it.');
+      const docs = [];
+      for (const r of results) {
+        if (docs.length >= n) break;
+        this.check();
+        this.ui.status(`Reading ${host(r.url)}`, 'work');
+        const p = await this.fetchPage(r.url);
+        this.ui.log(p.ok && p.text.length > 200 ? '📄' : '–', `${p.ok ? p.title || r.url : r.url}${p.ok ? '' : ' (' + p.error + ')'}`);
+        if (p.ok && p.text.length > 200) docs.push(p);
+      }
+      await this.silk.append('SPIDER', 'RESULT', `TASK ${this.tid} READ ${docs.length} pages`);
+      if (!docs.length) throw new Error('no readable pages in the results');
+      const passages = B.bm25Top(question, docs, 6);
+      const src = passages.map((p, i) => `[${i + 1}] ${p.title || 'untitled'} (${p.url})\n${p.text}`).join('\n\n') || '(no sources were found)';
+      const prompt = B.SYNTH(question, src);
+      const rows = [], answers = {};
+      for (const a of ais) {
+        this.check();
+        const r = await this.askOne(a, prompt);
+        rows.push(r);
+        if (r.text) answers[r.label || a] = r.text;
+      }
+      const cc = B.crosscheck(answers);
+      const jd = await this.judgeAnswers(judge, question, answers);
+      note = cc.summary;
+      const first = rows.find((r) => r.text);
+      this.ui.result({ title: 'Research', text: jd ? jd.text : (first ? first.text : 'No AI answered.'),
+        report: this.report({ question, mode: 'Research', rows, cc, judge: jd, passages }) });
+    } catch (e) {
+      [status, note] = this.failed(e);
+    } finally {
+      await this.endBrain();
+      await this.end(status, note);
+      this.finish(status);
+    }
+    return { status, note };
+  },
+
+  // ---------------------------------------------------------------- READ A SITE
+  async crawl(start, maxPages) {
+    let origin;
+    try { origin = new URL(start).origin; } catch (e) { this.ui.result({ title: 'Not a web address', text: 'Type a full address like https://example.com' }); return { status: 'CANCELLED' }; }
+    const plan = [`Read up to ${maxPages} pages on ${host(start)} (this site only)`, 'robots.txt honoured, one page per second',
+      'Nothing is sent to any AI', 'You get one text file with everything Spider read'];
+    const go = await this.ui.plan('Read a site', plan, { auto: this.autoSecs(false) });
+    if (!go) return { status: 'CANCELLED' };
+    await this.begin('crawl', start, `pages=${maxPages}` + (go === 'auto' ? ' plan=auto-allowed' : ''));
+    let status = 'DONE', note = '';
+    try {
+      const seen = new Set(), queue = [[start, 0]], pages = [];
+      let good = 0, tries = 0;
+      while (queue.length && good < maxPages && tries < maxPages * 4) {
+        this.check();
+        const [url, depth] = queue.shift();
+        if (seen.has(url) || SKIP_EXT.test(url)) continue;
+        seen.add(url);
+        tries++;
+        this.ui.status(`Reading page ${good + 1}`, 'work');
+        const p = await this.fetchPage(url);
+        pages.push(p);
+        if (p.ok) good++;
+        this.ui.log(p.ok ? '📄' : '–', `${p.ok ? (p.title || url) : url}${p.ok ? '' : ' (' + p.error + ')'}`);
+        if (p.ok && depth < 3) for (const l of p.links || []) if (l.startsWith(origin) && !seen.has(l)) queue.push([l, depth + 1]);
+      }
+      const ok = pages.filter((p) => p.ok);
+      note = `${ok.length} pages read from ${host(start)}`;
+      await this.silk.append('SPIDER', 'RESULT', `TASK ${this.tid} READ ${ok.length} pages`);
+      const text = ok.map((p) => `URL: ${p.url}\nTITLE: ${p.title}\n\n${p.text}`).join('\n\n' + '='.repeat(70) + '\n\n');
+      this.ui.result({ title: `Read ${ok.length} pages`, text: ok.map((p) => '• ' + (p.title || p.url)).join('\n'),
+        file: { name: `spider-${host(start).replace(/[^\w.-]/g, '_')}.txt`, text } });
+    } catch (e) {
+      [status, note] = this.failed(e);
+    } finally {
+      await this.endBrain();
+      await this.end(status, note);
+      this.finish(status);
+    }
+    return { status, note };
+  },
+
+  // ---------------------------------------------------------------- report
+  report({ question, mode, rows, cc, judge, passages }) {
+    const L = [`# SPIDER REPORT  ${this.tid}`, '', `Question: ${question}`, `Mode: ${mode}`, `Written: ${new Date().toString()}`, ''];
+    if (judge) L.push(`## Reconciled answer (by ${judge.label || judge.ai})`, '', judge.text, '');
+    for (const r of rows) {
+      L.push(`## ${r.label || r.ai}  [${r.status}]`, '', r.text || `(no answer: ${r.error || r.status})`, '');
+    }
+    if (cc) {
+      L.push('## Cross-check', '', cc.summary, '');
+      const pairs = Object.entries(cc.pairs || {});
+      if (pairs.length) L.push('Word overlap between answers: ' + pairs.map(([k, v]) => `${k} ${v.toFixed(2)}`).join(', '), '');
+      if (cc.agreed && cc.agreed.length) L.push('Points every AI made:', ...cc.agreed.slice(0, 8).map((s) => '- ' + s), '');
+      for (const [ai, only] of Object.entries(cc.only || {})) if (only.length) L.push(`Only ${ai} said (check these):`, ...only.map((s) => '- ' + s), '');
+      if (cc.lone && cc.lone.length) L.push('Numbers only one AI gave: ' + cc.lone.join(', '), '');
+    }
+    if (passages && passages.length) L.push('## Sources', '', ...passages.map((p, i) => `- [${i + 1}] ${p.title || 'untitled'}  ${p.url}`), '');
+    L.push('## Silk', '', `Every step is in Spider's silk ledger under ${this.tid}. "Save silk" in the Spider panel exports it.`, '');
+    return L.join('\n');
+  },
+
+  // ---------------------------------------------------------------- Check AIs
+  // Open each AI (one after another, in the one Spider window) and look for
+  // its chat box. Sends nothing. If one needs a login, Spider leaves the
+  // window on it so you can log in right there.
+  async checkAIs(names) {
+    if (this.busy) throw new Error('Spider is busy');
+    this.busy = true;
+    this.stopped = false;
+    const out = [];
+    try {
+      for (const n of names) {
+        this.check();
+        const chat = new AIChat(n, this.adapters[n], Object.assign(this.env(), { loginWait: 12000 }));
+        this.ui.status(`Checking ${chat.label()}`, 'work');
+        const ok = await chat.open();
+        out.push({ ai: n, label: chat.label(), ready: ok });
+        this.ui.log(ok ? '✓' : '✗', `${chat.label()}: ${ok ? 'ready' : 'needs you to log in'}`);
+        await chat.release();
+      }
+      await this.silk.append('SPIDER', 'SYSTEM', 'CHECK ' + out.map((r) => `${r.ai}=${r.ready ? 'ready' : 'login'}`).join(' '));
+      try {
+        const env = R.envFrom(this.helper && this.helper.info, this.settings.labRun);
+        await R.saveAiChecks(env, out);
+        await R.addEvidence(env, [{ block: 'AI-SITES', test: 'check-ais', pass: out.some((r) => r.ready) ? true : null,
+          detail: out.map((r) => `${r.label}: ${r.ready ? 'ready' : 'needs a login'}`).join('; ') }]);
+      } catch (e) { /* records are best effort */ }
+      const first = out.find((r) => !r.ready);
+      if (first) {
+        const t = new Tab((await this.brainHost()).tab);
+        await t.navigate(this.adapters[first.ai].url, 40000);
+        await t.front();
+        this.ui.log('ℹ', `The Spider window now shows ${first.label}. Log in there, then click "Check AIs" again.`);
+      }
+    } catch (e) {
+      if (!(e instanceof StopError)) this.ui.log('✗', String(e.message || e));
+    } finally {
+      this.busy = false;
+      this.ui.status(out.length && out.every((r) => r.ready) ? 'Idle' : 'Log in where needed', 'idle');
+    }
+    return out;
+  },
+};

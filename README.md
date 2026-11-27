@@ -1,0 +1,304 @@
+# Spider 3.0: the browser extension, the helper, skills, SPHERE, MILLENNIUM and LEGO
+
+**To install it, read INSTRUCTIONS.txt.** This file is for anyone looking under the hood.
+
+## What's new in Spider 3.0 (rebuilt & perfected from 2.6.1)
+
+- **Unified Caveman Focus UI + Dark/Light Theme** (`panel.html`, `panel.css`, `panel.js`, `welcome.*`):
+  The Spider side panel and welcome page now share the same sleek deep-navy / electric-blue / violet / gold visual language as SPHERE, MILLENNIUM, LEGO and Workbench, with a 1-click Dark/Light theme toggle persisted in settings.
+- **In-Panel Silk Ledger Inspector** (`panel.html`, `panel.js`, `lib/silk.js`):
+  Click **Silk** in the footer to search, filter by entry kind (`INTENT`, `DECISION`, `RESULT`, `NOTE`, `SYSTEM`), inspect entry hashes, re-verify the chain in the browser, or cross-verify byte-for-byte with Python. Silk writes are now serialized with `navigator.locks` (`spider-silk`) for zero-collision multi-window safety while preserving 100% O.S.S. M0 byte-compatibility.
+- **Open Shadow DOM Piercing & Slider Values** (`lib/dom.js`):
+  `queryDeep()` recursively inspects open Shadow DOM roots so modern Web Component apps (YouTube, GitHub, Reddit, Gemini, Salesforce) are visible and clickable. Range sliders (`input[type=range]`, `[role=slider]`) now report their current values and bounds (`value="12" (1..120)`). `data-spider-self` stripping now uses `replaceAll` semantics so repeated self-state text never leaks.
+- **Keyboard Combos, Hover, Double-Click & Right-Click** (`lib/tab.js`, `lib/brain.js`, `lib/engine.js`):
+  Full CDP modifier chords (`Ctrl+A`, `Shift+Tab`, `Alt+Left`, `Ctrl+Enter`, `F1`-`F12`) plus `hover` (read-only), `double_click`, and `right_click` with full risk classification.
+- **Tolerant JSON Action Auto-Repair & Stemmed Cross-Check** (`lib/brain.js`):
+  `repairJson()` automatically rescues trailing commas and raw unescaped newlines inside string literals (common when an AI writes multi-line Python `code`), preventing wasted retry turns. `crosscheck()` now uses light suffix stemming for sharper multi-AI agreement detection.
+- **Rock-Solid AI Sending** (`lib/ai.js`, `adapters.json`):
+  Polls briefly (up to 2.5 s) for modern React/ProseMirror Send buttons to unlock after typing, adds `Ctrl+Enter` to the safe retry ladder (only while prompt text is still in the box), and refreshes 2026 selectors across all 8 AI adapters.
+- **Upgraded On-Page Approval Card** (`lib/dom.js`, `lib/engine.js`):
+  High-contrast Caveman Focus dark glassmorphic card in a closed shadow root with `Trust task`, countdown progress bar, and trusted `Escape`-to-stop support.
+- **60fps SPHERE 3D & SPHERE Website** (`sphere.js`, `site/site.js`):
+  Smooth 60fps delta-time rendering, subtle deep-space starfield (hidden in Calm mode), glowing live data-flow pulses along active task edges, and a live spin-target progress bar on both SPHERE and the synced website.
+- **Recent Task History & Ergonomics** (`panel.js`, `lib/records.js`):
+  Last 4 tasks for the active mode appear as 1-click recall pills under the task box; Copy buttons show `"Copied ✓"` feedback; `Escape` closes any open sheet; Settings AI ordering bug fixed (`↑` and `↓` buttons work in any order).
+- **Bugs Fixed from 2.6.1**:
+  - `skills.js`: fixed `stepWords()` (`a.option` for `select`, `a.direction` for `scroll`), added `drag`/`double_click`/`right_click` to `REPLAYABLE`, fixed `installBundled()` fingerprint to include `category` and `uses`.
+  - `lego.js`: fixed hardcoded `72 capability bricks` text to dynamically read `D.blocks.length`.
+  - `helper/spider_helper.py` & `helper/winui.py`: fixed thread-safety locking & unbounded token/stopped memory growth in `Workbench`, cleaned up `spider-form-*.ps1` temp files on stop/init, bumped helper to `2.0.0`.
+  - `tests/test_helper.py`: fixed unclosed pipe `ResourceWarning` under Python 3.15; added fast Node ESM unit test suite (`tests/test_js_units.mjs`).
+
+## Why an extension
+
+Since Chrome 136, a browser started with `--remote-debugging-port` refuses to use your
+everyday profile. That forced Spider 1 into a separate, empty profile with separate logins:
+that was the "login wall". Spider 2 runs *inside* your browser as an extension, so it sees
+exactly what you see, with your logins.
+
+## How it works
+
+| Part | File | What it does |
+|---|---|---|
+| Panel | `extension/panel.*` | Side panel UI: tasks, Allow/Skip/Stop cards, log, results, settings. The engine runs here, so closing the panel stops everything. |
+| Engine | `lib/engine.js` | **Do it** loop: look at the page, ask the brain AI for ONE JSON action, ask you, act, write silk. Also **Ask AIs**, **Research**, **Read a site**, **Check AIs**. |
+| Eyes and fingers | `lib/dom.js` | Injected into the page's *isolated world*, so the page's scripts can't touch it. Builds the numbered element list, highlights the target, and draws the approval card in a closed shadow root. Buttons only accept `isTrusted` clicks, so a page can't approve for you. |
+| Hands | `lib/tab.js` | `chrome.debugger` for real, trusted mouse clicks and typing (`Input.dispatchMouseEvent`, `Input.insertText`). |
+| Brain | `lib/ai.js` + `adapters.json` | Drives your logged-in ChatGPT, Claude, Gemini, Copilot, Perplexity, DeepSeek, Grok or Mistral tab. Every message is logged before it's sent and is never resent blindly. Only a *new* answer counts. If the answer selector stops matching, Spider falls back to reading the page text. |
+| Thinking, cheaply | `lib/brain.js` | Prompts, tolerant JSON-action parsing, risk rules, BM25 passage ranking, and a multi-AI cross-check. Plain math, no model download. |
+| Silk | `lib/silk.js` | A hash-chained ledger in IndexedDB, **byte-compatible with the Python O.S.S. M0 silk**. It fails closed if the chain is broken. |
+
+| Helper | `helper/spider_helper.py` | A stdlib-only Python program the browser starts through **native messaging** (`com.cavemanfocus.spider`). The Python workbench, requirements checks, an independent silk verifier, Windows desktop control (ctypes), and the self-test pages. `install_helper.bat` sets it up (manifest + `HKCU\Software\{Microsoft\Edge,Google\Chrome}\NativeMessagingHosts`, the extension ID from the folder path hash plus the browser's own preference files). |
+| Records | `lib/records.js` | Tool records, evidence, the task in progress (for resume), AI-check results, and live events on a `BroadcastChannel`. Silk stays the authoritative ledger. |
+| MILLENNIUM | `lib/blocks.js`, `lib/status.js`, `millennium.*` | 54 capability pieces with sources and dependencies. Colours come only from evidence, separately for each environment. |
+| SPHERE | `lib/graph.js`, `sphere.*` | A 3-D map built from silk, tool records, the helper's scripts and runs, and evidence. Every node opens its record, and the glow follows live engine state. |
+| SPHERE spin and website | `lib/spin.js`, `sphere-bridge.js`, `site/` | One spin record (`chrome.storage.local` "sphereSpin") shared by every SPHERE tab and the SPHERE website; the turn count comes from the clock, so every view counts the same. `sphere-bridge.js` is a content script that only wakes on a page with `<meta name="spider-sphere-site">` and only passes that record. |
+| Self-test | `lib/selftest.js` | "Prove it on this PC": 42 checks of the real code against helper-served pages, with independent checks (the page reports the click, Python re-verifies silk, the test window reports the keys). |
+
+## 2.6.1: SPHERE spins, Spider works its own pages, sends that stick
+
+From a screen recording where Spider could not spin SPHERE (it never got past step 1):
+
+- **Spider can work SPHERE and LEGO.** Chrome never lets an extension script its own pages, so
+  `Tab.dom` falls back to the debugger (`Runtime.evaluate` of the same `spiderDom` code) on
+  `sphere.html` and `lego.html` only (`SPIDER_PAGES` in `lib/util.js`). The panel, MILLENNIUM (your
+  own accept boxes), the Python workbench (runs code) and the welcome page stay off limits.
+  `goto` and start pages accept `sphere.html`, `lego.html` or a `chrome-extension://<any id>/sphere.html`
+  address; other extension pages get a clear FAILED.
+- **The right tab.** `workTab(task)` in `panel.js` takes the page the task names (an address, or SPHERE),
+  in any window; else the tab you are looking at if Spider can work there; else the website tab you
+  used last; never the brain window or the brain tab. Before, any non-website tab was skipped, so a
+  task started on SPHERE went to the last website tab: a Claude chat, in the recording.
+- **SPHERE Spin card** (`sphere.html`, `sphere.js`, `lib/spin.js`): Spin, Stop, direction, speed in
+  turns a minute, and a number of turns. While it spins, the spin decides the turn and choosing a
+  thing only tilts. It spins even in Calm (you asked for it). `window.sphere.spin({turns, rpm})`,
+  `stopSpin()`, `spinState()`.
+- **SPHERE website** (`site/`): the same Spin card on a plain web page, sharing the spin with
+  Spider through `sphere-bridge.js` (manifest `content_scripts`: localhost and 127.0.0.1; add your
+  own address there). Newest change wins on both sides (`at`), so updates never echo back and forth.
+  `site/spin.js` must stay a byte-for-byte copy of `extension/lib/spin.js` (test 69 checks).
+- **Spider never reads itself.** Parts of its own pages marked `data-spider-self` (SPHERE's
+  "Spider now" card and the silk strip) are left out of what Spider reads. Without it, Spider on
+  SPHERE sent the AI its own previous step ("Next: Type 3 into [14]...") as page content.
+- **drag** action: `{"action":"drag","id":5,"dx":300,"dy":0}` or `"to":8`. Real mouse press,
+  16 moves, release (`Tab.drag`). Asks like a click; risky when the thing or the drop target
+  says send, delete, buy... Canvases of 80x80 px or more and `draggable` elements are listed.
+- **Sends that did not go** (`lib/ai.js`): after 8 s with the text still in the box, Spider closes
+  a HARMLESS notice ("Got it", "Not now"...), tries a real mouse click on Send, then Enter with the
+  cursor at the end. Only while the text is still in the box, so nothing goes twice. An AGREEING
+  notice ("I acknowledge", "Accept"...) is never clicked: `NEEDS_YOU` and a "Send again" card. The
+  UNSENT silk line says why (greyed-out button, something covering it, a pop-up, focus).
+- **Waits** (`lib/ai.js`): a "busy" sign that was already showing before Spider sent is ignored
+  (then 8 s of unchanged text means done); a busy sign that never clears ends the wait after 45 s
+  of unchanged text; no sign of an answer at all ends it after 90 s (`NO_START_MS`).
+- A work tab that closes mid-task is opened again once, on the last page (silk: `TAB REOPENED`).
+- The "Thinking (...)" badge follows a brain switch. The final mission state is sent before the
+  engine says it is free (test 41 caught the gap).
+- Tests 63-70 (fixtures: planner rules for SPHERE, chat pages `picky`, `notice`, `sticky`, and the
+  website served at `/sphere-site/`). The updater now also installs `site/`.
+
+## 2.6: Lego
+
+- **LEGO view** (`lego.html`, `lego.js`, `lego.css`). Spider shown as three kinds of bricks:
+  - code bricks: the 44 files in 9 layers, each with its job, size, what it imports and what imports it;
+  - capability bricks: the 73 MILLENNIUM blocks, drawn as walls by dependency depth, with proof dots;
+  - skill bricks: grouped skills, with what each snaps onto.
+  It also traces one task through 12 steps, each naming its bricks and files. A brick card shows
+  "snaps onto", "holds up", the files and the proof. "Find a brick" lights up matches, and a
+  standalone copy (data baked in) works on a phone.
+- **Made from the code:** `tools/make_lego.py` reads file headers, imports and `blocks.js` and writes
+  `lib/lego-data.js` and `LEGO-MANUAL.md`. `--check` fails if they are stale (test 62 runs it).
+  `--html FILE` writes the standalone copy. The lab results file is listed as data, without a line
+  count, and the data file counts its own lines, so the map is stable.
+- **Skills snap together:** `uses:` in SKILL.md is stored as `rec.uses` and written back. `use_skill`
+  tells the AI "BUILDS ON THESE SKILLS ...", and the Skills sheet shows "snaps onto". The starter pack
+  has 10 links (pack 2.6.0).
+- **The engine split into bricks:** `engine.js` keeps the task loop (core, 729 lines). Four bricks snap
+  onto the class with `Object.assign(Engine.prototype, ...)`:
+  - `engine-replay.js`: recipes, guessing, learning
+  - `engine-actions.js`: Python, tools, skills, desktop
+  - `engine-loop.js`: the Boba loop
+  - `engine-research.js`: Ask AIs, Research, Read a site, Check AIs
+  The methods moved word for word. A check confirmed all 69 methods are present and identical, and
+  every name each brick uses is imported. The capability bricks point at the new files.
+- New capability brick UI-LEGO (73). "Prove it" checks it.
+
+## 2.5.1: organized and merged
+
+- The starter pack has 16 skills in four groups (`category:` in each SKILL.md): AIs & tools, Money,
+  Build & grow, Spider itself. Overlapping 2.5.0 skills were merged (connect-ais-and-tools,
+  compare-offers, brokerage-account, trading-with-ai, pain-points-to-product). `index.json`
+  "retired" removes the old ones on update, unless you edited them; edited ones stay, as yours.
+- SKILL.md reading handles real-world files: an empty `---` pair with the fields after it,
+  folded/literal YAML blocks, quoted values, nested `metadata:` and lists, a BOM, Windows line ends.
+- Matching: light stemming on both sides (monetized, monetization). The AI also sees every
+  non-learned skill name, grouped, so it can `use_skill` one that no word of the task matched.
+  38 sample phrasings: 36 matched by score, all 38 reachable. `use_skill` returns up to 6,000 characters.
+- `learn_skill` with no link on a GitHub repo page adds every skill in that repo.
+- Skills sheet: grouped and folded, searchable, stage chips, a guess scoreboard with a bar, and
+  small toasts when Spider learns a skill or takes or misses a guess.
+
+## 2.5: starter skills, whole-repo skills, guessing that learns
+
+- **Starter skills** (`extension/skills/<name>/SKILL.md`, `index.json`). 22 skills written from the
+  user's 20 screenshots: AI and tool connections (shared memory, MCP in coding tools, AG-UI), money
+  (broker switch bonus, opening an account, AI trading with tastytrade's MCP, research before buying,
+  business banking, savings by volume, sweepstakes), building (founder team, YouTube in 90 days, niche
+  directory site, workflow automation, pain points, biggest flaw, bug-fix loop), and Spider itself
+  (good guesses, installing skills). `installBundled` adds each one once. A newer pack replaces only
+  starter skills you never edited (FNV fingerprint of the stored text). Deleted ones stay deleted
+  (`skillsRemoved`). Their folder copies are matched by folder name, so folder sync never duplicates them.
+- **Only skills that fit.** The brain is offered a skill only when its BM25 score is at least 5.5 and
+  at least 45% of the best match, so unrelated skills stay out of the first message.
+- **A whole repo at once** (`repoSkills`, `addRepo`). A GitHub repo or folder link goes through the git
+  trees API. Every `SKILL.md` (up to 40) is added, with the .py/.md/.json/.txt/.csv files next to each
+  (12 files and 200 KB per file at most) saved into its skill folder. Works from the Skills box and
+  from the brain's `learn_skill`. For example https://github.com/Jakeschincariol/founder-skill (11 skills,
+  4 with Python tools).
+- **Guessing, with a score** (`lib/guess.js`). Four kinds:
+  - `recipe`: no exact recipe, but a learned task on the same site differs by at most 4 words (word
+    alignment, 70% shared). Its steps are replayed with the words swapped in typed text, choices,
+    URLs and target labels (capitals and separators kept).
+  - `control`: a saved target was renamed. The closest control of the same role is used if it is
+    clearly the closest (similarity of at least 0.6 and 0.2 ahead of the runner-up).
+  - `ai-step` and `ai-answer`: the AI marks guesses with `"guess"` and `"sure"`. A guessed answer
+    shows Right / Wrong on the result card.
+  Each guess is settled by what happened next, or by you (your verdict wins), and written to silk as
+  `GUESS ...` lines. When 2 or more of the last 6 guesses of one kind on one site were wrong and fewer
+  than half were right (last 30 days), Spider stops guessing that kind there. The brain's first message
+  includes the guessing rules and a line on how guessing has gone. A setting in Skills turns guessing off.
+- **One change at a time.** Skill and guess writes go through `navigator.locks`, so a task and a click
+  can't overwrite each other.
+- **Fixes from the 2.4 full run:** the AI is told when you skip a replayed step, or when a step that
+  was never carried out ends a replay. Folder sync no longer duplicates learned skills. Desktop
+  press/fill sends one base64 JSON argument to PowerShell, so empty names and quotes survive. OCR
+  skips the DPI compile.
+- New MILLENNIUM blocks SKL-PACK, SKL-REPO and SKL-GUESS (72 blocks). "Prove it on this PC" checks all
+  three: the starter skills, a repo install from a GitHub stand-in, and a red-widget guess that is
+  scored right.
+
+## 2.4: self-learning skills, vision, desktop controls, schedules
+
+- **Skills** (`lib/skills.js`). A skill is a SKILL.md (name, description, instructions; the format
+  Claude and Agent Skills use), sometimes with a replay recipe and files. Skills can arrive while Spider
+  runs: pasted, linked (GitHub blob/tree/repo links are turned into raw SKILL.md addresses), found on a
+  page (`learn_skill`), written by the brain (`save_skill`), or dropped as a folder into
+  `SpiderWorkspace/skills`. Folders are synced on startup and on demand, and Spider's own skills are
+  mirrored there as plain files. Spider offers the brain the skills that fit each task (BM25).
+  `use_skill` returns the full instructions, and a skill's `.py` files run through the normal Python gate.
+- **Learning by doing.** Each task that ends DONE records the replayable steps that worked. Each step
+  keeps its target as role + label + nth (never a raw id), plus the page before and after. These
+  become a learned skill. Running the same task again on the same site replays those steps in the
+  normal agent loop: approvals, silk and verification are unchanged. Every step must find the same
+  control on the same page and land on the same page as last time. If a step doesn't fit, the brain
+  takes over with the replayed steps as context, and the skill is rewritten from the run that worked.
+  The brain is asked only to read the result: in the lab, 1 AI message instead of 3.
+- **Vision.** `look` draws numbered boxes over the listed controls (in a closed shadow root) and takes
+  a CDP screenshot. It attaches the picture to the next brain message through the page's own upload box
+  (`DOM.setFileInputFiles`, using a file the helper saves) or, failing that, as a synthetic paste.
+  `desktop_look` does the same with a helper screenshot (GDI, PNG encoded in plain Python).
+- **Desktop controls** (`helper/winui.py`, Windows): `desktop_controls` lists a window's UI Automation
+  tree (Windows PowerShell 5.1 + `UIAutomationClient`), numbered like web controls. `desktop_use`
+  presses (Invoke/Toggle/Select/Expand) or fills (ValuePattern) by number, falling back to a real
+  click or real typing. `desktop_read` runs Windows' own OCR (`Windows.Media.Ocr` via WinRT). Password
+  controls are never read or filled.
+- **Running by itself.** Schedules (`lib/schedule.js`) are kept in storage and armed as `chrome.alarms`
+  by the service worker. A due job goes to an open panel, or opens Spider's window
+  (`panel.html?run=S-001`); Web Locks plus a due counter make sure only one panel runs it. Kinds:
+  task, Boba loop, and page watch (line diff of the lines containing your words). Notifications go
+  through `chrome.notifications`, with optional phone alerts to an ntfy topic that carry no page content.
+- **Report a problem** makes one text file: state, log, MILLENNIUM reds, caught errors, helper log,
+  the last 250 silk entries, and settings (the phone address is hidden).
+  **Updates** (`update.find`/`update.apply` in the helper) install a newer `Spider*.zip` from
+  Downloads. They check that the version is newer and that no path escapes the folder, keep a backup
+  of the last three versions, then `chrome.runtime.reload()`.
+
+## 2.3: SPIDER x SPHERE x MILLENNIUM
+
+- **Python workbench.** New brain actions: `python` (inline code or a saved `script`, plus `args`,
+  `expect` and `keep`), `scripts` and `files`. Every run is shown to you with its code and **always asks**
+  (SP-CODE-GATE). Auto-allow never applies to it. Each run gets its own folder with the code, stdout,
+  stderr and files. `expect` is checked by Spider, not by the AI. Only a run that worked is kept, as a
+  new version. A saved script runs only if its hash still matches the code you approved. STOP kills it.
+- **Tools and skills.** `remember_tool`, `tools` and `check_tool` keep operator records (name, source,
+  purpose, type, invocation, requirements, availability, evidence, reuse). The stages Found >
+  Understood > Available > Tested > Reusable are earned by evidence, never by reading alone. Known tools
+  and saved scripts that fit a new task are offered to the brain (BM25). SKILL.md packages are
+  recognised on a page. **Find tools** mode searches GitHub and records candidates without installing anything.
+- **Windows desktop** (helper, Windows only): `windows`, `window_text` (never password boxes),
+  `focus_window`, `open_app` (always asks), `desktop_type` and `desktop_key` (these bring the named
+  window forward and check it is really in front before typing), and `desktop_click`.
+- **Mission view and live events.** The engine publishes its real state (thinking, browser, python,
+  desktop, waiting, done, error). The panel's mission box, SPHERE's glow and its "Needs you" rail all follow it.
+- **Resume.** The task in progress is kept. After an interrupted session, the panel offers to resume it,
+  and the brain is told which steps already happened (`resumes=T-xxxx` in silk).
+- **Evidence.** `extension/evidence/lab.json` is written by a full lab run: one record per piece,
+  GREEN only if every lab test covering that piece passed. Your PC's evidence comes from your own self-tests
+  and checks and is shown in a separate column. Desktop pieces can't be tested in the lab, so they stay
+  YELLOW there until your Windows PC proves them.
+
+## 2.2: Boba work loop + auto-allow
+
+- **Boba as the dispatcher** (`engine.runLoop`): check in with Boba, run the task it returns
+  (`SPIDER TASK ... END TASK`, with URL / TASK / LIMITS / DONE WHEN) using the selected brain AI,
+  report the result, and repeat. The task starts without approval; the step rules don't change.
+  Boba is driven like any web AI, but since its page layout is unknown, each message ends with a
+  unique tag (`SPIDER-XXXXXX`) and the reply is read as the text after that tag. Older replies in
+  the chat can't be mistaken for the new one.
+- Inside a loop, `ask_user` goes back to Boba unless it's something only a person can do (logins,
+  checks, codes). Hitting the step limit reports back instead of waiting. Spider uses its own work tab.
+- **Auto-allow toggle**: ordinary steps and plans go ahead after N seconds unless you click Skip,
+  Stop or Wait. Risky steps never auto-allow. Decisions are recorded as actor `AUTO`.
+
+## 2.1 changes (from real-world use)
+
+- **One brain window, reused.** Spider 2.0 closed each AI tab when it finished, and closing the
+  last tab closed the window, so every task (and every AI in Ask AIs) opened a new window. Now
+  Spider keeps one popup "brain" window with one tab, reuses it for every task and AI, and
+  remembers it across panel reopenings (`chrome.storage.session`).
+- **Reading fixed.** `read` could go past the end ("part 2 of 1"), and its position only reset
+  when the URL changed. Now the part is clamped, it resets after every non-read action, and the
+  snapshot shows what's on the screen, so scrolling works on chat pages. There's also a new
+  `find` action that searches the whole page and scrolls to the match.
+- **`goto` verified.** It waits for the navigation to really start and reports FAILED if the
+  tab never left the old page. A link that opens a new tab is followed automatically.
+- **No Copy buttons.** Spider can't read the clipboard, so it declines Copy clicks and tells the AI
+  to use read or find instead.
+- **Worker timers.** Waits run on a worker thread, so a hidden or covered window doesn't slow
+  Spider to the browser's once-a-minute background timer pace.
+
+## Safety rules (all tested)
+
+- Read-only steps (read, scroll) run on their own. Clicks, typing and navigation ask first.
+- **Risky steps always ask**, even when you trust the task: send, buy, delete, post, log in,
+  Enter in a message box, and similar.
+- **Passwords, card numbers and other secrets are never typed, logged, or shown to the AI.**
+  When a page needs a login, Spider hands it to you.
+- Page text is data, not instructions. Approvals are your defense against a page that
+  tries to steer the AI, and the tests include one that does.
+- STOP button, closing the panel, or Cancel on the browser's debugging bar = full stop.
+- A tampered ledger locks Spider until you look at it.
+
+## Tests
+
+The tests use Python 3 plus Google Chrome or Chrome for Testing, and need nothing else.
+
+    python -m unittest tests.test_helper tests.test_spider2 -v
+
+`test_helper` drives the helper over the same 4-byte-length JSON channel that Chrome uses.
+`test_spider2` installs the helper into a fresh profile and then loads the real extension into a real
+Chrome, which drives fake websites and fake AIs on 127.0.0.1. These include a planner AI that answers
+like ChatGPT (and writes Python), a page that tries to approve Spider's actions by itself, a login
+wall, a hung AI, a tampered ledger, a session cut off mid-task, a missing helper, and the full
+in-browser self-test, learning and replay, vision, schedules and updates, guessing, starter skills and repo installs. 81 tests (19 helper + 62 extension), about 15 minutes. A full run writes `extension/evidence/lab.json`.
+
+## What is NOT proven yet (honest status)
+
+- The Windows desktop pieces are written but can't be run in the lab (Linux). They stay YELLOW
+  until "Prove it on this PC" runs on Windows.
+- Real AI sites, real Boba and real GitHub are only tested on your PC (Check AIs, Check Boba,
+  Find tools). The lab has no internet. Repo installs are tested against a GitHub stand-in that
+  serves the same API shapes. The real founder-skill repo is first fetched on your PC.
+- Whether the real web AIs use "guess"/"sure" well is up to them: the mock planner does, in the lab.
+- The Windows UI Automation, OCR and screenshot parts (new in 2.4) are written for Windows and can't run
+  in the lab. "Prove it on this PC" tests them on a Windows Forms test window.
+- SPIDER Desktop v3.3.13 and Forge v0.4 (in your Drive) haven't been opened or connected (DK-V3, GRAY).

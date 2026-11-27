@@ -1,0 +1,335 @@
+SPIDER 3.0 - START HERE
+=======================
+
+Spider 3.0 lives inside your web browser (Microsoft Edge or Google Chrome) and uses the logins
+you already have. A small helper program on your PC lets it run Python and use the Windows
+desktop. Spider can prove what works on your PC, and it learns skills as it goes.
+
+WHAT'S NEW IN 3.0:
+ - Unified Caveman Focus dark UI across the panel, SPHERE, MILLENNIUM, LEGO, Workbench and Welcome
+   (with a 1-click Dark / Light toggle in the top-right header).
+ - Built-in Silk Ledger Inspector: click "Silk" in the footer to search, filter, and verify the
+   hash chain in the browser or with Python.
+ - Open Shadow DOM support (YouTube, GitHub, Reddit, Gemini web components) + slider value reading.
+ - Keyboard shortcuts (Ctrl+A, Shift+Tab, F1-F12, Ctrl+Enter), hover, double-click and right-click.
+ - Automatic JSON repair for multi-line Python code and trailing commas from web AIs.
+ - Smarter React/ProseMirror AI sending + refreshed selectors for all 8 AIs.
+ - 60fps SPHERE 3D with starfield, live activity pulses, and spin-target progress bar.
+ - Recent task quick-recall chips, fixed AI reordering (up & down), and Esc to close any sheet.
+
+Do every step once, in order.
+
+
+ALREADY HAVE SPIDER 2.3, 2.4, 2.5 OR 2.6? UPDATE IT (2 minutes, keeps your silk, skills and settings)
+------------------------------------------------------------------------------------------------
+From 2.4 on, Spider offers new versions itself (see "UPDATES FROM NOW ON" below), but only when
+the bottom of Spider says "Helper ready". If it says "set up for another copy", update by hand
+with U1-U5, then do PART 5 again. You don't need any version in between: go straight to 2.6.1.
+U1. Right-click Spider2.6.1.zip and choose "Extract All...". Type   C:\   and click Extract.
+U2. Windows says files already exist: choose "Replace the files in the destination".
+U3. In Edge, go to   edge://extensions , find Spider, and click its round Reload arrow.
+    (Edge may say Spider wants new permissions, for notifications and timers. That's expected.)
+U4. Close the Spider panel and open it again (click the orange spider).
+U5. Click the green "Prove it on this PC" button (PART 6). It now also tests the new parts.
+
+UPDATES FROM NOW ON: when you download a newer Spider zip into your Downloads folder, Spider
+shows a green bar: "Spider 2.x is in your Downloads... Install update". Click it. Spider checks
+the zip, keeps a backup of the current version, installs the new one and restarts. Then open
+Spider again with the orange spider. (You need the helper for this, PART 5.)
+
+
+WHAT'S NEW SINCE 2.3, AT A GLANCE
+---------------------------------
+SPHERE SPINS, AND SPIDER CAN WORK IT (new in 2.6.1)
+ - SPHERE has a Spin card on the left: Spin, Stop, direction, Speed (turns a minute) and
+   Turns (stop after that many; leave it empty to keep spinning). It counts the turns, for
+   example "Spinning right, 12 turns a minute: 7 of 30 turns."
+ - Every SPHERE tab shows the same spin, and so does the SPHERE website (below). Change it in
+   one and the others follow within a moment.
+ - Spider can now work in its own SPHERE and LEGO pages. Put SPHERE in the task (for example
+   "spin the SPHERE 30 turns") or paste the SPHERE address, and Spider uses the SPHERE tab you
+   have open, in any window, or opens one. It never works in the Spider panel, MILLENNIUM or
+   the Python workbench: those buttons stay yours.
+ - Spider can drag now (turn the SPHERE map, move a slider), with the same Allow card as a click.
+ - A task that names a page that is already open uses that tab, even in another window.
+   Spider never works in its own brain window. If the tab Spider works in closes, Spider opens
+   that page again (once) and carries on. To stop a task, press STOP.
+ - Sending to an AI: if the message stays in the box, Spider closes a harmless notice ("Got it",
+   "Not now"), then tries a real mouse click on Send, then Enter. If a notice asks you to agree
+   ("I acknowledge"), Spider never clicks it: a card asks you to click it yourself, then
+   "Send again". When a message still doesn't go, the log says why.
+ - An AI page that shows a Stop button all the time no longer holds Spider for the whole wait,
+   and an AI that never starts answering is dropped after 90 seconds instead of 4 minutes.
+ - The "Thinking (...)" badge names the AI that is really answering after a switch.
+ - On SPHERE, Spider skips its own "Spider now" card when it reads the page, so it never reads
+   its own last step back to the AI as if the page said it.
+ - "Prove it on this PC" also checks this now: Spider presses Spin on SPHERE and the SPHERE
+   website must follow. Your own spin setting is put back afterwards.
+
+THE SPHERE WEBSITE (new in 2.6.1)
+ - C:\Spider2\site is SPHERE as a website: a sphere with the same Spin card. With Spider in the
+   same browser the two are linked: spin it on the website and Spider's SPHERE spins the same,
+   and the other way round. The top of the website says "Linked to Spider 2.6.1".
+ - Open it on this PC: double-click   C:\Spider2\site\serve.py   (or paste this line into
+   PowerShell:   python C:\Spider2\site\serve.py ). A black window says
+   "SPHERE website: http://127.0.0.1:8000". Go to that address in Edge.
+   Close the black window to stop it.
+ - On your own web address: upload index.html, site.js, spin.js and site.css from
+   C:\Spider2\site (serve.py is only for this PC). To link it to Spider,
+   add your address to "matches" in C:\Spider2\extension\manifest.json, next to
+   "http://localhost/*" (for example "https://sphere.example.com/*"), then click Spider's
+   Reload arrow in edge://extensions. Without that it still spins, just not linked.
+
+LEGO: LEARN SPIDER BRICK BY BRICK (new in 2.6)
+ - Click "LEGO" at the bottom of Spider (next to SPHERE and MILLENNIUM). Every piece of
+   Spider is shown as a brick with one job. Click any brick to see what it does, which file
+   it lives in, what it snaps onto, and what it holds up. Four tabs:
+     1 How a task flows     one task, step by step through the bricks (start here)
+     2 What it can do       the 73 capabilities, built as walls, each with a proof dot
+     3 What it's made of    every file, layer by layer, foundation at the bottom
+     4 Skills               your skills, and which ones snap onto which
+   "Find a brick" lights up everything matching a word (try: silk, guess, python).
+ - The same manual as plain text: C:\Spider2\LEGO-MANUAL.md (open it with Notepad).
+ - Skills snap together: a skill can build on others ("snaps onto" in Skills). When the AI
+   opens one, it is told which other skills it builds on.
+ - Inside, the biggest file was split into five smaller bricks with the same code, word for
+   word. Nothing you use changed.
+
+SKILLS (click "Skills" at the bottom of Spider)
+ - 16 starter skills from your screenshots, in four groups. Use "Find a skill..." to search.
+     AIs & tools    connect-ais-and-tools (SeKondBrain / Kemory memory, MCP in Cursor, VS Code,
+                    Claude Code and more), email-calendar-assistant, ag-ui-protocol
+     Money          compare-offers (plans, bank APY vs yield, savings by volume),
+                    brokerage-account (open one, or switch for a bonus), trading-with-ai
+                    (research before buying, tastytrade's MCP), sweepstakes-entry
+     Build & grow   founder-team, youtube-90-days, niche-directory-site, workflow-automation,
+                    pain-points-to-product, bug-fix-loop, onboarding-email
+     Spider itself  make-a-good-guess, install-skills-from-a-link
+   The money skills research and prepare. Buying, selling, moving money and submitting
+   applications always wait for your click, and you type your SSN, ID and bank numbers yourself.
+ - Spider learns a skill from every task that works. The same task next time replays the
+   saved steps without asking the AI at each step (your Allow cards still come up).
+ - Add skills while Spider runs: paste a SKILL.md, a link to one, or a whole GitHub repo link
+   (every skill in it is added, with its Python files). Or drop a skill folder into
+   C:\Users\<you>\SpiderWorkspace\skills and click "Check the skills folder". Try the eleven
+   founder skills:   https://github.com/Jakeschincariol/founder-skill
+ - Edit any skill in that folder (Spider keeps your edits). Delete the ones you don't want
+   (they stay deleted).
+
+GUESSING (new in 2.5)
+ - When Spider isn't sure, it makes its best guess and keeps going, then keeps score:
+     * a task like one it learned ("red widget" instead of "blue widget") reuses the saved
+       steps with the words swapped
+     * a renamed button or link: it picks the closest one
+     * the AI says when it is guessing and how sure it is. If the final answer is a guess,
+       the result card asks "Was it right?": click Right or Wrong, that is how it learns.
+ - The score is at the top of Skills ("Guesses: 80% right"). Where its guesses keep being wrong,
+   Spider stops guessing for a while. Untick "Guess when unsure" to turn guessing off.
+ - Never guessed: passwords, ID numbers, personal details, money amounts. Spider asks you.
+
+SEEING AND THE DESKTOP
+ - The AI can ask for a screenshot of the page, with yellow numbers on the buttons and boxes.
+ - Windows apps (needs the helper): Spider lists a window's buttons, boxes and menus by name,
+   presses or fills them (asking first, like clicks), takes pictures of windows, and reads
+   their text. Password boxes are never read or filled.
+
+SCHEDULES AND ALERTS
+ - Click "Schedules": run a task, the Boba loop, or watch a page ("tell me when this price
+   changes") every hour, every morning, on weekdays... If Spider is closed, it opens itself.
+ - A Windows notification appears when Spider needs your click and you're away, when a
+   scheduled job finishes, or when a watched page changes. Phone alerts: see "PHONE ALERTS".
+
+HELP AND UPDATES
+ - "Report a problem" makes one file with everything I need to fix it. Attach it in our chat.
+ - Updates: download a newer Spider zip into Downloads and click the green "Install update"
+   bar. Spider checks it, keeps a backup, installs it and restarts.
+
+
+PART 1 - PUT THE FOLDER IN PLACE (1 minute)
+-------------------------------------------
+1. Right-click the file Spider2.6.1.zip and choose "Extract All...".
+2. In the box that shows where to extract, delete what's there and type:   C:\
+   (that's C, colon, backslash). Click "Extract".
+3. You now have a folder called C:\Spider2 with the folders "extension" and "helper" inside.
+   Leave it there for good: the browser loads Spider from that folder.
+   (Don't use a Desktop or OneDrive folder. OneDrive can hide files from the browser.)
+
+
+PART 2 - ADD SPIDER TO EDGE (2 minutes)
+---------------------------------------
+4. Open Microsoft Edge.
+5. Click the address bar at the top, type   edge://extensions   and press Enter.
+6. At the bottom-left of that page, turn ON the switch called "Developer mode".
+7. Click the "Load unpacked" button near the top of the page.
+8. A folder window opens. Click "This PC", then "Local Disk (C:)", then double-click "Spider2".
+   Click ONCE on the folder "extension", then click "Select Folder".
+9. A page titled "Spider is installed" opens. Spider is now in your browser.
+
+   Using Google Chrome instead? Same steps, but type  chrome://extensions  in step 5.
+   In Chrome, the Developer mode switch is at the top-right.
+
+
+PART 3 - FIRST RUN (2 minutes)
+------------------------------
+10. Pin Spider: click the puzzle-piece icon ("Extensions") at the top right of Edge,
+    then click the eye or pin icon next to "Spider". An orange spider icon appears.
+11. Make sure you're logged in to ChatGPT in Edge (go to chatgpt.com the normal way).
+    If you use Claude (claude.ai) or Gemini (gemini.google.com), log in to those too.
+12. Click the orange spider icon. Spider opens on the right side of the window.
+    If nothing opens, right-click the spider icon and choose "Open Spider in its own window".
+13. In Spider, click "Check AIs" at the bottom. Spider opens each AI in a small window and
+    checks it can see the chat box. It sends nothing.
+       "ready"                 = good
+       "needs you to log in"   = log in to that AI in the window Spider opened,
+                                 then click "Check AIs" again
+    If you don't use one of the AIs, click Settings and untick it.
+
+
+PART 4 - USE IT
+---------------
+14. Go to any website. In Spider, choose "Do it", type what you want, and click Go.
+    For example:
+       Find the phone number and opening hours on this page
+       Search this site for drill bits and tell me the cheapest one
+       Open my Google Drive and list my 5 newest files
+
+15. Spider opens a small "Spider brain" window with ChatGPT in it. That's Spider thinking.
+    Spider keeps that one window and reuses it, so leave it open (you can move it aside).
+
+16. Before Spider clicks or types anything, a card asks:   Allow / Skip / Stop
+    The card appears in Spider AND on the page, with the thing Spider wants outlined in orange.
+      - "Allow + trust this task" lets ordinary clicks go ahead without asking, for the rest
+        of that one task.
+      - Risky steps ALWAYS ask: send, buy, delete, post, log in, pressing Enter in a message
+        box, every Python run, and opening a program.
+
+17. Spider NEVER types passwords or card numbers. If a page needs a login, Spider stops and
+    asks you to log in yourself. When you've logged in, type "done" and click "Send answer".
+
+18. The red STOP button stops everything, including a Python script that is running.
+    While Spider is working in a tab, Edge shows "Spider started debugging this browser".
+    That's normal: it's how Spider clicks. Clicking "Cancel" on that bar is an emergency stop.
+
+
+PART 5 - THE HELPER (once, 2 minutes; this is what makes Python and the desktop work)
+-------------------------------------------------------------------------------------
+You need Python on the PC. You already used it for Spider 1, so it should be there.
+
+19. Open File Explorer and go to   C:\Spider2\helper
+20. Double-click the file   install_helper.bat
+    (It may show as just "install_helper". If Windows asks "Do you want to run this file?",
+    click Run. If a blue "Windows protected your PC" box appears, click "More info", then
+    "Run anyway". It's the script in the folder you just extracted.)
+21. A black window opens and says  "Spider helper is set up."  Press any key to close it.
+22. Close the Spider panel and open it again (click the orange spider).
+    At the bottom it should now say:   Helper ready - Python 3.x
+23. If it says "Helper: not set up" instead: click the "Helper" button at the bottom of Spider.
+    Click "Copy that line". Open PowerShell (Start menu, type PowerShell, press Enter),
+    right-click inside it once to paste, and press Enter. Then do step 22 again.
+    Only paste the line Spider gave you. Don't paste PowerShell's own output back in.
+
+Your Python work lives in   C:\Users\<you>\SpiderWorkspace :
+    files\     put files here that you want Spider to work on (spreadsheets, text...)
+    scripts\   scripts that worked, every version
+    runs\      one folder per run: the exact code, what it printed, its errors, its files
+    evidence\  the results of "Prove it on this PC"
+
+
+PART 6 - PROVE IT ON THIS PC (about 4 minutes)
+----------------------------------------------
+24. In Spider, click the green "Prove it on this PC" button (under the mode buttons).
+25. Spider shows what it will test. Click "Run".
+26. Tabs open and close by themselves: those are test pages that the helper serves on your
+    PC only. Nothing is sent to your real AIs or to Boba. A Windows notification or two may
+    pop up ("a page you watch changed"): that's the test too.
+27. A few cards ask you to Allow a step. Click Allow each time. (That proves the approval
+    cards work.) One shows a tiny Python script: that proves Python asks first. For the
+    "same task again" test and the "red widget" guess test, click "Allow + trust this task" once.
+28. Then Spider asks to test the mouse, keyboard and window controls. Click "Start" and
+    DON'T touch the mouse or keyboard for about 15 seconds. Two small test windows open
+    one after the other. Spider clicks and types in the first, then reads and fills the second
+    and reads its big word back. Both close by themselves. ("Skip the desktop test" is fine too.)
+29. At the end Spider says how many passed. Click "MILLENNIUM" to see every piece.
+    Anything RED shows exactly what failed. Click "Report a problem" and send me the file,
+    or send a screenshot of the red pieces, and I'll fix them.
+
+
+THE OTHER BUTTONS
+-----------------
+Ask AIs      Sends the same question to ChatGPT, Claude and Gemini, then compares the answers.
+Research     Searches the web, reads the best pages, and has the AIs answer with sources.
+Read site    Reads one website into a single text file you can save. No AI is used.
+Boba loop    Continuous work with Boba as the dispatcher (see below).
+Find tools   Finds a tool or skill for a job and records what it learned (see What's new).
+SPHERE       The map of everything connected, with the Spin card.
+MILLENNIUM   The capability board with test results.
+Python       The workbench: saved scripts, every run, the code, the output. "Run again" there
+             runs a saved script because you clicked it.
+Helper       Shows whether the helper is set up, and how to set it up.
+Save silk    Downloads Spider's silk ledger (silk_ledger.txt), the chained record of every step.
+Skills       Everything Spider learned or was given. View, turn off or delete any skill, and add new ones.
+Schedules    Jobs that run by themselves. Add one: choose what, give the task or page, choose when.
+             "Run now" runs it straight away. Turn one off any time.
+Report a problem
+             Type a few words about what went wrong. Spider saves one file in your Downloads
+             folder. Attach it in your chat with Claude.
+
+
+PHONE ALERTS (optional, 3 minutes)
+----------------------------------
+P1. On your phone, install the free app "ntfy" (Play Store or App Store).
+P2. In the app, tap + and subscribe to a topic name that nobody could guess, for example
+    spider-anthony-7k2p9 (letters and numbers, no spaces). Anyone who knows the name can read
+    the alerts, so keep it odd.
+P3. In Spider: Settings, then "Phone alerts", and type   https://ntfy.sh/   followed by the
+    same topic name, for example:   https://ntfy.sh/spider-anthony-7k2p9   Click Save.
+Phone alerts only say what kind of thing happened ("Spider is waiting for your OK (T-0042)").
+They never include page text or answers. You still answer cards on the PC.
+
+
+IF SOMETHING GOES WRONG
+-----------------------
+- "Helper: not set up" or "set up for another copy": do PART 5 again (steps 19-23).
+- "Helper: not working": Python may be missing. Install it from python.org (tick "Add
+  python.exe to PATH"), then do PART 5 again.
+- A "Log in to ChatGPT" card appears: log in to ChatGPT in the Spider window, then click
+  "I'm logged in". Or click "Use another AI".
+- An AI stops answering: Spider moves to your next AI on its own. Change the order in Settings.
+  A shorter "answer wait" in Settings (90 to 120 seconds) means less waiting on a stuck AI.
+- A card says "<AI> needs you": that AI's page shows a notice that may mean agreeing to
+  something. Look at it in the Spider brain window, click its button yourself if you agree,
+  then click "Send again" (or "Use another AI").
+- An AI site changes and Spider can't find its chat box: tell me which AI. The fix is a small
+  paste into Settings > "AI site fixes".
+- Edge asks "Turn off extensions in developer mode?": close that message with the X.
+- Whenever you replace the files in C:\Spider2: go to edge://extensions, find Spider, and
+  click its Reload arrow.
+
+
+BOBA WORK LOOP (continuous work, with Boba as the dispatcher)
+-------------------------------------------------------------
+Boba keeps the project context, the task list and the roadmap. Spider is the hands.
+The AI in the Brain box (ChatGPT, Claude or Gemini) picks each click.
+
+Set it up once:
+B1. Open your Boba chat in a normal Edge tab (the one with the Caveman Focus context).
+B2. In Spider, click the "Boba loop" tab, then click "Use my open Boba tab".
+    Spider copies the exact chat address from that tab.
+B3. Click "Check Boba". It opens the chat in the Spider window and checks it can see the
+    message box. Nothing is sent. If it says to log in, log in to Boba in that window.
+B4. Check the Project name (Caveman Focus) and "Runs before stopping" (10 is a good start).
+B5. Pick the brain. For hands-free running of ordinary steps, tick "Auto-allow".
+
+Run it:
+B6. Optionally type a note for Boba ("today, focus on the signup page"), then click
+    "Start work loop". Spider opens its own tab, checks in with Boba, runs Boba's task right
+    away, reports the result back, and asks for the next one. It ends when Boba says NO TASK,
+    at your run limit, after 3 failed runs in a row, or when you press STOP.
+    Boba's tasks can now use Python and the desktop too, with the same rules as yours.
+
+Safety, whoever writes the task:
+ - Risky steps (send, buy, delete, post, log in, Enter in a message box, Python, opening a
+   program) ALWAYS wait for your click. If you're away, the loop waits at that step.
+ - Spider never types passwords or card numbers. Logins and "are you human" checks come to you.
+ - Other questions go back to Boba in the next check-in instead of interrupting you.
+ - Everything is in silk: the loop, each Boba task, each step, each decision, each Python run.

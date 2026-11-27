@@ -1,0 +1,1062 @@
+// lego-data.js -- made by tools/make_lego.py from the real code. Do not edit by hand:
+// run  python tools/make_lego.py  after changing files.
+export const LAYERS = [
+ {
+  "id": "foundation",
+  "name": "Foundation",
+  "about": "Small shared pieces everything stands on: waits that stay on time, the silk ledger, and the records Spider keeps."
+ },
+ {
+  "id": "hands",
+  "name": "Hands and eyes",
+  "about": "How Spider sees and touches a web page the way a person does: reading it, clicking, typing, scrolling."
+ },
+ {
+  "id": "brains",
+  "name": "Brains",
+  "about": "Talking to your web AIs in your own browser, and turning pages and answers into one clear step at a time."
+ },
+ {
+  "id": "engine",
+  "name": "Engine",
+  "about": "The worker. It runs a task step by step: look, ask the AI, ask you, act, write it down, repeat."
+ },
+ {
+  "id": "learning",
+  "name": "Learning",
+  "about": "Skills it learns by doing or is given, and its guesses with their score."
+ },
+ {
+  "id": "own",
+  "name": "Runs on its own",
+  "about": "Schedules, page watchers and notifications. The browser wakes Spider at the right time."
+ },
+ {
+  "id": "helper",
+  "name": "Helper on your PC",
+  "about": "A small Python program the browser starts: Python runs, files, and the Windows desktop."
+ },
+ {
+  "id": "proof",
+  "name": "Proof",
+  "about": "The tests that prove each piece works, and the rules that turn results into colours."
+ },
+ {
+  "id": "views",
+  "name": "What you see",
+  "about": "The panel you work in, and the map, the board, the Python workbench and this Lego manual."
+ }
+];
+
+export const FILES = [
+ {
+  "path": "extension/lib/util.js",
+  "name": "util.js",
+  "layer": "foundation",
+  "lines": 129,
+  "role": "Small shared helpers.",
+  "snaps": [],
+  "holds": [
+   "extension/lib/ai.js",
+   "extension/lib/brain.js",
+   "extension/lib/engine-actions.js",
+   "extension/lib/engine-loop.js",
+   "extension/lib/engine-replay.js",
+   "extension/lib/engine-research.js",
+   "extension/lib/engine.js",
+   "extension/lib/selftest.js",
+   "extension/lib/silk.js",
+   "extension/lib/skills.js",
+   "extension/lib/tab.js",
+   "extension/panel.js"
+  ],
+  "bricks": []
+ },
+ {
+  "path": "extension/lib/timer-worker.js",
+  "name": "timer-worker.js",
+  "layer": "foundation",
+  "lines": 3,
+  "role": "Keeps Spider's waits on time even when its window is hidden.",
+  "snaps": [],
+  "holds": [],
+  "bricks": []
+ },
+ {
+  "path": "extension/lib/silk.js",
+  "name": "silk.js",
+  "layer": "foundation",
+  "lines": 188,
+  "role": "The ledger, inside the browser.",
+  "snaps": [
+   "extension/lib/util.js"
+  ],
+  "holds": [
+   "extension/lib/selftest.js",
+   "extension/panel.js",
+   "extension/sphere.js"
+  ],
+  "bricks": [
+   "SK-CHAIN",
+   "SK-TAMPER",
+   "UI-SILK"
+  ]
+ },
+ {
+  "path": "extension/lib/records.js",
+  "name": "records.js",
+  "layer": "foundation",
+  "lines": 180,
+  "role": "What Spider keeps on this PC besides silk: * tool records: tools and skills Spider found, how to run them, and the proof that they worked (Found -> Understood -> Available -> Tested -> Reusable) * evidence: which capabil",
+  "snaps": [],
+  "holds": [
+   "extension/lib/engine-actions.js",
+   "extension/lib/engine-loop.js",
+   "extension/lib/engine-research.js",
+   "extension/lib/engine.js",
+   "extension/lib/guess.js",
+   "extension/lib/notify.js",
+   "extension/lib/selftest.js",
+   "extension/lib/skills.js",
+   "extension/lib/status.js",
+   "extension/millennium.js",
+   "extension/panel.js",
+   "extension/sphere.js",
+   "extension/workbench.js"
+  ],
+  "bricks": [
+   "AG-RECOVER",
+   "TL-RECORD",
+   "TL-STAGES"
+  ]
+ },
+ {
+  "path": "extension/lib/tab.js",
+  "name": "tab.js",
+  "layer": "hands",
+  "lines": 245,
+  "role": "One browser tab, driven the way a person drives it.",
+  "snaps": [
+   "extension/lib/dom.js",
+   "extension/lib/util.js"
+  ],
+  "holds": [
+   "extension/lib/ai.js",
+   "extension/lib/engine-research.js",
+   "extension/lib/engine.js",
+   "extension/lib/selftest.js"
+  ],
+  "bricks": [
+   "BR-TAB",
+   "BR-CLICK",
+   "BR-COMBO",
+   "BR-TYPE",
+   "BR-KEY",
+   "BR-NAV"
+  ]
+ },
+ {
+  "path": "extension/lib/dom.js",
+  "name": "dom.js",
+  "layer": "hands",
+  "lines": 594,
+  "role": "Spider's eyes and fingers inside a page, including open Shadow DOMs.",
+  "snaps": [],
+  "holds": [
+   "extension/lib/tab.js",
+   "extension/panel.js"
+  ],
+  "bricks": [
+   "BR-READ",
+   "BR-SHADOW",
+   "BR-FIND",
+   "BR-SCROLL",
+   "BR-CARD",
+   "POL-SECRET",
+   "VIS-LOOK",
+   "TL-SKILLMD"
+  ]
+ },
+ {
+  "path": "extension/lib/ai.js",
+  "name": "ai.js",
+  "layer": "brains",
+  "lines": 324,
+  "role": "Talking to web AIs (ChatGPT, Claude, Gemini, Copilot, Perplexity, DeepSeek, Grok, Mistral, or any site described in adapters.json) in YOUR browser, with YOUR logins.",
+  "snaps": [
+   "extension/lib/tab.js",
+   "extension/lib/util.js"
+  ],
+  "holds": [
+   "extension/lib/engine-loop.js",
+   "extension/lib/engine-research.js",
+   "extension/lib/engine.js",
+   "extension/lib/selftest.js",
+   "extension/panel.js",
+   "extension/sphere.js"
+  ],
+  "bricks": [
+   "AI-CHAT",
+   "VIS-LOOK"
+  ]
+ },
+ {
+  "path": "extension/lib/brain.js",
+  "name": "brain.js",
+  "layer": "brains",
+  "lines": 571,
+  "role": "How Spider thinks, cheaply.",
+  "snaps": [
+   "extension/lib/util.js"
+  ],
+  "holds": [
+   "extension/lib/engine-loop.js",
+   "extension/lib/engine-research.js",
+   "extension/lib/engine.js",
+   "extension/lib/selftest.js",
+   "extension/lib/skills.js"
+  ],
+  "bricks": [
+   "BR-READ",
+   "POL-RISKY",
+   "POL-SECRET",
+   "POL-CODEGATE",
+   "AI-CROSSCHECK",
+   "AG-PLAN",
+   "AG-REPAIR",
+   "LOOP-BOBA",
+   "TL-REUSE",
+   "TL-SKILLMD"
+  ]
+ },
+ {
+  "path": "extension/adapters.json",
+  "name": "adapters.json",
+  "layer": "brains",
+  "lines": 68,
+  "role": "How to talk to each AI site: where to type, the send button, where the answer appears.",
+  "snaps": [],
+  "holds": [],
+  "bricks": [
+   "AI-CHAT",
+   "AI-SITES"
+  ]
+ },
+ {
+  "path": "extension/lib/engine.js",
+  "name": "engine.js",
+  "layer": "engine",
+  "lines": 814,
+  "role": "The Web: Spider's kernel, inside your browser.",
+  "snaps": [
+   "extension/lib/ai.js",
+   "extension/lib/brain.js",
+   "extension/lib/engine-actions.js",
+   "extension/lib/engine-loop.js",
+   "extension/lib/engine-replay.js",
+   "extension/lib/engine-research.js",
+   "extension/lib/guess.js",
+   "extension/lib/records.js",
+   "extension/lib/skills.js",
+   "extension/lib/tab.js",
+   "extension/lib/util.js"
+  ],
+  "holds": [
+   "extension/panel.js"
+  ],
+  "bricks": [
+   "BR-CLICK",
+   "BR-COMBO",
+   "BR-TYPE",
+   "BR-NAV",
+   "BR-NEWTAB",
+   "BR-OPERATE",
+   "POL-APPROVE",
+   "POL-RISKY",
+   "POL-CODEGATE",
+   "VIS-LOOK",
+   "AI-FAILOVER",
+   "AG-PLAN",
+   "AG-VERIFY",
+   "AG-MISSION",
+   "TL-REUSE",
+   "TL-GITHUB"
+  ]
+ },
+ {
+  "path": "extension/lib/engine-replay.js",
+  "name": "engine-replay.js",
+  "layer": "engine",
+  "lines": 165,
+  "role": "A brick of the Engine: Replay and guessing: same task again replays saved steps, a similar one is guessed from them, a renamed control is matched, and every guess is scored.",
+  "snaps": [
+   "extension/lib/guess.js",
+   "extension/lib/skills.js",
+   "extension/lib/util.js"
+  ],
+  "holds": [
+   "extension/lib/engine.js"
+  ],
+  "bricks": [
+   "SKL-LEARN",
+   "SKL-REPLAY",
+   "SKL-GUESS"
+  ]
+ },
+ {
+  "path": "extension/lib/engine-actions.js",
+  "name": "engine-actions.js",
+  "layer": "engine",
+  "lines": 241,
+  "role": "A brick of the Engine: Steps that happen off the page: Python (shown to you first, always), tool and skill records, using and learning skills, and the Windows desktop through the helper.",
+  "snaps": [
+   "extension/lib/records.js",
+   "extension/lib/skills.js",
+   "extension/lib/util.js"
+  ],
+  "holds": [
+   "extension/lib/engine.js"
+  ],
+  "bricks": [
+   "PY-ERR",
+   "PY-EXEC",
+   "TL-OPERATE",
+   "SKL-USE",
+   "SKL-SCRIPT",
+   "SKL-REPO"
+  ]
+ },
+ {
+  "path": "extension/lib/engine-loop.js",
+  "name": "engine-loop.js",
+  "layer": "engine",
+  "lines": 187,
+  "role": "A brick of the Engine: The Boba work loop: check in with Boba for the next task, run it with the chosen brain, report back, and keep going.",
+  "snaps": [
+   "extension/lib/ai.js",
+   "extension/lib/brain.js",
+   "extension/lib/records.js",
+   "extension/lib/util.js"
+  ],
+  "holds": [
+   "extension/lib/engine.js"
+  ],
+  "bricks": [
+   "LOOP-BOBA",
+   "LOOP-REAL"
+  ]
+ },
+ {
+  "path": "extension/lib/engine-research.js",
+  "name": "engine-research.js",
+  "layer": "engine",
+  "lines": 381,
+  "role": "A brick of the Engine: Ask AIs, Research and Read a site: the same question to several AIs, web research with sources, reading one site politely (robots.txt), and checking which AIs are ready.",
+  "snaps": [
+   "extension/lib/ai.js",
+   "extension/lib/brain.js",
+   "extension/lib/records.js",
+   "extension/lib/tab.js",
+   "extension/lib/util.js"
+  ],
+  "holds": [
+   "extension/lib/engine.js"
+  ],
+  "bricks": [
+   "AI-SITES",
+   "AI-CROSSCHECK"
+  ]
+ },
+ {
+  "path": "extension/lib/skills.js",
+  "name": "skills.js",
+  "layer": "learning",
+  "lines": 589,
+  "role": "Spider's skills: procedures it can follow, and learn.",
+  "snaps": [
+   "extension/lib/brain.js",
+   "extension/lib/records.js",
+   "extension/lib/util.js"
+  ],
+  "holds": [
+   "extension/lego.js",
+   "extension/lib/engine-actions.js",
+   "extension/lib/engine-replay.js",
+   "extension/lib/engine.js",
+   "extension/lib/selftest.js",
+   "extension/panel.js",
+   "extension/sphere.js"
+  ],
+  "bricks": [
+   "SKL-ADD",
+   "SKL-USE",
+   "SKL-LEARN",
+   "SKL-PACK",
+   "SKL-REPO",
+   "SKL-GUESS"
+  ]
+ },
+ {
+  "path": "extension/lib/guess.js",
+  "name": "guess.js",
+  "layer": "learning",
+  "lines": 124,
+  "role": "Spider's guesses, and how often they were right.",
+  "snaps": [
+   "extension/lib/records.js"
+  ],
+  "holds": [
+   "extension/lib/engine-replay.js",
+   "extension/lib/engine.js",
+   "extension/lib/selftest.js",
+   "extension/panel.js"
+  ],
+  "bricks": [
+   "SKL-GUESS"
+  ]
+ },
+ {
+  "path": "extension/skills/index.json",
+  "name": "index.json",
+  "layer": "learning",
+  "lines": 52,
+  "role": "The list of starter skills, their groups, and skills merged into others.",
+  "snaps": [],
+  "holds": [],
+  "bricks": []
+ },
+ {
+  "path": "extension/lib/schedule.js",
+  "name": "schedule.js",
+  "layer": "own",
+  "lines": 82,
+  "role": "Jobs that run on their own: a task, a Boba work loop, or a watch on a page (\"tell me when this changes\").",
+  "snaps": [],
+  "holds": [
+   "extension/lib/selftest.js",
+   "extension/panel.js",
+   "extension/sphere.js",
+   "extension/sw.js"
+  ],
+  "bricks": [
+   "SCH-RUN",
+   "SCH-WATCH"
+  ]
+ },
+ {
+  "path": "extension/lib/notify.js",
+  "name": "notify.js",
+  "layer": "own",
+  "lines": 27,
+  "role": "Tells you when Spider needs you or finished something: a Windows notification, and (if you set it up) a short alert on your phone through ntfy.sh.",
+  "snaps": [
+   "extension/lib/records.js"
+  ],
+  "holds": [
+   "extension/panel.js"
+  ],
+  "bricks": [
+   "NOTE-SEND"
+  ]
+ },
+ {
+  "path": "extension/sw.js",
+  "name": "sw.js",
+  "layer": "own",
+  "lines": 95,
+  "role": "Background. Tiny on purpose: the real work happens in the Spider panel, so nothing runs (or uses memory) when you are not using Spider.",
+  "snaps": [
+   "extension/lib/schedule.js"
+  ],
+  "holds": [],
+  "bricks": [
+   "SCH-RUN"
+  ]
+ },
+ {
+  "path": "extension/lib/helper.js",
+  "name": "helper.js",
+  "layer": "helper",
+  "lines": 125,
+  "role": "Talks to the Spider helper: a small Python program on this PC (helper/spider_helper.py) that the browser starts through its own channel for extensions (\"native messaging\").",
+  "snaps": [],
+  "holds": [
+   "extension/panel.js",
+   "extension/sphere.js",
+   "extension/workbench.js"
+  ],
+  "bricks": [
+   "PY-HELPER"
+  ]
+ },
+ {
+  "path": "helper/spider_helper.py",
+  "name": "spider_helper.py",
+  "layer": "helper",
+  "lines": 1403,
+  "role": "Spider helper -- the part of Spider that runs on your PC.",
+  "snaps": [
+   "helper/selftest_fixtures.py",
+   "helper/winui.py"
+  ],
+  "holds": [],
+  "bricks": [
+   "PY-HELPER",
+   "PY-ENV",
+   "PY-RUN",
+   "PY-OUT",
+   "PY-ERR",
+   "PY-FILE",
+   "PY-TIMEOUT",
+   "PY-SAVE",
+   "TL-REQ",
+   "DK-WINDOWS",
+   "DK-FOCUS",
+   "DK-CURSOR",
+   "DK-MOUSE",
+   "DK-KEYS",
+   "DK-OPEN",
+   "DK-READ",
+   "SK-PYCOMPAT"
+  ]
+ },
+ {
+  "path": "helper/winui.py",
+  "name": "winui.py",
+  "layer": "helper",
+  "lines": 362,
+  "role": "Windows desktop, the way Spider sees web pages.",
+  "snaps": [],
+  "holds": [
+   "helper/spider_helper.py"
+  ],
+  "bricks": [
+   "DK-UIA",
+   "DK-UIA-ACT",
+   "DK-SHOT",
+   "DK-OCR"
+  ]
+ },
+ {
+  "path": "helper/desktop_testwin.py",
+  "name": "desktop_testwin.py",
+  "layer": "helper",
+  "lines": 78,
+  "role": "The little window \"Prove it on this PC\" uses to test the mouse and keyboard.",
+  "snaps": [],
+  "holds": [],
+  "bricks": []
+ },
+ {
+  "path": "helper/install_helper.bat",
+  "name": "install_helper.bat",
+  "layer": "helper",
+  "lines": 21,
+  "role": "Sets up the helper on Windows: one double-click.",
+  "snaps": [],
+  "holds": [],
+  "bricks": []
+ },
+ {
+  "path": "extension/lib/selftest.js",
+  "name": "selftest.js",
+  "layer": "proof",
+  "lines": 780,
+  "role": "\"Prove it on this PC\".",
+  "snaps": [
+   "extension/lib/ai.js",
+   "extension/lib/blocks.js",
+   "extension/lib/brain.js",
+   "extension/lib/guess.js",
+   "extension/lib/lego-data.js",
+   "extension/lib/records.js",
+   "extension/lib/schedule.js",
+   "extension/lib/silk.js",
+   "extension/lib/skills.js",
+   "extension/lib/tab.js",
+   "extension/lib/util.js"
+  ],
+  "holds": [
+   "extension/panel.js"
+  ],
+  "bricks": []
+ },
+ {
+  "path": "extension/lib/blocks.js",
+  "name": "blocks.js",
+  "layer": "proof",
+  "lines": 136,
+  "role": "MILLENNIUM: Spider's capabilities as pieces you can inspect.",
+  "snaps": [],
+  "holds": [
+   "extension/lego.js",
+   "extension/lib/graph.js",
+   "extension/lib/selftest.js",
+   "extension/lib/status.js",
+   "extension/millennium.js",
+   "extension/sphere.js"
+  ],
+  "bricks": []
+ },
+ {
+  "path": "extension/lib/status.js",
+  "name": "status.js",
+  "layer": "proof",
+  "lines": 74,
+  "role": "Turns recorded evidence into MILLENNIUM colours.",
+  "snaps": [
+   "extension/lib/blocks.js",
+   "extension/lib/records.js"
+  ],
+  "holds": [
+   "extension/lego.js",
+   "extension/millennium.js",
+   "extension/panel.js",
+   "extension/sphere.js"
+  ],
+  "bricks": [
+   "UI-MILL"
+  ]
+ },
+ {
+  "path": "helper/selftest_fixtures.py",
+  "name": "selftest_fixtures.py",
+  "layer": "proof",
+  "lines": 607,
+  "role": "A tiny fake internet for testing Spider 2, served on 127.0.0.1 only: - websites: a shop with a newsletter form, a store with products, a members login page, a hostile page that tries to trick and auto-approve Spider, a l",
+  "snaps": [],
+  "holds": [
+   "helper/spider_helper.py"
+  ],
+  "bricks": []
+ },
+ {
+  "path": "extension/evidence/lab.json",
+  "name": "lab.json",
+  "layer": "proof",
+  "lines": 0,
+  "role": "The test results from the lab that ship with this version (MILLENNIUM shows them).",
+  "snaps": [],
+  "holds": [],
+  "bricks": []
+ },
+ {
+  "path": "extension/panel.html",
+  "name": "panel.html",
+  "layer": "views",
+  "lines": 210,
+  "role": "The page: Spider",
+  "snaps": [
+   "extension/panel.js"
+  ],
+  "holds": [],
+  "bricks": []
+ },
+ {
+  "path": "extension/panel.js",
+  "name": "panel.js",
+  "layer": "views",
+  "lines": 1222,
+  "role": "The Spider panel: where you give jobs, say yes or no, and see everything Spider does.",
+  "snaps": [
+   "extension/lib/ai.js",
+   "extension/lib/dom.js",
+   "extension/lib/engine.js",
+   "extension/lib/guess.js",
+   "extension/lib/helper.js",
+   "extension/lib/notify.js",
+   "extension/lib/records.js",
+   "extension/lib/schedule.js",
+   "extension/lib/selftest.js",
+   "extension/lib/silk.js",
+   "extension/lib/skills.js",
+   "extension/lib/status.js",
+   "extension/lib/util.js"
+  ],
+  "holds": [
+   "extension/panel.html"
+  ],
+  "bricks": [
+   "BR-TAB",
+   "POL-APPROVE",
+   "AG-MISSION",
+   "AG-RECOVER",
+   "TL-GITHUB",
+   "SKL-REPO",
+   "SCH-RUN",
+   "SCH-WATCH",
+   "REP-BUNDLE",
+   "UPD-APPLY",
+   "UI-SILK"
+  ]
+ },
+ {
+  "path": "extension/sphere.html",
+  "name": "sphere.html",
+  "layer": "views",
+  "lines": 70,
+  "role": "The page: SPHERE - Caveman Focus",
+  "snaps": [
+   "extension/sphere.js"
+  ],
+  "holds": [],
+  "bricks": []
+ },
+ {
+  "path": "extension/sphere.js",
+  "name": "sphere.js",
+  "layer": "views",
+  "lines": 734,
+  "role": "SPHERE: the navigable map of Caveman Focus, drawn only from Spider's real records.",
+  "snaps": [
+   "extension/lib/ai.js",
+   "extension/lib/blocks.js",
+   "extension/lib/graph.js",
+   "extension/lib/helper.js",
+   "extension/lib/records.js",
+   "extension/lib/schedule.js",
+   "extension/lib/silk.js",
+   "extension/lib/skills.js",
+   "extension/lib/spin.js",
+   "extension/lib/status.js"
+  ],
+  "holds": [
+   "extension/sphere.html"
+  ],
+  "bricks": [
+   "UI-SPHERE"
+  ]
+ },
+ {
+  "path": "extension/lib/graph.js",
+  "name": "graph.js",
+  "layer": "views",
+  "lines": 222,
+  "role": "Builds SPHERE's map from Spider's real records: the silk ledger (tasks, loops, steps, sites, AIs, Python runs), the helper's scripts and runs, tool records, MILLENNIUM evidence and the live state.",
+  "snaps": [
+   "extension/lib/blocks.js"
+  ],
+  "holds": [
+   "extension/sphere.js"
+  ],
+  "bricks": []
+ },
+ {
+  "path": "extension/lib/spin.js",
+  "name": "spin.js",
+  "layer": "views",
+  "lines": 91,
+  "role": "The SPHERE spin: on or off, speed, direction and how many turns.",
+  "snaps": [],
+  "holds": [
+   "extension/sphere.js"
+  ],
+  "bricks": []
+ },
+ {
+  "path": "extension/sphere-bridge.js",
+  "name": "sphere-bridge.js",
+  "layer": "views",
+  "lines": 43,
+  "role": "Connects the SPHERE website to Spider, so the spin you set on the website and the spin on Spider's SPHERE page stay the same.",
+  "snaps": [],
+  "holds": [],
+  "bricks": []
+ },
+ {
+  "path": "site/index.html",
+  "name": "index.html",
+  "layer": "views",
+  "lines": 36,
+  "role": "The page: SPHERE website - Caveman Focus",
+  "snaps": [
+   "site/site.js"
+  ],
+  "holds": [],
+  "bricks": []
+ },
+ {
+  "path": "site/site.js",
+  "name": "site.js",
+  "layer": "views",
+  "lines": 198,
+  "role": "The SPHERE website: a sphere you can spin, and the same spin as Spider's SPHERE page.",
+  "snaps": [],
+  "holds": [
+   "site/index.html"
+  ],
+  "bricks": []
+ },
+ {
+  "path": "extension/millennium.html",
+  "name": "millennium.html",
+  "layer": "views",
+  "lines": 38,
+  "role": "The page: MILLENNIUM - Spider's capabilities",
+  "snaps": [
+   "extension/millennium.js"
+  ],
+  "holds": [],
+  "bricks": []
+ },
+ {
+  "path": "extension/millennium.js",
+  "name": "millennium.js",
+  "layer": "views",
+  "lines": 240,
+  "role": "The capability board.",
+  "snaps": [
+   "extension/lib/blocks.js",
+   "extension/lib/records.js",
+   "extension/lib/status.js"
+  ],
+  "holds": [
+   "extension/millennium.html"
+  ],
+  "bricks": [
+   "UI-MILL"
+  ]
+ },
+ {
+  "path": "extension/workbench.html",
+  "name": "workbench.html",
+  "layer": "views",
+  "lines": 27,
+  "role": "The page: Python workbench - Spider",
+  "snaps": [
+   "extension/workbench.js"
+  ],
+  "holds": [],
+  "bricks": []
+ },
+ {
+  "path": "extension/workbench.js",
+  "name": "workbench.js",
+  "layer": "views",
+  "lines": 88,
+  "role": "The Python workbench: every script Spider saved, every run, the exact code, what it printed, its errors and the files it made.",
+  "snaps": [
+   "extension/lib/helper.js",
+   "extension/lib/records.js"
+  ],
+  "holds": [
+   "extension/workbench.html"
+  ],
+  "bricks": []
+ },
+ {
+  "path": "extension/lego.html",
+  "name": "lego.html",
+  "layer": "views",
+  "lines": 39,
+  "role": "The page: LEGO - Spider, brick by brick",
+  "snaps": [
+   "extension/lego.js"
+  ],
+  "holds": [],
+  "bricks": []
+ },
+ {
+  "path": "extension/lego.js",
+  "name": "lego.js",
+  "layer": "views",
+  "lines": 322,
+  "role": "LEGO: Spider, brick by brick.",
+  "snaps": [
+   "extension/lib/blocks.js",
+   "extension/lib/lego-data.js",
+   "extension/lib/skills.js",
+   "extension/lib/status.js"
+  ],
+  "holds": [
+   "extension/lego.html"
+  ],
+  "bricks": [
+   "UI-LEGO"
+  ]
+ },
+ {
+  "path": "extension/lib/lego-data.js",
+  "name": "lego-data.js",
+  "layer": "views",
+  "lines": 1063,
+  "role": "Made by tools/make_lego.py from the real code.",
+  "snaps": [],
+  "holds": [
+   "extension/lego.js",
+   "extension/lib/selftest.js"
+  ],
+  "bricks": []
+ },
+ {
+  "path": "extension/welcome.html",
+  "name": "welcome.html",
+  "layer": "views",
+  "lines": 61,
+  "role": "The page: Spider 3.0 is installed",
+  "snaps": [
+   "extension/welcome.js"
+  ],
+  "holds": [],
+  "bricks": []
+ },
+ {
+  "path": "extension/welcome.js",
+  "name": "welcome.js",
+  "layer": "views",
+  "lines": 5,
+  "role": "The welcome page: opens Spider in its own window.",
+  "snaps": [],
+  "holds": [
+   "extension/welcome.html"
+  ],
+  "bricks": []
+ }
+];
+
+export const FLOW = [
+ {
+  "title": "You give Spider a job",
+  "text": "Type a task in the Spider panel. A schedule or Boba can hand one over too.",
+  "bricks": [
+   "AG-MISSION"
+  ],
+  "files": [
+   "extension/panel.js"
+  ]
+ },
+ {
+  "title": "It takes hold of the tab",
+  "text": "Spider works in a real tab of your browser, with your logins, and holds it so its clicks count as real.",
+  "bricks": [
+   "BR-TAB"
+  ],
+  "files": [
+   "extension/lib/tab.js"
+  ]
+ },
+ {
+  "title": "It reads the page",
+  "text": "The page becomes short text plus a numbered list of the buttons, links and boxes on it.",
+  "bricks": [
+   "BR-READ",
+   "BR-FIND"
+  ],
+  "files": [
+   "extension/lib/dom.js",
+   "extension/lib/brain.js"
+  ]
+ },
+ {
+  "title": "It checks what it already knows",
+  "text": "Same task as before? It replays the saved steps. A similar one? It guesses from them. Skills that fit are offered to the AI.",
+  "bricks": [
+   "SKL-USE",
+   "SKL-REPLAY",
+   "SKL-GUESS"
+  ],
+  "files": [
+   "extension/lib/skills.js",
+   "extension/lib/guess.js"
+  ]
+ },
+ {
+  "title": "It asks an AI for ONE step",
+  "text": "Your web AI (ChatGPT, Claude...) gets the page and the task and answers with one action. It can ask for a screenshot.",
+  "bricks": [
+   "AI-CHAT",
+   "AG-PLAN",
+   "VIS-LOOK"
+  ],
+  "files": [
+   "extension/lib/ai.js",
+   "extension/lib/brain.js"
+  ]
+ },
+ {
+  "title": "It sorts the step",
+  "text": "Fine, risky (send, buy, delete, post, log in) or secret (passwords, card numbers: never typed). Python always counts as needing you.",
+  "bricks": [
+   "POL-RISKY",
+   "POL-SECRET",
+   "POL-CODEGATE"
+  ],
+  "files": [
+   "extension/lib/brain.js"
+  ]
+ },
+ {
+  "title": "It asks you",
+  "text": "A card on the page and in the panel: Allow, Skip or Stop. Nothing on the page can press it for you.",
+  "bricks": [
+   "POL-APPROVE",
+   "BR-CARD"
+  ],
+  "files": [
+   "extension/lib/engine.js",
+   "extension/lib/dom.js"
+  ]
+ },
+ {
+  "title": "It does the step like a person",
+  "text": "Real mouse clicks and typing in the tab, Python through the helper, or a Windows app's buttons.",
+  "bricks": [
+   "BR-CLICK",
+   "BR-TYPE",
+   "PY-EXEC",
+   "DK-UIA-ACT"
+  ],
+  "files": [
+   "extension/lib/tab.js",
+   "extension/lib/helper.js",
+   "helper/spider_helper.py"
+  ]
+ },
+ {
+  "title": "It writes it down for good",
+  "text": "Every step goes into the silk ledger. Each line is chained to the one before, so any edit shows.",
+  "bricks": [
+   "SK-CHAIN",
+   "SK-TAMPER"
+  ],
+  "files": [
+   "extension/lib/silk.js"
+  ]
+ },
+ {
+  "title": "It checks, and goes again",
+  "text": "Did the page really change? It loops until the job is done. A task cut off by a closed browser can resume.",
+  "bricks": [
+   "AG-VERIFY",
+   "AG-RECOVER"
+  ],
+  "files": [
+   "extension/lib/engine.js"
+  ]
+ },
+ {
+  "title": "It learns",
+  "text": "A task that worked becomes a skill with its exact steps. Every guess is scored right or wrong.",
+  "bricks": [
+   "SKL-LEARN",
+   "SKL-GUESS"
+  ],
+  "files": [
+   "extension/lib/skills.js",
+   "extension/lib/guess.js"
+  ]
+ },
+ {
+  "title": "It proves it",
+  "text": "\"Prove it on this PC\" runs the real pieces against test pages; MILLENNIUM shows what passed where.",
+  "bricks": [
+   "UI-MILL",
+   "UI-SPHERE"
+  ],
+  "files": [
+   "extension/lib/selftest.js",
+   "extension/lib/status.js",
+   "extension/millennium.js"
+  ]
+ }
+];

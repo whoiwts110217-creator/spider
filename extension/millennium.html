@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MILLENNIUM - Spider's capabilities</title>
+<link rel="stylesheet" href="views.css">
+<link rel="stylesheet" href="millennium.css">
+</head>
+<body class="cf">
+<div class="haze" aria-hidden="true"></div>
+<header class="top">
+  <div class="brand"><span class="glyph">◈</span> MILLENNIUM <small>Spider's capabilities, piece by piece</small></div>
+  <nav class="jump"><a href="lego.html">LEGO</a><a href="sphere.html">SPHERE</a><a href="workbench.html">Python</a><button id="prove" title="Runs in the Spider panel">Prove it on this PC</button></nav>
+</header>
+
+<section class="bar">
+  <div id="envs" class="envs" role="tablist" aria-label="Environment"></div>
+  <div class="filters" role="group" aria-label="Show">
+    <button data-f="all" class="on">All</button><button data-f="RED">Problems</button><button data-f="YELLOW">Not proven here</button>
+    <button data-f="GRAY">Not built</button><button data-f="accepted">In my assembly</button>
+  </div>
+</section>
+<section class="legend" id="legend"></section>
+<section id="summary" class="summary"></section>
+
+<main id="board" class="board"></main>
+<svg id="links" class="links" aria-hidden="true"></svg>
+
+<aside id="detail" class="detail hidden" aria-live="polite">
+  <button class="x" id="closedetail" title="Close">×</button>
+  <div id="dbody"></div>
+</aside>
+
+<script type="module" src="millennium.js"></script>
+</body>
+</html>

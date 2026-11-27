@@ -1,0 +1,14 @@
+{
+ "name": "com.cavemanfocus.spider",
+ "description": "Spider helper (Python workbench, desktop, self-test)",
+ "path": "C:\\Users\\robin\\.gemini\\antigravity\\scratch\\spider-3\\helper\\spider_helper.bat",
+ "type": "stdio",
+ "allowed_origins": [
+  "chrome-extension://aepjdckofgokbfabnfccomkiahghmefe/",
+  "chrome-extension://cchjocbicnpbeedkigojkfbfoddnedkh/",
+  "chrome-extension://dgdkpnhlllgjfkjnihdcbiobfechogap/",
+  "chrome-extension://ndfbmehagiinlmfodjokolebdiebapdm/",
+  "chrome-extension://oipbnbnndgnchganadfhaeecbgoaogkm/",
+  "chrome-extension://ooecgnlfmibfkjjeljebfogjebapaagi/"
+ ]
+}

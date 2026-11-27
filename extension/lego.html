@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LEGO - Spider, brick by brick</title>
+<link rel="stylesheet" href="views.css">
+<link rel="stylesheet" href="lego.css">
+</head>
+<body class="cf lego">
+<div class="haze" aria-hidden="true"></div>
+<header class="top">
+  <div class="brand"><span class="glyph">▦</span> LEGO <small>Spider, brick by brick</small></div>
+  <nav class="jump" id="jump"><a href="sphere.html">SPHERE</a><a href="millennium.html">MILLENNIUM</a><a href="workbench.html">Python</a></nav>
+</header>
+
+<section class="hero">
+  <h1>Know Spider like the back of your hand</h1>
+  <p>Every piece of Spider is a brick with one job, snapped onto the bricks it needs. Click any brick to see what it does,
+    where it lives, what it snaps onto and what it holds up.</p>
+  <div id="counts" class="counts"></div>
+  <input id="find" type="search" placeholder="Find a brick: click, silk, guess, python, skill..." aria-label="Find a brick">
+</section>
+
+<nav class="tabs" role="tablist" aria-label="Views">
+  <button data-tab="flow" class="on" role="tab">1 · How a task flows</button>
+  <button data-tab="can" role="tab">2 · What it can do</button>
+  <button data-tab="made" role="tab">3 · What it's made of</button>
+  <button data-tab="skills" role="tab">4 · Skills</button>
+</nav>
+
+<main id="view" class="view"></main>
+
+<aside id="card" class="card hidden" aria-live="polite"></aside>
+
+<script type="module" src="lego.js"></script>
+</body>
+</html>

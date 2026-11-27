@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Python workbench - Spider</title>
+<link rel="stylesheet" href="views.css">
+<link rel="stylesheet" href="workbench.css">
+</head>
+<body class="cf">
+<div class="haze" aria-hidden="true"></div>
+<header class="top">
+  <div class="brand"><span class="glyph" style="color:var(--cyan)">⌘</span> PYTHON WORKBENCH <small>scripts Spider wrote, what they printed, and the versions that worked</small></div>
+  <nav class="jump"><a href="lego.html">LEGO</a><a href="sphere.html">SPHERE</a><a href="millennium.html">MILLENNIUM</a><button id="refresh">Refresh</button></nav>
+</header>
+<section id="envbar" class="envbar">Connecting to the helper...</section>
+<div class="wb">
+  <aside class="nav">
+    <h4>Saved scripts</h4><div id="scripts"></div>
+    <h4>Recent runs</h4><div id="runs"></div>
+  </aside>
+  <main id="view" class="view"><p class="muted">Pick a script or a run on the left.</p></main>
+</div>
+<script type="module" src="workbench.js"></script>
+</body>
+</html>

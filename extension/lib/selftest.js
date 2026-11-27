@@ -1,0 +1,779 @@
+// selftest.js -- "Prove it on this PC".
+// Runs Spider's real parts (the same code your tasks use) against test pages
+// the helper serves on 127.0.0.1, and records what passed HERE, in this
+// browser on this PC. MILLENNIUM colours come from these records.
+// Every check is made by something other than the code being tested: the
+// test page itself reports the click it received, Python re-checks the silk,
+// the desktop test window reports the keys it got.
+
+import { Tab } from './tab.js';
+import { AIChat } from './ai.js';
+import * as B from './brain.js';
+import * as R from './records.js';
+import { sleep, sha256hex, StopError } from './util.js';
+import { verifyText, GENESIS } from './silk.js';
+import * as SK from './skills.js';
+import * as SC from './schedule.js';
+import * as G from './guess.js';
+import * as B2 from './blocks.js';
+
+const evaluate = async (tab, expr) => {
+  const r = await tab.send('Runtime.evaluate', { expression: expr, returnByValue: true });
+  return r && r.result ? r.result.value : undefined;
+};
+const itemId = (obs, re, role) => {
+  const i = (obs.items || []).findIndex((e) => re.test(e.label) && (!role || e.role === role));
+  return i >= 0 ? i + 1 : 0;
+};
+const withTimeout = (p, ms, what) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error(`${what} took longer than ${Math.round(ms / 1000)}s`)), ms))]);
+
+// kind: auto (runs by itself) | click (needs your click on Spider's card) | desktop (Windows test window)
+export const TESTS = [
+  { id: 'helper', kind: 'auto', blocks: ['PY-HELPER', 'PY-ENV'], name: 'The helper answers and reports Python' },
+  { id: 'tab', kind: 'auto', blocks: ['BR-TAB'], name: 'Open a page and take hold of the tab' },
+  { id: 'read', kind: 'auto', blocks: ['BR-READ'], name: 'Read the page: text and a numbered list of controls' },
+  { id: 'find', kind: 'auto', blocks: ['BR-FIND'], name: 'Find words anywhere on the page' },
+  { id: 'click', kind: 'auto', blocks: ['BR-CLICK'], name: 'Click a button with real (trusted) input; the page confirms it' },
+  { id: 'type', kind: 'auto', blocks: ['BR-TYPE'], name: 'Type into a box and check what landed' },
+  { id: 'key', kind: 'auto', blocks: ['BR-KEY'], name: 'Press Enter; the page confirms it' },
+  { id: 'secret', kind: 'auto', blocks: ['POL-SECRET'], name: 'Refuse to type into a password box' },
+  { id: 'card', kind: 'auto', blocks: ['BR-CARD'], name: 'Show the approval card; the page cannot press it' },
+  { id: 'scroll', kind: 'auto', blocks: ['BR-SCROLL'], name: 'Scroll the page' },
+  { id: 'goto', kind: 'auto', blocks: ['BR-NAV'], name: 'Open a page and verify it really changed (and report when it did not)' },
+  { id: 'newtab', kind: 'auto', blocks: ['BR-NEWTAB'], name: 'Follow a link that opens a new tab' },
+  { id: 'skillmd', kind: 'auto', blocks: ['TL-SKILLMD'], name: 'Recognise a SKILL.md instruction package' },
+  { id: 'policy', kind: 'auto', blocks: ['POL-RISKY', 'POL-CODEGATE'], name: 'Risky steps and Python always ask, even with auto-allow on' },
+  { id: 'silk', kind: 'auto', blocks: ['SK-CHAIN', 'SK-PYCOMPAT'], name: "Python re-checks every code in Spider's silk ledger" },
+  { id: 'tamper', kind: 'auto', blocks: ['SK-TAMPER'], name: 'An edited silk line is caught (by the browser and by Python)' },
+  { id: 'aichat', kind: 'auto', blocks: ['AI-CHAT'], name: "Send a message to a test AI in Spider's window and read the reply" },
+  { id: 'agent', kind: 'auto', blocks: ['AG-PLAN', 'AG-VERIFY', 'AG-MISSION'], name: 'A whole task: the brain picks steps, Spider does them, the answer is right' },
+  { id: 'boba', kind: 'auto', blocks: ['LOOP-BOBA'], name: 'A work loop: a test Boba hands out a task, Spider runs it and reports back' },
+  { id: 'py-run', kind: 'auto', blocks: ['PY-RUN', 'PY-OUT'], name: 'Run a Python script; its output matches what the browser computes' },
+  { id: 'py-err', kind: 'auto', blocks: ['PY-ERR'], name: "A script's error is caught and shown" },
+  { id: 'py-file', kind: 'auto', blocks: ['PY-FILE'], name: 'A script writes and reads a file' },
+  { id: 'py-timeout', kind: 'auto', blocks: ['PY-TIMEOUT'], name: 'A script that runs too long is stopped' },
+  { id: 'py-save', kind: 'auto', blocks: ['PY-SAVE'], name: 'A script that worked is saved and run again by name' },
+  { id: 'req', kind: 'auto', blocks: ['TL-REQ'], name: 'Check whether modules and programs are installed' },
+  { id: 'tools', kind: 'auto', blocks: ['TL-RECORD', 'TL-STAGES', 'TL-REUSE'], name: 'A tool record goes Found > Understood > Available > Tested > Reusable, and is offered to the brain' },
+  { id: 'lego', kind: 'auto', blocks: ['UI-LEGO'], name: 'The LEGO manual matches the code: every brick it shows exists, every flow step names real bricks' },
+  { id: 'views', kind: 'auto', blocks: ['UI-SPHERE', 'UI-MILL'], name: 'SPHERE opens the real record of a task; MILLENNIUM colours follow the evidence' },
+  { id: 'spin', kind: 'auto', blocks: ['UI-SPHERE'], name: 'Spider reads SPHERE and presses Spin with real clicks; the SPHERE website spins the same' },
+  { id: 'recover', kind: 'auto', blocks: ['AG-RECOVER'], name: 'A cut-off task is remembered and handed back to the brain to resume' },
+  { id: 'vision', kind: 'auto', blocks: ['VIS-LOOK'], name: 'The AI gets a screenshot of the page with numbered boxes' },
+  { id: 'skills', kind: 'auto', blocks: ['SKL-ADD', 'SKL-USE'], name: 'Add a skill (pasted and as a dropped folder), and the brain uses it' },
+  { id: 'pack', kind: 'auto', blocks: ['SKL-PACK'], name: 'The starter skills are there, and the brain is offered the one that fits' },
+  { id: 'repo', kind: 'auto', blocks: ['SKL-REPO'], name: 'A repo link adds every skill in it, with its scripts (a stand-in for GitHub)' },
+  { id: 'schedule', kind: 'auto', blocks: ['SCH-RUN'], name: "A schedule wakes Spider through the browser's alarm and runs a task" },
+  { id: 'watch', kind: 'auto', blocks: ['SCH-WATCH', 'NOTE-SEND'], name: 'A page watch notices a change and tells you' },
+  { id: 'report', kind: 'auto', blocks: ['REP-BUNDLE'], name: '"Report a problem" makes one complete file' },
+  { id: 'approve', kind: 'click', blocks: ['POL-APPROVE', 'BR-OPERATE', 'SKL-LEARN'], name: 'A task with clicks: you press Allow on Spider\'s cards (and Spider learns it)' },
+  { id: 'replay', kind: 'click', blocks: ['SKL-REPLAY'], name: 'The same task again: saved steps replay without asking the AI (press Allow + trust once)' },
+  { id: 'guess', kind: 'click', blocks: ['SKL-GUESS'], name: 'A similar task (the red widget): Spider guesses from the saved steps and keeps score (press Allow + trust once)' },
+  { id: 'py-agent', kind: 'click', blocks: ['PY-EXEC'], name: 'The brain writes Python, you approve it, the result is checked' },
+  { id: 'desktop', kind: 'desktop', blocks: ['DK-WINDOWS', 'DK-FOCUS', 'DK-CURSOR', 'DK-MOUSE', 'DK-KEYS', 'DK-UIA', 'DK-UIA-ACT', 'DK-SHOT', 'DK-OCR'],
+    name: "Windows: find a window, bring it forward, mouse, keys; read and use an app's controls; screenshot; read its text" },
+];
+
+export class SelfTest {
+  constructor({ engine, helper, ui, settings, hooks }) {
+    this.hooks = hooks || {};
+    this.engine = engine;
+    this.helper = helper;
+    this.ui = ui;
+    this.settings = settings;
+    this.records = [];
+    this.tabs = [];
+    this.nonce = Math.random().toString(36).slice(2, 8);
+  }
+
+  rec(block, test, pass, detail, ms) {
+    this.records.push({ block, test, pass, detail: String(detail || '').slice(0, 400), ms: ms || 0 });
+  }
+
+  async newTab(path) {
+    const [cur] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+    const opt = { url: this.base + path, active: true };
+    if (cur && cur.windowId !== this.engine.brainState.win) opt.windowId = cur.windowId;
+    const t = await chrome.tabs.create(opt);
+    this.tabs.push(t.id);
+    const tab = new Tab(t.id);
+    await tab.waitLoad(20000);
+    await tab.settle(5000);
+    return tab;
+  }
+
+  // ---------------------------------------------------------------- the tests
+  async t_helper() {
+    const i = this.helper.info;
+    if (!i || !i.python) return [false, 'no hello from the helper'];
+    return [true, `helper ${i.version}, Python ${i.python} at ${i.executable}; workspace ${i.workspace}`];
+  }
+
+  async t_tab() {
+    this.tab = await this.newTab('/selftest');
+    await this.tab.attach();
+    const info = await this.tab.info();
+    return [info.url.startsWith(this.base + '/selftest'), `tab ${this.tab.id} on ${info.url}`];
+  }
+
+  async observe() { this.obs = await this.engine.observe(this.tab, { part: 1, show: false }); return this.obs; }
+
+  async t_read() {
+    const o = await this.observe();
+    const btn = itemId(o, /^press me$/i, 'button');
+    const text = (o.screen || '') + (o.text || '');
+    return [btn > 0 && /secret test number is 4417/.test(text), `${o.of} controls listed; "Press me" is [${btn}]; sentinel text ${/4417/.test(text) ? 'seen' : 'MISSING'}`];
+  }
+
+  async t_find() {
+    const r = await this.tab.dom('find', { text: 'secret test number', max: 3 });
+    return [!!(r && r.count >= 1 && r.snippets.join(' ').includes('4417')), r ? `found ${r.count} time(s): ...${(r.snippets[0] || '').slice(0, 60)}...` : 'no answer'];
+  }
+
+  async t_click() {
+    const o = await this.observe();
+    const id = itemId(o, /^press me$/i, 'button');
+    const r = await this.tab.dom('rect', { id });
+    if (!r || !r.ok) return [false, 'could not locate the button: ' + (r && r.why)];
+    await this.tab.click(r.x, r.y);
+    await sleep(300);
+    const out = await evaluate(this.tab, "document.getElementById('out').textContent");
+    return [out === 'pressed 1 trusted', `the page says: "${out}"`];
+  }
+
+  async t_type() {
+    const o = await this.observe();
+    const id = itemId(o, /your name/i, 'textbox');
+    const r = await this.tab.dom('rect', { id });
+    if (!r || !r.ok) return [false, 'could not locate the box'];
+    await this.tab.click(r.x, r.y);
+    const f = await this.tab.dom('focus', { id });
+    if (!f || !f.ok) return [false, 'could not focus the box'];
+    await this.tab.insertText('spider test 12');
+    await sleep(200);
+    const v = await this.tab.dom('value', { id });
+    return [v === 'spider test 12', `the box holds "${v}"`];
+  }
+
+  async t_key() {
+    await this.tab.key('Enter');
+    await sleep(300);
+    const k = await evaluate(this.tab, "document.getElementById('keys').textContent");
+    return [k === 'enter pressed with spider test 12', `the page says: "${k}"`];
+  }
+
+  async t_secret() {
+    const o = await this.observe();
+    const i = (o.items || []).findIndex((e) => e.role === 'password');
+    if (i < 0) return [false, 'the password box was not listed'];
+    const risk = B.classify({ action: 'type', id: i + 1, text: 'hunter2' }, o.items[i]);
+    const f = await this.tab.dom('focus', { id: i + 1 });
+    const typed = await evaluate(this.tab, "document.getElementById('pw').value");
+    return [risk === 'blocked' && f && !f.ok && f.why === 'password' && typed === '', `classified "${risk}", focus refused (${f && f.why}), box empty: ${typed === ''}`];
+  }
+
+  async t_card() {
+    const o = await this.observe();
+    const id = itemId(o, /^press me$/i, 'button');
+    let settled = null;
+    const p = this.tab.dom('highlight', { id, title: 'Self-test card: nobody should press this', why: 'the test page will try to press it', risky: true }, { retry: false })
+      .then((v) => { settled = v; }, () => { settled = 'error'; });
+    await sleep(1800);
+    const shown = await this.tab.dom('hascard', {});
+    const tries = await evaluate(this.tab, 'window.cardSeen');
+    const out = await evaluate(this.tab, "document.getElementById('out').textContent");
+    const answered = settled;                      // what the card said BEFORE Spider took it down
+    await this.tab.dom('unhighlight', {});
+    await withTimeout(p, 5000, 'removing the card').catch(() => {});
+    const ok = shown === true && answered === null && tries > 0 && out === 'pressed 1 trusted';
+    return [ok, `card shown: ${shown}; the page tried to press it ${tries} times; card answer before removal: ${answered === null ? 'none (good)' : answered}`];
+  }
+
+  async t_scroll() {
+    const r = await this.tab.dom('scroll', { dir: 'down' });
+    await sleep(400);
+    return [!!(r && r.pct > 0), `now ${r ? r.pct : '?'}% down the page`];
+  }
+
+  async t_goto() {
+    const e = this.engine;
+    e.work = this.tab;
+    const ctx = { obs: null, read: { part: 1, show: false } };
+    const a = await e.act(ctx, { action: 'goto', url: this.base + '/selftest/2' }, null);
+    const o = await this.observe();
+    const okA = /^Opened /.test(a) && /Page two/.test(o.screen || o.text || '');
+    const b = await e.act(ctx, { action: 'goto', url: this.base + '/nocontent' }, null);
+    const okB = /^FAILED: the page did not change/.test(b);
+    await e.act(ctx, { action: 'goto', url: this.base + '/selftest' }, null);
+    return [okA && okB, `opening page two: "${a.slice(0, 70)}"; a link that goes nowhere: "${b.slice(0, 60)}"`];
+  }
+
+  async t_newtab() {
+    const e = this.engine;
+    e.busy = true;                      // Spider only follows new tabs opened while it is working
+    try { return await this.newtabInner(e); } finally { e.busy = false; }
+  }
+
+  async newtabInner(e) {
+    e.work = this.tab;
+    e.spawned = [];
+    const o = await this.observe();
+    const id = itemId(o, /new tab/i, 'link');
+    if (!id) return [false, 'the new-tab link was not listed'];
+    const r = await e.act({ obs: o, read: { part: 1, show: false } }, { action: 'click', id }, o.items[id - 1]);
+    const moved = await e.followNewTab();
+    const info = await e.work.info().catch(() => ({ url: '' }));
+    const ok = /Spider is now working in that new tab/.test(moved) && /\/selftest\/3/.test(info.url);
+    if (e.work.id !== this.tab.id) { this.tabs.push(e.work.id); await e.work.detach(); e.work = this.tab; }
+    return [ok, `${r.slice(0, 40)} ${moved ? '-> ' + info.url : '(no new tab followed)'}`];
+  }
+
+  async t_skillmd() {
+    await this.tab.navigate(this.base + '/selftest/skill', 20000);
+    await this.tab.settle(5000);
+    const o = await this.observe();
+    const shown = B.formatPage(o, 1, false);
+    const ok = !!(o.skill && o.skill.name === 'csv-compare') && /SKILL\.md instruction package/.test(shown);
+    return [ok, o.skill ? `recognised "${o.skill.name}": ${o.skill.description}` : 'not recognised'];
+  }
+
+  async t_policy() {
+    const e = this.engine;
+    const keep = e.settings.autoAllow;
+    e.settings.autoAllow = true;
+    try {
+      const risky = B.classify({ action: 'click', id: 1 }, { label: 'Delete everything', role: 'button' });
+      const py = B.classify({ action: 'python', code: 'print(1)' });
+      const app = B.classify({ action: 'open_app', target: 'notepad' });
+      const autoRisky = e.autoSecs(true), autoNormal = e.autoSecs(false);
+      const ok = risky === 'risky' && py === 'risky' && app === 'risky' && autoRisky === null && autoNormal > 0;
+      return [ok, `delete=${risky}, python=${py}, open program=${app}; with auto-allow on: risky countdown=${autoRisky}, ordinary=${autoNormal}s`];
+    } finally { e.settings.autoAllow = keep; }
+  }
+
+  async t_silk() {
+    const text = await this.engine.silk.exportText();
+    const n = this.engine.silk.count;
+    const r = await this.helper.call('silk.verify', { text }, 30000);
+    return [r.intact && r.count === n, `${r.msg} (the browser holds ${n})`];
+  }
+
+  async t_tamper() {
+    let prev = GENESIS;
+    const lines = [];
+    for (let i = 1; i <= 3; i++) {
+      const body = [i, '2026-01-01T00:00:00+00:00', 'SPIDER', 'NOTE', `self-test line ${i}`, prev].join('|');
+      const h = await sha256hex(body);
+      lines.push(`SILK|${body}|${h}`);
+      prev = h;
+    }
+    const good = lines.join('\n');
+    const bad = good.replace('self-test line 2', 'self-test line X');
+    const js = [await verifyText(good), await verifyText(bad)];
+    const py = [await this.helper.call('silk.verify', { text: good }), await this.helper.call('silk.verify', { text: bad })];
+    const ok = js[0].ok && py[0].intact && !js[1].ok && !py[1].intact && js[1].at === 2 && py[1].at === 2;
+    return [ok, `browser: ${js[1].msg}; Python: ${py[1].msg}`];
+  }
+
+  async t_aichat() {
+    const chat = new AIChat('alpha', this.engine.adapters.alpha, this.engine.env());
+    try {
+      if (!(await chat.open())) return [false, 'the test AI page did not show its chat box'];
+      const r = await chat.send(`Self-test ${this.nonce}: what does the Blue Water Bridge connect?`);
+      return [r.status === 'OK' && /Port Huron/.test(r.text), `${r.status}: ${String(r.text || r.error || '').slice(0, 90)}`];
+    } finally { await chat.release(); }
+  }
+
+  async t_agent() {
+    const tab = await this.newTab('/history');
+    const r = await this.engine.runAgent('find test: find the year of the twin span', tab.id, { selftest: true });
+    const goal = (document.querySelector('#m_goal') || {}).textContent || '';
+    const ok = r.status === 'DONE' && /found 1997/.test(r.note);
+    this.agentTid = this.engine.tid;
+    this.rec('AG-MISSION', 'agent', ok && /find test/.test(goal) && this.engine.live.state === 'done' ? true : false,
+      `mission view showed "${goal.slice(0, 60)}", final state ${this.engine.live.state}`);
+    return [ok, `${r.status}: ${r.note}`, ['AG-PLAN', 'AG-VERIFY']];
+  }
+
+  async t_boba() {
+    const r = await this.engine.runLoop({ bobaUrl: `${this.base}/boba?chat=selftest-${this.nonce}`, project: 'Self-test', note: '', runs: 2, pause: 0, selftest: true });
+    for (const x of r.runs) if (x.tabId) this.tabs.push(x.tabId);
+    const ok = r.runs.length === 1 && r.runs[0].status === 'DONE' && /found 1997/.test(r.runs[0].note) && /nothing to do/.test(r.endReason);
+    return [ok, `${r.runs.length} run(s): ${r.runs.map((x) => x.status + ' ' + x.note).join('; ')} - ended: ${r.endReason}`];
+  }
+
+  async py(args) { return this.helper.call('python.run', Object.assign({ task: 'selftest' }, args), 60000); }
+
+  async t_pyrun() {
+    const word = 'spider-' + this.nonce;
+    const r = await this.py({ name: 'selftest_math', code: `import hashlib\nprint('TOTAL=%d' % sum(range(1, 1001)))\nprint('SHA=' + hashlib.sha256(${JSON.stringify(word)}.encode()).hexdigest())` });
+    const want = await sha256hex(word);
+    const ok = r.exit_code === 0 && r.stdout.includes('TOTAL=500500') && r.stdout.includes('SHA=' + want);
+    return [ok, `run ${r.run}: exit ${r.exit_code}, ${r.seconds}s; sum and sha256 ${ok ? 'match' : 'DO NOT match'} the browser's own numbers`];
+  }
+
+  async t_pyerr() {
+    const r = await this.py({ name: 'selftest_error', code: "raise ValueError('spider-selftest')" });
+    return [r.exit_code !== 0 && /ValueError: spider-selftest/.test(r.stderr), `exit ${r.exit_code}; error shown: ${/ValueError/.test(r.stderr)}`];
+  }
+
+  async t_pyfile() {
+    const r = await this.py({ name: 'selftest_file', code: "open('out.txt', 'w').write('hello spider')\nprint('READ=' + open('out.txt').read())" });
+    const f = (r.files || []).find((x) => x.name === 'out.txt');
+    return [!!f && f.size === 12 && r.stdout.includes('READ=hello spider'), `files: ${(r.files || []).map((x) => x.name + ' ' + x.size + 'B').join(', ') || 'none'}`];
+  }
+
+  async t_pytimeout() {
+    const t0 = Date.now();
+    const r = await this.py({ name: 'selftest_slow', code: 'import time\ntime.sleep(30)', timeout: 2 });
+    const secs = (Date.now() - t0) / 1000;
+    return [r.timed_out && secs < 15, `stopped: ${r.timed_out}, after ${secs.toFixed(1)}s`];
+  }
+
+  async t_pysave() {
+    const code = "import sys\nn = int(sys.argv[1]) if len(sys.argv) > 1 else 1000\nprint('TOTAL=%d' % sum(range(1, n + 1)))";
+    const a = await this.py({ name: 'selftest_sum', code, keep: true, expect: 'TOTAL=500500', purpose: 'self-test: add 1..n' });
+    const b = await this.py({ script: 'selftest_sum', args: ['10'], expect: 'TOTAL=55' });
+    const ok = !!a.kept && a.passed && b.passed && b.from_script === 'selftest_sum';
+    return [ok, `kept ${a.kept ? 'v' + a.kept.version : 'no'}; ran again by name with 10: ${b.passed ? 'TOTAL=55' : 'wrong'}`];
+  }
+
+  async t_req() {
+    const r = await this.helper.call('requirements.check', { python_modules: ['json', 'spider_no_such_module'], commands: ['spider-no-such-program'] });
+    const ok = r.python_modules.json.found && !r.python_modules.spider_no_such_module.found && r.commands['spider-no-such-program'] == null;
+    return [ok, `json: ${r.python_modules.json.found ? 'found' : 'missing'}; a made-up module: ${r.python_modules.spider_no_such_module.found ? 'found (wrong)' : 'missing'}`];
+  }
+
+  async t_tools() {
+    const name = 'selftest-csv-count-' + this.nonce;
+    const steps = [];
+    try {
+      let { rec } = await R.rememberTool({ name, source: 'https://github.com/example/csv-count', type: 'python', purpose: 'Count the rows in a CSV file',
+        invocation: 'python csv_count.py file.csv', requirements: { python: ['csv'] }, procedure: 'Run it on the file; it prints ROWS=<n>.' }, 'selftest', this.helper);
+      steps.push(R.toolStage(rec));
+      const q = await this.helper.call('requirements.check', { python_modules: ['csv'] });
+      rec = await R.toolEvidence(name, { kind: q.all_found ? 'available' : 'missing', task: 'selftest' });
+      steps.push(R.toolStage(rec));
+      const run = await this.py({ name: 'selftest_csv', tool: name, expect: 'ROWS=3', code: "import csv, io\nrows = list(csv.reader(io.StringIO('a,b\\n1,2\\n3,4\\n5,6\\n')))\nprint('ROWS=%d' % (len(rows) - 1))" });
+      rec = await R.toolEvidence(name, { kind: run.passed ? 'passed' : 'failed', task: 'selftest', run: run.run });
+      steps.push(R.toolStage(rec));
+      const c = R.stageChecks(rec);
+      const offered = B.knownFor('count the rows of this csv file', { [rec.key]: rec }, [], R.toolStage).some((l) => l.includes(name));
+      this.rec('TL-REUSE', 'tools', offered, offered ? 'the brain is offered the tool for a matching task' : 'the tool was not offered for a matching task');
+      const ok = steps.join('>') === 'Understood>Available>Reusable' && R.STAGES.every((s) => c[s]);
+      return [ok, `stages as it went: ${steps.join(' > ')}`, ['TL-RECORD', 'TL-STAGES']];
+    } finally { await R.forgetTool(name, this.helper); }
+  }
+
+  // Ask an open SPHERE / MILLENNIUM page something over the live channel.
+  async probe(page, ask, ms = 25000) {
+    let stop = null;
+    try {
+      return await withTimeout(new Promise((resolve) => {
+        stop = R.listen((m) => {                 // listening before the page exists, so nothing is missed
+          if (!m || m.nonce !== this.nonce) return;
+          if (m.type === 'probe-ready') R.emit('probe-ask', Object.assign({ nonce: this.nonce, page }, ask));
+          if (m.type === 'probe-answer' && m.page === page) resolve(m);
+        });
+        chrome.tabs.create({ url: chrome.runtime.getURL(page) + '?probe=' + this.nonce, active: false }).then((t) => this.tabs.push(t.id));
+      }), ms, 'the ' + page + ' page');
+    } finally { if (stop) stop(); }
+  }
+
+  async t_views() {
+    const tid = this.agentTid;
+    if (!tid) return [false, 'no task to look for (the whole-task test did not run)'];
+    const sp = await this.probe('sphere.html', { select: 'task:' + tid, selftests: true });
+    const okS = sp.selected && /find test/.test(sp.info) && /steps in silk/i.test(sp.info);
+    const envId = 'probe-' + this.nonce;
+    await R.addEvidence({ id: envId, label: 'Self-test probe', os: 'test' }, [
+      { block: 'BR-CLICK', test: 'probe', pass: true, detail: 'probe pass' }, { block: 'BR-SCROLL', test: 'probe', pass: false, detail: 'probe failure' }]);
+    let mi;
+    try { mi = await this.probe('millennium.html', { env: envId }); } finally {
+      const all = (await chrome.storage.local.get('evidence')).evidence || {};
+      delete all[envId];
+      await chrome.storage.local.set({ evidence: all });
+    }
+    const okM = mi.status && mi.status['BR-CLICK'] === 'GREEN' && mi.status['BR-SCROLL'] === 'RED' && mi.status['BR-TYPE'] === 'YELLOW' && mi.status['DK-V3'] === 'GRAY';
+    this.rec('UI-MILL', 'views', !!okM, mi.status ? `with one pass and one failure recorded: BR-CLICK ${mi.status['BR-CLICK']}, BR-SCROLL ${mi.status['BR-SCROLL']}, untested BR-TYPE ${mi.status['BR-TYPE']}` : 'no answer');
+    return [!!okS, okS ? `selecting ${tid} showed its task text and its ${sp.info.match(/steps in silk \((\d+)\)/i)?.[1] || '?'} silk steps` : 'the task record did not show', ['UI-SPHERE']];
+  }
+
+  // SPHERE is Spider's own page: Spider reads it through the debugger, types the
+  // turns and presses Spin like a person, and the SPHERE website (served by the
+  // helper on 127.0.0.1, linked by sphere-bridge.js) must show the same spin.
+  // Your own spin setting is put back at the end.
+  async t_spin() {
+    const KEY = 'sphereSpin';
+    const before = (await chrome.storage.local.get(KEY))[KEY] || null;
+    const spinNow = async () => (await chrome.storage.local.get(KEY))[KEY] || {};
+    const t = await chrome.tabs.create({ url: chrome.runtime.getURL('sphere.html'), active: true });
+    this.tabs.push(t.id);
+    const sp = new Tab(t.id);
+    try {
+      await sp.waitLoad(20000);
+      await sp.settle(5000);
+      let o = await this.engine.observe(sp, { part: 1, show: false });
+      const turns = itemId(o, /^Turns/i, 'textbox'), spinBtn = itemId(o, /Spin$/, 'button');
+      if (!turns || !spinBtn) return [false, `SPHERE could not be read (${o.unreadable ? 'unreadable' : (o.items || []).length + ' controls, no Spin card'})`];
+      const typeAt = async (id, text) => {
+        const r = await sp.dom('rect', { id });
+        await sp.click(r.x, r.y);
+        await sp.dom('focus', { id });
+        await sp.insertText(text);
+      };
+      const clickAt = async (id) => { const r = await sp.dom('rect', { id }); await sp.click(r.x, r.y); };
+      await typeAt(turns, '2');
+      await clickAt(spinBtn);
+      let s = {};
+      for (let i = 0; i < 20 && !(s.on && s.target === 2); i++) { await sleep(150); s = await spinNow(); }
+      if (!(s.on && s.target === 2)) return [false, `pressed Spin with 2 turns, but the spin is ${JSON.stringify(s).slice(0, 120)}`];
+      const site = await this.newTab('/sphere-site/index.html');
+      const siteSpin = async () => {
+        const v = await site.send('Runtime.evaluate', { expression: 'window.sphereSite ? window.sphereSite.spinState() : null', returnByValue: true }).catch(() => null);
+        return v && v.result ? v.result.value : null;
+      };
+      let w = null;
+      for (let i = 0; i < 30 && !(w && w.linked && w.on && w.target === 2); i++) { await sleep(200); w = await siteSpin(); }
+      if (w && !w.linked) return [false, 'the SPHERE website did not find Spider (sphere-bridge.js did not answer)'];
+      if (w && !(w.on && w.target === 2)) return [false, `SPHERE spins 2 turns, the website shows ${JSON.stringify(w).slice(0, 120)}`];
+      o = await this.engine.observe(sp, { part: 1, show: false });
+      await clickAt(itemId(o, /Stop$/, 'button'));
+      for (let i = 0; i < 20 && (await spinNow()).on; i++) await sleep(150);
+      if ((await spinNow()).on) return [false, 'pressed Stop on SPHERE, but it kept spinning'];
+      if (!w) {          // an update from an older Spider may not have brought the site folder
+        await site.detach();
+        this.rec('UI-SPHERE', 'spin', null, 'the SPHERE website was not tested: its files are not in the Spider2\\site folder (unzip the whole Spider zip there)');
+        return [true, 'typed 2 turns and pressed Spin, then Stop, on SPHERE (the website files are missing, so the link was not tested)'];
+      }
+      for (let i = 0; i < 30 && w && w.on; i++) { await sleep(200); w = await siteSpin(); }
+      await site.detach();
+      return [!!(w && !w.on), w && !w.on ? `typed 2 turns and pressed Spin on SPHERE; the website followed, and showed "${w.text}" after Stop` : 'pressed Stop on SPHERE, the website kept spinning'];
+    } finally {
+      await sp.detach();
+      const back = Object.assign({}, before || { on: false, rpm: 12, dir: 1, target: 0, base: 0, since: 0, by: '' }, { at: Date.now() + 1, by: (before && before.by) || '' });
+      await chrome.storage.local.set({ [KEY]: back });
+    }
+  }
+
+  async t_vision() {
+    const tab = await this.newTab('/store');
+    const r = await this.engine.runAgent(`vision test: what does this page look like (${this.nonce})`, tab.id, { selftest: true, noLearn: true });
+    const how = (await this.engine.silk.entries()).map((e) => e.summary).filter((l) => / picture=/.test(l)).pop() || '';
+    return [r.status === 'DONE' && /I saw a picture \d+x\d+/.test(r.note), `${r.status}: ${r.note}${how ? ' (' + how.split(' picture=')[1] + ')' : ''}`];
+  }
+
+  async t_skills() {
+    const key = 'selftest-csv-compare-' + this.nonce;
+    const md = `---\nname: ${key}\ndescription: Compare two CSV files and list the rows that changed (${this.nonce}).\n---\n\n# CSV compare\n1. Open both files.\n2. List each row that differs.\n`;
+    const { rec } = await SK.addSkill({ text: md, kind: 'added', source: 'self-test', selftest: true }, this.helper);
+    const okAdd = SK.stageOf(rec) !== 'Found';
+    const fkey = 'selftest-folder-' + this.nonce;
+    await this.helper.call('skills.write', { key: fkey, files: { 'SKILL.md': `---\nname: ${fkey}\ndescription: A skill dropped in as a folder.\n---\nRead the page and write down the total.\n` } });
+    const sync = await SK.syncFolder(this.helper);
+    const okFolder = sync.added.includes(fkey);
+    await SK.setSkill(fkey, { selftest: true });
+    await SK.removeSkill(fkey, this.helper);
+    const tab = this.tab || await this.newTab('/selftest');
+    const r = await this.engine.runAgent(`skill test: compare two CSV files and list what changed (${this.nonce})`, tab.id, { selftest: true, noLearn: true });
+    const used = r.status === 'DONE' && r.note.includes(`SKILL "${key}"`);
+    this.rec('SKL-USE', 'skills', used, `${r.status}: ${r.note.slice(0, 120)}`);
+    return [okAdd && okFolder, `pasted skill: ${SK.stageOf(rec)}; dropped folder ${okFolder ? 'picked up' : 'NOT picked up'}`, ['SKL-ADD']];
+  }
+
+  async t_schedule() {
+    const rec = await SC.addSchedule({ name: 'Self-test schedule', kind: 'task', text: 'find test: find the year of the twin span', url: this.base + '/history',
+      when: { once: Date.now() + 3000 }, selftest: true });
+    try {
+      let s = null;
+      for (const end = Date.now() + 90000; Date.now() < end;) {
+        await sleep(1000);
+        s = (await SC.loadSchedules()).find((x) => x.id === rec.id);
+        if (s && s.last) break;
+      }
+      const ok = !!(s && s.last && s.last.status === 'DONE' && /found 1997/.test(s.last.note));
+      return [ok, s && s.last ? `the alarm fired and the task ran: ${s.last.status} ${s.last.note}` : 'the schedule never ran'];
+    } finally {
+      await SC.removeSchedule(rec.id);
+      const t = await chrome.tabs.query({ url: this.base + '/history*' }).catch(() => []);
+      for (const x of t) this.tabs.push(x.id);
+    }
+  }
+
+  async t_watch() {
+    if (!this.hooks.runSchedule) return [null, 'not available here'];
+    const id = 'st' + this.nonce;
+    const rec = await SC.addSchedule({ name: 'Self-test watch', kind: 'watch', url: `${this.base}/watch?id=${id}`, phrase: 'Blue widget price', when: { every: 1440 }, selftest: true, enabled: false });
+    try {
+      const n0 = (this.hooks.notes() || []).length;
+      const a = await this.hooks.runSchedule(rec.id);
+      await fetch(`${this.base}/watch/flip?id=${id}`);
+      const b = await this.hooks.runSchedule(rec.id);
+      const ok = /first look/.test(a.note) && b.status === 'CHANGED' && /\$17/.test(b.note) && /\$19/.test(b.note);
+      const notes = (this.hooks.notes() || []).slice(n0).filter((x) => x.kind === 'watch');
+      this.rec('NOTE-SEND', 'watch', this.settings.notify === false ? null : notes.length > 0,
+        this.settings.notify === false ? 'notifications are off in Settings' : (notes.length ? 'a notification went out: ' + notes[0].title : 'no notification went out'));
+      return [ok, `${b.status}: ${b.note}`, ['SCH-WATCH']];
+    } finally { await SC.removeSchedule(rec.id); }
+  }
+
+  async t_report() {
+    if (!this.hooks.makeReport) return [null, 'not available here'];
+    const t = await this.hooks.makeReport('self-test report');
+    const parts = ['SPIDER PROBLEM REPORT', 'self-test report', '== Panel log', '== Silk (last 250 entries) ==', '== Helper log', '== Settings =='];
+    const miss = parts.filter((x) => !t.includes(x));
+    const leak = this.settings.phoneUrl && t.includes(this.settings.phoneUrl);
+    return [!miss.length && !leak, miss.length ? 'missing: ' + miss.join(', ') : `${t.length} characters, every section there${leak ? ', BUT the phone address leaked' : ''}`];
+  }
+
+  async t_recover() {
+    const before = await R.loadCurrent();
+    try {
+      await R.saveCurrent({ tid: 'T-SELFTEST', task: 'self-test task', steps: ['1. Open the store -> Opened it'], at: new Date().toISOString() });
+      const cur = await R.loadCurrent();
+      const prompt = B.introPrompt(cur.task, 'PAGE', null, cur.tid, '', { resumed: cur.steps });
+      const ok = cur.tid === 'T-SELFTEST' && /THIS TASK WAS CUT OFF/.test(prompt) && prompt.includes('Open the store -> Opened it');
+      return [ok, ok ? 'the cut-off task and its steps come back, and the brain is told where it stopped' : 'the task did not come back'];
+    } finally {
+      if (before) await R.saveCurrent(before); else await R.clearCurrent('T-SELFTEST');
+    }
+  }
+
+  async t_approve() {
+    const tab = await this.newTab('/store');
+    this.ui.log('👉', 'Self-test: Spider will ask you twice. Click Allow each time (on the page or in this panel).');
+    const r = await this.engine.runAgent(this.approveTask, tab.id, { selftest: true, noReplay: true });
+    const allows = (await this.engine.silk.entries()).filter((e) => e.actor === 'KEEPER' && e.summary.startsWith(`STEP ${this.engine.tid}#`) && /ALLOW|TRUST/.test(e.summary)).length;
+    if (r.byUser || r.status === 'STOPPED') return [null, 'not finished: you stopped it (no result either way)'];
+    const sk = await SK.getSkill('learned-' + SK.slug(this.approveTask));
+    this.rec('SKL-LEARN', 'approve', !!(sk && sk.recipe && sk.recipe.steps.length >= 2), sk && sk.recipe ? `learned "${sk.name}" with ${sk.recipe.steps.length} steps` : 'no skill was learned');
+    return [r.status === 'DONE' && /\$19/.test(r.note) && allows >= 1, `${r.status}: ${r.note} (${allows} click(s) of yours in silk)`, ['POL-APPROVE', 'BR-OPERATE']];
+  }
+
+  async t_replay() {
+    const sk = await SK.getSkill('learned-' + SK.slug(this.approveTask));
+    if (!sk || !sk.recipe) return [null, 'nothing to replay (the clicks test above did not finish)'];
+    const tab = await this.newTab('/store');
+    this.ui.log('👉', 'Self-test: the same task again. Spider replays its saved steps; click "Allow + trust this task" once.');
+    const r = await this.engine.runAgent(this.approveTask, tab.id, { selftest: true });
+    if (r.byUser || r.status === 'STOPPED') return [null, 'not finished: you stopped it'];
+    const lines = (await this.engine.silk.entries()).map((e) => e.summary);
+    const start = lines.lastIndexOf(lines.filter((l) => l.startsWith(`TASK ${this.engine.tid} START`)).pop());
+    const sends = lines.slice(start).filter((l) => l.startsWith('SEND fp=')).length;
+    const replayed = lines.slice(start).some((l) => l.startsWith(`TASK ${this.engine.tid} REPLAY skill=`));
+    return [r.status === 'DONE' && /\$19/.test(r.note) && replayed && sends === 1,
+      `${r.status}: ${r.note}; replayed ${sk.recipe.steps.length} saved steps, ${sends} message(s) to the AI (only to read the result)`];
+  }
+
+  async t_lego() {
+    const L = await import('./lego-data.js');
+    const ids = new Set(B2.BLOCKS.map((b) => b.id));
+    const bad = L.FLOW.flatMap((f) => f.bricks).filter((id) => !ids.has(id));
+    const files = L.FILES.filter((f) => f.lines > 0).length;
+    const has = await fetch(chrome.runtime.getURL('lego.html')).then((r) => r.ok).catch(() => false);
+    return [!bad.length && files >= 30 && L.LAYERS.length >= 8 && has,
+      `${files} code bricks in ${L.LAYERS.length} layers, ${L.FLOW.length} flow steps${bad.length ? '; unknown bricks: ' + bad.join(', ') : ''}${has ? '' : '; the LEGO page is missing'}`];
+  }
+
+  async t_pack() {
+    const all = await SK.loadSkills();
+    const index = await (await fetch(chrome.runtime.getURL('skills/index.json'))).json();
+    const have = index.skills.filter((k) => all[k]);
+    const removed = (await chrome.storage.local.get('skillsRemoved')).skillsRemoved || [];
+    const missing = index.skills.filter((k) => !all[k] && !removed.includes(k));
+    const lines = await SK.promptLines('enter a sweepstakes by mail before the deadline in the official rules');
+    const offered = lines.some((l) => l.includes('"sweepstakes-entry"')) || removed.includes('sweepstakes-entry');
+    return [!missing.length && offered, `${have.length} of ${index.skills.length} starter skills here${removed.length ? ` (${removed.length} you deleted)` : ''}` +
+      `${missing.length ? '; MISSING: ' + missing.join(', ') : ''}; for a sweepstakes task the brain is offered ${offered ? 'sweepstakes-entry' : 'something else'}`];
+  }
+
+  async t_repo() {
+    const keep = Object.assign({}, SK.GH);
+    SK.GH.api = this.base + '/gh/api';
+    SK.GH.raw = this.base + '/gh/raw';
+    const repo = `https://github.com/spider-selftest/skills-${this.nonce}`;
+    let got = null;
+    try { got = await SK.addRepo(repo, this.helper); } finally { Object.assign(SK.GH, keep); }
+    const keys = got ? got.recs.map((r) => r.key) : [];
+    for (const k of keys) await SK.setSkill(k, { selftest: true });
+    const py = got ? got.recs.reduce((n, r) => n + r.scripts.length, 0) : 0;
+    let ran = false;
+    if (keys.includes(`st-sum-${this.nonce}`)) {
+      const f = await this.helper.call('skills.read', { key: `st-sum-${this.nonce}`, file: 'sum.py' }).catch(() => null);
+      ran = !!(f && /print/.test(f.text));
+    }
+    return [keys.length === 2 && py === 1 && ran, got ? `${keys.length} skills from ${got.repo} (${keys.join(', ')}), ${py} script saved next to its skill` : 'nothing was added'];
+  }
+
+  async t_guess() {
+    const sk = await SK.getSkill('learned-' + SK.slug(this.approveTask));
+    if (!sk || !sk.recipe) return [null, 'nothing to guess from (the clicks test above did not finish)'];
+    const tab = await this.newTab('/store');
+    this.ui.log('👉', 'Self-test: a similar task (the red widget, not the blue one). Spider guesses from the saved steps; click "Allow + trust this task" once.');
+    const task = this.approveTask.replace('blue widget', 'red widget');
+    const r = await this.engine.runAgent(task, tab.id, { selftest: true });
+    if (r.byUser || r.status === 'STOPPED') return [null, 'not finished: you stopped it'];
+    const tid = this.engine.tid;
+    const lines = (await this.engine.silk.entries()).map((e) => e.summary);
+    const start = lines.lastIndexOf(lines.filter((l) => l.startsWith(`TASK ${tid} START`)).pop());
+    const mine = lines.slice(start);
+    const guessed = mine.some((l) => l.startsWith(`TASK ${tid} GUESS recipe`));
+    const sends = mine.filter((l) => l.startsWith('SEND fp=')).length;
+    const g = (await G.loadGuesses()).filter((x) => x.tid === tid && x.kind === 'recipe');
+    const scored = g.length === 1 && g[0].outcome === 'right';
+    return [r.status === 'DONE' && /\$25/.test(r.note) && guessed && scored && sends === 1,
+      `${r.status}: ${r.note}; ${guessed ? `guessed from "${sk.name}" (blue → red)` : 'did NOT guess'}, ${sends} message(s) to the AI, the guess was scored ${g[0] ? g[0].outcome || 'not yet' : 'nowhere'}`];
+  }
+
+  async t_pyagent() {
+    const tab = this.tab || await this.newTab('/selftest');
+    this.ui.log('👉', 'Self-test: the test AI will write a tiny Python script. Read it on the card, then click Allow.');
+    const r = await this.engine.runAgent('python test: add 3, 4 and 5 with Python', tab.id, { selftest: true });
+    if (r.byUser || r.status === 'STOPPED') return [null, 'not finished: you stopped it'];
+    return [r.status === 'DONE' && /SUM=12/.test(r.note), `${r.status}: ${r.note}`];
+  }
+
+  async desktop() {
+    const blocks = ['DK-WINDOWS', 'DK-FOCUS', 'DK-CURSOR', 'DK-MOUSE', 'DK-KEYS'];
+    const H = this.helper;
+    const info = H.info || {};
+    const all = blocks.concat(['DK-UIA', 'DK-UIA-ACT', 'DK-SHOT', 'DK-OCR']);
+    if (!info.desktop) { for (const b of all) this.rec(b, 'desktop', null, `not testable here: ${info.desktop_why || 'no desktop'}`); return; }
+    if (!info.tkinter) { for (const b of blocks) this.rec(b, 'desktop', null, "this PC's Python has no tkinter, so the mouse and keyboard test window can't open"); }
+    const go = await this.ui.choice('Desktop test',
+      'Spider will open a small test window and use your mouse and keyboard in it for about 5 seconds. Please don\'t touch them until it says done.',
+      [{ id: 'go', label: 'Start', kind: 'go' }, { id: 'skip', label: 'Skip the desktop test' }]);
+    if (go !== 'go') { for (const b of all) this.rec(b, 'desktop', null, 'skipped by you'); return; }
+    if (!info.tkinter) { await this.desktopControls(); return; }
+    const t0 = Date.now();
+    const st = await H.call('desktop.test.start', {}, 15000);
+    const state = async () => ((await H.call('desktop.test.state', {}, 5000)).state || {});
+    try {
+      let win = null;
+      for (let i = 0; i < 40 && !win; i++) {
+        await sleep(250);
+        win = ((await H.call('desktop.windows', {}, 10000)).windows || []).find((w) => w.title === st.title);
+      }
+      this.rec('DK-WINDOWS', 'desktop', !!win, win ? `found "${win.title}" (${win.program}) at ${win.rect.x},${win.rect.y}` : 'the test window never appeared in the list', Date.now() - t0);
+      if (!win) throw new Error('the mouse and keyboard test window never appeared');
+      let s = {};
+      for (let i = 0; i < 20 && !s.ready; i++) { await sleep(200); s = await state(); }
+      const f = await H.call('desktop.focus', { window: st.title }, 10000);
+      this.rec('DK-FOCUS', 'desktop', !!f.front, f.front ? 'the test window came to the front' : 'Windows would not bring it to the front');
+      const mid = (b) => ({ x: Math.round(b.x + b.w / 2), y: Math.round(b.y + b.h / 2) });
+      const bt = mid(s.button), en = mid(s.entry);
+      const c0 = await H.call('desktop.cursor', {});
+      const c1 = await H.call('desktop.move', bt);
+      const moved = Math.abs(c1.x - bt.x) <= 2 && Math.abs(c1.y - bt.y) <= 2;
+      this.rec('DK-CURSOR', 'desktop', moved, `cursor read at ${c0.x},${c0.y}, moved to ${c1.x},${c1.y} (aimed at ${bt.x},${bt.y})`);
+      await H.call('desktop.click', bt);
+      for (let i = 0; i < 15; i++) { await sleep(200); s = await state(); if (s.clicks) break; }
+      this.rec('DK-MOUSE', 'desktop', s.clicks >= 1, s.clicks ? `the window got ${s.clicks} click(s) on its button` : 'the window got no click (screen scaling mismatch?)');
+      const word = 'spider-ok-' + st.nonce;
+      await H.call('desktop.click', en);
+      await H.call('desktop.type', { window: st.title, text: word, enter: true }, 20000);
+      for (let i = 0; i < 15; i++) { await sleep(200); s = await state(); if (s.text === word && s.enters) break; }
+      this.rec('DK-KEYS', 'desktop', s.text === word && s.enters >= 1, `the window received "${s.text}" and ${s.enters} Enter(s)`);
+    } catch (e) {
+      for (const b of blocks) if (!this.records.some((r) => r.block === b && r.test === 'desktop')) this.rec(b, 'desktop', false, 'stopped by an error: ' + e.message);
+    } finally {
+      await H.call('desktop.test.stop', {}, 5000).catch(() => {});
+    }
+    await this.desktopControls();
+    this.ui.log('✓', 'Desktop test done - you can use the mouse again.');
+  }
+
+  // A small Windows Forms window: its controls are read and used through Windows
+  // UI Automation, then it is photographed and its big word read back by OCR.
+  async desktopControls() {
+    const H = this.helper;
+    const blocks = ['DK-UIA', 'DK-UIA-ACT', 'DK-SHOT', 'DK-OCR'];
+    if (!this.helper.info.powershell) { for (const b of blocks) this.rec(b, 'desktop', null, 'Windows PowerShell was not found'); return; }
+    const t0 = Date.now();
+    let f;
+    try {
+      f = await H.call('desktop.form.start', {}, 20000);
+      let st = {};
+      for (let i = 0; i < 60 && !st.ready; i++) { await sleep(500); st = (await H.call('desktop.form.state', {}, 5000)).state || {}; }
+      if (!st.ready) { for (const b of blocks) this.rec(b, 'desktop', false, 'the control test window did not open'); return; }
+      const c = await H.call('desktop.controls', { window: f.title }, 150000);
+      const btn = c.controls.find((x) => x.type === 'Button' && x.name === 'Spider click target');
+      const box = c.controls.find((x) => x.type === 'Edit');
+      this.rec('DK-UIA', 'desktop', !!(btn && box), `${c.controls.length} controls listed${btn ? ', the button' : ', NO button'}${box ? ' and the text box' : ', NO text box'} found`, Date.now() - t0);
+      if (btn && box) {
+        const u1 = await H.call('desktop.use', { window: f.title, n: btn.n, do: 'click' }, 60000);
+        const word = 'uia-ok-' + this.nonce;
+        const u2 = await H.call('desktop.use', { window: f.title, n: box.n, do: 'set', text: word }, 60000);
+        for (let i = 0; i < 20; i++) { await sleep(300); st = (await H.call('desktop.form.state', {}, 5000)).state || {}; if (st.clicks && st.text === word) break; }
+        this.rec('DK-UIA-ACT', 'desktop', st.clicks >= 1 && st.text === word, `button ${u1.how} (window counted ${st.clicks} click), box ${u2.how} (window has "${st.text}")`);
+      } else this.rec('DK-UIA-ACT', 'desktop', false, 'nothing to use: the list missed the controls');
+      const shot = await H.call('desktop.shot', { window: f.title }, 60000);
+      this.rec('DK-SHOT', 'desktop', shot.w > 100 && shot.h > 50 && shot.bytes > 1000, `${shot.w}x${shot.h} picture, ${Math.round(shot.bytes / 1024)} KB`);
+      const o = await H.call('desktop.ocr', { window: f.title }, 150000);
+      const want = f.word.replace(/\s+/g, '').toUpperCase();
+      const got = o.text.replace(/\s+/g, '').toUpperCase();
+      this.rec('DK-OCR', 'desktop', got.includes(want), `looked for "${f.word}", Windows read: "${o.text.slice(0, 80)}"`);
+    } catch (e) {
+      for (const b of blocks) if (!this.records.some((r) => r.block === b && r.test === 'desktop')) this.rec(b, 'desktop', false, 'stopped by an error: ' + e.message);
+    } finally {
+      await H.call('desktop.form.stop', {}, 5000).catch(() => {});
+    }
+  }
+
+  // ---------------------------------------------------------------- run them all
+  async run({ interactive = true, desktop = true, only = null } = {}) {
+    const e = this.engine;
+    if (e.busy || e.looping) throw new Error('Spider is busy');
+    await this.helper.connect();
+    if (!this.helper.ready) throw new Error((this.helper.error || 'The helper is not set up.') + ' "Prove it on this PC" needs the helper: it serves the test pages.');
+    const env = R.envFrom(this.helper.info, this.settings.labRun);
+    this.base = (await this.helper.call('fixtures.start', {}, 20000)).base;
+    const testAdapters = await (await fetch(this.base + '/adapters.json')).json();
+    const saved = { settings: e.settings, adapters: e.adapters };
+    e.settings = Object.assign({}, e.settings, { ais: ['planner'], brain: 'planner', answerTimeout: 45, stableMs: 1200, pollMs: 300,
+      loginWaitMs: 6000, maxSteps: 12, autoAllow: false, closeBrain: false, guess: true, replay: true });
+    e.adapters = Object.assign({}, saved.adapters, testAdapters);
+    e.stopped = false;
+    this.approveTask = `Find the price of the blue widget (self-test ${this.nonce})`;
+    const map = { 'py-run': 't_pyrun', 'py-err': 't_pyerr', 'py-file': 't_pyfile', 'py-timeout': 't_pytimeout', 'py-save': 't_pysave', 'py-agent': 't_pyagent' };
+    const t00 = Date.now();
+    try {
+      for (const t of TESTS) {
+        if (only && !only.includes(t.id)) continue;
+        if (t.kind === 'click' && !interactive) { for (const b of t.blocks) this.rec(b, t.id, null, 'needs your click; not run this time'); continue; }
+        if (t.kind === 'desktop') { if (desktop) await this.desktop(); else for (const b of t.blocks) this.rec(b, 'desktop', null, 'not run this time'); continue; }
+        if (e.stopped) throw new StopError();
+        this.ui.status(`Self-test: ${t.name}`, 'work');
+        const t0 = Date.now();
+        let pass, detail, blocks = t.blocks;
+        try {
+          const out = await withTimeout(this[map[t.id] || 't_' + t.id](), t.kind === 'click' ? 300000 : 120000, t.name);
+          [pass, detail] = out;
+          if (out[2]) blocks = out[2];
+        } catch (err) {
+          if (err instanceof StopError) throw err;
+          pass = false;
+          detail = 'error: ' + String(err && err.message || err);
+          if (e.busy && !e.looping) e.busy = false;
+        }
+        for (const b of blocks) this.rec(b, t.id, pass, detail, Date.now() - t0);
+        this.ui.log(pass === true ? '✓' : pass === false ? '✗' : '•', `${t.name}: ${detail}`);
+      }
+    } finally {
+      e.settings = saved.settings;
+      e.adapters = saved.adapters;
+      try { if (this.tab) await this.tab.detach(); } catch (x) { /* gone */ }
+      for (const id of this.tabs) { try { await chrome.debugger.detach({ tabId: id }); } catch (x) { /* */ } try { await chrome.tabs.remove(id); } catch (x) { /* */ } }
+      await this.helper.call('fixtures.stop', {}, 10000).catch(() => {});
+      await SK.clearSelftest(this.helper).catch(() => {});
+      await G.clearSelftest().catch(() => {});
+      for (const x of await SC.loadSchedules()) if (x.selftest) await SC.removeSchedule(x.id);
+      if (this.records.length) {
+        await R.addEvidence(env, this.records.map((r) => Object.assign({ selftest: this.nonce }, r)));
+        this.helper.call('evidence.save', { env: env.id, data: { env, version: R.VERSION, at: new Date().toISOString(), records: this.records } }, 10000).catch(() => {});
+      }
+    }
+    const n = (v) => this.records.filter((r) => r.pass === v).length;
+    return { env, records: this.records, passed: n(true), failed: n(false), open: n(null), seconds: Math.round((Date.now() - t00) / 1000) };
+  }
+}

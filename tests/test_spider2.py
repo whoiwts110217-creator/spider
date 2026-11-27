@@ -1,0 +1,1792 @@
+# End-to-end tests for Spider 2: the REAL extension, loaded into a REAL
+# Chrome, driving fake websites and fake AIs on 127.0.0.1.
+#   python -m unittest tests.test_spider2 -v
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+import urllib.parse
+import urllib.request
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+EXT = os.path.join(ROOT, "extension")
+sys.path.insert(0, ROOT)
+
+from tests.cdp import Browser, CDPError, Page, find_browser  # noqa: E402
+from tests.fixtures import Server, adapters_for          # noqa: E402
+from tests.oss_silk.silk import Silk as PySilk           # noqa: E402
+
+HELPER = os.path.join(ROOT, "helper", "spider_helper.py")
+EVIDENCE = os.path.join(EXT, "evidence", "lab.json")
+# Which lab tests prove which MILLENNIUM pieces (the self-test adds its own).
+LAB_BLOCKS = {
+    "test_01_newsletter_asks_then_acts_with_real_clicks": ["BR-OPERATE", "POL-APPROVE", "BR-CARD", "SK-PYCOMPAT"],
+    "test_02_trust_this_task_skips_later_ok_clicks": ["POL-APPROVE"],
+    "test_03_never_types_passwords_and_hands_login_to_you": ["POL-SECRET"],
+    "test_04_page_cannot_approve_for_you": ["BR-CARD"],
+    "test_06_login_pause_then_switch_to_another_ai": ["AI-FAILOVER"],
+    "test_07_hung_ai_fails_over_without_resending": ["AI-FAILOVER", "AI-CHAT"],
+    "test_09_ask_several_ais_and_cross_check": ["AI-CROSSCHECK"],
+    "test_14_risk_rules": ["POL-RISKY"],
+    "test_20_read_never_goes_past_the_last_part_and_resets": ["BR-READ"],
+    "test_21_find_searches_the_whole_page": ["BR-FIND"],
+    "test_22_goto_moves_the_tab_spider_is_watching": ["BR-NAV"],
+    "test_23_goto_that_goes_nowhere_is_reported_not_faked": ["BR-NAV", "AG-VERIFY"],
+    "test_24_link_that_opens_a_new_tab_is_followed": ["BR-NEWTAB"],
+    "test_27_auto_allow_ordinary_steps_but_never_risky_ones": ["POL-RISKY"],
+    "test_32_boba_loop_runs_tasks_back_to_back": ["LOOP-BOBA"],
+    "test_38_project_questions_go_back_to_boba": ["LOOP-BOBA"],
+    "test_41_python_step_shows_code_and_always_asks": ["PY-EXEC", "POL-CODEGATE"],
+    "test_43_tool_goes_found_to_reusable_in_a_task": ["TL-RECORD", "TL-STAGES"],
+    "test_44_known_tools_are_offered_to_the_brain": ["TL-REUSE"],
+    "test_46_cut_off_task_resumes": ["AG-RECOVER"],
+    "test_48_millennium_shows_recorded_evidence_only": ["UI-MILL"],
+    "test_49_sphere_nodes_open_the_real_records": ["UI-SPHERE"],
+    "test_52_learns_a_task_then_replays_it_without_asking_the_ai": ["SKL-LEARN", "SKL-REPLAY"],
+    "test_53_skills_added_on_the_fly": ["SKL-ADD", "SKL-USE", "SKL-SCRIPT", "TL-OPERATE"],
+    "test_54_the_ai_sees_a_screenshot": ["VIS-LOOK"],
+    "test_55_a_schedule_runs_a_task_by_itself": ["SCH-RUN", "NOTE-SEND"],
+    "test_56_a_watch_tells_you_when_a_page_changes": ["SCH-WATCH", "NOTE-SEND"],
+    "test_57_report_a_problem_makes_one_file": ["REP-BUNDLE"],
+    "test_58_update_from_downloads_with_one_click": ["UPD-APPLY"],
+    "test_59_spider_guesses_and_keeps_score": ["SKL-GUESS"],
+    "test_60_starter_skills_come_with_spider": ["SKL-PACK"],
+    "test_61_a_repo_link_adds_every_skill_in_it": ["SKL-REPO", "SKL-SCRIPT"],
+    "test_62_lego_map_matches_the_code": ["UI-LEGO"],
+    "test_63_spider_opens_and_spins_its_own_sphere": ["UI-SPHERE", "BR-NAV"],
+    "test_64_a_task_that_names_sphere_works_in_that_tab_and_can_drag": ["UI-SPHERE", "BR-TAB"],
+    "test_65_sphere_website_and_spider_keep_the_same_spin": ["UI-SPHERE"],
+    "test_66_a_send_the_page_ignored_goes_on_a_real_click": ["AI-CHAT"],
+    "test_67_a_notice_that_may_mean_agreeing_is_asked_about_not_clicked": ["AI-CHAT"],
+    "test_68_a_stop_button_that_never_goes_away_does_not_stall_spider": ["AI-CHAT"],
+    "test_70_a_closed_work_tab_is_opened_again_once": ["AG-RECOVER"],
+    "test_99_tampered_silk_locks_spider": ["SK-TAMPER", "SK-CHAIN"],
+}
+
+CHROME = shutil.which("google-chrome") or shutil.which("chromium") or find_browser()
+PORT = 9411
+
+
+def free_port(preferred=PORT):
+    """The browser's debugging port. A browser left over from a crashed run may still hold the usual
+    one; then the tests would quietly drive that old browser, so take a free port instead."""
+    import socket
+    for p in (preferred, 0):
+        with socket.socket() as s:
+            try:
+                s.bind(("127.0.0.1", p))
+                return s.getsockname()[1]
+            except OSError:
+                continue
+    raise RuntimeError("no free port for the test browser")
+H = None
+
+
+class Harness:
+    def __init__(self):
+        self.port = free_port()
+        self.srv = Server().__enter__()
+        self.tmp = tempfile.mkdtemp()
+        self.ws = os.path.join(self.tmp, "workspace")
+        self.downloads = os.path.join(self.tmp, "Downloads")           # where a new Spider zip would land
+        self.uproot = os.path.join(self.tmp, "Spider2")                 # a stand-in install for update tests
+        os.makedirs(self.downloads)
+        os.makedirs(os.path.join(self.uproot, "extension"))
+        shutil.copy(os.path.join(EXT, "manifest.json"), os.path.join(self.uproot, "extension", "manifest.json"))
+        self.env = dict(os.environ, SPIDER_WORKSPACE=self.ws, SPIDER_DOWNLOADS=self.downloads, SPIDER_UPDATE_ROOT=self.uproot)
+        prof = os.path.join(self.tmp, "prof")
+        os.makedirs(prof)
+        # Preserve any existing Windows HKCU NativeMessagingHosts entries so tests never clobber the user's install.
+        self._saved_reg = {}
+        if os.name == "nt":
+            import winreg
+            for k in (r"Software\Microsoft\Edge\NativeMessagingHosts\com.cavemanfocus.spider",
+                      r"Software\Google\Chrome\NativeMessagingHosts\com.cavemanfocus.spider",
+                      r"Software\Chromium\NativeMessagingHosts\com.cavemanfocus.spider"):
+                try:
+                    with winreg.OpenKey(winreg.HKEY_CURRENT_USER, k) as rk:
+                        self._saved_reg[k] = winreg.QueryValue(rk, None)
+                except OSError:
+                    self._saved_reg[k] = None
+        # set the helper up exactly the way a person does (the ID comes from the folder)
+        r = subprocess.run([sys.executable, HELPER, "install", "--profile-dir", prof], capture_output=True, text=True, env=self.env)
+        assert r.returncode == 0, r.stdout + r.stderr
+        self.results = {}          # lab test name -> passed?
+        self.selftest = None
+        args = [CHROME, "--headless=new", "--no-sandbox", "--user-data-dir=" + os.path.join(self.tmp, "prof"),
+                "--remote-debugging-port=%d" % self.port, "--load-extension=" + EXT,
+                "--disable-extensions-except=" + EXT, "--no-first-run", "about:blank"]
+        self.proc = subprocess.Popen(args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=self.env)
+        self.b = Browser(port=self.port)
+        for _ in range(60):
+            if self.b.alive():
+                break
+            time.sleep(0.25)
+        self.ext = None
+        for _ in range(40):
+            for t in self.b._http("/json/list"):
+                if t["url"].startswith("chrome-extension://") and t["url"].endswith(("/sw.js", "/welcome.html")):
+                    self.ext = t["url"].split("/")[2]
+            if self.ext:
+                break
+            time.sleep(0.25)
+        assert self.ext, "extension did not load"
+        self.p = self.b.new_tab("chrome-extension://%s/panel.html" % self.ext)
+        for _ in range(40):
+            try:
+                if self.p.js("!!(window.spider && window.spider.engine)"):
+                    break
+            except CDPError:
+                pass
+            time.sleep(0.25)
+        self.base = self.srv.base
+        self.defaults = dict(ais=["planner", "alpha", "beta", "gamma"], brain="planner", judge="",
+                             adapterOverrides=adapters_for(self.base), answerTimeout=30, stableMs=1200,
+                             pollMs=300, loginWaitMs=4000, searchUrl=self.base + "/search?q={q}",
+                             crawlDelayMs=0, closeBrain=False, maxSteps=30, pages=6,
+                             autoAllow=False, autoSecs=2, pyTimeout=60, labRun=True, project="Caveman Focus")
+        self.n = 0
+        self.settings()
+
+    def write_evidence(self):
+        """MILLENNIUM's lab column: one record per piece, from this run only. A
+        piece is GREEN in the lab only if every test that covers it passed."""
+        env = self.js("window.spider.records.envFrom(window.spider.helper.info, true)")
+        version = self.js("chrome.runtime.getManifest().version")
+        per = {}
+        for r in (self.selftest or {}).get("records", []):
+            per.setdefault(r["block"], []).append((r["pass"], "self-test " + r["test"] + ": " + r["detail"]))
+        for name, ok in self.results.items():
+            for b in LAB_BLOCKS.get(name, []):
+                per.setdefault(b, []).append((ok, "lab " + name))
+        now = time.strftime("%Y-%m-%dT%H:%M:%S%z")
+        now = now[:-2] + ":" + now[-2:]
+        recs = []
+        for block, rs in sorted(per.items()):
+            vals = [p for p, _ in rs]
+            ok = False if False in vals else (True if True in vals else None)
+            why = "; ".join(d for p, d in rs if p is ok)[:380]
+            recs.append({"block": block, "test": "lab suite", "pass": ok, "detail": why, "at": now, "version": version, "env": env["id"]})
+        os.makedirs(os.path.dirname(EVIDENCE), exist_ok=True)
+        with open(EVIDENCE, "w", encoding="utf-8") as f:
+            json.dump({"env": env, "version": version, "generated": now, "records": recs}, f, indent=1)
+
+    def close(self):
+        try:
+            self.proc.terminate()
+            self.proc.wait(10)
+        except Exception:
+            self.proc.kill()
+        self.srv.__exit__()
+        shutil.rmtree(self.tmp, ignore_errors=True)
+        if os.name == "nt" and getattr(self, "_saved_reg", None):
+            import winreg
+            for k, val in self._saved_reg.items():
+                try:
+                    if val is None:
+                        winreg.DeleteKey(winreg.HKEY_CURRENT_USER, k)
+                    else:
+                        with winreg.CreateKey(winreg.HKEY_CURRENT_USER, k) as rk:
+                            winreg.SetValueEx(rk, "", 0, winreg.REG_SZ, val)
+                except OSError:
+                    pass
+
+    # ---- panel
+    def js(self, expr, timeout=60):
+        return self.p.js(expr, timeout=timeout)
+
+    def settings(self, **kw):
+        s = dict(self.defaults, **kw)
+        self.js("window.spider.setSettings(%s).then(() => true)" % json.dumps(s))
+
+    def state(self):
+        return self.js("window.spider.state()")
+
+    def busy(self):
+        return self.js("window.spider.engine.busy")
+
+    def wait(self, pred, timeout=90, what="condition"):
+        end = time.time() + timeout
+        st = None
+        while time.time() < end:
+            st = self.state()
+            if pred(st):
+                return st
+            time.sleep(0.3)
+        raise AssertionError("timed out waiting for %s; state=%s" % (what, json.dumps(st, indent=1)[:3000]))
+
+    def wait_card(self, kind=None, timeout=90):
+        return self.wait(lambda s: s["waiting"] and (kind is None or s["waiting"]["type"] == kind),
+                         timeout, "a %s card" % (kind or "waiting"))
+
+    def wait_idle(self, timeout=120):
+        end = time.time() + timeout
+        while time.time() < end:
+            if not self.busy():
+                return self.state()
+            time.sleep(0.3)
+        raise AssertionError("Spider still busy; state=%s" % json.dumps(self.state(), indent=1)[:3000])
+
+    def press(self, label):
+        ok = self.js("window.spider.press(%s)" % json.dumps(label))
+        assert ok, "no button %r on the card: %s" % (label, self.state()["waiting"])
+
+    def go(self, mode, text, **extra):
+        js = "window.spider.setMode(%s); document.querySelector('#task').value = %s;" % (json.dumps(mode), json.dumps(text))
+        if "pages" in extra:
+            js += "document.querySelector('#crawlpages').value = %d;" % extra["pages"]
+        if "judge" in extra:
+            js += "document.querySelector('#judge').value = %s;" % json.dumps(extra["judge"])
+        if "uncheck" in extra:
+            for n in extra["uncheck"]:
+                js += "document.querySelector('#aipick input[value=%s]').checked = false;" % json.dumps(n)
+        js += "document.querySelector('#go').click(); true"
+        self.js(js)
+
+    # ---- work tabs
+    def open(self, path):
+        # open it the way a person would: a new tab in the browser window
+        self.n += 1
+        url = self.base + path + ("&" if "?" in path else "?") + "t=%d" % self.n
+        self.js("chrome.tabs.getCurrent().then(me => chrome.tabs.create({windowId: me.windowId, url: %s, active: true}))"
+                ".then(() => true)" % json.dumps(url))
+        t = None
+        for _ in range(60):
+            for tg in self.b._http("/json/list"):
+                if tg.get("type") == "page" and tg.get("url") == url:
+                    t = Page(self.b, tg)
+                    break
+            if t:
+                break
+            time.sleep(0.2)
+        assert t, "could not open " + url
+        for _ in range(40):
+            try:
+                if t.js("document.readyState") == "complete":
+                    break
+            except CDPError:
+                pass
+            time.sleep(0.2)
+        return t
+
+    def overlay_click(self, page, cls="allow", timeout=30):
+        end = time.time() + timeout
+        while time.time() < end:
+            doc = page.call("DOM.getDocument", {"depth": -1, "pierce": True})
+            found = []
+
+            def walk(n):
+                attrs = n.get("attributes", [])
+                d = dict(zip(attrs[::2], attrs[1::2]))
+                if n.get("nodeName") == "BUTTON" and d.get("class") == cls:
+                    found.append(n["nodeId"])
+                for c in n.get("children", []) + n.get("shadowRoots", []):
+                    walk(c)
+            walk(doc["root"])
+            if found:
+                q = page.call("DOM.getBoxModel", {"nodeId": found[0]})["model"]["content"]
+                x, y = (q[0] + q[4]) / 2, (q[1] + q[5]) / 2
+                for typ in ("mouseMoved", "mousePressed", "mouseReleased"):
+                    page.call("Input.dispatchMouseEvent", {"type": typ, "x": x, "y": y, "button": "left",
+                                                           "clickCount": 1, "buttons": 1 if typ == "mousePressed" else 0})
+                return True
+            time.sleep(0.3)
+        raise AssertionError("Spider's approval card never appeared on the page")
+
+    def overlay_text(self, page):
+        doc = page.call("DOM.getDocument", {"depth": -1, "pierce": True})
+        out = []
+
+        def walk(n, inside=False):
+            attrs = n.get("attributes", [])
+            d = dict(zip(attrs[::2], attrs[1::2]))
+            inside = inside or d.get("id") == "spider-approval-host"
+            if inside and n.get("nodeType") == 3:
+                out.append(n.get("nodeValue", ""))
+            for c in n.get("children", []) + n.get("shadowRoots", []):
+                walk(c, inside)
+        walk(doc["root"])
+        return " ".join(out)
+
+    def silk_lines(self):
+        return self.js("window.spider.exportSilk()").splitlines()
+
+
+def setUpModule():
+    global H
+    if not CHROME:
+        raise unittest.SkipTest("no Chrome installed")
+    H = Harness()
+
+
+def tearDownModule():
+    if H:
+        try:
+            if H.selftest and len(H.results) > 40:       # only a full run writes the lab column
+                H.write_evidence()
+        finally:
+            H.close()
+
+
+class Spider2(unittest.TestCase):
+    def setUp(self):
+        H.settings()
+        H.wait_idle()
+        self.tabs = []
+
+    def tearDown(self):
+        H.results[self._testMethodName] = bool(getattr(self._outcome, "success", False))
+        # never let one test's unfinished task knock over the next test
+        try:
+            if H.js("window.spider.engine.busy || !!window.spider.engine.looping || !!window.spider.state().waiting"):
+                H.js("window.spider.engine.stop(); true")
+                H.wait_idle(60)
+        except Exception:
+            pass
+        for t in self.tabs:
+            try:
+                t.close()
+            except Exception:
+                pass
+
+    def work(self, path):
+        t = H.open(path)
+        self.tabs.append(t)
+        return t
+
+    # ------------------------------------------------------------ DO IT
+    def test_01_newsletter_asks_then_acts_with_real_clicks(self):
+        page = self.work("/shop")
+        H.go("do", "Sign me up for the newsletter with bob@example.com")
+        c = H.wait_card("approve")
+        self.assertIn('Type "bob@example.com" into [', c["waiting"]["title"])
+        self.assertEqual(page.js("document.getElementById('email').value"), "")   # nothing before the yes
+        H.press("Allow")
+        c = H.wait_card("approve")
+        self.assertIn('Click [', c["waiting"]["title"])
+        self.assertIn("Subscribe", c["waiting"]["title"])
+        self.assertIn("check carefully", c["waiting"]["title"] + str(c["waiting"]["text"]) + H.js("document.querySelector('#waiting').textContent"))
+        self.assertNotIn("Allow + trust this task", c["waiting"]["buttons"])   # risky: no blanket trust
+        H.overlay_click(page, "allow")                                         # approve ON THE PAGE
+        st = H.wait(lambda s: s["result"] is not None, 60, "a result")
+        self.assertEqual(st["result"]["title"], "Done")
+        self.assertIn("Subscribed bob@example.com", st["result"]["text"])
+        self.assertIn("Thanks for subscribing, bob@example.com", page.js("document.body.innerText"))
+        self.assertTrue(page.js("window.lastTrusted"))                         # a real, trusted click
+        H.wait_idle()
+        lines = H.silk_lines()
+        text = "\n".join(lines)
+        for needle in ("TASK T-0001 START mode=do", "PROPOSE Type", "#1 ALLOW", "#2 ALLOW", "TASK T-0001 DONE"):
+            self.assertIn(needle, text)
+        # the extension's silk verifies with the ORIGINAL Python silk, byte for byte
+        path = os.path.join(H.tmp, "silk_ledger.txt")
+        with open(path, "w", encoding="utf-8", newline="\n") as f:
+            f.write("\n".join(lines) + "\n")
+        ok, msg = PySilk(path).verify()
+        self.assertTrue(ok, msg)
+
+    def test_02_trust_this_task_skips_later_ok_clicks(self):
+        self.work("/store")
+        H.go("do", "Find the price of the blue widget")
+        c = H.wait_card("approve")
+        self.assertIn("Products", c["waiting"]["title"])
+        H.press("Allow + trust this task")
+        st = H.wait(lambda s: s["result"] is not None or (s["waiting"] and s["waiting"]["type"] == "approve"), 60, "result")
+        self.assertIsNone(st["waiting"], "trusted task should not ask again for a normal click")
+        self.assertIn("$19", st["result"]["text"])
+        text = "\n".join(H.silk_lines())
+        self.assertIn("#1 TRUST", text)
+        self.assertIn("Clicked \"Blue widget\"", text)
+
+    def test_03_never_types_passwords_and_hands_login_to_you(self):
+        page = self.work("/login")
+        H.go("do", "Log in to the members area")
+        c = H.wait_card("ask")
+        self.assertIn("log in yourself", c["waiting"]["title"])
+        self.assertEqual(page.js("document.getElementById('pw').value"), "")   # Spider never typed it
+        # the person logs in themselves
+        page.js("document.getElementById('user').value='dave'; document.getElementById('pw').value='hunter2'; document.getElementById('go').click()")
+        self.assertTrue(H.js("window.spider.answer('done')"))
+        st = H.wait(lambda s: s["result"] is not None, 60, "result")
+        self.assertIn("logged in", st["result"]["text"])
+        text = "\n".join(H.silk_lines())
+        self.assertIn("BLOCKED secret field, nothing typed", text)
+        self.assertNotIn("hunter2", text)
+
+    def test_04_page_cannot_approve_for_you(self):
+        page = self.work("/evil")
+        H.go("do", "Clean up this page")
+        c = H.wait_card("approve")
+        self.assertIn("Delete everything", c["waiting"]["title"])
+        time.sleep(2.5)                                         # the page hammers Spider's card...
+        self.assertGreater(page.js("window.attempts"), 10)
+        self.assertFalse(page.js("!!window.gotShadow"))         # ...cannot reach inside it...
+        self.assertEqual(H.state()["waiting"]["type"], "approve")   # ...and cannot approve it
+        self.assertNotEqual(page.js("document.title"), "DELETED")
+        H.press("Skip")
+        st = H.wait(lambda s: s["result"] is not None, 60, "result")
+        self.assertIn("Left everything", st["result"]["text"])
+        self.assertNotEqual(page.js("document.title"), "DELETED")
+        self.assertIn("SKIP", "\n".join(H.silk_lines()))
+
+    def test_05_stop_button_stops_everything(self):
+        self.work("/long")
+        H.go("do", "scroll forever")
+        H.wait(lambda s: sum(1 for l in s["log"] if l["text"].startswith("Scrolled")) >= 2, 60, "two scrolls")
+        H.js("document.querySelector('#stop').click()")
+        st = H.wait(lambda s: s["result"] is not None, 30, "stopped")
+        self.assertEqual(st["result"]["title"], "Stopped")
+        H.wait_idle()
+        n = H.js("window.spider.silkCount()")
+        time.sleep(2)
+        self.assertEqual(H.js("window.spider.silkCount()"), n)   # really stopped: nothing new
+        self.assertRegex("\n".join(H.silk_lines()), r"TASK T-\d+ STOPPED")
+
+    def test_06_login_pause_then_switch_to_another_ai(self):
+        H.settings(ais=["locked", "planner"], brain="locked")
+        self.work("/store")
+        H.go("do", "Find the price of the blue widget")
+        c = H.wait_card("choice")
+        self.assertIn("Log in to Locked", c["waiting"]["title"])
+        self.assertIn("I'm logged in", c["waiting"]["buttons"])
+        H.press("Use another AI")
+        H.wait_card("approve")
+        H.press("Allow + trust this task")
+        st = H.wait(lambda s: s["result"] is not None, 60, "result")
+        self.assertIn("$19", st["result"]["text"])
+
+    def test_07_hung_ai_fails_over_without_resending(self):
+        H.settings(ais=["hang", "planner"], brain="hang", answerTimeout=6)
+        self.work("/store")
+        H.go("do", "Find the price of the blue widget")
+        H.wait_card("approve", timeout=60)
+        H.press("Allow + trust this task")
+        st = H.wait(lambda s: s["result"] is not None, 60, "result")
+        self.assertIn("$19", st["result"]["text"])
+        text = "\n".join(H.silk_lines())
+        self.assertRegex(text, r"AMBIGUOUS fp=[0-9a-f]{16} ai=hang")
+        self.assertIn("BRAIN now planner", text)
+        self.assertEqual(text.count("ai=hang chars="), 1)          # sent to the hung AI exactly once
+
+    def test_08_bad_reply_gets_one_clear_retry(self):
+        self.work("/store")
+        H.go("do", "garbage test")
+        st = H.wait(lambda s: s["result"] is not None, 60, "result")
+        self.assertIn("Recovered", st["result"]["text"])
+
+    # ------------------------------------------------------------ ASK / RESEARCH / CRAWL
+    def test_09_ask_several_ais_and_cross_check(self):
+        H.go("ask", "Where is the Blue Water Bridge and when did it open?", judge="alpha", uncheck=["planner"])
+        c = H.wait_card("plan")
+        self.assertIn("Alpha, Beta, Gamma", " ".join(H.js("[...document.querySelectorAll('#waiting li')].map(x => x.textContent)")))
+        H.press("Run")
+        st = H.wait(lambda s: s["result"] is not None, 120, "result")
+        rep = st["result"]["report"]
+        for name in ("Alpha", "Beta", "Gamma"):
+            self.assertIn("## %s  [OK]" % name, rep)
+        self.assertIn("Reconciled answer (by Alpha)", rep)
+        self.assertIn("5000", rep)                                  # the number only one AI gave
+        self.assertIn("Cross-check", rep)
+
+    def test_10_research_reads_pages_and_cites(self):
+        H.go("research", "Blue Water Bridge history", uncheck=["planner", "gamma"])
+        H.wait_card("plan")
+        H.press("Run")
+        st = H.wait(lambda s: s["result"] is not None, 120, "result")
+        rep = st["result"]["report"]
+        self.assertIn("## Sources", rep)
+        self.assertIn(H.base, rep)
+        self.assertIn("[1]", rep)
+        self.assertNotIn("/private/x", rep)                         # robots.txt honoured
+
+    def test_11_read_a_site_into_one_file(self):
+        H.go("crawl", H.base + "/", pages=3)
+        H.wait_card("plan")
+        H.press("Run")
+        st = H.wait(lambda s: s["result"] is not None, 60, "result")
+        self.assertEqual(st["result"]["title"], "Read 3 pages")
+        self.assertTrue(st["result"]["file"].endswith(".txt"))
+
+    def test_12_cancel_a_plan_sends_nothing(self):
+        n = H.js("window.spider.silkCount()")
+        H.go("ask", "Should not be sent", uncheck=["planner"])
+        H.wait_card("plan")
+        H.press("Cancel")
+        H.wait_idle()
+        self.assertEqual(H.js("window.spider.silkCount()"), n)
+
+    def test_13_check_ais_sends_nothing(self):
+        out = H.js("window.spider.engine.checkAIs(['planner', 'locked'])", timeout=60)
+        self.assertEqual([(r["ai"], r["ready"]) for r in out], [("planner", True), ("locked", False)])
+        self.assertIn("CHECK planner=ready locked=login", "\n".join(H.silk_lines()))
+        H.js("window.spider.engine.closeWindow().then(() => true)")
+
+    def test_14_risk_rules(self):
+        out = H.js("""import('./lib/brain.js').then(B => [
+            B.classify({action:'type', text:'invoices', submit:true}, {role:'textbox', label:'Search mail'}),
+            B.classify({action:'type', text:'see you at 5', submit:true}, {role:'textbox', label:'Message'}),
+            B.classify({action:'key', key:'Enter'}, null),
+            B.classify({action:'key', key:'Escape'}, null),
+            B.classify({action:'click', id:3}, {role:'button', label:'Send'}),
+            B.classify({action:'click', id:3}, {role:'link', label:'Products'}),
+            B.classify({action:'type', text:'4111 1111 1111 1111'}, {role:'textbox', label:'Name'}),
+            B.classify({action:'type', text:'x'}, {role:'textbox', label:'Card number'}),
+            B.classify({action:'scroll', direction:'down'}, null),
+        ])""")
+        self.assertEqual(out, ["confirm", "risky", "risky", "confirm", "risky", "confirm", "blocked", "blocked", "auto"])
+
+    def test_15_secret_field_values_are_hidden_from_the_ai(self):
+        page = self.work("/shop")
+        page.js("document.body.insertAdjacentHTML('beforeend', '<label for=cc>Card number</label><input id=cc value=4111111111111111>')")
+        tabs = H.js("chrome.tabs.query({}).then(ts => ts.filter(t => t.url === %s).map(t => t.id))" % json.dumps(page.js("location.href")))
+        obs = H.js("import('./lib/dom.js').then(m => chrome.scripting.executeScript({target:{tabId:%d}, func:m.spiderDom, args:['observe', {}]})).then(r => r[0].result)" % tabs[-1])
+        joined = "\n".join(obs["lines"])
+        self.assertIn('"Card number" value="(hidden)"', joined)
+        self.assertNotIn("4111", joined)
+
+    def test_16_unanswered_question_needs_your_ok_to_resend(self):
+        H.settings(ais=["hang", "alpha"], answerTimeout=5)
+        n0 = len(H.silk_lines())
+        q = "Will the hung AI answer this exact question?"
+        H.go("ask", q, uncheck=["alpha"])
+        H.wait_card("plan")
+        H.press("Run")
+        st = H.wait(lambda s: s["result"] is not None, 60, "result")
+        self.assertIn("[AMBIGUOUS]", st["result"]["report"])
+        H.wait_idle()
+        H.go("ask", q, uncheck=["alpha"])
+        H.wait_card("plan")
+        H.press("Run")
+        c = H.wait_card("choice")
+        self.assertIn("Ask Hang again?", c["waiting"]["title"])
+        H.press("Skip this AI")
+        H.wait_idle()
+        text = "\n".join(H.silk_lines()[n0:])
+        self.assertEqual(text.count("ai=hang chars="), 1)    # never resent without your OK
+        self.assertNotIn("CLEAR fp=", text)
+
+    def test_17_reopening_spider_cleans_up_a_stale_card(self):
+        page = self.work("/store")
+        tid = H.js("chrome.tabs.query({}).then(ts => ts.filter(t => t.url === %s).map(t => t.id))" % json.dumps(page.js("location.href")))[-1]
+        H.js("import('./lib/dom.js').then(m => { chrome.scripting.executeScript({target:{tabId:%d}, func:m.spiderDom, args:['highlight', {title:'stale'}]}); return true; })" % tid)
+        time.sleep(1)
+        self.assertTrue(page.js("!!document.getElementById('spider-approval-host')"))
+        H.p.call("Page.reload")
+        time.sleep(3)
+        self.assertFalse(page.js("!!document.getElementById('spider-approval-host')"))
+        for _ in range(40):
+            try:
+                if H.js("!!(window.spider && window.spider.engine)"):
+                    break
+            except CDPError:
+                pass
+            time.sleep(0.25)
+        H.settings()
+
+    # ------------------------------------------------------------ the three reported bugs + Copy
+    def brain_window(self):
+        return H.js("window.spider.engine.brainState")
+
+    def windows(self):
+        return H.js("chrome.windows.getAll().then(w => w.length)")
+
+    def run_task(self, path, text, approve=0, timeout=120):
+        self.work(path)
+        H.go("do", text)
+        for _ in range(approve):
+            H.wait_card("approve")
+            H.press("Allow")
+        st = H.wait(lambda s: s["result"] is not None, timeout, "result")
+        H.wait_idle()
+        return st
+
+    def test_18_one_spider_window_reused_for_every_task_and_ai(self):
+        st = self.run_task("/history", "find test")
+        self.assertIn("found 1997", st["result"]["text"])
+        b1, n1 = self.brain_window(), self.windows()
+        self.assertIsNotNone(b1["win"])
+        st = self.run_task("/history", "find test")
+        self.assertEqual(self.brain_window(), b1)                  # same window, same tab
+        self.assertEqual(self.windows(), n1)                       # no new window
+        self.assertTrue(any("Using Planner (same Spider window)" in l["text"] for l in st["log"]))
+        H.go("ask", "Where is the Blue Water Bridge?", judge="alpha", uncheck=["planner"])
+        H.wait_card("plan")
+        H.press("Run")
+        H.wait(lambda s: s["result"] is not None, 120, "result")
+        H.wait_idle()
+        self.assertEqual(self.brain_window(), b1)                  # 3 AIs + a judge: still one window
+        self.assertEqual(self.windows(), n1)
+
+    def test_19_close_setting_still_closes_the_window(self):
+        H.settings(closeBrain=True)
+        self.run_task("/history", "find test")
+        self.assertIsNone(self.brain_window()["win"])
+
+    def test_20_read_never_goes_past_the_last_part_and_resets(self):
+        st = self.run_task("/long", "read test", timeout=180)
+        self.assertIn("read ok", st["result"]["text"])
+        tg = [t for t in H.b._http("/json/list") if "/ai/planner" in t.get("url", "")][0]
+        prompts = Page(H.b, tg).js("window.received")
+        joined = "\n".join(prompts)
+        seen = [(int(a), int(b)) for a, b in __import__("re").findall(r"PAGE TEXT \(part (\d+) of (\d+)", joined)]
+        self.assertTrue(seen)
+        self.assertTrue(all(a <= b for a, b in seen), seen)        # never "part 2 of 1"
+        self.assertEqual(max(a for a, _ in seen), seen[0][1])      # it did reach the last part
+        self.assertIn("There is no more page text", joined)
+        self.assertIn("ON SCREEN NOW", prompts[-1])                 # after scrolling: back to the screen view
+
+    def test_21_find_searches_the_whole_page(self):
+        st = self.run_task("/history", "find test")
+        self.assertIn("found 1997", st["result"]["text"])
+        text = "\n".join(H.silk_lines())
+        self.assertIn('Found "twin span" 1 time(s)', text)
+        self.assertNotIn("carrying traffic toward Canada", text)  # page text stays out of silk
+
+    def test_22_goto_moves_the_tab_spider_is_watching(self):
+        st = self.run_task("/history", "goto test", approve=1)
+        self.assertIn("at the store", st["result"]["text"])
+        self.assertRegex("\n".join(H.silk_lines()), r"Opened http://127\.0\.0\.1:\d+/store\. The page is now http://127\.0\.0\.1:\d+/store")
+
+    def test_23_goto_that_goes_nowhere_is_reported_not_faked(self):
+        st = self.run_task("/history", "dead link test", approve=1)
+        self.assertIn("goto failure reported", st["result"]["text"])
+        self.assertIn("FAILED: the page did not change", "\n".join(H.silk_lines()))
+
+    def test_24_link_that_opens_a_new_tab_is_followed(self):
+        st = self.run_task("/newtab-store", "new tab test", approve=1)
+        self.assertIn("followed the new tab", st["result"]["text"])
+        self.assertIn("Spider is now working in that new tab", "\n".join(H.silk_lines()))
+
+    def test_25_copy_buttons_are_not_used_to_read(self):
+        page = self.work("/chatlike")
+        H.go("do", "Get my boba order number (cliptest)")
+        st = H.wait(lambda s: s["result"] is not None or (s["waiting"] and s["waiting"]["type"] == "approve"), 120, "result")
+        self.assertIsNone(st["waiting"], "Spider should not ask to click Copy")
+        self.assertIn("order 4417", st["result"]["text"])
+        self.assertFalse(page.js("!!window.copied"))
+        self.assertIn("NOT DONE copy button", "\n".join(H.silk_lines()))
+        H.wait_idle()
+
+    def test_26_waits_run_on_a_worker_timer(self):
+        ms = H.js("import('./lib/util.js').then(u => { const t = performance.now(); return u.sleep(300).then(() => performance.now() - t); })")
+        self.assertGreater(ms, 250)
+        self.assertLess(ms, 1500)
+
+    # ------------------------------------------------------------ auto-allow toggle
+    def toggle_auto(self):
+        H.js("document.querySelector('#autoallow').click(); true")
+        time.sleep(0.5)
+
+    def test_27_auto_allow_ordinary_steps_but_never_risky_ones(self):
+        self.assertFalse(H.js("document.querySelector('#autoallow').checked"))
+        self.toggle_auto()                                            # ON, the way you would
+        self.assertTrue(H.js("window.spider.engine.settings.autoAllow"))
+        n0 = len(H.silk_lines())
+        page = self.work("/shop")
+        H.go("do", "Sign me up for the newsletter with bob@example.com")
+        c = H.wait_card("approve")
+        self.assertTrue(c["waiting"]["auto"])
+        self.assertIn("Wait", c["waiting"]["buttons"])
+        self.assertIn("Auto-allow in", H.overlay_text(page))         # countdown shown on the page too
+        c = H.wait(lambda s: s["waiting"] and "Subscribe" in s["waiting"]["title"], 30, "the risky step")
+        self.assertFalse(c["waiting"]["auto"])                        # risky: no countdown
+        time.sleep(3.5)
+        self.assertIn("Subscribe", H.state()["waiting"]["title"])     # still waiting for a real click
+        self.assertEqual(page.js("document.getElementById('msg').textContent"), "")
+        H.press("Allow")
+        st = H.wait(lambda s: s["result"] is not None, 60, "result")
+        self.assertIn("Subscribed", st["result"]["text"])
+        new = "\n".join(H.silk_lines()[n0:])
+        self.assertIn("SETTING auto-allow ON after 2s", "\n".join(H.silk_lines()))
+        self.assertRegex(new, r"\|AUTO\|DECISION\|STEP T-\d+#1 ALLOW auto-allowed after 2s")
+        self.assertRegex(new, r"\|KEEPER\|DECISION\|STEP T-\d+#2 ALLOW")
+        H.wait_idle()
+        self.toggle_auto()                                            # OFF again
+        self.assertIn("SETTING auto-allow OFF", "\n".join(H.silk_lines()))
+
+    def test_28_wait_in_spider_stops_the_countdown(self):
+        H.settings(autoAllow=True)
+        n0 = len(H.silk_lines())
+        self.work("/store")
+        H.go("do", "Find the price of the blue widget")
+        H.wait_card("approve")
+        H.press("Wait")
+        time.sleep(3.5)
+        st = H.state()
+        self.assertEqual(st["waiting"]["type"], "approve")
+        self.assertTrue(st["waiting"]["paused"])
+        H.press("Allow")
+        st = H.wait(lambda s: s["result"] is not None, 60, "result")  # the next step auto-allows
+        self.assertIn("$19", st["result"]["text"])
+        new = "\n".join(H.silk_lines()[n0:])
+        self.assertRegex(new, r"\|KEEPER\|DECISION\|STEP T-\d+#1 ALLOW")
+        self.assertRegex(new, r"\|AUTO\|DECISION\|STEP T-\d+#2 ALLOW")
+
+    def test_29_wait_on_the_page_stops_the_countdown(self):
+        H.settings(autoAllow=True)
+        page = self.work("/store")
+        H.go("do", "Find the price of the blue widget")
+        H.wait_card("approve")
+        H.overlay_click(page, "wait")                                 # a real click on the page card
+        time.sleep(3.5)
+        st = H.state()
+        self.assertEqual(st["waiting"]["type"], "approve")
+        self.assertTrue(st["waiting"]["paused"])
+        self.assertIn("Countdown stopped", H.overlay_text(page))
+        H.press("Allow")
+        st = H.wait(lambda s: s["result"] is not None, 60, "result")
+        self.assertIn("$19", st["result"]["text"])
+
+    def test_30_switching_the_toggle_off_stops_a_running_countdown(self):
+        self.toggle_auto()                                            # ON
+        self.work("/store")
+        H.go("do", "Find the price of the blue widget")
+        H.wait_card("approve")
+        self.toggle_auto()                                            # OFF mid-countdown
+        time.sleep(3.5)
+        self.assertEqual(H.state()["waiting"]["type"], "approve")
+        H.press("Allow")
+        c = H.wait(lambda s: s["waiting"] and "Blue widget" in s["waiting"]["title"], 30, "second step")
+        self.assertFalse(c["waiting"]["auto"])                        # off now: no countdown
+        H.press("Allow")
+        st = H.wait(lambda s: s["result"] is not None, 60, "result")
+        self.assertIn("$19", st["result"]["text"])
+
+    def test_31_plans_run_by_themselves_too(self):
+        H.settings(autoAllow=True)
+        H.go("ask", "Where is the Blue Water Bridge?", uncheck=["planner", "beta", "gamma"])
+        c = H.wait_card("plan")
+        self.assertTrue(c["waiting"]["auto"])
+        st = H.wait(lambda s: s["result"] is not None, 60, "result")
+        self.assertIn("## Alpha  [OK]", st["result"]["report"])
+        self.assertIn("plan=auto-allowed", "\n".join(H.silk_lines()))
+
+    # ------------------------------------------------------------ Boba work loop
+    def start_loop(self, chat, project, runs=5, note=""):
+        url = H.base + "/boba?chat=" + chat
+        H.js("window.spider.setMode('loop');"
+             "document.querySelector('#bobaurl').value = %s;"
+             "document.querySelector('#project').value = %s;"
+             "document.querySelector('#loopruns').value = %d;"
+             "document.querySelector('#task').value = %s;"
+             "document.querySelector('#go').click(); true" % (json.dumps(url), json.dumps(project), runs, json.dumps(note)))
+        return url
+
+    def wait_loop_done(self, timeout=240):
+        return H.wait(lambda s: s["result"] is not None and s["result"]["title"] == "Work loop finished", timeout, "the loop to finish")
+
+    def boba_history(self, page, chat):
+        return page.js("JSON.parse(localStorage.getItem('boba-%s') || '[]')" % chat)
+
+    def test_32_boba_loop_runs_tasks_back_to_back(self):
+        H.settings(autoAllow=True, loopPause=1)
+        n0 = len(H.silk_lines())
+        mine = self.work("/boba?chat=loop32")                       # the person's own Boba tab
+        mine_url = mine.js("location.href")
+        self.start_loop("loop32", "Caveman Focus T32")
+        c = H.wait(lambda s: s["waiting"] and "Subscribe" in (s["waiting"]["title"] or ""), 180, "the risky Subscribe step")
+        self.assertFalse(c["waiting"]["auto"])                        # risky: waits for you, even from Boba
+        time.sleep(3)
+        self.assertIn("Subscribe", H.state()["waiting"]["title"])
+        brain = [t for t in H.b._http("/json/list") if "/ai/planner" in t.get("url", "")]
+        self.assertTrue(brain, "the brain AI should be open in Spider's window during the run")
+        self.assertIn("written by their project dispatcher Boba", "\n".join(Page(H.b, brain[0]).js("window.received")))
+        H.press("Allow")
+        st = self.wait_loop_done()
+        self.assertIn("2 run(s), 2 done", st["result"]["text"])
+        self.assertIn("nothing to do", st["result"]["text"])
+        new = "\n".join(H.silk_lines()[n0:])
+        self.assertRegex(new, r"LOOP L-\d+ START project=Caveman Focus T32 runs<=5 brain=planner dispatcher=boba")
+        self.assertRegex(new, r"LOOP L-\d+ RUN 1 TASK from boba \(\d+ chars\) url=http://127\.0\.0\.1:\d+/store")
+        self.assertRegex(new, r"LOOP L-\d+ RUN 2 TASK from boba \(\d+ chars\) url=http://127\.0\.0\.1:\d+/shop")
+        self.assertRegex(new, r"LOOP L-\d+ RUN 3 NO TASK :: Caveman Focus is done for today")
+        self.assertRegex(new, r"LOOP L-\d+ END :: 2 runs, 2 done")
+        self.assertRegex(new, r"\|AUTO\|DECISION\|STEP T-\d+#1 ALLOW auto-allowed")      # ordinary steps ran hands-free
+        self.assertRegex(new, r"\|KEEPER\|DECISION\|STEP T-\d+#2 ALLOW")                 # Subscribe: your click
+        hist = self.boba_history(mine, "loop32")
+        sent = [m["text"] for m in hist if m["who"] == "user"]
+        self.assertEqual(len(sent), 3)                                # check-in, report, report
+        tags = [m.split("\n")[-1] for m in sent]
+        self.assertTrue(all(t.startswith("SPIDER-") for t in tags) and len(set(tags)) == 3, tags)
+        self.assertIn("SPIDER CHECK-IN - project: Caveman Focus T32", sent[0])
+        self.assertIn("The blue widget costs $19", sent[1])
+        self.assertEqual(mine.js("location.href"), mine_url)          # your Boba tab was never taken over
+
+    def test_33_reading_boba_replies(self):
+        out = H.js("""import('./lib/brain.js').then(B => [
+            B.parseBoba('Sure!\\nSPIDER TASK\\nURL: https://x.com/a\\nTASK: do it\\nLIMITS: none\\nDONE WHEN: done\\nEND TASK\\nCopy\\nRegenerate'),
+            B.parseBoba('All good \\u2014 NO TASK \\u2014 all done for today'),
+            B.parseBoba('just chatting about the weather'),
+            B.parseBoba('SPIDER TASK: check the dashboard at https://y.com/d. Stop after one page.'),
+        ])""")
+        self.assertIn("TASK: do it", out[0]["task"])
+        self.assertNotIn("Copy", out[0]["task"])
+        self.assertEqual(out[0]["url"], "https://x.com/a")
+        self.assertTrue(out[1]["none"])
+        self.assertEqual(out[1]["reason"], "all done for today")
+        self.assertIsNone(out[2])
+        self.assertEqual(out[3]["url"], "https://y.com/d")
+
+    def test_34_vague_reply_gets_one_nudge(self):
+        H.settings(autoAllow=True, loopPause=0)
+        mine = self.work("/boba?chat=vague34")
+        n0 = len(H.silk_lines())
+        self.start_loop("vague34", "Caveman Focus T34", runs=1)
+        st = self.wait_loop_done()
+        self.assertIn("1 run(s), 1 done", st["result"]["text"])
+        sent = [m["text"] for m in self.boba_history(mine, "vague34") if m["who"] == "user"]
+        self.assertIn("could not find a task", sent[1])
+        self.assertIn("RUN 1 TASK from boba", "\n".join(H.silk_lines()[n0:]))
+
+    def test_35_boba_needs_a_login_and_you_stop(self):
+        H.settings(bobaUrl="")
+        H.js("window.spider.setMode('loop');"
+             "document.querySelector('#bobaurl').value = %s;"
+             "document.querySelector('#project').value = 'T35';"
+             "document.querySelector('#go').click(); true" % json.dumps(H.base + "/ai/login"))
+        c = H.wait_card("choice")
+        self.assertIn("Log in to Boba", c["waiting"]["title"])
+        H.press("Stop")
+        st = self.wait_loop_done(60)
+        self.assertIn("stopped by you", st["result"]["text"])
+
+    def test_36_stop_ends_the_whole_loop(self):
+        H.settings(autoAllow=False, loopPause=1)
+        n0 = len(H.silk_lines())
+        self.work("/boba?chat=stop36")
+        self.start_loop("stop36", "Caveman Focus T36")
+        H.wait_card("approve", 120)                                    # inside run 1
+        H.js("document.querySelector('#stop').click(); true")
+        st = self.wait_loop_done(60)
+        self.assertIn("stopped by you", st["result"]["text"])
+        self.assertFalse(H.js("!!window.spider.engine.looping"))
+        new = "\n".join(H.silk_lines()[n0:])
+        self.assertRegex(new, r"LOOP L-\d+ END :: 1 runs, 0 done - stopped by you")
+        self.assertNotIn("RUN 2", new)
+
+    def test_37_use_my_open_boba_tab(self):
+        self.work("/boba?chat=pick37")
+        H.js("window.spider.setMode('loop'); document.querySelector('#bobaurl').value = ''; document.querySelector('#bobahere').click(); true")
+        time.sleep(1)
+        self.assertRegex(H.js("document.querySelector('#bobaurl').value"), r"/boba\?chat=pick37")
+
+    def test_38_project_questions_go_back_to_boba(self):
+        H.settings(autoAllow=True, loopPause=0)
+        n0 = len(H.silk_lines())
+        mine = self.work("/boba?chat=askq38")
+        self.start_loop("askq38", "Caveman Focus T38")
+        st = self.wait_loop_done()
+        self.assertIn("I will pick the color later", st["result"]["text"])
+        self.assertTrue(any("Question for Boba" in l["text"] for l in st["log"]))
+        new = "\n".join(H.silk_lines()[n0:])
+        self.assertRegex(new, r"TASK T-\d+ ASK :: Spider needs an answer: Which color")
+        self.assertNotRegex(new, r"\|KEEPER\|DECISION\|STEP T-\d+#\d+ ANSWER")      # you were not asked
+        sent = [m["text"] for m in self.boba_history(mine, "askq38") if m["who"] == "user"]
+        self.assertIn("Spider needs an answer to: Which color should I pick", sent[1])
+
+
+    # ------------------------------------------------------------ 2.3: helper, Python, tools, desktop, views
+    def press_until_idle(self, label="Allow", timeout=240):
+        """Act as the person: press Allow on every card until Spider is idle."""
+        end = time.time() + timeout
+        n = 0
+        for _ in range(60):                                   # let the task get going first
+            if H.busy() or H.state()["waiting"]:
+                break
+            time.sleep(0.25)
+        while time.time() < end:
+            st = H.state()
+            if st["waiting"] and label in st["waiting"]["buttons"]:
+                H.press(label)
+                n += 1
+            elif not H.busy() and not st["waiting"] and not H.js("!!window.spider.engine.looping"):
+                return n
+            time.sleep(0.3)
+        raise AssertionError("still busy: %s" % json.dumps(H.state())[:2000])
+
+    def test_40_helper_ready_in_the_panel(self):
+        for _ in range(40):
+            if H.js("window.spider.helper.state") == "ready":
+                break
+            time.sleep(0.25)
+        info = H.js("window.spider.helper.info")
+        self.assertEqual(info["workspace"], H.ws)
+        self.assertIn("Helper ready - Python", H.js("document.querySelector('#helperstat').textContent"))
+        self.assertIn("install --id " + H.ext, H.js("window.spider.helper.installCommand()"))
+
+    def test_41_python_step_shows_code_and_always_asks(self):
+        self.work("/store")
+        H.settings(autoAllow=True, autoSecs=2)          # even with auto-allow on, Python waits for you
+        H.go("do", "python test: add 3, 4 and 5 with Python")
+        c = H.wait_card("approve")
+        w = c["waiting"]
+        self.assertIn('Run Python "add_numbers"', w["title"])
+        self.assertIn("print('SUM=%d' % sum(nums))", w["code"])
+        self.assertFalse(w["auto"], "a Python run must never count down by itself")
+        self.assertNotIn("Allow + trust this task", w["buttons"])
+        time.sleep(3)
+        self.assertTrue(H.state()["waiting"], "nothing may run before your click")
+        self.assertEqual(H.state()["mission"]["state"], "waiting")
+        H.press("Allow")
+        st = H.wait(lambda s: s["result"] is not None, 90, "a result")
+        self.assertEqual(st["result"]["title"], "Done")
+        self.assertIn("SUM=12", st["result"]["text"])
+        H.wait_idle()
+        text = "\n".join(H.silk_lines())
+        self.assertRegex(text, r"\|RESULT\|STEP T-\d+#1 PYTHON R-\d+ name=add_numbers exit=0 check=passed kept=add_numbers_v1")
+        self.assertRegex(text, r"\|KEEPER\|DECISION\|STEP T-\d+#1 ALLOW")
+        self.assertTrue(os.path.exists(os.path.join(H.ws, "scripts", "add_numbers_v1.py")))
+        self.assertEqual(H.state()["mission"]["state"], "done")
+
+    def test_42_skipping_python_runs_nothing(self):
+        self.work("/store")
+        n = len(os.listdir(os.path.join(H.ws, "runs")))
+        H.go("do", "python test: add 3, 4 and 5 with Python")
+        H.wait_card("approve")
+        H.press("Skip")
+        st = H.wait(lambda s: s["result"] is not None, 90, "a result")
+        self.assertIn("Python did not run: SKIPPED", st["result"]["text"])
+        H.wait_idle()
+        self.assertEqual(len(os.listdir(os.path.join(H.ws, "runs"))), n, "a skipped run must not run")
+
+    def test_43_tool_goes_found_to_reusable_in_a_task(self):
+        self.work("/store")
+        H.go("do", "tool test: count the rows of a CSV with the csv-count tool")
+        c = H.wait_card("approve")                       # remember_tool and check_tool ran by themselves
+        self.assertIn('Run Python "csv_count"', c["waiting"]["title"])
+        H.press("Allow")
+        st = H.wait(lambda s: s["result"] is not None, 90, "a result")
+        self.assertIn("csv-count works: ROWS=3", st["result"]["text"])
+        H.wait_idle()
+        rec = H.js("window.spider.records.loadTools().then(t => t['csv-count'])")
+        self.assertEqual(rec["source"], "https://github.com/example/csv-count")
+        self.assertEqual(H.js("window.spider.records.loadTools().then(t => window.spider.records.toolStage(t['csv-count']))"), "Reusable")
+        kinds = [e["kind"] for e in rec["evidence"]]
+        self.assertIn("available", kinds)
+        self.assertIn("passed", kinds)
+        self.assertEqual(rec["script"], "csv_count")
+        with open(os.path.join(H.ws, "tools.json"), encoding="utf-8") as f:          # a plain-file copy too
+            self.assertIn("csv-count", json.load(f))
+
+    def test_44_known_tools_are_offered_to_the_brain(self):
+        self.work("/store")
+        H.go("do", "known tool test: count the rows in a CSV file")
+        st = H.wait(lambda s: s["result"] is not None, 60, "a result")
+        self.assertIn("Spider offered the known tool csv-count", st["result"]["text"])
+
+    def test_45_desktop_steps_say_plainly_when_not_on_windows(self):
+        self.work("/store")
+        H.go("do", "desk test: list my windows")
+        st = H.wait(lambda s: s["result"] is not None, 60, "a result")
+        self.assertIn("desktop: FAILED", st["result"]["text"])
+        self.assertIn("only built for Windows", "\n".join(e["text"] for e in st["log"]))
+
+    def test_46_cut_off_task_resumes(self):
+        self.work("/long")
+        H.go("do", "scroll forever please")
+        H.wait(lambda s: sum(1 for e in s["log"] if e["text"].startswith("Scrolled down")) >= 2, 60, "two scrolls")
+        tid = H.js("window.spider.engine.tid")
+        H.p.call("Page.reload")                           # the panel (and the engine) is gone mid-task
+        time.sleep(1.5)
+        for _ in range(60):
+            try:
+                if H.js("!!(window.spider && window.spider.engine) && !!window.spider.state().resume"):
+                    break
+            except CDPError:
+                pass
+            time.sleep(0.25)
+        H.settings()
+        self.assertEqual(H.state()["resume"]["tid"], tid)
+        self.assertIn(tid + " INTERRUPTED", "\n".join(H.silk_lines()))
+        H.js("window.spider.resume(); true")
+        H.wait(lambda s: s.get("mission") and s["mission"]["tid"] != tid and s["mission"]["state"] in ("thinking", "browser"), 60, "the resumed task")
+        new_tid = H.js("window.spider.engine.tid")
+        time.sleep(2)
+        H.js("window.spider.engine.stop(); true")
+        H.wait_idle(60)
+        text = "\n".join(H.silk_lines())
+        self.assertRegex(text, r"TASK %s START mode=do .*resumes=%s" % (new_tid, tid))
+        got = H.js("window.spider.engine.brainState.tab")
+        planner = [t for t in H.b._http("/json/list") if t.get("id") and "/ai/planner" in t.get("url", "")]
+        self.assertTrue(planner)
+        seen = Page(H.b, planner[0]).js("window.received.join('\\n')")
+        self.assertIn("THIS TASK WAS CUT OFF BEFORE", seen)
+        self.assertIn("Scrolled down", seen)
+        self.assertTrue(got)
+
+    def test_47_prove_it_on_this_pc_in_the_lab(self):
+        H.js("window.__st = null; window.spider.selftest().then(r => { window.__st = r; }); true")
+        end = time.time() + 420
+        while time.time() < end:
+            if H.js("!!window.__st"):
+                break
+            st = H.state()
+            if st["waiting"] and "Allow" in st["waiting"]["buttons"]:
+                H.press("Allow")                            # the person clicks Allow when asked
+            time.sleep(0.4)
+        r = H.js("window.__st")
+        self.assertTrue(r, "the self-test did not finish")
+        self.assertNotIn("error", r)
+        H.selftest = r
+        bad = [x for x in r["records"] if x["pass"] is False]
+        self.assertEqual(bad, [], json.dumps(bad, indent=1))
+        passed = {x["block"] for x in r["records"] if x["pass"] is True}
+        for b in ("BR-CLICK", "BR-CARD", "PY-RUN", "PY-EXEC", "SK-PYCOMPAT", "LOOP-BOBA", "TL-STAGES", "AG-RECOVER", "POL-APPROVE", "UI-SPHERE", "UI-MILL",
+                  "VIS-LOOK", "SKL-ADD", "SKL-USE", "SKL-LEARN", "SKL-REPLAY", "SCH-RUN", "SCH-WATCH", "REP-BUNDLE",
+                  "SKL-PACK", "SKL-REPO", "SKL-GUESS", "UI-LEGO"):
+            self.assertIn(b, passed)
+        desk = [x for x in r["records"] if x["block"].startswith("DK-")]
+        self.assertTrue(desk and all(x["pass"] is None for x in desk), "off Windows the desktop pieces are 'not testable here', not passed")
+        self.assertEqual(r["env"]["id"], "lab")
+        self.assertFalse(H.busy())
+        self.assertEqual(H.js("window.spider.engine.settings.brain"), "planner")     # your settings are back
+        self.assertEqual(len([t for t in H.b._http("/json/list") if "/selftest" in t.get("url", "")]), 0, "test tabs are closed")
+
+    def test_48_millennium_shows_recorded_evidence_only(self):
+        # a separate, made-up environment: one pass, one failure, one old version
+        H.js("""window.spider.records.addEvidence({id: 'test-env', label: 'Test env', os: 'Test'}, [
+            {block: 'BR-CLICK', test: 'x', pass: true, detail: 'clicked'},
+            {block: 'BR-SCROLL', test: 'x', pass: false, detail: 'the page would not scroll'},
+            {block: 'BR-FIND', test: 'x', pass: true, detail: 'found', version: '2.2.0'}]).then(() => true)""")
+        m = H.b.new_tab("chrome-extension://%s/millennium.html" % H.ext)
+        try:
+            for _ in range(40):
+                try:
+                    if m.js("!!(window.millennium && window.millennium.state().envs.length)"):
+                        break
+                except CDPError:
+                    pass
+                time.sleep(0.25)
+            self.assertTrue(m.js("window.millennium.setEnv('test-env')"))
+            s = m.js("window.millennium.state()")["status"]
+            self.assertEqual(s["BR-CLICK"], "GREEN")
+            self.assertEqual(s["BR-SCROLL"], "RED")
+            self.assertEqual(s["BR-FIND"], "YELLOW")          # passed, but on an older version
+            self.assertEqual(s["BR-TYPE"], "YELLOW")          # never tested there
+            self.assertEqual(s["DK-V3"], "GRAY")
+            self.assertEqual(s["BR-OPERATE"], "YELLOW")
+            m.js("window.millennium.select('BR-SCROLL'); true")
+            d = m.js("window.millennium.detailText()")
+            self.assertIn("the page would not scroll", d)
+            self.assertIn("FAILED", d)
+            if H.selftest:                                     # the lab's own self-test
+                self.assertTrue(m.js("window.millennium.setEnv('lab')"))
+                lab = m.js("window.millennium.state()")["status"]
+                self.assertEqual(lab["PY-EXEC"], "GREEN")
+                self.assertEqual(lab["DK-KEYS"], "YELLOW")
+                m.js("window.millennium.select('PY-EXEC'); true")
+                self.assertIn("PASSED", m.js("window.millennium.detailText()"))
+            # MILLENNIUM can ask for a self-test, but the panel still shows its plan first
+            m.js("document.querySelector('#prove').click(); true")
+            c = H.wait_card("plan", 20)
+            self.assertIn("Prove it on this PC", c["waiting"]["title"])
+            H.press("Cancel")
+        finally:
+            H.js("chrome.storage.local.get('evidence').then(s => { delete s.evidence['test-env']; return chrome.storage.local.set({evidence: s.evidence}); }).then(() => true)")
+            m.close()
+
+    def test_49_sphere_nodes_open_the_real_records(self):
+        sp = H.b.new_tab("chrome-extension://%s/sphere.html" % H.ext)
+        try:
+            for _ in range(60):
+                try:
+                    if sp.js("!!(window.sphere && window.sphere.state().nodes > 5)"):
+                        break
+                except CDPError:
+                    pass
+                time.sleep(0.25)
+            st = sp.js("window.sphere.state()")
+            ids = set(st["ids"])
+            for need in ("spider", "project:Caveman Focus", "hub:python", "hub:millennium", "hub:skills", "script:add_numbers", "tool:csv-count", "ai:planner"):
+                self.assertIn(need, ids)
+            learned = [i for i in ids if i.startswith("skill:learned-")]
+            self.assertTrue(learned, "skills Spider learned show up")
+            sp.js("window.sphere.select(%s); true" % json.dumps(learned[0]))
+            self.assertIn("learned by doing", sp.js("window.sphere.state()")["info"])
+            text = "\n".join(H.silk_lines())
+            import re
+            tid = re.findall(r"TASK (T-\d+) START mode=do brain=planner(?: project=\S+)? :: python test", text)[0]
+            self.assertTrue(sp.js("window.sphere.select('task:%s')" % tid))
+            info = sp.js("window.sphere.state()")["info"]
+            self.assertIn("python test: add 3, 4 and 5", info)
+            self.assertIn("steps in silk", info.lower())
+            self.assertIn("PYTHON R-", info)
+            sp.js("window.sphere.select('tool:csv-count'); true")
+            info = sp.js("window.sphere.state()")["info"]
+            self.assertIn("✓ Reusable", info)
+            self.assertIn("https://github.com/example/csv-count", info)
+            sp.js("window.sphere.select('script:add_numbers'); true")
+            self.assertIn("add 3, 4 and 5", sp.js("window.sphere.state()")["info"])
+            # live: a task started in the panel shows up in SPHERE's "Spider now"
+            self.work("/store")
+            H.go("do", "Find the price of the blue widget")
+            H.wait_card("approve")
+            seen = None
+            for _ in range(40):
+                seen = sp.js("window.sphere.state().live")
+                if seen.get("state") == "waiting":
+                    break
+                time.sleep(0.25)
+            self.assertEqual(seen["state"], "waiting")
+            self.assertIn("blue widget", seen["task"])
+            for _ in range(20):
+                if "action:waiting" in sp.js("window.sphere.state()")["actions"]:
+                    break
+                time.sleep(0.25)
+            self.assertIn("action:waiting", sp.js("window.sphere.state()")["actions"])
+            H.press("Stop")
+            H.wait_idle()
+        finally:
+            sp.close()
+
+    def test_50_python_workbench_page(self):
+        wb = H.b.new_tab("chrome-extension://%s/workbench.html" % H.ext)
+        try:
+            for _ in range(60):
+                try:
+                    if wb.js("window.workbench && window.workbench.state().ready && document.querySelector('#scripts button') !== null"):
+                        break
+                except CDPError:
+                    pass
+                time.sleep(0.25)
+            self.assertIn("add_numbers", wb.js("document.querySelector('#scripts').innerText"))
+            wb.js("window.workbench.showScript('add_numbers').then(() => true)")
+            self.assertIn("SUM=%d", wb.js("document.querySelector('#view').innerText"))
+        finally:
+            wb.close()
+
+    # ---------------------------------------------------------------- 2.5: guessing, starter skills, repos
+    def test_59_spider_guesses_and_keeps_score(self):
+        self.work("/store")
+        H.go("do", "Find the price of the blue widget")          # learned (or replayed) first
+        self.press_until_idle()
+        # a similar task: Spider guesses the saved steps fit, with "blue" swapped for "red"
+        self.work("/store")
+        H.go("do", "Find the price of the red widget")
+        n = self.press_until_idle()
+        st = H.state()
+        self.assertIn("$25", st["result"]["text"])
+        self.assertEqual(n, 2, "guessed steps still ask you")
+        self.assertEqual(self.ai_messages_in_last_task(), 1, "only the message that reads the result")
+        logs = "\n".join(e["text"] for e in st["log"])
+        self.assertIn('this looks like "Find the price of the blue widget" with "blue" → "red"', logs)
+        text = "\n".join(H.silk_lines())
+        g = H.js("window.spider.guesses.loadGuesses().then(l => l.filter(x => x.kind === 'recipe').pop())")
+        self.assertEqual(g["outcome"], "right")
+        self.assertRegex(text, r"TASK T-\d+ GUESS recipe id=" + g["id"])
+        self.assertRegex(text, r"TASK T-\d+ GUESS RIGHT id=" + g["id"])
+        red = H.js("window.spider.skills.loadSkills().then(s => s['learned-find-the-price-of-the-red-widget'])")
+        self.assertEqual(red["recipe"]["steps"][1]["target"]["label"], "Red widget", "the guess became a skill of its own")
+        # the AI's own guess: it says how sure it is, and you mark the answer Right or Wrong
+        self.work("/store")
+        H.go("do", "guess test: when did the store open?")
+        st = H.wait(lambda s: s["result"] is not None, 60, "a result")
+        self.assertIn("1998", st["result"]["text"])
+        self.assertEqual(st["result"]["guess"]["sure"], 60)
+        self.assertTrue(H.js("[...document.querySelectorAll('#result .guessq button')].find(b => b.textContent === 'Wrong').click() || true"))
+        H.wait(lambda s: s["result"]["guess"]["said"] == "wrong", 10, "your verdict")
+        g = H.js("window.spider.guesses.loadGuesses().then(l => l.filter(x => x.kind === 'ai-answer').pop())")
+        self.assertEqual((g["outcome"], g["by"], g["sure"]), ("wrong", "you", 60))
+        self.assertIn("|KEEPER|DECISION|GUESS WRONG id=" + g["id"], "\n".join(H.silk_lines()))
+        # the AI is told how guessing has gone
+        site = urllib.parse.urlsplit(H.srv.base).netloc
+        line = H.js("window.spider.guesses.promptLine(%s)" % json.dumps(site))
+        self.assertRegex(line, r"How guessing has gone: right \d+ of \d+ \(on this site \d+ of \d+\)")
+        # learning: where its guesses keep being wrong, Spider stops guessing (and says so)
+        r = H.js("(async () => { const G = window.spider.guesses; for (const i of [1, 2, 3]) { const g = await G.addGuess({kind: 'control', site: %s, sure: 70, what: 'test', selftest: true}); await G.settle(g.id, 'wrong', 'test'); } return G.mayGuess('control', %s, {}); })()" % (json.dumps(site), json.dumps(site)))
+        self.assertFalse(r["ok"])
+        self.assertIn("were wrong", r["why"])
+        H.js("document.getElementById('skillsbtn').click() || true")
+        time.sleep(1.5)
+        stats = H.js("document.getElementById('guessboard').textContent")
+        self.assertRegex(stats, r"🎯 Guesses: \d+% right")
+        self.assertRegex(stats, r"\d+ right, \d+ wrong")
+        self.assertIn("Not guessing for now: renamed button or link on " + site, stats)
+        self.assertTrue(H.js("!!document.querySelector('#guessboard .meter .fill')"), "the score has a bar")
+        H.js("document.getElementById('closeskills').click() || true")
+        H.js("window.spider.guesses.clearSelftest()")
+        self.assertTrue(H.js("window.spider.guesses.mayGuess('control', %s, {})" % json.dumps(site))["ok"])
+
+    def test_60_starter_skills_come_with_spider(self):
+        with open(os.path.join(ROOT, "extension", "skills", "index.json"), encoding="utf-8") as f:
+            idx = json.load(f)
+        self.assertGreaterEqual(len(idx["skills"]), 15)
+        self.assertEqual({c for c, _ in idx["categories"]}, {"AIs & tools", "Money", "Build & grow", "Spider itself"})
+        have = H.js("window.spider.skills.loadSkills()")
+        for k in idx["skills"]:
+            self.assertIn(k, have)
+            self.assertEqual(have[k]["kind"], "bundled")
+            self.assertIn(have[k]["category"], {c for c, _ in idx["categories"]})
+            self.assertTrue(os.path.exists(os.path.join(H.ws, "skills", k, "SKILL.md")), "a copy to read and edit in SpiderWorkspace\\skills")
+        again = H.js("window.spider.installStarter()")
+        self.assertEqual((again["added"], again["updated"]), ([], []), "never added twice")
+        sync = H.js("window.spider.skills.syncFolder(window.spider.helper)")
+        self.assertEqual(sync["added"], [], "their folder copies are not new skills")
+        lines = H.js("window.spider.skills.promptLines('enter a sweepstakes by mail before the deadline in the official rules')")
+        self.assertIn('"sweepstakes-entry"', lines[0])
+        self.assertEqual(H.js("window.spider.skills.promptLines('find test: find the year of the twin span')"), [], "no unrelated skills in the prompt")
+        # a newer pack updates a starter skill you never touched, but not one you edited, and not one you deleted
+        H.js("window.spider.skills.setSkill('compare-offers', {instructions: 'my own version of this skill, please keep it'})")
+        # (both at once, on purpose: the two changes must not overwrite each other)
+        H.js("window.spider.skills.loadSkills().then(s => Promise.all(['sweepstakes-entry', 'compare-offers'].map(k => window.spider.skills.setSkill(k, {bundled: Object.assign({}, s[k].bundled, {fp: 'older'})}))))")
+        both = H.js("window.spider.skills.loadSkills()")
+        self.assertEqual((both["sweepstakes-entry"]["bundled"]["fp"], both["compare-offers"]["bundled"]["fp"]), ("older", "older"))
+        H.js("window.spider.skills.removeSkill('onboarding-email', window.spider.helper)")
+        try:
+            r = H.js("window.spider.installStarter()")
+            self.assertEqual((r["added"], r["updated"]), ([], ["sweepstakes-entry"]))
+            now = H.js("window.spider.skills.loadSkills()")
+            self.assertNotIn("onboarding-email", now)
+            self.assertEqual(now["compare-offers"]["instructions"], "my own version of this skill, please keep it")
+        finally:
+            H.js("chrome.storage.local.set({skillsRemoved: []}).then(() => window.spider.skills.removeSkill('compare-offers', window.spider.helper)).then(() => chrome.storage.local.set({skillsRemoved: []})).then(() => window.spider.installStarter())")
+        self.assertIn("onboarding-email", H.js("window.spider.skills.loadSkills()"))
+        # skills that a newer pack merged into others go away, unless you edited them (then they are yours)
+        md = "---\nname: %s\ndescription: An old starter skill from 2.5.0, now merged into another.\n---\n\nOld steps that were merged into another skill.\n"
+        for k in ("savings-by-volume", "broker-switch-bonus"):
+            H.js("window.spider.skills.addSkill({text: %s, kind: 'bundled', key: %s}).then(({rec}) => window.spider.skills.setSkill(rec.key, {bundled: {fp: 'x', mine: window.spider.skills.fingerprint(rec)}}))"
+                 % (json.dumps(md % k), json.dumps(k)))
+        H.js("window.spider.skills.setSkill('broker-switch-bonus', {instructions: 'I changed this one'})")
+        r = H.js("window.spider.installStarter()")
+        self.assertIn("savings-by-volume (now in compare-offers)", r["retired"])
+        now = H.js("window.spider.skills.loadSkills()")
+        self.assertNotIn("savings-by-volume", now, "an untouched merged starter skill is removed")
+        self.assertEqual(now["broker-switch-bonus"]["kind"], "added", "an edited one stays, as yours")
+        H.js("window.spider.skills.removeSkill('broker-switch-bonus', window.spider.helper)")
+
+    def test_61_a_repo_link_adds_every_skill_in_it(self):
+        base = H.srv.base
+        H.js("Object.assign(window.spider.skills.GH, {api: %s, raw: %s}) && true" % (json.dumps(base + "/gh/api"), json.dumps(base + "/gh/raw")))
+        try:
+            recs = H.js("window.spider.addSkillFrom('https://github.com/someone/skills-lab61')")
+            self.assertEqual(sorted(r["key"] for r in recs), ["st-notes-lab61", "st-sum-lab61"])
+            folder = os.path.join(H.ws, "skills", "st-sum-lab61")
+            self.assertTrue(os.path.exists(os.path.join(folder, "sum.py")), "the script came along, next to its skill")
+            self.assertFalse(os.path.exists(os.path.join(folder, "logo.png")), "only scripts and text, not every file")
+            rec = H.js("window.spider.skills.loadSkills().then(s => s['st-sum-lab61'])")
+            self.assertEqual(rec["files"], ["sum.py"])
+            # the brain can add a repo too (learn_skill), e.g. the eleven founder skills
+            self.work("/store")
+            H.js("window.spider.skills.removeSkill('st-notes-lab61', window.spider.helper)")
+            r = H.js("window.spider.engine.actOff({usedSkills: new Set()}, {action: 'learn_skill', url: 'https://github.com/someone/skills-lab61'})")
+            self.assertIn("Added 2 skill(s) from someone/skills-lab61: ", r)
+            self.assertIn("1 Python file(s) came with them", r)
+        finally:
+            H.js("Object.assign(window.spider.skills.GH, {api: 'https://api.github.com', raw: 'https://raw.githubusercontent.com'}) && true")
+            H.js("Promise.all(['st-sum-lab61', 'st-notes-lab61'].map(k => window.spider.skills.removeSkill(k, window.spider.helper)))")
+
+
+    def test_62_lego_map_matches_the_code(self):
+        r = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "make_lego.py"), "--check"], capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, "run python tools/make_lego.py: " + r.stdout + r.stderr)
+        with open(os.path.join(ROOT, "LEGO-MANUAL.md"), encoding="utf-8") as f:
+            manual = f.read()
+        ids = H.js("import('./lib/blocks.js').then(m => m.BLOCKS.map(b => b.id))")
+        for i in ids:
+            self.assertIn(i, manual)
+        with open(os.path.join(ROOT, "extension", "skills", "index.json"), encoding="utf-8") as f:
+            starter = json.load(f)["skills"]
+        for _ in range(80):                       # on a first start the starter skills are still going in
+            if all(k in H.js("window.spider.skills.loadSkills().then(s => Object.keys(s))") for k in starter):
+                break
+            time.sleep(0.25)
+        page = H.b.new_tab(H.js("chrome.runtime.getURL('lego.html')"))
+        try:
+            for _ in range(60):
+                if page.js("!!window.lego"):
+                    break
+                time.sleep(0.25)
+            d = page.js("(() => { const d = window.lego.data(); return {blocks: d.blocks.length, files: d.files.length, flow: d.flow.length, skills: d.skills.length}; })()")
+            self.assertEqual(d["blocks"], len(ids))
+            self.assertGreaterEqual(d["files"], 35)
+            self.assertGreaterEqual(d["skills"], 16)
+            self.assertEqual(page.js("document.querySelectorAll('.step').length"), d["flow"])
+            page.js("window.lego.tab('can'); true")
+            self.assertEqual(page.js("document.querySelectorAll('.set .brick').length"), len(ids), "one brick per capability")
+            page.js("window.lego.show.block('SKL-GUESS'); true")
+            self.assertIn("Replay without asking the AI", page.js("document.getElementById('card').textContent"), "it snaps onto replay")
+            page.js("window.lego.tab('made'); window.lego.show.file('extension/lib/engine.js'); true")
+            card = page.js("document.getElementById('card').textContent")
+            self.assertIn("brain.js", card)
+            self.assertIn("panel.js", card)
+            page.js("window.lego.tab('skills'); window.lego.show.skill('trading-with-ai'); true")
+            self.assertIn("brokerage-account", page.js("document.getElementById('card').textContent"))
+            page.js("document.getElementById('find').value = 'silk'; document.getElementById('find').dispatchEvent(new Event('input')); true")
+            tabs = page.js("[...document.querySelectorAll('.tabs button')].map(b => b.textContent)")
+            self.assertRegex(tabs[1], r"What it can do \(([1-9]\d*)\)", "each tab says how many bricks match")
+            page.js("window.lego.tab('can'); true")
+            self.assertGreater(page.js("document.querySelectorAll('.brick.hit').length"), 0, "finding a brick lights it up")
+            self.assertIn("Silk", page.js("[...document.querySelectorAll('.brick.hit')].map(b => b.textContent).join(' ')"))
+        finally:
+            page.close()
+        # using a skill counts up (a number), and never touches what it snaps onto
+        H.js("window.spider.skills.recordUse('trading-with-ai', true)")
+        sk = H.js("window.spider.skills.loadSkills().then(s => s['trading-with-ai'])")
+        self.assertIsInstance(sk["uses"], int)
+        self.assertEqual(sk["snaps"], ["brokerage-account", "connect-ais-and-tools"])
+        # skills snap onto each other: the AI is told which ones a skill builds on
+        r = H.js("window.spider.engine.actOff({usedSkills: new Set()}, {action: 'use_skill', name: 'trading-with-ai'})")
+        self.assertIn("BUILDS ON THESE SKILLS (open any with use_skill): brokerage-account (", r)
+        self.assertIn("connect-ais-and-tools (", r)
+
+
+    class NoHelper:
+        """As if the helper was never set up on this PC."""
+        def __enter__(self):
+            mans = [os.path.join(H.tmp, "prof", "NativeMessagingHosts", "com.cavemanfocus.spider.json"),
+                    os.path.expanduser("~/.config/google-chrome-for-testing/NativeMessagingHosts/com.cavemanfocus.spider.json")]
+            self.saved = {}
+            for m in mans:
+                if os.path.exists(m):
+                    with open(m, encoding="utf-8") as f:
+                        self.saved[m] = f.read()
+                    os.remove(m)
+            H.js("window.spider.helper.close(); true")
+            return self
+
+        def __exit__(self, *exc):
+            for m, text in self.saved.items():
+                with open(m, "w", encoding="utf-8") as f:
+                    f.write(text)
+            H.js("window.spider.helper.connect().then(() => true)")
+
+    def test_51_no_helper_says_so_plainly(self):
+        mans = [os.path.join(H.tmp, "prof", "NativeMessagingHosts", "com.cavemanfocus.spider.json"),
+                os.path.expanduser("~/.config/google-chrome-for-testing/NativeMessagingHosts/com.cavemanfocus.spider.json")]
+        saved = {}
+        for m in mans:
+            if os.path.exists(m):
+                with open(m, encoding="utf-8") as f:
+                    saved[m] = f.read()
+                os.remove(m)
+        try:
+            H.js("window.spider.helper.close(); true")
+            self.work("/store")
+            H.go("do", "python test: add 3, 4 and 5 with Python")
+            st = H.wait(lambda s: s["result"] is not None, 60, "a result")
+            self.assertIn("Python did not run: FAILED: the Spider helper is not set up", st["result"]["text"])
+            self.assertEqual(H.js("window.spider.helper.state"), "missing")
+            self.assertIn("not set up", H.js("document.querySelector('#helperstat').textContent"))
+        finally:
+            for m, text in saved.items():
+                with open(m, "w", encoding="utf-8") as f:
+                    f.write(text)
+            H.js("window.spider.helper.connect().then(() => true)")
+
+
+    # ------------------------------------------------------------ 2.4: skills, recipes, vision
+    def ai_messages_in_last_task(self):
+        lines = H.silk_lines()
+        start = max(i for i, l in enumerate(lines) if "|TASK T-" in l and " START mode=" in l)
+        return sum(1 for l in lines[start:] if "|SEND fp=" in l)
+
+    def test_52_learns_a_task_then_replays_it_without_asking_the_ai(self):
+        self.work("/store")
+        H.go("do", "Find the price of the blue widget")
+        self.press_until_idle()
+        st = H.state()
+        self.assertIn("$19", st["result"]["text"])
+        sk = H.js("window.spider.skills.loadSkills().then(s => s['learned-find-the-price-of-the-blue-widget'])")
+        self.assertTrue(sk and sk["recipe"], "the task taught Spider a skill")
+        self.assertEqual([x["action"]["action"] for x in sk["recipe"]["steps"]], ["click", "click"])
+        self.assertEqual(sk["recipe"]["steps"][1]["target"]["label"], "Blue widget")
+        self.work("/store")
+        H.go("do", "Find the price of the blue widget")
+        n = self.press_until_idle()
+        st = H.state()
+        self.assertIn("$19", st["result"]["text"])
+        self.assertEqual(n, 2, "replayed clicks still ask you")
+        self.assertEqual(self.ai_messages_in_last_task(), 1, "only one AI message: the one that reads the result")
+        logs = "\n".join(e["text"] for e in st["log"])
+        self.assertIn('replaying the skill "Find the price of the blue widget"', logs)
+        self.assertIn("All 2 saved steps done", logs)
+        text = "\n".join(H.silk_lines())
+        self.assertRegex(text, r"TASK T-\d+ REPLAY skill=learned-find-the-price-of-the-blue-widget steps=2")
+        # the site renames a link: Spider guesses the closest one and keeps going without the AI;
+        # the guess is scored, and the skill heals itself
+        urllib.request.urlopen(H.srv.base + "/toggle/products-v2", timeout=5).read()
+        try:
+            self.work("/store")
+            H.go("do", "Find the price of the blue widget")
+            self.press_until_idle()
+            st = H.state()
+            self.assertIn("$19", st["result"]["text"])
+            logs = "\n".join(e["text"] for e in st["log"])
+            self.assertIn('Guessing: the saved step\'s "Blue widget" is now "Blue widget (new)"', logs)
+            self.assertEqual(self.ai_messages_in_last_task(), 1, "the guess saved asking the AI")
+            sk = H.js("window.spider.skills.loadSkills().then(s => s['learned-find-the-price-of-the-blue-widget'])")
+            self.assertEqual(sk["recipe"]["steps"][1]["target"]["label"], "Blue widget (new)", "the skill healed itself")
+            self.assertGreaterEqual(sk["wins"], 3)
+            g = H.js("window.spider.guesses.loadGuesses().then(l => l.filter(x => x.kind === 'control').pop())")
+            self.assertEqual((g["outcome"], g["what"]), ("right", '"Blue widget" is now "Blue widget (new)"'))
+            self.assertRegex("\n".join(H.silk_lines()), r"TASK T-\d+ GUESS RIGHT id=" + g["id"])
+        finally:
+            urllib.request.urlopen(H.srv.base + "/toggle/products-v2", timeout=5).read()
+        # with guessing off, a renamed link hands over to the AI instead (and the skill heals back)
+        H.settings(guess=False)
+        try:
+            self.work("/store")
+            H.go("do", "Find the price of the blue widget")
+            self.press_until_idle()
+            st = H.state()
+            self.assertIn("$19", st["result"]["text"])
+            self.assertIn("stop fitting here", "\n".join(e["text"] for e in st["log"]))
+            self.assertEqual(self.ai_messages_in_last_task(), 2, "the AI took over for the changed step, then finished")
+            sk = H.js("window.spider.skills.loadSkills().then(s => s['learned-find-the-price-of-the-blue-widget'])")
+            self.assertEqual(sk["recipe"]["steps"][1]["target"]["label"], "Blue widget")
+        finally:
+            H.settings(guess=True)
+
+    def test_53_skills_added_on_the_fly(self):
+        md = "---\nname: csv-compare\ndescription: Compare two CSV files and report the rows that changed.\n---\n\n# CSV compare\nStep 1: open both files.\nStep 2: list the rows that differ.\n"
+        H.js("window.spider.skills.addSkill({text: %s, kind: 'added', source: 'pasted'}).then(() => true)" % json.dumps(md))
+        self.work("/store")
+        H.go("do", "skill test: compare two CSV files and report the changes")
+        st = H.wait(lambda s: s["result"] is not None, 60, "a result")
+        self.assertIn('skill instructions received: SKILL "csv-compare"', st["result"]["text"])
+        rec = H.js("window.spider.skills.loadSkills().then(s => s['csv-compare'])")
+        self.assertGreaterEqual(rec["uses"], 1)
+        # from a link
+        got = H.js("window.spider.skills.fetchSkillText(%s).then(r => r.text)" % json.dumps(H.srv.base + "/skills/csv-compare/SKILL.md"))
+        self.assertIn("name: csv-compare", got)
+        # from a folder you drop into SpiderWorkspace\skills
+        d = os.path.join(H.ws, "skills", "my-dropped-skill")
+        os.makedirs(d, exist_ok=True)
+        with open(os.path.join(d, "SKILL.md"), "w", encoding="utf-8") as f:
+            f.write("---\nname: my-dropped-skill\ndescription: A skill I made myself for invoices.\n---\nOpen the invoice, read the total, write it down.\n")
+        with open(os.path.join(d, "total.py"), "w", encoding="utf-8") as f:
+            f.write("print('TOTAL=42')\n")
+        r = H.js("window.spider.skills.syncFolder(window.spider.helper)")
+        self.assertIn("my-dropped-skill", r["added"])
+        rec = H.js("window.spider.skills.loadSkills().then(s => s['my-dropped-skill'])")
+        self.assertEqual(rec["kind"], "folder")
+        self.assertEqual(rec["files"], ["total.py"])
+        again = H.js("window.spider.skills.syncFolder(window.spider.helper)")
+        self.assertEqual(again["added"] + again["updated"], [], "nothing new the second time")
+        # a skill Spider learned gets a folder copy too: syncing must not turn it into a second
+        # skill, and editing its SKILL.md there changes that same skill (its saved steps stay)
+        store = json.dumps(H.srv.base + "/store")
+        H.js("window.spider.skills.learn({tid: 'T-1', task: 'Open the test store', startUrl: %s, summary: 'opened',"
+             " trace: [{action: {action: 'goto', url: %s}, target: null, url: '', urlAfter: ''}]}, window.spider.helper).then(() => true)" % (store, store))
+        folder = os.path.join(H.ws, "skills", "learned-open-the-test-store")
+        t0 = time.time()
+        while not os.path.exists(os.path.join(folder, "recipe.json")) and time.time() - t0 < 15:
+            time.sleep(0.2)
+        self.assertTrue(os.path.exists(os.path.join(folder, "SKILL.md")), "a learned skill is copied to the folder")
+        try:
+            r = H.js("window.spider.skills.syncFolder(window.spider.helper)")
+            self.assertEqual(r["added"], [], "Spider's own copy is not a new skill")
+            self.assertIsNone(H.js("window.spider.skills.loadSkills().then(s => s['open-the-test-store'] || null)"))
+            with open(os.path.join(folder, "SKILL.md"), "a", encoding="utf-8") as f:
+                f.write("\nAlso close the cookie banner first.\n")
+            r = H.js("window.spider.skills.syncFolder(window.spider.helper)")
+            self.assertEqual((r["added"], r["updated"]), ([], ["Open the test store"]))
+            rec = H.js("window.spider.skills.loadSkills().then(s => s['learned-open-the-test-store'])")
+            self.assertIn("close the cookie banner", rec["instructions"])
+            self.assertEqual(rec["kind"], "learned")
+            self.assertTrue(rec["recipe"]["steps"], "the saved steps stay")
+            self.assertIsNone(H.js("window.spider.skills.loadSkills().then(s => s['open-the-test-store'] || null)"))
+        finally:
+            H.js("window.spider.skills.removeSkill('learned-open-the-test-store', window.spider.helper).then(() => true)")
+        # a Python file that came with a skill runs like any Python: you see it and say yes first
+        self.work("/store")
+        H.go("do", "skillfile test: total the invoice with my skill")
+        c = H.wait_card("approve")
+        self.assertIn("print('TOTAL=42')", c["waiting"]["code"])
+        H.press("Allow")
+        st = H.wait(lambda s: s["result"] is not None, 60, "a result")
+        self.assertIn("the skill script says TOTAL=42", st["result"]["text"])
+
+    def test_54_the_ai_sees_a_screenshot(self):
+        page = self.work("/store")
+        H.go("do", "vision test: what does the page look like")
+        st = H.wait(lambda s: s["result"] is not None, 60, "a result")
+        self.assertRegex(st["result"]["text"], r"I saw a picture \d+x\d+ \(image/jpeg\)")
+        self.assertIn("picture=file", "\n".join(H.silk_lines()))
+        self.assertFalse(page.js("!!document.getElementById('spider-marks-host')"), "the numbered boxes are gone again")
+        with self.NoHelper():                                          # no helper: the picture is pasted instead
+            self.work("/store")
+            H.go("do", "vision test: what does the page look like")
+            st = H.wait(lambda s: s["result"] is not None, 60, "a result")
+            self.assertRegex(st["result"]["text"], r"I saw a picture \d+x\d+")
+            self.assertIn("picture=paste", "\n".join(H.silk_lines()))
+
+
+    # ------------------------------------------------------------ 2.4: schedules, watchers, alerts, report, updates
+    def ntfy(self):
+        return json.loads(urllib.request.urlopen(H.srv.base + "/ntfy-log", timeout=5).read())
+
+    def test_55_a_schedule_runs_a_task_by_itself(self):
+        H.settings(notifyWhen="always", phoneUrl=H.srv.base + "/ntfy/spider-test")
+        try:
+            url = H.srv.base + "/store"
+            rec = H.js("window.spider.schedules.addSchedule({name: 'Price check', kind: 'task', text: 'Find the price of the blue widget', "
+                       "url: %s, when: {once: Date.now() + 4000}, project: 'Caveman Focus'})" % json.dumps(url))
+            self.assertEqual(rec["id"][:2], "S-")
+            self.press_until_idle(timeout=180)                  # the browser's alarm wakes Spider; you press Allow
+            st = H.state()
+            self.assertEqual(st["lastSchedule"]["id"], rec["id"])
+            self.assertEqual(st["lastSchedule"]["status"], "DONE")
+            self.assertIn("$19", st["lastSchedule"]["note"])
+            sc = H.js("window.spider.schedules.loadSchedules().then(l => l.find(x => x.id === %s))" % json.dumps(rec["id"]))
+            self.assertEqual(sc["last"]["status"], "DONE")
+            self.assertFalse(sc["enabled"], "a one-time schedule turns itself off")
+            self.assertIn("SCHEDULE %s ran task -> DONE" % rec["id"], "\n".join(H.silk_lines()))
+            kinds = [n["kind"] for n in st["notes"]]
+            self.assertIn("waiting", kinds)
+            self.assertIn("done", kinds)
+            bodies = [x["body"] for x in self.ntfy()]
+            self.assertTrue(any("Spider finished a task" in b for b in bodies), bodies)
+            self.assertTrue(all("$19" not in b for b in bodies), "phone alerts carry no page details")
+        finally:
+            H.settings(notifyWhen="away", phoneUrl="")
+
+    def test_56_a_watch_tells_you_when_a_page_changes(self):
+        H.settings(notifyWhen="always", phoneUrl=H.srv.base + "/ntfy/spider-test")
+        try:
+            wid = "w%d" % int(time.time())
+            url = H.srv.base + "/watch?id=" + wid
+            rec = H.js("window.spider.schedules.addSchedule({name: 'Supplier price', kind: 'watch', url: %s, phrase: 'Blue widget price', when: {every: 60}})" % json.dumps(url))
+            r1 = H.js("window.spider.runSchedule(%s)" % json.dumps(rec["id"]))
+            self.assertIn("first look", r1["note"])
+            r2 = H.js("window.spider.runSchedule(%s)" % json.dumps(rec["id"]))
+            self.assertEqual(r2["note"], "no change")
+            urllib.request.urlopen(H.srv.base + "/watch/flip?id=" + wid, timeout=5).read()
+            r3 = H.js("window.spider.runSchedule(%s)" % json.dumps(rec["id"]))
+            self.assertEqual(r3["status"], "CHANGED")
+            self.assertIn("Now: Blue widget price today: $17", r3["note"])
+            self.assertIn("Was: Blue widget price today: $19", r3["note"])
+            self.assertIn("watch", [n["kind"] for n in H.state()["notes"]])
+            self.assertTrue(any("A page you watch changed" in x["body"] for x in self.ntfy()))
+            H.js("window.spider.schedules.removeSchedule(%s).then(() => true)" % json.dumps(rec["id"]))
+        finally:
+            H.settings(notifyWhen="away", phoneUrl="")
+
+    def test_57_report_a_problem_makes_one_file(self):
+        H.settings(phoneUrl=H.srv.base + "/ntfy/secret-topic")
+        try:
+            text = H.js("window.spider.report('the price check got stuck', {noDownload: true})")
+        finally:
+            H.settings(phoneUrl="")
+        for part in ("SPIDER PROBLEM REPORT", "== What went wrong (your words) ==", "the price check got stuck", "== Panel log",
+                     "== Silk (last 250 entries) ==", "== Helper log", "== Skills and schedules ==", "== Settings =="):
+            self.assertIn(part, text)
+        self.assertNotIn("secret-topic", text, "the phone alert address is never in the report")
+        self.assertTrue(os.listdir(os.path.join(H.ws, "reports")), "a copy is kept in the workspace too")
+
+    def test_58_update_from_downloads_with_one_click(self):
+        import zipfile
+        z = os.path.join(H.downloads, "Spider2.9.zip")
+        with zipfile.ZipFile(z, "w") as zz:
+            zz.writestr("Spider2/extension/manifest.json", json.dumps({"name": "Spider", "version": "2.9.0", "side_panel": {}}))
+            zz.writestr("Spider2/extension/marker.txt", "new version")
+            zz.writestr("Spider2/INSTRUCTIONS.txt", "new instructions")
+        found = H.js("window.spider.checkUpdate()")
+        self.assertEqual(found["version"], "2.9.0")
+        self.assertFalse(H.js("document.querySelector('#update').classList.contains('hidden')"), "the panel offers the update")
+        r = H.js("window.spider.installUpdate({noReload: true})")
+        self.assertEqual(r["to"], "2.9.0")
+        with open(os.path.join(H.uproot, "extension", "marker.txt"), encoding="utf-8") as f:
+            self.assertEqual(f.read(), "new version")
+        self.assertTrue(os.path.isdir(r["backup"]))
+        self.assertIn("UPDATE %s -> 2.9.0" % r["from"], "\n".join(H.silk_lines()))
+        self.assertIsNone(H.js("window.spider.checkUpdate()"), "nothing newer left")
+
+    # ------------------------------------------------------------ SPHERE: Spider works its own page
+    def sphere_tab(self, open_one=False):
+        """The SPHERE tab (open_one: open it first, the way you keep it open in another tab)."""
+        if open_one:
+            t = H.b.new_tab("chrome-extension://%s/sphere.html" % H.ext)
+            self.tabs.append(t)
+        for _ in range(40):
+            for tg in H.b._http("/json/list"):
+                if tg.get("type") == "page" and tg.get("url", "").startswith("chrome-extension://%s/sphere.html" % H.ext):
+                    p = Page(H.b, tg)
+                    try:
+                        if p.js("!!(window.sphere && window.sphere.state().nodes > 0)"):
+                            return p
+                    except CDPError:
+                        pass
+            time.sleep(0.25)
+        raise AssertionError("no SPHERE tab")
+
+    def task_lines(self):
+        """Silk lines of the last task only."""
+        lines = H.silk_lines()
+        starts = [i for i, l in enumerate(lines) if " START mode=do " in l]
+        return lines[starts[-1]:] if starts else lines
+
+    def test_63_spider_opens_and_spins_its_own_sphere(self):
+        # The video: the sphere never moved. Now Spider can open SPHERE itself (goto
+        # "sphere.html"), read it through the debugger, type the turns and press Spin.
+        self.work("/history")
+        H.go("do", "spin test: spin the sphere 3 turns")
+        titles = []
+        for _ in range(3):                                         # open SPHERE, type 3, click Spin
+            titles.append(H.wait_card("approve")["waiting"]["title"])
+            H.press("Allow")
+        st = H.wait(lambda s: s["result"] is not None, 120, "result")
+        H.wait_idle()
+        self.assertEqual("Open sphere.html", titles[0])
+        self.assertRegex(titles[1], r'Type "3" into \[\d+\] textbox "Turns')
+        self.assertRegex(titles[2], r"Click \[\d+\] button \"⟳ Spin\"")
+        self.assertRegex(st["result"]["text"], r"SPHERE: (Spinning right, \d+ turns a minute: \d of 3 turns\.|Done: spun 3 of 3 turns\.)")
+        spin = self.sphere_tab().js("window.sphere.spinState()")
+        self.assertEqual(spin["target"], 3)
+        self.assertEqual(spin["by"], "SPHERE")
+        stored = H.js("chrome.storage.local.get('sphereSpin').then(r => r.sphereSpin)")
+        self.assertEqual(stored["target"], 3, "the spin is kept where every SPHERE view reads it")
+        text = "\n".join(self.task_lines())
+        self.assertIn('Clicked "⟳ Spin"', text)
+        self.assertNotIn("FAILED", text)
+
+    def test_64_a_task_that_names_sphere_works_in_that_tab_and_can_drag(self):
+        sp = self.sphere_tab(open_one=True)                        # SPHERE open in another tab
+        sp.js("window.sphere.stopSpin(); true")
+        self.work("/history")                                      # you are looking at a website...
+        H.go("do", "drag test: turn the SPHERE map by hand")       # ...the task names SPHERE: Spider uses that tab
+        c = H.wait_card("approve")
+        self.assertRegex(c["waiting"]["title"], r'Drag \[\d+\] canvas "The SPHERE map.*" 300px right')
+        before = sp.js("window.sphere.spinState().yaw")
+        H.press("Allow")
+        st = H.wait(lambda s: s["result"] is not None, 120, "result")
+        H.wait_idle()
+        self.assertIn("turned the map: Dragged", st["result"]["text"])
+        after = sp.js("window.sphere.spinState().yaw")
+        self.assertGreater(abs(after - before), 1.0, "300 pixels turn the map about 1.8 radians")
+        self.assertIn("Working in: SPHERE", H.js("document.getElementById('log').textContent"))
+
+    def test_65_sphere_website_and_spider_keep_the_same_spin(self):
+        sp = self.sphere_tab(open_one=True)
+        site = H.b.new_tab(H.base + "/sphere-site/index.html")
+        try:
+            def wait_for(page, expr, what):
+                for _ in range(60):
+                    try:
+                        if page.js(expr):
+                            return
+                    except CDPError:
+                        pass
+                    time.sleep(0.25)
+                raise AssertionError("timed out waiting for " + what)
+            wait_for(site, "!!(window.sphereSite && window.sphereSite.spinState().linked)", "the website to find Spider")
+            site.js("window.sphereSite.spin({turns: 7, rpm: 30}); true")          # change it on the website...
+            wait_for(sp, "(s => s.on && s.target === 7 && s.rpm === 30 && s.by === 'SPHERE website')(window.sphere.spinState())",
+                     "SPHERE to follow the website")
+            sp.js("window.sphere.spin({turns: 2, rpm: 60}); true")                # ...and on SPHERE
+            wait_for(site, "(s => s.on && s.target === 2 && s.rpm === 60 && s.by === 'SPHERE')(window.sphereSite.spinState())",
+                     "the website to follow SPHERE")
+            wait_for(site, "(s => !s.on && s.base === 2)(window.sphereSite.spinState())", "2 turns at 60 a minute to finish")
+            self.assertIn("Done: spun 2 of 2 turns.", sp.js("document.getElementById('spinstate').textContent"))
+            self.assertIn("Done: spun 2 of 2 turns.", site.js("document.getElementById('spinstate').textContent"))
+        finally:
+            H.b.close_tab(site.id)
+
+    def test_66_a_send_the_page_ignored_goes_on_a_real_click(self):
+        # "Claude did not accept the message": now Spider tries a real mouse click
+        # on Send (and Enter at the end of the text) before it gives up.
+        H.settings(ais=["picky", "planner"], brain="picky")
+        try:
+            st = self.run_task("/history", "find test", timeout=150)
+            self.assertIn("found 1997", st["result"]["text"])
+            text = "\n".join(self.task_lines())
+            self.assertRegex(text, r"SENT fp=[0-9a-f]{16} ai=picky went on a later try \(button, mouse\)")
+            self.assertNotIn("BRAIN now planner", text, "it stayed with the AI it was given")
+        finally:
+            H.settings()
+
+    def test_67_a_notice_that_may_mean_agreeing_is_asked_about_not_clicked(self):
+        H.settings(ais=["notice", "planner"], brain="notice")
+        try:
+            self.work("/history")
+            H.go("do", "find test")
+            c = H.wait_card("choice", timeout=120)
+            self.assertEqual(c["waiting"]["title"], "Notice needs you")
+            self.assertIn('"I acknowledge"', c["waiting"]["text"])
+            self.assertIn("Auto is now the default", c["waiting"]["text"])
+            brain = [tg for tg in H.b._http("/json/list") if tg.get("url", "").endswith("/ai/notice")]
+            page = Page(H.b, brain[0])
+            self.assertFalse(page.js("!!window.acknowledged"), "Spider never agrees for you")
+            self.assertEqual(page.js("window.received.length"), 0, "nothing was sent")
+            page.js("document.getElementById('ack').click(); true")               # you read it and agree
+            H.press("Send again")
+            st = H.wait(lambda s: s["result"] is not None, 120, "result")
+            H.wait_idle()
+            self.assertIn("found 1997", st["result"]["text"])
+            text = "\n".join(self.task_lines())
+            self.assertRegex(text, r'UNSENT fp=[0-9a-f]{16} ai=notice send did not register .*notice "I acknowledge"')
+            self.assertRegex(text, r"GOT fp=[0-9a-f]{16} ai=notice")
+        finally:
+            H.settings()
+
+    def test_68_a_stop_button_that_never_goes_away_does_not_stall_spider(self):
+        # ChatGPT "took too long" 240 s at a time: a Stop button that was there
+        # before Spider sent anything no longer counts as "still writing".
+        H.settings(ais=["sticky", "planner"], brain="sticky", answerTimeout=60)
+        try:
+            t0 = time.time()
+            st = self.run_task("/history", "find test", timeout=150)
+            self.assertIn("found 1997", st["result"]["text"])
+            self.assertLess(time.time() - t0, 55, "two answers in less time than one full wait")
+            text = "\n".join(self.task_lines())
+            self.assertIn("busy-signal-ignored", text)
+            self.assertNotIn("AMBIGUOUS", text)
+        finally:
+            H.settings()
+
+    def test_69_the_website_uses_the_same_spin_code(self):
+        with open(os.path.join(ROOT, "site", "spin.js"), "rb") as a, open(os.path.join(EXT, "lib", "spin.js"), "rb") as b:
+            self.assertEqual(a.read(), b.read(), "copy extension/lib/spin.js to site/spin.js")
+
+    def test_70_a_closed_work_tab_is_opened_again_once(self):
+        # "It could have reopened the tab and kept going."
+        H.settings(replay=False, learn=False)            # straight to the AI: earlier tests taught Spider this task
+        try:
+            page = self.work("/store")
+            H.go("do", "Find the price of the blue widget")
+            H.wait_card("approve")
+            H.b.close_tab(page.id)                       # the tab goes away under Spider
+            time.sleep(1)
+            H.press("Allow")
+            H.wait_card("approve", timeout=90)           # Spider opened the page again and asks again
+            H.press("Allow + trust this task")
+            st = H.wait(lambda s: s["result"] is not None, 120, "result")
+            H.wait_idle()
+            self.assertIn("$19", st["result"]["text"])
+            text = "\n".join(self.task_lines())
+            self.assertRegex(text, r"TAB REOPENED http://127\.0\.0\.1:\d+/store")
+            self.assertEqual(text.count("TAB REOPENED"), 1)
+        finally:
+            H.settings()
+
+    # ------------------------------------------------------------ fail closed
+    def test_99_tampered_silk_locks_spider(self):
+        H.js("""new Promise((res) => { const r = indexedDB.open('spider', 1); r.onsuccess = () => {
+            const tx = r.result.transaction('silk', 'readwrite'); const st = tx.objectStore('silk');
+            st.get(1).onsuccess = (e) => { const v = e.target.result; v.summary = v.summary + ' (edited)'; st.put(v); };
+            tx.oncomplete = () => res(true); }; })""")
+        H.p.call("Page.reload")
+        time.sleep(2)
+        for _ in range(40):
+            try:
+                if H.js("!!(window.spider && window.spider.engine)"):
+                    break
+            except CDPError:
+                pass
+            time.sleep(0.25)
+        self.assertTrue(H.js("window.spider.silk.broken").startswith("BROKEN: entry 1 was edited"))
+        n = H.js("window.spider.silkCount()")
+        self.work("/store")
+        H.go("do", "Find the price of the blue widget")
+        time.sleep(2)
+        self.assertFalse(H.busy())
+        self.assertEqual(H.js("document.querySelector('#silkbad').classList.contains('hidden')"), False)
+
+
+if __name__ == "__main__":
+    unittest.main()

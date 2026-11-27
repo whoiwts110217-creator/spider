@@ -1,0 +1,128 @@
+// util.js -- small shared helpers.
+
+// Waits run on a tiny worker thread. Browsers slow normal page timers to
+// about once a MINUTE when a window has been hidden or covered for a while;
+// worker timers keep their pace, so Spider doesn't crawl when you look away.
+let worker = null;
+let seq = 0;
+const waits = new Map();
+function timerWorker() {
+  if (worker === null) {
+    try {
+      worker = new Worker(new URL('./timer-worker.js', import.meta.url));
+      worker.onmessage = (e) => { const r = waits.get(e.data); if (r) { waits.delete(e.data); r(); } };
+      worker.onerror = () => { worker = false; for (const r of waits.values()) r(); waits.clear(); };
+    } catch (e) { worker = false; }
+  }
+  return worker;
+}
+export const sleep = (ms) => new Promise((r) => {
+  const w = typeof Worker !== 'undefined' ? timerWorker() : false;
+  if (!w) { setTimeout(r, ms); return; }
+  const id = ++seq;
+  waits.set(id, r);
+  w.postMessage([id, ms]);
+});
+
+export class StopError extends Error {
+  constructor(msg) { super(msg || 'stopped by you'); this.name = 'StopError'; }
+}
+
+export const norm = (s) => String(s == null ? '' : s).replace(/\s+/g, ' ').trim();
+
+// One legal silk summary: one line, no pipes, bounded length.
+export function clean(text, limit = 400) {
+  let t = norm(String(text == null ? '' : text).replace(/\|/g, '/'));
+  if (t.length > limit) t = t.slice(0, limit - 3) + '...';
+  return t || '-';
+}
+
+// Local time with offset, seconds precision -- same as Python isoformat:
+// 2026-11-19T08:31:00-05:00
+export function nowIso(d = new Date()) {
+  const p = (n) => String(Math.floor(Math.abs(n))).padStart(2, '0');
+  const off = -d.getTimezoneOffset();
+  const sign = off >= 0 ? '+' : '-';
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:` +
+    `${p(d.getMinutes())}:${p(d.getSeconds())}${sign}${p(off / 60)}:${p(off % 60)}`;
+}
+
+export async function sha256hex(text) {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+export function isWebUrl(u) {
+  return /^https?:\/\//i.test(u || '');
+}
+
+// Spider's own pages that a task may work in. Only views: the panel, MILLENNIUM
+// (your own accept boxes and Prove it), the Python workbench (runs code) and the
+// welcome page stay off limits, so an AI can never press their buttons for you.
+export const SPIDER_PAGES = ['sphere.html', 'lego.html'];
+
+function ownBase() {
+  try { return chrome.runtime.getURL(''); } catch (e) { return ''; }
+}
+
+// The real address of one of those pages, from what a task or an AI wrote:
+// chrome-extension://<id>/sphere.html (from this copy of Spider or another
+// copy), sphere.html, or just SPHERE / LEGO. '' when it is not one of them.
+export function spiderPage(u) {
+  const s = String(u || '').trim();
+  const base = ownBase();
+  if (!base || !s) return '';
+  let page = '', rest = '';
+  const m = /^chrome-extension:\/\/[a-p]{32}\/([^?#\s]*)([?#][^\s]*)?$/i.exec(s);
+  if (m) { page = m[1].toLowerCase(); rest = m[2] || ''; } else {
+    const w = /^(sphere|lego)(\.html)?$/i.exec(s);
+    if (w) page = w[1].toLowerCase() + '.html';
+  }
+  return SPIDER_PAGES.includes(page) ? base + page + rest : '';
+}
+
+// Is this tab one of the Spider pages above, in THIS copy of Spider?
+export function isSpiderPage(u) {
+  const base = ownBase();
+  if (!base || !String(u || '').startsWith(base)) return false;
+  return SPIDER_PAGES.includes(String(u).slice(base.length).split(/[?#]/)[0].toLowerCase());
+}
+
+// A tab Spider can work in: a website, or one of its own view pages.
+export function workable(u) {
+  return isWebUrl(u) || isSpiderPage(u);
+}
+
+// The page a task names: a full address in the text, or SPHERE / LEGO by name.
+export function pageInTask(text) {
+  const t = String(text || '');
+  const m = /(?:https?|chrome-extension):\/\/[^\s"'<>)\]]+/i.exec(t);
+  if (m) {
+    const u = m[0].replace(/[.,;:!?]+$/, '');
+    return spiderPage(u) || (isWebUrl(u) ? u : '') || (/^chrome-extension:/i.test(u) ? u : '');
+  }
+  if (/\bSPHERE\b/.test(t) || /\bsphere (tab|page|map|view)\b/i.test(t)) return spiderPage('sphere');
+  if (/\blego (tab|page|manual|view)\b/i.test(t)) return spiderPage('lego');   // not bare "LEGO": people buy LEGO sets
+  return '';
+}
+
+// Same page address? (ignores #fragments and a trailing slash)
+export function sameUrl(a, b) {
+  const n = (u) => String(u || '').split('#')[0].replace(/\/+$/, '');
+  return n(a) === n(b);
+}
+
+export function host(u) {
+  try { return new URL(u).host; } catch (e) { return ''; }
+}
+
+export function download(filename, text, type = 'text/plain') {
+  const url = URL.createObjectURL(new Blob([text], { type: type + ';charset=utf-8' }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+}

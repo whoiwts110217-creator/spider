@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SPHERE - Caveman Focus</title>
+<link rel="stylesheet" href="views.css">
+<link rel="stylesheet" href="sphere.css">
+</head>
+<body class="cf">
+<div class="haze" aria-hidden="true"></div>
+<header class="top">
+  <div class="brand"><span class="glyph">◎</span> SPHERE <small id="subtitle">everything Spider knows, connected</small></div>
+  <div class="tools">
+    <input id="search" type="search" placeholder="Find a task, site, script, tool..." aria-label="Find">
+    <button id="back" title="Back to the last thing you looked at">◀ Back</button>
+    <button id="home" title="Back to the project">Home</button>
+    <button id="listbtn" title="Everything as a list">List</button>
+    <button id="calm" title="Turn movement and effects off">Calm</button>
+    <label class="tog"><input id="selftests" type="checkbox"> self-tests</label>
+  </div>
+  <nav class="jump"><a href="lego.html">LEGO</a><a href="millennium.html">MILLENNIUM</a><a href="workbench.html">Python</a></nav>
+</header>
+
+<div class="stage">
+  <aside class="left">
+    <!-- data-spider-self: Spider's own live state. When Spider works on this page it
+         leaves these parts out of what it reads, so it never reads its own steps back. -->
+    <section class="card" id="mission" data-spider-self>
+      <h4>Spider now</h4>
+      <div id="m_state" class="state">idle</div>
+      <div id="m_goal" class="goal"></div>
+      <div class="kv"><b>Step</b><span id="m_step">-</span></div>
+      <div class="kv"><b>Using</b><span id="m_cap">-</span></div>
+      <div class="kv"><b>Next</b><span id="m_next">-</span></div>
+      <div class="kv"><b>Last</b><span id="m_last">-</span></div>
+    </section>
+    <section class="card" id="spincard" aria-label="Spin the sphere">
+      <h4>Spin</h4>
+      <div class="spinrow">
+        <button id="spin" title="Spin the sphere (counts from 0)">⟳ Spin</button>
+        <button id="spinstop" title="Stop spinning (keeps the count)">■ Stop</button>
+        <button id="spindir" title="Spin the other way">⇄ <span id="spindirname">Right</span></button>
+      </div>
+      <label class="spinrow">Speed <input id="spinspeed" type="range" min="1" max="120" step="1" aria-label="Speed, turns a minute"> <span id="spinrpm">12</span>/min</label>
+      <label class="spinrow">Turns <input id="spinturns" type="text" inputmode="numeric" placeholder="no limit" aria-label="Turns: stop after this many (empty = keep spinning)"></label>
+      <div id="spinstate" class="spinstate">Not spinning.</div>
+      <div id="spinbar" class="spinbar hidden"><i style="width:0%"></i></div>
+      <div id="spinby" class="spinby"></div>
+    </section>
+    <section class="card" id="trail"><h4>Where you have been</h4><ol id="crumbs"></ol></section>
+  </aside>
+
+  <main class="center">
+    <canvas id="sky" aria-label="The SPHERE map. Use the list button for the same information as a list."></canvas>
+    <div id="tip" class="tip hidden"></div>
+    <div id="list" class="list hidden"></div>
+  </main>
+
+  <aside class="right">
+    <section class="card info" id="info"><div class="muted">Select anything on the sphere to see the real record behind it.</div></section>
+    <section class="card" id="rail"><h4>Needs you</h4><ul id="actions"></ul></section>
+  </aside>
+</div>
+<footer class="strip" data-spider-self><b>Latest in silk</b><div id="events"></div></footer>
+
+<script type="module" src="sphere.js"></script>
+</body>
+</html>

@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spider</title>
+<link rel="stylesheet" href="panel.css">
+</head>
+<body>
+<header>
+  <span class="logo">🕷</span><b>SPIDER</b><span class="ver" id="verbadge">3.0</span>
+  <span id="autobadge" class="badge hidden" title="Auto-allow is on">AUTO</span>
+  <span id="status" class="status idle">Starting</span>
+  <button id="themebtn" class="iconbtn" title="Switch dark / light theme" aria-label="Switch theme">☀</button>
+  <button id="stop" class="stopbtn" title="Stop everything Spider is doing">STOP</button>
+</header>
+
+<div id="silkbad" class="banner bad hidden"></div>
+
+<nav id="modes">
+  <button data-mode="do" class="on">Do it</button>
+  <button data-mode="ask">Ask AIs</button>
+  <button data-mode="research">Research</button>
+  <button data-mode="crawl">Read site</button>
+  <button data-mode="loop">Boba loop</button>
+  <button data-mode="tools">Find tools</button>
+</nav>
+
+<nav id="views" title="See what Spider knows and what is proven to work">
+  <button data-view="sphere.html">SPHERE</button>
+  <button data-view="millennium.html">MILLENNIUM</button>
+  <button data-view="lego.html">LEGO</button>
+  <button data-view="workbench.html">Python</button>
+  <button id="proveit" class="prove">Prove it on this PC</button>
+</nav>
+
+<div id="update" class="banner hidden"><div id="updatetxt"></div>
+  <div class="row"><button id="updatego" class="small go">Install update</button><button id="updateno" class="small">Not now</button></div></div>
+
+<div id="resume" class="banner hidden"><div id="resumetxt"></div>
+  <div class="row"><button id="resumego" class="small go">Resume it</button><button id="resumeno" class="small">Dismiss</button></div></div>
+
+<section id="compose">
+  <div id="looprow" class="hidden">
+    <label class="field">Boba chat <input id="bobaurl" type="text" spellcheck="false" placeholder="https://web.boba.app/?chat=..."></label>
+    <div class="row"><button id="bobahere" class="small">Use my open Boba tab</button><button id="bobacheck" class="small">Check Boba</button></div>
+    <label class="field">Runs before stopping <input id="loopruns" type="number" min="1" max="100"></label>
+  </div>
+  <textarea id="task" rows="3"></textarea>
+  <div id="recentrow" class="recentrow hidden" aria-label="Recent tasks"></div>
+  <label id="projrow" class="field" title="Tasks are filed under this project in SPHERE">Project <input id="project" type="text"></label>
+  <div id="brainrow" class="row">
+    <label>Brain <select id="brain"></select></label>
+  </div>
+  <div id="aipick" class="aipick hidden"></div>
+  <div id="judgerow" class="row hidden">
+    <label>Then compare with <select id="judge"></select></label>
+  </div>
+  <div id="pagesrow" class="row hidden">
+    <label>Pages to read <input id="crawlpages" type="number" min="1" max="200" value="20"></label>
+  </div>
+  <button id="go" class="go" title="Run (Ctrl+Enter)">Go</button>
+  <label class="autorow" title="Ordinary steps and plans go ahead by themselves after the countdown, unless you click Skip, Stop or Wait. Risky steps always wait for you.">
+    <input id="autoallow" type="checkbox"><span>Auto-allow after <span id="autosecs">10</span>s</span></label>
+  <p id="hint" class="hint"></p>
+</section>
+
+<section id="mission" class="hidden">
+  <div class="mh"><span id="m_tid"></span><span id="m_cap" class="cap"></span><span id="m_step"></span></div>
+  <div class="mg" id="m_goal"></div>
+  <div class="mrow"><b>Now</b> <span id="m_next"></span></div>
+  <div class="mrow"><b>Last</b> <span id="m_last"></span></div>
+  <div class="mrow hidden" id="m_maderow"><b>Made</b> <span id="m_made"></span></div>
+</section>
+
+<section id="waiting" class="hidden"></section>
+<section id="result" class="hidden"></section>
+
+<section id="logwrap">
+  <div class="loghead">What Spider is doing</div>
+  <ol id="log"></ol>
+</section>
+
+<footer>
+  <div id="silkstat" class="silkstat"></div>
+  <div id="helperstat" class="silkstat"></div>
+  <div class="footbtns">
+    <button id="checkais">Check AIs</button>
+    <button id="helperbtn">Helper</button>
+    <button id="silkbtn" title="Inspect, search and verify the silk ledger">Silk</button>
+    <button id="savesilk">Save silk</button>
+    <button id="popout" title="Open Spider in its own window">Pop out</button>
+    <button id="settingsbtn">Settings</button>
+  </div>
+  <div class="footbtns">
+    <button id="skillsbtn">Skills</button>
+    <button id="schedbtn">Schedules</button>
+    <button id="reportbtn" title="Makes one file with what went wrong, ready to share for support">Report a problem</button>
+  </div>
+</footer>
+
+<section id="helperbox" class="hidden sheet">
+  <h3>Spider helper</h3>
+  <p id="helpertxt"></p>
+  <div id="helpersteps">
+    <p>The helper is a small program on your PC that lets Spider run Python, use the Windows desktop,
+      and prove itself on this PC. Set it up once:</p>
+    <ol>
+      <li>Open the folder where you put Spider (e.g. <b>C:\Spider3</b>), then the <b>helper</b> folder.</li>
+      <li>Double-click <b>install_helper.bat</b>. A window opens, says "Spider helper is set up", and waits. Press any key to close it.</li>
+      <li>Close this panel and open it again (click the Spider icon). The bottom should say <b>Helper ready</b>.</li>
+    </ol>
+    <p class="small">If the bottom still does not say Helper ready, open PowerShell and paste this one line (it includes this Spider's ID), then press Enter:</p>
+    <pre id="helpercmd" class="code"></pre>
+    <div class="row"><button id="copycmd" class="small">Copy that line</button></div>
+  </div>
+  <div class="row"><button id="helperretry" class="small go">Check again</button><button id="closehelper" class="small">Close</button></div>
+</section>
+
+<section id="silkbox" class="hidden sheet">
+  <h3>Silk ledger</h3>
+  <p class="small">Every step Spider takes is hash-chained to the one before (byte-compatible with Python O.S.S. M0 silk). Any edit breaks the chain.</p>
+  <div id="silkverifytxt" class="silkverify"></div>
+  <div class="row">
+    <button id="silkreverify" class="small go">Verify chain</button>
+    <button id="silkpycheck" class="small">Verify with Python</button>
+    <button id="silkexport" class="small">Export silk_ledger.txt</button>
+  </div>
+  <div class="findrow">
+    <input id="silkfind" type="search" placeholder="Search silk (task ID, URL, step)...">
+    <select id="silkkind" aria-label="Filter by kind">
+      <option value="">All kinds</option>
+      <option value="INTENT">INTENT</option>
+      <option value="DECISION">DECISION</option>
+      <option value="RESULT">RESULT</option>
+      <option value="NOTE">NOTE</option>
+      <option value="SYSTEM">SYSTEM</option>
+    </select>
+  </div>
+  <div id="silklist" class="silklist"></div>
+  <div class="row"><button id="closesilk" class="small">Close</button></div>
+</section>
+
+<section id="skillsbox" class="hidden sheet">
+  <h3>Skills</h3>
+  <p class="small">Procedures Spider can follow. It came with starter skills, and it learns one from every task that
+    works: the next time the same task comes up it replays the saved steps (your OK rules stay the same). Add your own
+    while Spider runs: paste a SKILL.md, a link to one, or a GitHub repo link (every skill in it is added), or drop a
+    skill folder into <b id="skillfolder">SpiderWorkspace\skills</b>.</p>
+  <textarea id="skilladd" rows="4" placeholder="Paste a SKILL.md here, or a link (a SKILL.md, or a whole GitHub repo of skills)"></textarea>
+  <div class="row"><button id="skilladdgo" class="small go">Add skill</button><button id="skillsync" class="small">Check the skills folder</button></div>
+  <label class="setrow check"><input id="k_learn" type="checkbox"> Learn a skill from each task that works</label>
+  <label class="setrow check"><input id="k_replay" type="checkbox"> Replay saved steps when the same task comes again</label>
+  <label class="setrow check"><input id="k_guess" type="checkbox"> Guess when unsure (and keep score, so guesses get better)</label>
+  <div id="guessboard" class="guessboard"></div>
+  <p id="guessstats" class="hidden"></p>
+  <div class="findrow"><input id="skillfind" type="search" placeholder="Find a skill..."><span id="skillcount" class="small"></span></div>
+  <div id="skilllist"></div>
+  <div class="row"><button id="closeskills" class="small">Close</button></div>
+</section>
+
+<section id="schedbox" class="hidden sheet">
+  <h3>Schedules</h3>
+  <p class="small">Spider runs these by itself, in its panel or its own window. Steps still ask as always; a notification tells you when one is waiting.</p>
+  <div id="schedlist"></div>
+  <h4>Add one</h4>
+  <label class="field">What <select id="sc_kind"><option value="task">Do a task</option><option value="watch">Watch a page for changes</option><option value="loop">Run the Boba work loop</option></select></label>
+  <label class="field">Name <input id="sc_name" type="text" placeholder="e.g. Morning price check"></label>
+  <label class="field" id="sc_textrow">Task (or a note for Boba) <textarea id="sc_text" rows="2"></textarea></label>
+  <label class="field" id="sc_urlrow">Page <input id="sc_url" type="text" placeholder="https://..."></label>
+  <div class="row" id="sc_hererow"><button id="sc_here" class="small">Use the page I'm on</button></div>
+  <label class="field" id="sc_phraserow">Only watch lines with these words (optional) <input id="sc_phrase" type="text" placeholder="e.g. price"></label>
+  <label class="field" id="sc_thenrow">When it changes, do this task (optional) <input id="sc_then" type="text"></label>
+  <label class="field">When <select id="sc_when">
+    <option value="15">Every 15 minutes</option><option value="30">Every 30 minutes</option><option value="60" selected>Every hour</option>
+    <option value="120">Every 2 hours</option><option value="360">Every 6 hours</option><option value="daily">Every day at...</option><option value="weekdays">Weekdays at...</option></select></label>
+  <label class="field" id="sc_timerow">Time <input id="sc_time" type="time" value="08:00"></label>
+  <div class="row"><button id="sc_add" class="small go">Add schedule</button><button id="closesched" class="small">Close</button></div>
+</section>
+
+<section id="settings" class="hidden sheet">
+  <h3>Settings</h3>
+  <div class="setgroup">
+    <div class="setlabel">Your AIs (Spider uses them in this order; ticked = allowed)</div>
+    <div id="aiorder"></div>
+  </div>
+  <label class="setrow">Steps before Spider asks to keep going <input id="s_maxsteps" type="number" min="5" max="200"></label>
+  <label class="setrow">Auto-allow countdown (seconds) <input id="s_autosecs" type="number" min="3" max="120"></label>
+  <label class="setrow">Pause between loop runs (seconds) <input id="s_looppause" type="number" min="0" max="600"></label>
+  <label class="setrow">Seconds to wait for an AI's answer <input id="s_timeout" type="number" min="30" max="900"></label>
+  <label class="setrow">Pages to read in Research <input id="s_pages" type="number" min="1" max="20"></label>
+  <label class="setrow">Longest a Python run may take (seconds) <input id="s_pytimeout" type="number" min="10" max="1800"></label>
+  <label class="setrow check"><input id="s_notify" type="checkbox"> Notifications when Spider needs you or finishes</label>
+  <label class="setrow">Phone alerts: your ntfy.sh address (optional) <input id="s_phone" type="text" placeholder="https://ntfy.sh/your-secret-topic"></label>
+  <label class="setrow check"><input id="s_close" type="checkbox"> Close the Spider window when a task ends</label>
+  <label class="setrow">Search address <input id="s_search" type="text"></label>
+  <details>
+    <summary>AI site fixes (advanced)</summary>
+    <p class="small">If an AI site changes and Spider can't find its chat box, paste fixed selectors here as JSON, for example
+      {"chatgpt":{"input":["#prompt-textarea"]}}. Leave empty to use the built-in ones.</p>
+    <textarea id="s_adapters" rows="5" spellcheck="false"></textarea>
+  </details>
+  <div class="setrow"><span id="pendingtxt"></span> <button id="clearpending" class="hidden small">Allow resends</button></div>
+  <div class="row"><button id="savesettings" class="go small">Save settings</button><button id="closesettings" class="small">Close</button></div>
+</section>
+
+<script type="module" src="panel.js"></script>
+</body>
+</html>

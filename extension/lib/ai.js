@@ -1,0 +1,323 @@
+// ai.js -- talking to web AIs (ChatGPT, Claude, Gemini, Copilot, Perplexity,
+// DeepSeek, Grok, Mistral, or any site described in adapters.json) in YOUR
+// browser, with YOUR logins. No API keys. No second profile.
+//
+// Send rules carried over from the Python Spider (Hub P0 SP-AI-SEND):
+//   - every send gets a fingerprint written to silk BEFORE Enter is pressed
+//   - an unanswered fingerprint blocks resending that exact text to that AI
+//     until you clear it -- no blind resends
+//   - the answer must be NEW (one more answer bubble than before, or new text
+//     after our message), so an older reply can't be mistaken for this one
+//   - a timeout gives AMBIGUOUS with the partial text, never a silent retry
+
+import { Tab } from './tab.js';
+import { sleep, norm, sha256hex } from './util.js';
+
+export async function loadAdapters(override) {
+  const base = await (await fetch(chrome.runtime.getURL('adapters.json'))).json();
+  delete base._readme;
+  if (override && typeof override === 'object') Object.assign(base, override);
+  return base;
+}
+
+// Notices that sit over a chat page. HARMLESS ones Spider may close by itself
+// (they only hide a tip or an offer). AGREEING ones it never clicks for you:
+// they may accept terms or a change, so Spider stops and asks you instead.
+export const HARMLESS_NOTICES = ['Got it', 'OK, got it', 'Okay, got it', 'Dismiss', 'Not now', 'Maybe later', 'No thanks', 'No, thanks', 'Skip for now'];
+export const AGREEING_NOTICES = ['I acknowledge', 'Acknowledge', 'I agree', 'Agree', 'Accept', 'Accept all', 'I understand'];
+// No sign of an answer at all (no text, no "still writing") after this long: give up early.
+export const NO_START_MS = 90000;
+
+// Why a message did not go, in plain words, from the page's sendState.
+export function whyUnsent(st, label) {
+  if (!st) return 'the page did not answer';
+  const out = [];
+  if (!st.input) out.push(`${label}'s chat box disappeared`);
+  if (!st.send) out.push(`Spider could not find ${label}'s send button`);
+  else if (st.send.disabled) out.push('its send button stayed greyed out');
+  else if (st.send.covered) out.push(`something covers its send button ("${st.send.covered}")`);
+  if (st.dialog) out.push(`a pop-up is open: "${st.dialog.slice(0, 120)}"`);
+  if (st.input && !st.focused) out.push('the chat box was not focused');
+  if (st.input && st.text) out.push('the message is still in the box');
+  return out.join('; ') || 'no reason showed on the page';
+}
+
+export async function fingerprint(ai, prompt) {
+  return (await sha256hex(ai + '\n' + prompt)).slice(0, 16);
+}
+
+function tailAfter(body, prompt, chrome) {
+  body = norm(body);
+  prompt = norm(prompt);
+  const probe = prompt.length > 60 ? prompt.slice(-60) : prompt;
+  const i = body.lastIndexOf(probe);
+  if (i < 0) return '';
+  let tail = body.slice(i + probe.length).trim();
+  let changed = true;
+  while (changed && tail) {
+    changed = false;
+    for (const c of chrome) {
+      if (c.length < tail.length && tail.endsWith(c)) { tail = tail.slice(0, -c.length).trim(); changed = true; }
+      else if (c.length < tail.length && tail.startsWith(c)) { tail = tail.slice(c.length).trim(); changed = true; }
+    }
+  }
+  return tail;
+}
+
+// Reading a chat whose page layout Spider doesn't know: every message ends with
+// a unique tag, and the reply is whatever appears after that tag. Short page
+// furniture lines (Copy, Regenerate...) are trimmed off the ends.
+function tailsAfterTag(body, tag) {
+  const out = [];
+  for (let i = body.indexOf(tag); i >= 0; i = body.indexOf(tag, i + tag.length)) out.push(body.slice(i + tag.length));
+  return out;
+}
+
+function trimTail(tail, chrome) {
+  const lines = tail.split('\n').map(norm).filter(Boolean);
+  while (lines.length && lines[lines.length - 1].length <= 25 && chrome.has(lines[lines.length - 1])) lines.pop();
+  while (lines.length && lines[0].length <= 25 && chrome.has(lines[0])) lines.shift();
+  return lines.join('\n');
+}
+
+export class AIChat {
+  // env: { silk, check(), host(): Promise<{win, tab, created}>,
+  //        timeout, stable, loginWait, poll }
+  constructor(name, adapter, env) {
+    this.name = name;
+    this.ad = adapter;
+    this.env = env;
+    this.tab = null;
+  }
+
+  label() { return this.ad.label || this.name; }
+
+  // Use Spider's ONE brain tab (made once, reused for every task and every AI)
+  // and start a fresh conversation in it.
+  async open() {
+    const host = await this.env.host();
+    this.created = host.created;
+    this.tab = new Tab(host.tab);
+    await this.tab.navigate(this.ad.url, 40000);
+    return this.ready();
+  }
+
+  // Is the chat box there? (If not, you probably need to log in.)
+  async ready(wait) {
+    const end = Date.now() + (wait == null ? this.env.loginWait : wait);
+    while (Date.now() < end) {
+      this.env.check();
+      try { if (await this.tab.dom('has', { sels: this.ad.input })) { await sleep(800); return true; } } catch (e) { /* loading */ }
+      await sleep(500);
+    }
+    return false;
+  }
+
+  async reload() {
+    await this.tab.navigate(this.ad.url, 40000);
+    return this.ready();
+  }
+
+  async show() { if (this.tab) await this.tab.front(); }
+
+  // Done with this AI for now: let go of the tab, but KEEP it (and its window)
+  // for next time.
+  async release() { if (this.tab) await this.tab.detach(); }
+
+  async close() { return this.release(); }
+
+  // Attach a picture to the message being written: through the page's own
+  // upload box when the helper has saved it as a file, else like Ctrl+V.
+  // Returns how it went in ('file', 'paste') or '' when the page did not take it.
+  async attach(img) {
+    const tab = this.tab, sIn = this.ad.input;
+    if (!(await this.ready(5000))) return '';
+    const before = (await tab.dom('attachments', { sels: sIn })) || 0;
+    let how = '';
+    if (img.path) {
+      try {
+        const doc = await tab.send('DOM.getDocument', { depth: 0 });
+        for (const sel of (this.ad.upload || []).concat(['input[type=file][accept*="image"]', 'input[type=file]'])) {
+          const q = await tab.send('DOM.querySelector', { nodeId: doc.root.nodeId, selector: sel }).catch(() => null);
+          if (q && q.nodeId) { await tab.send('DOM.setFileInputFiles', { files: [img.path], nodeId: q.nodeId }); how = 'file'; break; }
+        }
+      } catch (e) { how = ''; }
+    }
+    if (!how && img.b64 && (await tab.dom('pasteImage', { sels: sIn, b64: img.b64, mime: img.mime, name: img.name }))) how = 'paste';
+    if (!how) return '';
+    for (const end = Date.now() + 20000; Date.now() < end;) {          // wait until the page shows it
+      this.env.check();
+      if (((await tab.dom('attachments', { sels: sIn })) || 0) > before) { await sleep(1500); return how; }
+      await sleep(400);
+    }
+    return '';
+  }
+
+  async send(prompt, opts = {}) {
+    const { silk, check } = this.env;
+    const ad = this.ad, tab = this.tab;
+    let pic = '';
+    if (opts.image) {
+      pic = await this.attach(opts.image);
+      prompt += pic ? '\n(Screenshot attached.)' : '\n(Spider tried to attach a screenshot, but this chat page did not take it. Carry on with the text.)';
+    }
+    const tag = ad.marker ? 'SPIDER-' + Math.random().toString(36).slice(2, 8).toUpperCase() : null;
+    if (tag) prompt = prompt + '\n' + tag;
+    const stableMs = ad.stable_ms || this.env.stable;
+    const timeoutMs = ad.timeout_s ? ad.timeout_s * 1000 : this.env.timeout;
+    const fp = await fingerprint(this.name, prompt);
+    if (silk.pending.has(fp)) {
+      return { status: 'BLOCKED', fp, error: `this exact message was sent to ${this.label()} before with no answer recorded` };
+    }
+    if (!(await this.ready(5000))) return { status: 'NEEDS_LOGIN', fp, error: `no chat box on ${ad.url}` };
+    const sIn = ad.input, sSend = ad.send || [], sAns = ad.answer || [], sBusy = ad.busy || [];
+    const n0 = (await tab.dom('count', { sels: sAns })) || 0;
+    // A "Stop" button that is already there before we send is not about our answer
+    // (some pages always show one): then only the answer text itself counts.
+    const busy0 = !!(await tab.dom('busy', { sels: sBusy }).catch(() => false));
+    const isBusy = async () => (busy0 ? false : !!(await tab.dom('busy', { sels: sBusy })));
+    const body0 = String((await tab.dom('body')) || '');
+    const chromeLines = [...new Set(body0.split('\n').map(norm).filter((l) => l.length >= 2))]
+      .sort((x, y) => y.length - x.length);
+    const chromeSet = new Set(chromeLines);
+    // 1. type (nothing has left the PC yet)
+    await tab.dom('focusInput', { sels: sIn });
+    let typed = '';
+    try {
+      await tab.insertText(prompt);
+      await sleep(400);
+      typed = norm(await tab.dom('inputText', { sels: sIn }));
+    } catch (e) { typed = ''; }
+    const head = norm(prompt).slice(0, 30);
+    if (!typed.includes(head)) {
+      await tab.dom('focusInput', { sels: sIn });
+      await tab.dom('setField', { sels: sIn, text: prompt });
+      await sleep(400);
+      typed = norm(await tab.dom('inputText', { sels: sIn }));
+      if (!typed.includes(head)) return { status: 'FAIL', fp, error: `could not type into ${this.label()} (nothing was sent)` };
+    }
+    // 2. record intent, then send. Modern React/ProseMirror boxes sometimes need a
+    //    moment to enable Send after typing, so wait briefly before falling back to Enter.
+    await silk.append('SPIDER', 'INTENT', `SEND fp=${fp} ai=${this.name} chars=${prompt.length}${pic ? ' picture=' + pic : ''}`);
+    const t0 = Date.now();
+    let sentBy = 'enter';
+    if (ad.send_with !== 'enter') {
+      let clicked = await tab.dom('clickSend', { sels: sSend });
+      if (!clicked && sSend.length) {
+        for (const end = Date.now() + 2500; Date.now() < end && !clicked;) {
+          check();
+          await sleep(250);
+          clicked = await tab.dom('clickSend', { sels: sSend });
+        }
+      }
+      if (clicked) sentBy = 'button';
+      else await tab.key('Enter');
+    } else {
+      await tab.key('Enter');
+    }
+    // 3. confirm the send really happened. If the message is still sitting in
+    //    the box, try the other ways a person would: close a harmless notice,
+    //    a real mouse click on Send, Enter at the end, then Ctrl+Enter.
+    //    (Only while the text is still in the box, so nothing is sent twice.)
+    const sentYet = async (ms) => {
+      for (const end = Date.now() + ms; Date.now() < end;) {
+        check();
+        if (((await tab.dom('count', { sels: sAns })) || 0) > n0 || (await isBusy()) ||
+            !norm((await tab.dom('inputText', { sels: sIn })) || '').includes(head)) return true;
+        await sleep(500);
+      }
+      return false;
+    };
+    const tries = [sentBy], notes = [];
+    let confirmed = await sentYet(8000);
+    if (!confirmed) {
+      const closed = await tab.dom('notices', { texts: HARMLESS_NOTICES.concat(ad.dismiss || []), click: true }).catch(() => null);
+      if (closed && closed.length) { notes.push(`closed a notice ("${closed.map((c) => c.button).join('", "')}")`); tries.push('closed-notice'); await sleep(800); }
+      const st = await tab.dom('sendState', { sels: sSend, input: sIn }).catch(() => null);
+      if (st && st.send && !st.send.disabled && norm(st.text).includes(head.slice(0, 20))) {
+        await tab.click(st.send.x, st.send.y);
+        tries.push('mouse');
+        confirmed = await sentYet(5000);
+      }
+      if (!confirmed && norm((await tab.dom('inputText', { sels: sIn })) || '').includes(head)) {
+        await tab.dom('caretEnd', { sels: sIn });
+        await tab.key('Enter');
+        tries.push('enter-at-end');
+        confirmed = await sentYet(5000);
+      }
+      if (!confirmed && norm((await tab.dom('inputText', { sels: sIn })) || '').includes(head)) {
+        await tab.dom('caretEnd', { sels: sIn });
+        await tab.key('Ctrl+Enter');
+        tries.push('ctrl-enter');
+        confirmed = await sentYet(5000);
+      }
+      if (confirmed) {
+        sentBy = tries[tries.length - 1];
+        await silk.append('SPIDER', 'SYSTEM', `SENT fp=${fp} ai=${this.name} went on a later try (${tries.join(', ')})${notes.length ? '; ' + notes.join('; ') : ''}`);
+      }
+    }
+    if (!confirmed) {
+      const st = await tab.dom('sendState', { sels: sSend, input: sIn }).catch(() => null);
+      const why = whyUnsent(st, this.label());
+      const asks = await tab.dom('notices', { texts: AGREEING_NOTICES.concat(ad.agree || []), click: false }).catch(() => null);
+      await silk.append('SPIDER', 'RESULT', `UNSENT fp=${fp} ai=${this.name} send did not register (tried ${tries.join(', ')}): ${why}` +
+        (asks && asks.length ? `; notice "${asks[0].button}": ${asks[0].text.slice(0, 120)}` : ''));
+      if (asks && asks.length) {
+        return { status: 'NEEDS_YOU', fp, notice: asks[0], why,
+          error: `${this.label()} shows a notice that needs your click ("${asks[0].button}"): ${asks[0].text.slice(0, 160)}` };
+      }
+      return { status: 'FAIL', fp, why, error: `${this.label()} did not accept the message (${why}; nothing was sent)` };
+    }
+    // 4. wait for a NEW, finished answer
+    let last = '', since = Date.now(), method = 'selector', started = false, stuckBusy = false;
+    // A "still writing" signal that never goes away (a Stop button that is not the
+    // answer's) must not hold Spider for the whole wait: an answer that has not
+    // changed for this long is finished.
+    const stuckMs = Math.max(45000, stableMs * 6);
+    const stableNeed = busy0 ? Math.max(stableMs, 8000) : stableMs;   // no busy signal to trust: wait a little longer
+    const tail0 = tailAfter((await tab.dom('body')) || '', prompt, chromeLines);
+    for (;;) {
+      check();
+      const busy = await isBusy();
+      let text;
+      if (tag) {
+        const tails = tailsAfterTag(String((await tab.dom('body')) || ''), tag).map((t) => trimTail(t, chromeSet));
+        text = (ad.pick ? tails.find((t) => new RegExp(ad.pick, 'i').test(t)) : null) || tails[tails.length - 1] || '';
+        method = 'tag';
+      } else if (((await tab.dom('count', { sels: sAns })) || 0) > n0) {
+        text = (await tab.dom('last', { sels: sAns })) || '';
+        method = 'selector';
+      } else {
+        text = tailAfter((await tab.dom('body')) || '', prompt, chromeLines);
+        method = 'page-text';
+        if (text === tail0) text = '';
+      }
+      if (text !== last) { last = text; since = Date.now(); }
+      else if (text && !busy && Date.now() - since >= stableNeed) break;
+      else if (text && busy && Date.now() - since >= stuckMs) { stuckBusy = true; break; }
+      if (busy || text) started = true;
+      if (!started && Date.now() - t0 > Math.min(timeoutMs, NO_START_MS)) {
+        const secs = Math.round((Date.now() - t0) / 1000);
+        await silk.append('SPIDER', 'RESULT', `AMBIGUOUS fp=${fp} ai=${this.name} no answer started in ${secs}s; not resent`);
+        return { status: 'AMBIGUOUS', fp, text: '', method, error: `${this.label()} did not start answering in ${secs}s` };
+      }
+      if (Date.now() - t0 > timeoutMs) {
+        await silk.append('SPIDER', 'RESULT', `AMBIGUOUS fp=${fp} ai=${this.name} timeout after ${Math.round(timeoutMs / 1000)}s, partial ${last.length} chars; not resent`);
+        return { status: 'AMBIGUOUS', fp, text: last, method, error: `${this.label()} took too long` };
+      }
+      await sleep(this.env.poll);
+    }
+    const sha = (await sha256hex(last)).slice(0, 16);
+    const secs = Math.round((Date.now() - t0) / 1000);
+    await silk.append('SPIDER', 'RESULT', `GOT fp=${fp} ai=${this.name} chars=${last.length} sha=${sha} secs=${secs} via=${method}` +
+      (stuckBusy ? ' busy-signal-never-cleared' : '') + (busy0 ? ' busy-signal-ignored' : '') + (tries.length > 1 ? ` sent-by=${sentBy}` : ''));
+    return { status: 'OK', fp, text: last, method, sentBy, secs, stuckBusy, notes };
+  }
+
+  // Look without sending anything: which parts of the page does Spider see?
+  async doctor() {
+    const out = {};
+    for (const k of ['input', 'send', 'answer', 'busy']) out[k] = await this.tab.dom('matches', { sels: this.ad[k] || [] });
+    return out;
+  }
+}

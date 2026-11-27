@@ -1,0 +1,94 @@
+// sw.js -- background. Tiny on purpose: the real work happens in the Spider
+// panel, so nothing runs (or uses memory) when you are not using Spider.
+// It also wakes Spider for your schedules, and brings Spider forward when you
+// click one of its notifications.
+import { loadSchedules, saveSchedules, nextRun } from './lib/schedule.js';
+
+const PANEL = 'panel.html';
+
+async function openWindow() {
+  const url = chrome.runtime.getURL(PANEL);
+  const [open] = await chrome.tabs.query({ url });
+  if (open) {
+    await chrome.windows.update(open.windowId, { focused: true });
+    await chrome.tabs.update(open.id, { active: true });
+    return;
+  }
+  await chrome.windows.create({ url, type: 'popup', width: 440, height: 860 });
+}
+
+chrome.runtime.onInstalled.addListener((details) => {
+  chrome.contextMenus.create({ id: 'spider-window', title: 'Open Spider in its own window', contexts: ['action'] }, () => void chrome.runtime.lastError);
+  if (details.reason === 'install') chrome.tabs.create({ url: chrome.runtime.getURL('welcome.html') });
+});
+
+chrome.contextMenus.onClicked.addListener((info) => {
+  if (info.menuItemId === 'spider-window') openWindow();
+});
+
+// Click the Spider button: open the side panel; if this browser can't (or its
+// sidebar is switched off), open Spider in its own small window instead.
+chrome.action.onClicked.addListener((tab) => {
+  if (chrome.sidePanel && chrome.sidePanel.open) {
+    chrome.sidePanel.open({ windowId: tab.windowId }).catch(() => openWindow());
+  } else {
+    openWindow();
+  }
+});
+
+// ---------------------------------------------------------------- schedules
+async function arm() {
+  const list = await loadSchedules();
+  const alarms = await chrome.alarms.getAll();
+  for (const a of alarms) {
+    if (a.name.startsWith('spider-sched:') && !list.some((s) => s.enabled && s.next && 'spider-sched:' + s.id === a.name)) await chrome.alarms.clear(a.name);
+  }
+  for (const s of list) {
+    if (!s.enabled || !s.next) continue;
+    const cur = alarms.find((a) => a.name === 'spider-sched:' + s.id);
+    if (!cur || Math.abs(cur.scheduledTime - s.next) > 1000) chrome.alarms.create('spider-sched:' + s.id, { when: Math.max(Date.now() + 500, s.next) });
+  }
+}
+
+async function panelOpen() {
+  try {
+    if (chrome.runtime.getContexts) {
+      const ctx = await chrome.runtime.getContexts({ contextTypes: ['SIDE_PANEL', 'TAB', 'POPUP'] });
+      return ctx.some((c) => /\/panel\.html/.test(c.documentUrl || ''));
+    }
+  } catch (e) { /* older browser */ }
+  return false;
+}
+
+chrome.alarms.onAlarm.addListener(async (al) => {
+  if (!al.name.startsWith('spider-sched:')) return;
+  const id = al.name.slice('spider-sched:'.length);
+  const list = await loadSchedules();
+  const s = list.find((x) => x.id === id);
+  if (!s || !s.enabled) return;
+  s.next = s.when && s.when.once ? null : nextRun(s.when);       // keep ticking even if this run fails
+  if (!s.next && s.when && s.when.once) s.enabled = false;
+  s.due = (s.due || 0) + 1;
+  await saveSchedules(list);
+  if (await panelOpen()) {
+    chrome.runtime.sendMessage({ type: 'run-schedule', id }).catch(() => {});
+  } else {
+    await chrome.windows.create({ url: chrome.runtime.getURL(PANEL + '?run=' + encodeURIComponent(id)), type: 'popup', width: 440, height: 860 });
+  }
+});
+
+chrome.storage.onChanged.addListener((ch, area) => { if (area === 'local' && ch.schedules) arm(); });
+chrome.runtime.onStartup.addListener(arm);
+chrome.runtime.onInstalled.addListener(arm);
+
+// A click on a Spider notification brings Spider forward.
+chrome.notifications.onClicked.addListener(async (nid) => {
+  chrome.notifications.clear(nid);
+  const url = chrome.runtime.getURL(PANEL);
+  const tabs = await chrome.tabs.query({});
+  const t = tabs.find((x) => (x.url || '').startsWith(url));
+  if (t) { await chrome.windows.update(t.windowId, { focused: true }); await chrome.tabs.update(t.id, { active: true }); return; }
+  const [w] = await chrome.windows.getAll({ windowTypes: ['normal'] });
+  if (w && chrome.sidePanel && chrome.sidePanel.open) { try { await chrome.sidePanel.open({ windowId: w.id }); await chrome.windows.update(w.id, { focused: true }); return; } catch (e) { /* needs a click */ } }
+  openWindow();
+});

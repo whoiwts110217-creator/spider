@@ -1,0 +1,349 @@
+# Tests for the Spider helper on its own: the native-messaging channel, the
+# Python workbench, requirements, the silk check, and the self-test pages.
+#   python -m unittest tests.test_helper -v
+import json
+import os
+import shutil
+import struct
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import unittest
+import urllib.request
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+HELPER = os.path.join(ROOT, "helper", "spider_helper.py")
+sys.path.insert(0, ROOT)
+sys.path.insert(0, os.path.join(ROOT, "helper"))
+
+import spider_helper                                  # noqa: E402
+from tests.oss_silk.silk import Silk as PySilk        # noqa: E402
+
+
+class Channel:
+    """Talks to the helper exactly the way Edge/Chrome does."""
+
+    def __init__(self, ws, **extra):
+        env = dict(os.environ, SPIDER_WORKSPACE=ws, **extra)
+        self.p = subprocess.Popen([sys.executable, "-u", HELPER, "chrome-extension://abcdefghijklmnopabcdefghijklmnop/"],
+                                  stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, env=env)
+        self.n = 0
+        self.got = {}
+        self.cv = threading.Condition()
+        self.t = threading.Thread(target=self._reader, daemon=True)
+        self.t.start()
+
+    def _reader(self):
+        while True:
+            raw = self.p.stdout.read(4)
+            if len(raw) < 4:
+                return
+            n = struct.unpack("=I", raw)[0]
+            msg = json.loads(self.p.stdout.read(n).decode("utf-8"))
+            with self.cv:
+                self.got[msg.get("id")] = msg
+                self.cv.notify_all()
+
+    def send(self, op, **args):
+        self.n += 1
+        data = json.dumps({"id": self.n, "op": op, "args": args}).encode("utf-8")
+        self.p.stdin.write(struct.pack("=I", len(data)) + data)
+        self.p.stdin.flush()
+        return self.n
+
+    def wait(self, mid, timeout=30):
+        end = time.time() + timeout
+        with self.cv:
+            while mid not in self.got:
+                left = end - time.time()
+                if left <= 0:
+                    raise AssertionError("no answer to message %d" % mid)
+                self.cv.wait(left)
+            return self.got.pop(mid)
+
+    def call(self, op, wait_s=30, **args):
+        return self.wait(self.send(op, **args), wait_s)
+
+    def close(self):
+        try:
+            self.p.stdin.close()
+        except Exception:
+            pass
+        try:
+            self.p.wait(10)
+        finally:
+            self.t.join(2)
+            try:
+                self.p.stdout.close()
+            except Exception:
+                pass
+
+
+class HelperTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.ws = tempfile.mkdtemp()
+        cls.ch = Channel(cls.ws)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.ch.close()
+        shutil.rmtree(cls.ws, ignore_errors=True)
+
+    def test_01_hello(self):
+        r = self.ch.call("hello")
+        self.assertTrue(r["ok"], r)
+        self.assertEqual(r["version"], spider_helper.VERSION)
+        self.assertEqual(r["workspace"], self.ws)
+        self.assertEqual(r["python"], sys.version.split()[0])
+        self.assertIn("desktop", r)
+
+    def test_02_python_run_and_expect(self):
+        r = self.ch.call("python.run", name="add", code="print('SUM=%d' % sum([3, 4, 5]))", expect="SUM=12")
+        self.assertTrue(r["ok"], r)
+        self.assertEqual(r["exit_code"], 0)
+        self.assertTrue(r["passed"])
+        self.assertEqual(r["stdout"].strip(), "SUM=12")
+        self.assertTrue(os.path.exists(os.path.join(self.ws, "runs", r["run"], "script.py")))
+        bad = self.ch.call("python.run", name="add", code="print('SUM=13')", expect="SUM=12")
+        self.assertFalse(bad["passed"], "the wrong answer must not pass")
+
+    def test_03_errors_are_captured(self):
+        r = self.ch.call("python.run", name="boom", code="raise ValueError('spider-selftest')")
+        self.assertNotEqual(r["exit_code"], 0)
+        self.assertIn("ValueError: spider-selftest", r["stderr"])
+        self.assertIsNone(r["passed"])
+
+    def test_04_files_made_in_the_run_folder(self):
+        r = self.ch.call("python.run", name="writer", code="open('out.txt', 'w').write('hello spider')\nprint('wrote')")
+        self.assertEqual([f["name"] for f in r["files"]], ["out.txt"])
+        self.assertEqual(r["files"][0]["size"], len("hello spider"))
+
+    def test_05_timeout_kills_it(self):
+        t0 = time.time()
+        r = self.ch.call("python.run", name="sleepy", code="import time\nprint('start', flush=True)\ntime.sleep(60)", timeout=2)
+        self.assertTrue(r["timed_out"])
+        self.assertLess(time.time() - t0, 15)
+        self.assertIn("start", r["stdout"])
+
+    def test_06_keep_and_reuse(self):
+        r = self.ch.call("python.run", name="sum_to", code="import sys\nn = int(sys.argv[1]) if len(sys.argv) > 1 else 1000\n"
+                         "print('TOTAL=%d' % sum(range(1, n + 1)))", expect="TOTAL=500500", keep=True, purpose="add 1..n")
+        self.assertEqual(r["kept"], {"name": "sum_to", "version": 1, "verified": True})
+        names = [s["name"] for s in self.ch.call("scripts.list")["scripts"]]
+        self.assertIn("sum_to", names)
+        again = self.ch.call("python.run", script="sum_to", expect="TOTAL=500500")
+        self.assertTrue(again["passed"])
+        self.assertEqual(again["from_script"], "sum_to")
+        withargs = self.ch.call("python.run", script="sum_to", args=["10"], expect="TOTAL=55")
+        self.assertTrue(withargs["passed"])
+        rec = self.ch.call("scripts.get", name="sum_to")
+        self.assertIn("TOTAL", rec["code"])
+        self.assertEqual(rec["record"]["runs"], 2)
+        self.assertEqual(rec["record"]["passes"], 2)
+        # a failing run is never kept
+        nope = self.ch.call("python.run", name="broken", code="raise SystemExit(3)", keep=True)
+        self.assertIsNone(nope["kept"])
+
+    def test_07_runs_list_and_detail(self):
+        runs = self.ch.call("runs.list", limit=5)["runs"]
+        self.assertTrue(runs)
+        d = self.ch.call("runs.get", run=runs[0]["run"])
+        self.assertIn("code", d)
+        self.assertEqual(self.ch.call("runs.get", run="../etc")["ok"], False)
+
+    def test_08_requirements(self):
+        r = self.ch.call("requirements.check", python_modules=["json", "spider_no_such_module", "beautifulsoup4"],
+                         commands=[os.path.basename(sys.executable), "spider-no-such-command"])
+        self.assertTrue(r["python_modules"]["json"]["found"])
+        self.assertFalse(r["python_modules"]["spider_no_such_module"]["found"])
+        self.assertEqual(r["python_modules"]["beautifulsoup4"]["import"], "bs4")
+        self.assertTrue(r["commands"][os.path.basename(sys.executable)])
+        self.assertIsNone(r["commands"]["spider-no-such-command"])
+        self.assertFalse(r["all_found"])
+
+    def test_09_silk_matches_the_python_oss_silk(self):
+        d = tempfile.mkdtemp()
+        try:
+            s = PySilk(os.path.join(d, "silk_ledger.txt"))
+            for i in range(5):
+                s.append("SPIDER", "NOTE", "entry %d with ünïcode" % i)
+            with open(os.path.join(d, "silk_ledger.txt"), encoding="utf-8") as f:
+                text = f.read()
+        finally:
+            shutil.rmtree(d, ignore_errors=True)
+        r = self.ch.call("silk.verify", text=text)
+        self.assertTrue(r["ok"] and r["intact"], r)
+        self.assertEqual(r["count"], 5)
+        bad = self.ch.call("silk.verify", text=text.replace("entry 2", "entry 9"))
+        self.assertTrue(bad["ok"], "a broken chain is an answer, not a channel error")
+        self.assertFalse(bad["intact"])
+        self.assertEqual(bad["at"], 3)
+
+    def test_10_selftest_pages(self):
+        r = self.ch.call("fixtures.start")
+        base = r["base"]
+        page = urllib.request.urlopen(base + "/selftest", timeout=5).read().decode()
+        self.assertIn("The secret test number is 4417", page)
+        ad = json.loads(urllib.request.urlopen(base + "/adapters.json", timeout=5).read())
+        self.assertEqual(ad["planner"]["url"], base + "/ai/planner")
+        self.assertTrue(self.ch.call("fixtures.stop")["ok"])
+
+    def test_11_ping_answers_while_python_runs(self):
+        slow = self.ch.send("python.run", name="slow", code="import time\ntime.sleep(3)\nprint('done')")
+        t0 = time.time()
+        self.assertTrue(self.ch.call("ping")["pong"])
+        self.assertLess(time.time() - t0, 2, "the helper must not freeze while a script runs")
+        self.assertEqual(self.ch.wait(slow)["stdout"].strip(), "done")
+
+    def test_12_stop_a_running_script(self):
+        mid = self.ch.send("python.run", name="forever", code="import time\nwhile True: time.sleep(1)", timeout=60)
+        time.sleep(1.0)
+        runs = self.ch.call("runs.list", limit=1)
+        rid = None
+        for _ in range(20):
+            rid = sorted(os.listdir(os.path.join(self.ws, "runs")))[-1]
+            if self.ch.call("python.stop", run=rid)["stopped"]:
+                break
+            time.sleep(0.2)
+        r = self.ch.wait(mid, 15)
+        self.assertTrue(r["stopped"], (r, runs))
+
+    def test_13_unknown_and_desktop_off_windows(self):
+        r = self.ch.call("no.such.op")
+        self.assertFalse(r["ok"])
+        self.assertIn("does not know", r["error"])
+        if os.name != "nt":
+            w = self.ch.call("desktop.windows")
+            self.assertFalse(w["ok"])
+            self.assertIn("Windows", w["error"])
+
+    def test_14_extension_id_from_path(self):
+        # Known value: Chrome's ID for an unpacked extension is sha256(path) mapped to a-p.
+        self.assertRegex(spider_helper.ext_id_for_path("/tmp/x"), r"^[a-p]{32}$")
+        self.assertNotEqual(spider_helper.ext_id_for_path("/tmp/x"), spider_helper.ext_id_for_path("/tmp/y"))
+
+
+    def test_15_pictures_and_png(self):
+        import base64
+        import winui
+        data = winui.png_bytes(2, 1, bytes([0, 0, 255, 255, 255, 0, 0, 255]))
+        self.assertEqual(winui.png_size(data), (2, 1))
+        r = self.ch.call("image.save", name="look T-1#2", mime="image/png", b64=base64.b64encode(data).decode())
+        self.assertTrue(r["path"].endswith("look_T-1_2.png"))
+        with open(r["path"], "rb") as f:
+            self.assertEqual(f.read(), data)
+
+    def test_16_skills_are_folders_you_can_drop_in(self):
+        r = self.ch.call("skills.write", key="csv compare", files={"SKILL.md": "---\nname: csv-compare\ndescription: d\n---\nbody", "run.py": "print(1)", "../evil.sh": "x"})
+        self.assertTrue(r["ok"], r)
+        folder = r["folder"]
+        self.assertEqual(sorted(os.listdir(folder)), ["SKILL.md", "evil.txt", "run.py"])     # nothing escapes the folder
+        dropped = os.path.join(self.ws, "skills", "my-own-skill")                               # a person drops a folder in
+        os.makedirs(dropped)
+        with open(os.path.join(dropped, "SKILL.md"), "w", encoding="utf-8") as f:
+            f.write("---\nname: my-own-skill\ndescription: mine\n---\nDo the thing.")
+        found = {x["key"]: x for x in self.ch.call("skills.scan")["skills"]}
+        self.assertIn("csv_compare", found)
+        self.assertIn("my-own-skill", found)
+        self.assertIn("Do the thing.", found["my-own-skill"]["text"])
+        gone = self.ch.call("skills.delete", key="my-own-skill")
+        self.assertIn("_removed", gone["moved_to"])                 # moved aside, not destroyed
+        self.assertNotIn("my-own-skill", {x["key"] for x in self.ch.call("skills.scan")["skills"]})
+
+    def test_17_report_and_log(self):
+        r = self.ch.call("report.save", name="spider-report-test", text="hello report")
+        with open(r["path"], encoding="utf-8") as f:
+            self.assertEqual(f.read(), "hello report")
+        self.assertIsInstance(self.ch.call("log.tail", lines=5)["lines"], list)
+
+    def test_19_token_cleanup_and_features(self):
+        h = self.ch.call("hello")
+        self.assertIn("shadow-dom", h["features"])
+        self.assertIn("key-combos", h["features"])
+        self.assertIn("silk-inspector", h["features"])
+        r = self.ch.call("python.run", name="tok_check", code="print('OK')", token="tok-123", expect="OK")
+        self.assertTrue(r["passed"])
+        # After completion, stopping that token must cleanly return stopped=False (no stale token kept)
+        self.assertFalse(self.ch.call("python.stop", token="tok-123")["stopped"])
+
+    def test_18_new_desktop_parts_say_windows_only(self):
+        # what a press or fill sends to PowerShell: one base64 JSON argument, so empty names,
+        # quotes and accents survive the command line
+        import base64
+        import pathlib
+        import winui
+        w = winui.WinUI(None, pathlib.Path(self.ws))
+        sent = []
+        w.ps = lambda script, *args, timeout=60: sent.append(args) or {"ok": True}
+        w.act(42, {"rid": "", "name": "", "type": "Edit"}, "set", 'say "hi" ünï')
+        self.assertEqual(len(sent[0]), 1)
+        self.assertEqual(json.loads(base64.b64decode(sent[0][0]).decode("utf-8")),
+                         {"hwnd": 42, "rid": "-", "name": "", "type": "Edit", "do": "set", "text": 'say "hi" ünï'})
+        if os.name != "nt":
+            for op in ("desktop.controls", "desktop.shot", "desktop.ocr", "desktop.form.start"):
+                r = self.ch.call(op, window="x")
+                self.assertFalse(r["ok"])
+                self.assertIn("Windows", r["error"])
+
+
+class UpdateTests(unittest.TestCase):
+    """A newer Spider zip in Downloads installs over the folder, with a backup."""
+
+    def make_zip(self, path, version, files):
+        import zipfile
+        with zipfile.ZipFile(path, "w") as z:
+            z.writestr("Spider2/extension/manifest.json", json.dumps({"name": "Spider", "version": version, "side_panel": {}}))
+            for name, text in files.items():
+                z.writestr("Spider2/" + name, text)
+
+    def test_update_from_downloads(self):
+        tmp = tempfile.mkdtemp()
+        try:
+            root, dl, ws = (os.path.join(tmp, x) for x in ("Spider2", "Downloads", "ws"))
+            os.makedirs(os.path.join(root, "extension"))
+            os.makedirs(os.path.join(root, "helper"))
+            os.makedirs(dl)
+            with open(os.path.join(root, "extension", "manifest.json"), "w") as f:
+                json.dump({"name": "Spider", "version": "2.3.0", "side_panel": {}}, f)
+            with open(os.path.join(root, "extension", "panel.js"), "w") as f:
+                f.write("old")
+            with open(os.path.join(root, "helper", "com.cavemanfocus.spider.json"), "w") as f:
+                f.write("{}")                                          # made on this PC: must survive
+            self.make_zip(os.path.join(dl, "Spider2.4.zip"), "2.4.0", {"extension/panel.js": "new", "helper/spider_helper.py": "# new"})
+            self.make_zip(os.path.join(dl, "Spider2.2.zip"), "2.2.0", {"extension/panel.js": "older"})
+            with open(os.path.join(dl, "Spider-evil.zip"), "wb") as f:
+                import zipfile
+                with zipfile.ZipFile(f, "w") as z:
+                    z.writestr("Spider2/extension/manifest.json", json.dumps({"name": "Spider", "version": "9.0.0"}))
+                    z.writestr("Spider2/../../outside.txt", "x")
+            ch = Channel(ws, SPIDER_DOWNLOADS=dl, SPIDER_UPDATE_ROOT=root)
+            try:
+                r = ch.call("update.find")
+                self.assertEqual(r["current"], "2.3.0")
+                newer = [z for z in r["zips"] if z["newer"]]
+                self.assertEqual([z["version"] for z in newer], ["9.0.0", "2.4.0"])
+                bad = ch.call("update.apply", path=os.path.join(dl, "Spider-evil.zip"))
+                self.assertFalse(bad["ok"])
+                self.assertIn("unsafe", bad["error"])
+                self.assertFalse(os.path.exists(os.path.join(tmp, "outside.txt")))
+                ok = ch.call("update.apply", path=os.path.join(dl, "Spider2.4.zip"))
+                self.assertTrue(ok["ok"], ok)
+                self.assertEqual((ok["from"], ok["to"]), ("2.3.0", "2.4.0"))
+                with open(os.path.join(root, "extension", "panel.js")) as f:
+                    self.assertEqual(f.read(), "new")
+                with open(os.path.join(ok["backup"], "extension", "panel.js")) as f:
+                    self.assertEqual(f.read(), "old")
+                self.assertTrue(os.path.exists(os.path.join(root, "helper", "com.cavemanfocus.spider.json")))
+                self.assertEqual(ch.call("update.find")["current"], "2.4.0")
+            finally:
+                ch.close()
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+
+if __name__ == "__main__":
+    unittest.main()

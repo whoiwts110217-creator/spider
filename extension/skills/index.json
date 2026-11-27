@@ -1,0 +1,52 @@
+{
+ "version": "2.6.0",
+ "skills": [
+  "connect-ais-and-tools",
+  "email-calendar-assistant",
+  "ag-ui-protocol",
+  "compare-offers",
+  "brokerage-account",
+  "trading-with-ai",
+  "sweepstakes-entry",
+  "founder-team",
+  "youtube-90-days",
+  "niche-directory-site",
+  "workflow-automation",
+  "pain-points-to-product",
+  "bug-fix-loop",
+  "onboarding-email",
+  "make-a-good-guess",
+  "install-skills-from-a-link"
+ ],
+ "retired": {
+  "connect-ais-shared-memory": "connect-ais-and-tools",
+  "connect-dev-tools-mcp": "connect-ais-and-tools",
+  "compare-plans-and-pricing": "compare-offers",
+  "business-banking-compare": "compare-offers",
+  "savings-by-volume": "compare-offers",
+  "open-investment-account": "brokerage-account",
+  "broker-switch-bonus": "brokerage-account",
+  "ai-trading-assistant": "trading-with-ai",
+  "research-before-buying": "trading-with-ai",
+  "customer-pain-points": "pain-points-to-product",
+  "fix-the-biggest-flaw": "pain-points-to-product"
+ },
+ "categories": [
+  [
+   "AIs & tools",
+   "🔌"
+  ],
+  [
+   "Money",
+   "💵"
+  ],
+  [
+   "Build & grow",
+   "🚀"
+  ],
+  [
+   "Spider itself",
+   "🕷"
+  ]
+ ]
+}

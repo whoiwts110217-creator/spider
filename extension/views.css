@@ -1,0 +1,36 @@
+/* Caveman Focus look, shared by SPHERE, MILLENNIUM and the Python workbench.
+   Deep navy, electric blue, violet haze, gold for selected paths, cyan for Python.
+   Status colours always come with a word, never colour alone. */
+:root {
+  --bg: #05070f; --bg2: #0a1024; --panel: rgba(16, 26, 56, .78); --line: rgba(120, 160, 255, .22);
+  --blue: #4dabf7; --violet: #9775fa; --gold: #ffd43b; --cyan: #3bc9db; --white: #f1f5ff; --muted: #93a4c8;
+  --green: #51cf66; --yellow: #fcc419; --red: #ff6b6b; --gray: #868e96;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body.cf { background: radial-gradient(1200px 700px at 70% -10%, #1a1f4a 0%, transparent 60%), radial-gradient(900px 600px at -10% 110%, #2a0f45 0%, transparent 55%), var(--bg);
+  color: var(--white); font: 14px/1.45 "Segoe UI", system-ui, sans-serif; }
+.haze { position: fixed; inset: -20%; pointer-events: none; z-index: 0;
+  background: radial-gradient(40% 30% at 30% 40%, rgba(151, 117, 250, .10), transparent 70%), radial-gradient(35% 25% at 75% 65%, rgba(77, 171, 247, .08), transparent 70%); }
+body.calm .haze { display: none; }
+.top { position: relative; z-index: 2; display: flex; align-items: center; justify-content: space-between; padding: 12px 18px; border-bottom: 1px solid var(--line); background: rgba(5, 8, 20, .6); backdrop-filter: blur(6px); }
+.brand { font-weight: 700; letter-spacing: .18em; font-size: 16px; }
+.brand small { letter-spacing: .02em; font-weight: 400; color: var(--muted); margin-left: 10px; font-size: 12px; }
+.glyph { color: var(--gold); }
+.jump { display: flex; gap: 10px; align-items: center; }
+.jump a { color: var(--blue); text-decoration: none; font-size: 13px; letter-spacing: .08em; }
+.jump a:hover { color: var(--white); }
+button { font: inherit; color: var(--white); background: rgba(30, 48, 100, .55); border: 1px solid var(--line); border-radius: 8px; padding: 5px 10px; cursor: pointer; }
+button:hover { border-color: var(--blue); }
+button.on { background: rgba(77, 171, 247, .25); border-color: var(--blue); }
+#prove { background: rgba(43, 138, 62, .35); border-color: #2b8a3e; }
+.chip { display: inline-flex; align-items: center; gap: 6px; padding: 2px 9px; border-radius: 99px; font-size: 12px; border: 1px solid var(--line); background: rgba(10, 16, 36, .7); }
+.dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; flex: none; }
+.s-GREEN { color: var(--green); } .s-YELLOW { color: var(--yellow); } .s-RED { color: var(--red); } .s-GRAY { color: var(--gray); }
+.bg-GREEN { background: var(--green); } .bg-YELLOW { background: var(--yellow); } .bg-RED { background: var(--red); } .bg-GRAY { background: var(--gray); }
+.muted { color: var(--muted); }
+.mono { font-family: Consolas, Menlo, monospace; font-size: 12px; }
+pre.code { background: #060b18; border: 1px solid var(--line); color: #c9f1ff; padding: 10px; border-radius: 8px; overflow: auto; max-height: 360px; font: 12px/1.4 Consolas, Menlo, monospace; white-space: pre-wrap; word-break: break-word; }
+.hidden { display: none !important; }
+a { color: var(--blue); }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }

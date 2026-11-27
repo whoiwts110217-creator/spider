@@ -1,0 +1,186 @@
+// engine-loop.js -- a brick of the Engine: The Boba work loop: check in with Boba for the next task, run it with the chosen brain, report back, and keep going.
+// It snaps onto the Engine class in engine.js (Object.assign onto its prototype), so
+// every method here works exactly as if it were written inside the class.
+
+import { AIChat } from './ai.js';
+import * as B from './brain.js';
+import * as R from './records.js';
+import { sleep, clean, StopError, isWebUrl, host } from './util.js';
+
+export const Loop = {
+  // ---------------------------------------------------------------- WORK LOOP (Boba dispatches)
+  // Boba writes the work, Spider does it: check in with Boba -> run Boba's task
+  // with your brain AI -> report back -> repeat. Ends when Boba says there is
+  // nothing to do, at the run limit, after 3 failed runs in a row, or on STOP.
+  bobaAdapter(url) {
+    const base = {
+      label: 'Boba', url, marker: true, pick: 'SPIDER TASK|NO TASK', stable_ms: 5000, timeout_s: 300,
+      input: ['textarea', "div[contenteditable='true']", "[role='textbox']", "input[type='text']"],
+      send: ["button[aria-label*='send' i]", "button[type='submit']", "[data-testid*='send' i]"],
+      answer: [], busy: ["button[aria-label*='stop' i]", "[data-testid*='stop' i]"],
+    };
+    return Object.assign(base, (this.adapters && this.adapters.boba) || {}, { url });
+  },
+
+  async nextLoopId() {
+    let n = 0;
+    for (const e of await this.silk.entries()) {
+      const m = /^LOOP L-(\d+) START/.exec(e.summary);
+      if (m) n = Math.max(n, +m[1]);
+    }
+    return 'L-' + String(n + 1).padStart(4, '0');
+  },
+
+  async loadLastRun(project) {
+    try { const s = await chrome.storage.local.get('loopLast'); return (s.loopLast || {})[project] || null; } catch (e) { return null; }
+  },
+
+  async saveLastRun(project, run) {
+    try {
+      const s = await chrome.storage.local.get('loopLast');
+      const all = s.loopLast || {};
+      all[project] = { task: run.task, status: run.status, note: run.note, question: run.question, history: run.history, url: run.url };
+      await chrome.storage.local.set({ loopLast: all });
+    } catch (e) { /* best effort */ }
+  },
+
+  async pause(ms) {
+    for (const end = Date.now() + ms; Date.now() < end;) { this.check(); await sleep(250); }
+  },
+
+  // Open your Boba chat in the Spider window, send the check-in, and read
+  // Boba's task off the page.
+  async checkInWithBoba(boba, info) {
+    const chat = new AIChat('boba', boba, this.env());
+    let ok = await chat.open();
+    while (!ok) {
+      await chat.show();
+      const pick = await this.ui.choice('Log in to Boba',
+        'Spider opened your Boba chat in its window but cannot find the message box. If you see a login page, log in there ' +
+        'yourself (Spider never types passwords). Then click "I\'m logged in". If the chat address is wrong, Stop and fix it.',
+        [{ id: 'retry', label: "I'm logged in", kind: 'go' }, { id: 'stop', label: 'Stop', kind: 'stop' }]);
+      if (pick !== 'retry') { await chat.release(); throw new StopError(); }
+      ok = await chat.reload();
+    }
+    try {
+      let msg = B.bobaMessage(info);
+      let lastText = '';
+      for (let attempt = 1; attempt <= 2; attempt++) {
+        this.check();
+        const r = await chat.send(msg);
+        if (r.status !== 'OK') throw new Error(`Boba did not answer (${r.error || r.status})`);
+        lastText = r.text;
+        const p = B.parseBoba(r.text);
+        if (p) return p;
+        this.ui.log('↻', "Boba's reply had no task block - asking once more.");
+        msg = B.BOBA_NUDGE;
+      }
+      // Still no block: Boba's reply is the task, as-is.
+      if (B.norm(lastText).length > 20) return { none: false, task: lastText.trim(), url: B.firstUrl(lastText), raw: true };
+      throw new Error("Boba's reply had no task in it");
+    } finally {
+      await chat.release();
+    }
+  },
+
+  async runLoop({ bobaUrl, project, note, runs, pause, selftest }) {
+    if (this.busy || this.looping) throw new Error('Spider is already working on something');
+    if (this.silk.broken) throw new Error(this.silk.broken + ' - Spider will not act until this is looked at.');
+    if (!isWebUrl(bobaUrl)) throw new Error('Paste your Boba chat address first (or click "Use my open Boba tab").');
+    this.looping = true;
+    this.stopped = false;
+    project = project || 'my project';
+    runs = Math.max(1, Math.min(100, Number(runs) || 10));
+    pause = Number.isFinite(Number(pause)) && pause !== '' && pause != null ? Math.max(0, Number(pause)) : 5;
+    const lid = await this.nextLoopId();
+    const boba = this.bobaAdapter(bobaUrl);
+    const results = [];
+    let endReason = '', fails = 0, last = null, workTabId = null;
+    const prev = await this.loadLastRun(project);
+    await this.silk.append('SPIDER', 'INTENT', `LOOP ${lid} START project=${clean(project, 60)} runs<=${runs} ` +
+      `brain=${this.order(this.settings.brain)[0] || '-'} dispatcher=boba`);
+    try {
+      // Spider's own work tab: your tabs (including your Boba tab) are never taken over.
+      const [cur] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+      const opt = { url: 'about:blank', active: true };
+      if (cur && cur.windowId !== this.brainState.win) opt.windowId = cur.windowId;
+      workTabId = (await chrome.tabs.create(opt)).id;
+      for (let n = 1; n <= runs; n++) {
+        this.check();
+        this.ui.status(`Loop ${n}/${runs}: asking Boba`, 'work');
+        this.ui.log('📮', n === 1 ? `Checking in with Boba about ${project}...` : `Reporting run ${n - 1} to Boba and asking what's next...`);
+        const page = await chrome.tabs.get(workTabId).then((x) => ({ url: x.url, title: x.title })).catch(() => null);
+        const reply = await this.checkInWithBoba(boba, { project, note, prev: n === 1 ? prev : null, last, n, runs, page });
+        if (reply.none) {
+          endReason = 'Boba says there is nothing to do' + (reply.reason ? ': ' + reply.reason : '');
+          await this.silk.append('SPIDER', 'RESULT', `LOOP ${lid} RUN ${n} NO TASK :: ${clean(reply.reason || '-', 200)}`);
+          this.ui.log('🏁', `Boba: no task right now${reply.reason ? ' (' + reply.reason + ')' : ''}`);
+          break;
+        }
+        await this.silk.append('SPIDER', 'RESULT', `LOOP ${lid} RUN ${n} TASK from boba (${reply.task.length} chars)` +
+          `${reply.url ? ' url=' + clean(reply.url, 150) : ''}${reply.raw ? ' (whole reply)' : ''}`);
+        this.ui.log('📋', `Boba's task ${n}: ${B.oneLine(reply.task, 240)}`);
+        this.signal({ state: 'loop', loop: lid, run: n, project });
+        const r = await this.runAgent(reply.task, workTabId, { loop: lid, run: n, startUrl: reply.url, source: 'Boba', project, selftest });
+        workTabId = r.tabId || workTabId;
+        last = Object.assign({ task: reply.task }, r);
+        results.push(last);
+        await this.saveLastRun(project, last);
+        this.ui.log(r.status === 'DONE' ? '✓' : '•', `Run ${n}: ${r.status}${r.note ? ' - ' + B.oneLine(r.note, 160) : ''}`);
+        if (r.byUser) { endReason = 'stopped by you'; break; }
+        fails = r.status === 'FAILED' ? fails + 1 : 0;
+        if (fails >= 3) { endReason = '3 runs in a row hit a problem'; break; }
+        if (n === runs) { endReason = `did ${runs} runs, the most you allowed (Start again to keep going)`; break; }
+        if (pause) { this.ui.status(`Loop: next check-in in ${pause}s`, 'work'); await this.pause(pause * 1000); }
+      }
+    } catch (e) {
+      endReason = e instanceof StopError ? 'stopped by you' : String((e && e.message) || e);
+      if (!(e instanceof StopError)) this.ui.log('✗', endReason);
+    } finally {
+      this.looping = false;
+      const ok = results.filter((r) => r.status === 'DONE').length;
+      try {
+        await this.silk.append('SPIDER', 'RESULT', `LOOP ${lid} END :: ${results.length} runs, ${ok} done - ${clean(endReason || 'ended', 200)}`);
+      } catch (e) { /* silk broken */ }
+      await this.endBrain();
+      const lines = results.map((r, i) => `${i + 1}. ${r.status} - ${B.oneLine(r.task, 90)}${r.note ? '\n   ' + B.oneLine(r.note, 160) : ''}`);
+      this.ui.result({ title: 'Work loop finished', text: `${results.length} run(s), ${ok} done. ${endReason}.\n\n${lines.join('\n')}`,
+        report: this.loopReport(lid, project, results, endReason) });
+      this.ui.status(endReason === 'stopped by you' ? 'Stopped' : 'Idle', endReason === 'stopped by you' ? 'stop' : 'idle');
+    }
+    return { lid, runs: results, endReason };
+  },
+
+  loopReport(lid, project, results, endReason) {
+    const L = [`# SPIDER WORK LOOP  ${lid}`, '', `Project: ${project}`, 'Dispatcher: Boba', `Ended: ${endReason}`, `Written: ${new Date().toString()}`, ''];
+    results.forEach((r, i) => {
+      L.push(`## Run ${i + 1}: ${r.status}`, '', 'Task from Boba:', '', r.task, '', `Result: ${r.note || '-'}`);
+      if (r.history && r.history.length) L.push('', 'Steps:', ...r.history.map((h) => '- ' + h));
+      L.push('');
+    });
+    L.push('## Silk', '', `Every step is in Spider's silk ledger under ${lid}. "Save silk" exports it.`, '');
+    return L.join('\n');
+  },
+
+  // Open the Boba chat and look for its message box. Sends nothing.
+  async checkBoba(url) {
+    if (this.busy || this.looping) throw new Error('Spider is busy');
+    this.busy = true;
+    this.stopped = false;
+    try {
+      const chat = new AIChat('boba', this.bobaAdapter(url), Object.assign(this.env(), { loginWait: 12000 }));
+      const ok = await chat.open();
+      await chat.release();
+      if (!ok) await chat.show();
+      this.ui.log(ok ? '✓' : '✗', ok ? 'Boba: ready (Spider can see the message box)' : 'Boba: Spider cannot see the message box. Log in there, or check the chat address.');
+      try {
+        await R.addEvidence(R.envFrom(this.helper && this.helper.info, this.settings.labRun),
+          [{ block: 'LOOP-REAL', test: 'check-boba', pass: ok ? true : null, detail: ok ? `message box found at ${host(url)}` : `no message box at ${host(url)} (login?)` }]);
+      } catch (e) { /* best effort */ }
+      return ok;
+    } finally {
+      this.busy = false;
+      this.ui.status('Idle', 'idle');
+    }
+  },
+};

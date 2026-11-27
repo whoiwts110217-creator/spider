@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Tells Spider this is the SPHERE website, so it links the spin to Spider's SPHERE page. -->
+<meta name="spider-sphere-site" content="1">
+<title>SPHERE website - Caveman Focus</title>
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="glyph">◎</span> SPHERE <small>website</small></div>
+  <div id="link" class="link off" role="status">Looking for Spider...</div>
+</header>
+<main class="stage">
+  <canvas id="globe" aria-label="The sphere. Drag it to turn it, or use the Spin controls."></canvas>
+  <section class="card" id="spincard" aria-label="Spin the sphere">
+    <h4>Spin</h4>
+    <div class="spinrow">
+      <button id="spin" title="Spin the sphere (counts from 0)">⟳ Spin</button>
+      <button id="spinstop" title="Stop spinning (keeps the count)">■ Stop</button>
+      <button id="spindir" title="Spin the other way">⇄ <span id="spindirname">Right</span></button>
+    </div>
+    <label class="spinrow">Speed <input id="spinspeed" type="range" min="1" max="120" step="1" aria-label="Speed, turns a minute"> <span id="spinrpm">12</span>/min</label>
+    <label class="spinrow">Turns <input id="spinturns" type="text" inputmode="numeric" placeholder="no limit" aria-label="Turns: stop after this many (empty = keep spinning)"></label>
+    <div id="spinstate" class="spinstate">Not spinning.</div>
+    <div id="spinbar" class="spinbar hidden"><i style="width:0%"></i></div>
+    <div id="spinby" class="spinby"></div>
+    <button id="spinreset" class="small" title="Back to the starting settings">Reset</button>
+  </section>
+</main>
+<script type="module" src="site.js"></script>
+</body>
+</html>
