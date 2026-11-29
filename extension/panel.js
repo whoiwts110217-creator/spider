@@ -394,7 +394,9 @@ function showSilk() {
   if (silk.broken) {
     s.className = 'silkstat bad';
     s.textContent = 'Silk ' + silk.broken;
-    $('#silkbad').textContent = 'Spider\'s silk ledger is damaged, so Spider will not act. Click "Save silk" to keep a copy, and look at it before using Spider again.';
+    $('#silkbad').textContent = silk.broken.startsWith('UNAVAILABLE:')
+      ? 'Silk storage is unavailable. Stop the current task, re-verify Silk in the ledger inspector, and review interrupted actions before starting again. Do not clear browser data.'
+      : 'Spider\'s silk ledger is damaged, so Spider will not act. Click "Save silk" to keep a copy, and look at it before using Spider again.';
     $('#silkbad').classList.remove('hidden');
   } else {
     s.className = 'silkstat ok';
@@ -1053,8 +1055,8 @@ async function main() {
   $('#silkkind').addEventListener('change', () => renderSilkSheet());
   $('#silkreverify').addEventListener('click', async () => {
     const v = await silk.verify();
-    renderSilkSheet();
-    toast(v.ok ? `Silk intact (${v.count} entries)` : 'Silk chain broken!', v.ok ? 'good' : 'warn');
+    if (silk.db) await renderSilkSheet().catch(e => { $('#silkverifytxt').textContent = e.message; });
+    toast(v.ok ? `Silk intact (${v.count} entries)` : (v.msg || 'Silk verification failed'), v.ok ? 'good' : 'warn');
   });
   $('#silkpycheck').addEventListener('click', async () => {
     if (!helper.ready) { toast('Helper is not set up yet', 'warn'); return; }
