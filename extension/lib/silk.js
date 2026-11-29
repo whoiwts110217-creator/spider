@@ -40,6 +40,19 @@ function req(r) {
   });
 }
 
+// A successful add request is not a committed transaction. Wait for completion.
+function committedAdd(tx, rec) {
+  return new Promise((resolve, reject) => {
+    tx.oncomplete = () => resolve();
+    tx.onabort = () => reject(tx.error || new Error('Silk write transaction aborted'));
+    try {
+      tx.objectStore('silk').add(rec);
+    } catch (e) {
+      reject(e);
+    }
+  });
+}
+
 export class SilkBroken extends Error {}
 
 export class Silk {
@@ -52,16 +65,37 @@ export class Silk {
     this.listeners = [];
   }
 
-  async init() {
-    this.db = await openDb();
-    return this.verify();
+  async init() { return this.verify(); }
+
+  _unavailable(error, db = this.db) {
+    if (db !== this.db) return;
+    this.db = null;
+    if (db) { try { db.close(); } catch (e) { /* already closed */ } }
+    this.broken = 'UNAVAILABLE: ' + String(error?.message || error) +
+      ' — re-verify Silk before starting a new task; do not blindly replay actions';
+    this._emit();
+  }
+
+  async _connect() {
+    const db = await openDb();
+    this.db = db;
+    db.onversionchange = () => this._unavailable('database version changed', db);
+    db.onclose = () => this._unavailable('database connection closed', db);
+    return db;
   }
 
   onChange(fn) { this.listeners.push(fn); }
 
   async entries() {
-    const tx = this.db.transaction('silk', 'readonly');
-    return req(tx.objectStore('silk').getAll());
+    const db = this.db;
+    if (!db) throw new SilkBroken(this.broken || 'Silk database unavailable');
+    try {
+      const tx = db.transaction('silk', 'readonly');
+      return await req(tx.objectStore('silk').getAll());
+    } catch (e) {
+      this._unavailable(e, db);
+      throw new SilkBroken(this.broken || 'Silk database unavailable');
+    }
   }
 
   // Latest N entries (newest first) for the in-panel Silk Inspector.
@@ -88,19 +122,38 @@ export class Silk {
   }
 
   async verify() {
-    const all = await this.entries();
+    return lock(async () => {
+      try {
+        if (!this.db) await this._connect();
+        const db = this.db;
+        const all = await this.entries();
+        // In this session, a reopened database must retain the last known head.
+        if (this.count && all[this.count - 1]?.hash !== this.last) {
+          return this._broke('previously verified ledger head is missing or changed');
+        }
+        const result = await this._verifyEntries(all, db);
+        return result;
+      } catch (e) {
+        this._unavailable(e);
+        return { ok: false, msg: this.broken };
+      }
+    });
+  }
+
+  async _verifyEntries(all, db) {
     let prev = GENESIS;
     let expected = 1;
-    this.pending = new Map();
     for (const e of all) {
       if (e.seq !== expected) return this._broke(`entry ${expected} is missing (found ${e.seq})`);
       if (e.prev !== prev) return this._broke(`entry ${e.seq} points at a code that is not the previous entry's code`);
       const h = await sha256hex([e.seq, e.timestamp, e.actor, e.kind, e.summary, e.prev].join('|'));
       if (h !== e.hash) return this._broke(`entry ${e.seq} was edited (its code does not match its contents)`);
-      this._track(e.summary);
       prev = e.hash;
       expected++;
     }
+    if (db !== this.db) throw new SilkBroken('connection closed during verification');
+    this.pending = new Map();
+    for (const e of all) this._track(e.summary);
     this.broken = null;
     this.count = all.length;
     this.last = prev;
@@ -130,8 +183,12 @@ export class Silk {
     summary = clean(summary);
     return lock(async () => {
       if (this.broken) throw new SilkBroken(this.broken);
+      const db = this.db;
+      if (!db) throw new SilkBroken('Silk database unavailable');
+      try {
       for (let attempt = 0; attempt < 5; attempt++) {
-        const tx0 = this.db.transaction('silk', 'readonly');
+        if (this.broken || db !== this.db) throw new SilkBroken(this.broken || 'Silk database unavailable');
+        const tx0 = db.transaction('silk', 'readonly');
         const cur = await req(tx0.objectStore('silk').openCursor(null, 'prev'));
         const lastRec = cur ? cur.value : null;
         const seq = lastRec ? lastRec.seq + 1 : 1;
@@ -140,8 +197,9 @@ export class Silk {
         const hash = await sha256hex([seq, timestamp, actor, kind, summary, prev].join('|'));
         const rec = { seq, timestamp, actor, kind, summary, prev, hash };
         try {
-          const tx = this.db.transaction('silk', 'readwrite');
-          await req(tx.objectStore('silk').add(rec));
+          if (this.broken || db !== this.db) throw new SilkBroken(this.broken || 'Silk database unavailable');
+          const tx = db.transaction('silk', 'readwrite');
+          await committedAdd(tx, rec);
           this.count = seq;
           this.last = hash;
           this._track(summary);
@@ -153,6 +211,11 @@ export class Silk {
         }
       }
       throw new Error('silk is busy; try again');
+      } catch (e) {
+        // Unknown storage outcome: stop, preserve data, require explicit verification.
+        this._unavailable(e, db);
+        throw new SilkBroken(this.broken || 'Silk database unavailable');
+      }
     });
   }
 
