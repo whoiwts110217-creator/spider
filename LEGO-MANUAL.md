@@ -53,11 +53,12 @@ Small shared pieces everything stands on: waits that stay on time, the silk ledg
 
 How Spider sees and touches a web page the way a person does: reading it, clicking, typing, scrolling.
 
-- `extension/lib/tab.js` (245 lines): One browser tab, driven the way a person drives it.
+- `extension/lib/tab.js` (246 lines): One browser tab, driven the way a person drives it.
   - snaps onto: `dom.js`, `util.js`
   - capabilities: BR-TAB, BR-CLICK, BR-COMBO, BR-TYPE, BR-KEY, BR-NAV
-- `extension/lib/dom.js` (594 lines): Spider's eyes and fingers inside a page, including open Shadow DOMs.
+- `extension/lib/dom.js` (598 lines): Spider's eyes and fingers inside a page, including open Shadow DOMs.
   - capabilities: BR-READ, BR-SHADOW, BR-FIND, BR-SCROLL, BR-CARD, POL-SECRET, VIS-LOOK, TL-SKILLMD
+- `extension/lib/semantic-controls.js` (40 lines): Semantic targeting: exact identity, no positional guessing.
 
 ### Brains
 
@@ -66,8 +67,8 @@ Talking to your web AIs in your own browser, and turning pages and answers into 
 - `extension/lib/ai.js` (324 lines): Talking to web AIs (ChatGPT, Claude, Gemini, Copilot, Perplexity, DeepSeek, Grok, Mistral, or any site described in adapters.json) in YOUR browser, with YOUR logins.
   - snaps onto: `tab.js`, `util.js`
   - capabilities: AI-CHAT, VIS-LOOK
-- `extension/lib/brain.js` (571 lines): How Spider thinks, cheaply.
-  - snaps onto: `util.js`
+- `extension/lib/brain.js` (576 lines): How Spider thinks, cheaply.
+  - snaps onto: `semantic-controls.js`, `util.js`
   - capabilities: BR-READ, POL-RISKY, POL-SECRET, POL-CODEGATE, AI-CROSSCHECK, AG-PLAN, AG-REPAIR, LOOP-BOBA, TL-REUSE, TL-SKILLMD
 - `extension/adapters.json` (68 lines): How to talk to each AI site: where to type, the send button, where the answer appears.
   - capabilities: AI-CHAT, AI-SITES
@@ -76,11 +77,11 @@ Talking to your web AIs in your own browser, and turning pages and answers into 
 
 The worker. It runs a task step by step: look, ask the AI, ask you, act, write it down, repeat.
 
-- `extension/lib/engine.js` (814 lines): The Web: Spider's kernel, inside your browser.
-  - snaps onto: `ai.js`, `brain.js`, `engine-actions.js`, `engine-loop.js`, `engine-replay.js`, `engine-research.js`, `guess.js`, `records.js`, `skills.js`, `tab.js`, `util.js`
+- `extension/lib/engine.js` (837 lines): The Web: Spider's kernel, inside your browser.
+  - snaps onto: `ai.js`, `brain.js`, `engine-actions.js`, `engine-loop.js`, `engine-replay.js`, `engine-research.js`, `guess.js`, `records.js`, `semantic-controls.js`, `skills.js`, `tab.js`, `util.js`
   - capabilities: BR-CLICK, BR-COMBO, BR-TYPE, BR-NAV, BR-NEWTAB, BR-OPERATE, POL-APPROVE, POL-RISKY, POL-CODEGATE, VIS-LOOK, AI-FAILOVER, AG-PLAN, AG-VERIFY, AG-MISSION, TL-REUSE, TL-GITHUB
-- `extension/lib/engine-replay.js` (165 lines): A brick of the Engine: Replay and guessing: same task again replays saved steps, a similar one is guessed from them, a renamed control is matched, and every guess is scored.
-  - snaps onto: `guess.js`, `skills.js`, `util.js`
+- `extension/lib/engine-replay.js` (172 lines): A brick of the Engine: Replay and guessing: same task again replays saved steps, a similar one is guessed from them, a renamed control is matched, and every guess is scored.
+  - snaps onto: `guess.js`, `semantic-controls.js`, `skills.js`, `util.js`
   - capabilities: SKL-LEARN, SKL-REPLAY, SKL-GUESS
 - `extension/lib/engine-actions.js` (241 lines): A brick of the Engine: Steps that happen off the page: Python (shown to you first, always), tool and skill records, using and learning skills, and the Windows desktop through the helper.
   - snaps onto: `records.js`, `skills.js`, `util.js`
@@ -96,8 +97,8 @@ The worker. It runs a task step by step: look, ask the AI, ask you, act, write i
 
 Skills it learns by doing or is given, and its guesses with their score.
 
-- `extension/lib/skills.js` (589 lines): Spider's skills: procedures it can follow, and learn.
-  - snaps onto: `brain.js`, `records.js`, `util.js`
+- `extension/lib/skills.js` (590 lines): Spider's skills: procedures it can follow, and learn.
+  - snaps onto: `brain.js`, `records.js`, `semantic-controls.js`, `util.js`
   - capabilities: SKL-ADD, SKL-USE, SKL-LEARN, SKL-PACK, SKL-REPO, SKL-GUESS
 - `extension/lib/guess.js` (124 lines): Spider's guesses, and how often they were right.
   - snaps onto: `records.js`
@@ -126,7 +127,7 @@ A small Python program the browser starts: Python runs, files, and the Windows d
 - `helper/spider_helper.py` (1403 lines): Spider helper -- the part of Spider that runs on your PC.
   - snaps onto: `selftest_fixtures.py`, `winui.py`
   - capabilities: PY-HELPER, PY-ENV, PY-RUN, PY-OUT, PY-ERR, PY-FILE, PY-TIMEOUT, PY-SAVE, TL-REQ, DK-WINDOWS, DK-FOCUS, DK-CURSOR, DK-MOUSE, DK-KEYS, DK-OPEN, DK-READ, SK-PYCOMPAT
-- `helper/winui.py` (362 lines): Windows desktop, the way Spider sees web pages.
+- `helper/winui.py` (364 lines): Windows desktop, the way Spider sees web pages.
   - capabilities: DK-UIA, DK-UIA-ACT, DK-SHOT, DK-OCR
 - `helper/desktop_testwin.py` (78 lines): The little window "Prove it on this PC" uses to test the mouse and keyboard.
 - `helper/install_helper.bat` (21 lines): Sets up the helper on Windows: one double-click.
@@ -179,7 +180,7 @@ The panel you work in, and the map, the board, the Python workbench and this Leg
 - `extension/lego.js` (322 lines): LEGO: Spider, brick by brick.
   - snaps onto: `blocks.js`, `lego-data.js`, `skills.js`, `status.js`
   - capabilities: UI-LEGO
-- `extension/lib/lego-data.js` (1063 lines): Made by tools/make_lego.py from the real code.
+- `extension/lib/lego-data.js` (1082 lines): Made by tools/make_lego.py from the real code.
 - `extension/welcome.html` (61 lines): The page: Spider 3.0 is installed
   - snaps onto: `welcome.js`
 - `extension/welcome.js` (5 lines): The welcome page: opens Spider in its own window.
