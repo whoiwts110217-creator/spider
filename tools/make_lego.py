@@ -21,7 +21,7 @@ LAYERS = [
     ("foundation", "Foundation", "Small shared pieces everything stands on: waits that stay on time, the silk ledger, and the records Spider keeps.",
      ["extension/lib/util.js", "extension/lib/timer-worker.js", "extension/lib/silk.js", "extension/lib/records.js"]),
     ("hands", "Hands and eyes", "How Spider sees and touches a web page the way a person does: reading it, clicking, typing, scrolling.",
-     ["extension/lib/tab.js", "extension/lib/dom.js"]),
+     ["extension/lib/tab.js", "extension/lib/dom.js", "extension/lib/semantic-controls.js"]),
     ("brains", "Brains", "Talking to your web AIs in your own browser, and turning pages and answers into one clear step at a time.",
      ["extension/lib/ai.js", "extension/lib/brain.js", "extension/adapters.json"]),
     ("engine", "Engine", "The worker. It runs a task step by step: look, ask the AI, ask you, act, write it down, repeat.",
