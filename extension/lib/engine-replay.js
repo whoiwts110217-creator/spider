@@ -3,6 +3,7 @@
 // every method here works exactly as if it were written inside the class.
 
 import * as S from './skills.js';
+import { resolveControl } from './semantic-controls.js';
 import * as G from './guess.js';
 import { norm, clean } from './util.js';
 
@@ -89,24 +90,30 @@ export const Replay = {
       return { fail: `this is ${S.pageOf(info.url)}, the saved step was on ${st.url}` };
     }
     const a = JSON.parse(JSON.stringify(st.action));
-    if (st.target && a.action === 'desktop_use') {
-      const list = ctx.desk && ctx.desk.controls ? ctx.desk.controls : [];
-      const c = list.filter((x) => x.type === st.target.role && norm(x.name).toLowerCase() === norm(st.target.label).toLowerCase());
-      if (!c.length) return { fail: `the control "${st.target.label}" is not in that window now` };
-      a.n = c[Math.min(st.target.nth || 0, c.length - 1)].n;
-    } else if (st.target) {
-      const want = norm(st.target.label).toLowerCase();
-      const same = (obs.items || []).filter((e) => e.role === st.target.role);
-      const c = same.filter((e) => norm(e.label).toLowerCase() === want);
-      if (!c.length) {
-        // Renamed? Guess the closest one, if it is clearly the closest (Spider keeps score).
-        const pick = this.settings.guess !== false && ctx.mayGuessControl ? S.closest(st.target.label, same) : null;
-        if (!pick) return { fail: `"${st.target.label}" (${st.target.role}) is not on the page now` };
-        a.id = pick.item.id;
-        a.why = `saved step ${r.i + 1} of ${r.steps.length} of the skill "${r.name}" (guessing "${pick.item.label}" for "${st.target.label}")`;
-        return { action: a, guess: { from: st.target.label, to: pick.item.label, score: pick.score } };
+    if (st.target) {
+      const desk = a.action === 'desktop_use';
+      const list = desk ? (ctx.desk && ctx.desk.window === a.window ? ctx.desk.controls : []) : obs.items;
+      const pick = resolveControl(list, st.target);
+      if (!pick.ok) {
+        // Retain the original optional rename recovery, but never choose among
+        // duplicates, disabled targets, or a changed stable identifier.
+        if (!desk && pick.reason === 'Control not present in current inventory' &&
+            this.settings.guess !== false && ctx.mayGuessControl &&
+            !Object.values(st.target.stable || {}).some(Boolean)) {
+          const same = (list || []).filter(e => e.role === st.target.role);
+          const close = S.closest(st.target.label, same);
+          if (close) {
+            const unique = resolveControl(same, {role: st.target.role, label: close.item.label});
+            if (unique.ok) {
+              a.id = unique.id;
+              a.why = `saved step ${r.i + 1} of ${r.steps.length} of the skill "${r.name}" (guessing "${close.item.label}" for "${st.target.label}")`;
+              return { action: a, guess: {from: st.target.label, to: close.item.label, score: close.score} };
+            }
+          }
+        }
+        return { fail: pick.reason + ' — refresh the page/window and re-plan' };
       }
-      a.id = c[Math.min(st.target.nth || 0, c.length - 1)].id;
+      if (desk) a.n = pick.id; else a.id = pick.id;
     }
     a.why = `saved step ${r.i + 1} of ${r.steps.length} of the skill "${r.name}"`;
     return { action: a };
@@ -114,7 +121,7 @@ export const Replay = {
 
   deskEl(ctx, action) {
     const c = ctx.desk && (ctx.desk.controls || []).find((x) => x.n === action.n);
-    return c ? { label: c.name || c.type, role: c.type, secret: !!c.pw } : null;
+    return c ? { label: c.name || c.type, role: c.type, secret: !!c.pw, stable: { aid: c.aid || '', cls: c.cls || '' } } : null;
   },
 
   // After each step: remember what worked (for learning), and check a replayed
