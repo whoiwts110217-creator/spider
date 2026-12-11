@@ -23,6 +23,7 @@ import { Replay } from './engine-replay.js';
 import { Actions } from './engine-actions.js';
 import { Loop } from './engine-loop.js';
 import { Research } from './engine-research.js';
+import { resolveControl } from './semantic-controls.js';
 
 export class Engine {
   constructor({ silk, ui, settings, adapters, helper }) {
@@ -411,6 +412,22 @@ export class Engine {
           ctx.replayedLines.push(`${ctx.replayedLines.length + 1}. ${line}`);
           await this.stopRecipe(ctx, why);
         };
+        // Resolve a requested semantic target using only the current observation.
+        // Keep normal approval classification and execution unchanged.
+        if (action.target && typeof action.target === 'object' && ['click','double_click','right_click','hover','type','select','desktop_use'].includes(action.action)) {
+          const desk = action.action === 'desktop_use';
+          const list = desk ? (ctx.desk && ctx.desk.window === action.window ? ctx.desk.controls : []) : obs.items;
+          const pick = resolveControl(list, action.target);
+          const key = desk ? 'n' : 'id';
+          if (!pick.ok || (Number.isFinite(action[key]) && action[key] !== pick.id)) {
+            result = 'FAILED: ' + (pick.ok ? 'target and numbered control disagree' : pick.reason) + '. Refresh the inventory or choose a unique control.';
+            this.ui.log('✗', result);
+            ctx.history.push(step + '. semantic target -> ' + result);
+            sigs.push(result);
+            continue;
+          }
+          action[key] = pick.id;
+        }
         const off = B.OFF_PAGE.has(action.action);
         const el = action.id && !off ? (obs.items || [])[action.id - 1] : (action.action === 'desktop_use' ? this.deskEl(ctx, action) : null);
         if (action.action === 'python') {
