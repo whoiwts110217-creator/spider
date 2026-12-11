@@ -128,9 +128,10 @@ function Find($el, $depth) {
 }
 Find $root 0
 $el = $script:found
-if ($el -eq $null) { $el = $script:byName }
+if ($el -eq $null -and $rid -eq '-') { $el = $script:byName }
 if ($el -eq $null) { Write-Output ('SPIDERJSON' + (ConvertTo-Json -Compress @{ ok = $false; why = 'that control is not there any more' })); exit 0 }
 $cur = $el.Current
+if (-not $cur.IsEnabled -or $cur.IsOffscreen) { Write-Output ('SPIDERJSON' + (ConvertTo-Json -Compress @{ ok = $false; why = 'control disabled or offscreen; refresh controls' })); exit 0 }
 if ($cur.IsPassword) { Write-Output ('SPIDERJSON' + (ConvertTo-Json -Compress @{ ok = $false; why = 'password' })); exit 0 }
 $r = $cur.BoundingRectangle
 $res = @{ ok = $true; how = ''; x = (Num ($r.X + $r.Width / 2)); y = (Num ($r.Y + $r.Height / 2)); name = [string]$cur.Name }
