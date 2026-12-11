@@ -94,7 +94,25 @@ export const Replay = {
       const desk = a.action === 'desktop_use';
       const list = desk ? (ctx.desk && ctx.desk.window === a.window ? ctx.desk.controls : []) : obs.items;
       const pick = resolveControl(list, st.target);
-      if (!pick.ok) return { fail: pick.reason + ' — refresh the page/window and re-plan' };
+      if (!pick.ok) {
+        // Retain the original optional rename recovery, but never choose among
+        // duplicates, disabled targets, or a changed stable identifier.
+        if (!desk && pick.reason === 'Control not present in current inventory' &&
+            this.settings.guess !== false && ctx.mayGuessControl &&
+            !Object.values(st.target.stable || {}).some(Boolean)) {
+          const same = (list || []).filter(e => e.role === st.target.role);
+          const close = S.closest(st.target.label, same);
+          if (close) {
+            const unique = resolveControl(same, {role: st.target.role, label: close.item.label});
+            if (unique.ok) {
+              a.id = unique.id;
+              a.why = `saved step ${r.i + 1} of ${r.steps.length} of the skill "${r.name}" (guessing "${close.item.label}" for "${st.target.label}")`;
+              return { action: a, guess: {from: st.target.label, to: close.item.label, score: close.score} };
+            }
+          }
+        }
+        return { fail: pick.reason + ' — refresh the page/window and re-plan' };
+      }
       if (desk) a.n = pick.id; else a.id = pick.id;
     }
     a.why = `saved step ${r.i + 1} of ${r.steps.length} of the skill "${r.name}"`;
