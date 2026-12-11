@@ -134,7 +134,7 @@ export const FILES = [
   "path": "extension/lib/tab.js",
   "name": "tab.js",
   "layer": "hands",
-  "lines": 245,
+  "lines": 246,
   "role": "One browser tab, driven the way a person drives it.",
   "snaps": [
    "extension/lib/dom.js",
@@ -159,7 +159,7 @@ export const FILES = [
   "path": "extension/lib/dom.js",
   "name": "dom.js",
   "layer": "hands",
-  "lines": 594,
+  "lines": 598,
   "role": "Spider's eyes and fingers inside a page, including open Shadow DOMs.",
   "snaps": [],
   "holds": [
@@ -176,6 +176,21 @@ export const FILES = [
    "VIS-LOOK",
    "TL-SKILLMD"
   ]
+ },
+ {
+  "path": "extension/lib/semantic-controls.js",
+  "name": "semantic-controls.js",
+  "layer": "hands",
+  "lines": 40,
+  "role": "Semantic targeting: exact identity, no positional guessing.",
+  "snaps": [],
+  "holds": [
+   "extension/lib/brain.js",
+   "extension/lib/engine-replay.js",
+   "extension/lib/engine.js",
+   "extension/lib/skills.js"
+  ],
+  "bricks": []
  },
  {
   "path": "extension/lib/ai.js",
@@ -204,9 +219,10 @@ export const FILES = [
   "path": "extension/lib/brain.js",
   "name": "brain.js",
   "layer": "brains",
-  "lines": 571,
+  "lines": 576,
   "role": "How Spider thinks, cheaply.",
   "snaps": [
+   "extension/lib/semantic-controls.js",
    "extension/lib/util.js"
   ],
   "holds": [
@@ -246,7 +262,7 @@ export const FILES = [
   "path": "extension/lib/engine.js",
   "name": "engine.js",
   "layer": "engine",
-  "lines": 814,
+  "lines": 837,
   "role": "The Web: Spider's kernel, inside your browser.",
   "snaps": [
    "extension/lib/ai.js",
@@ -257,6 +273,7 @@ export const FILES = [
    "extension/lib/engine-research.js",
    "extension/lib/guess.js",
    "extension/lib/records.js",
+   "extension/lib/semantic-controls.js",
    "extension/lib/skills.js",
    "extension/lib/tab.js",
    "extension/lib/util.js"
@@ -287,10 +304,11 @@ export const FILES = [
   "path": "extension/lib/engine-replay.js",
   "name": "engine-replay.js",
   "layer": "engine",
-  "lines": 165,
+  "lines": 172,
   "role": "A brick of the Engine: Replay and guessing: same task again replays saved steps, a similar one is guessed from them, a renamed control is matched, and every guess is scored.",
   "snaps": [
    "extension/lib/guess.js",
+   "extension/lib/semantic-controls.js",
    "extension/lib/skills.js",
    "extension/lib/util.js"
   ],
@@ -371,11 +389,12 @@ export const FILES = [
   "path": "extension/lib/skills.js",
   "name": "skills.js",
   "layer": "learning",
-  "lines": 589,
+  "lines": 590,
   "role": "Spider's skills: procedures it can follow, and learn.",
   "snaps": [
    "extension/lib/brain.js",
    "extension/lib/records.js",
+   "extension/lib/semantic-controls.js",
    "extension/lib/util.js"
   ],
   "holds": [
@@ -524,7 +543,7 @@ export const FILES = [
   "path": "helper/winui.py",
   "name": "winui.py",
   "layer": "helper",
-  "lines": 362,
+  "lines": 364,
   "role": "Windows desktop, the way Spider sees web pages.",
   "snaps": [],
   "holds": [
@@ -879,7 +898,7 @@ export const FILES = [
   "path": "extension/lib/lego-data.js",
   "name": "lego-data.js",
   "layer": "views",
-  "lines": 1063,
+  "lines": 1082,
   "role": "Made by tools/make_lego.py from the real code.",
   "snaps": [],
   "holds": [
