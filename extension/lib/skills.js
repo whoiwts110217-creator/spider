@@ -238,7 +238,7 @@ export const replayable = (a) => REPLAYABLE.has(a);
 // One step of a recipe, as recorded after it worked.
 export function recipeStep(action, el, nth, url, urlAfter) {
   const a = {};
-  for (const [k, v] of Object.entries(action)) if (!['id', 'why', 'replay', 'shownCode', 'sha', 'version'].includes(k)) a[k] = v;
+  for (const [k, v] of Object.entries(action)) if (!['id', 'why', 'replay', 'shownCode', 'sha', 'version'].includes(k) && !(k === 'target' && typeof v === 'object')) a[k] = v;
   return { action: a, target: targetFrom(el), url: pageOf(url), urlAfter: pageOf(urlAfter) };
 }
 
