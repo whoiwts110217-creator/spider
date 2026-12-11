@@ -660,6 +660,12 @@ export class Engine {
   async act(ctx, action, el) {
     if (action.action === 'look') return this.look(ctx);
     const tab = this.work;
+    // The debugger banner may resize the viewport on first attachment.
+    // Attach BEFORE measuring target rectangles, not during the first click.
+    if (['click','double_click','right_click','hover','type','drag'].includes(action.action)) {
+      if (await tab.attach()) await sleep(120);
+      this.check();
+    }
     const before = (await tab.info()).url;
     const after = async (verb) => {
       await tab.settle(9000, () => this.check());
