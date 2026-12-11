@@ -128,7 +128,8 @@ function Find($el, $depth) {
 }
 Find $root 0
 $el = $script:found
-if ($el -eq $null -and $rid -eq '-') { $el = $script:byName }
+# A stale/missing runtime identity is not permission to click a similarly named control.
+# The caller must enumerate the intended window again.
 if ($el -eq $null) { Write-Output ('SPIDERJSON' + (ConvertTo-Json -Compress @{ ok = $false; why = 'that control is not there any more' })); exit 0 }
 $cur = $el.Current
 if (-not $cur.IsEnabled -or $cur.IsOffscreen) { Write-Output ('SPIDERJSON' + (ConvertTo-Json -Compress @{ ok = $false; why = 'control disabled or offscreen; refresh controls' })); exit 0 }
