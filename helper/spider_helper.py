@@ -919,7 +919,7 @@ class Host:
         for i, c in enumerate(items, 1):
             c["n"] = i
         self.controls_cache[int(h)] = items
-        out = [{k: c.get(k) for k in ("n", "type", "name", "value", "enabled", "x", "y", "w", "h", "patterns", "pw")} for c in items]
+        out = [{k: c.get(k) for k in ("n", "type", "name", "value", "enabled", "x", "y", "w", "h", "patterns", "pw", "aid", "cls")} for c in items]
         return {"hwnd": h, "title": title or d._text(h), "controls": out}
 
     def op_desktop_use(self, a):
