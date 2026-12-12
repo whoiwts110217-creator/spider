@@ -796,10 +796,23 @@ class Host:
         config = c.preset(record["steps"], proc, live)
         if live and not d.focus(w["hwnd"]):
             raise RuntimeError("Cannot focus exact target window")
-        return c.command("spider_once", config, w["hwnd"], w["title"])
+        result = c.command("spider_once", config, w["hwnd"], w["title"])
+        run = result.get("runId")
+        deadline = time.monotonic() + 38
+        # Wait locally so the AI conversation does not steal focus mid-run.
+        while time.monotonic() < deadline:
+            s = c.status()
+            if s.get("runId") != run:
+                raise RuntimeError("Run identity changed; verify before retrying")
+            if not s.get("running"):
+                return {"runId": run, "running": False, "dryRun": not live,
+                        "completed": s.get("completed"), "executedSteps": s.get("executedSteps"), "error": s.get("error")}
+            time.sleep(0.5)
+        c.command("spider_stop")
+        raise RuntimeError("Run exceeded observation deadline; stop requested")
 
     def op_clicker_stop(self, a):
-        return self._clicker().command("stop")
+        return self._clicker().command("spider_stop")
 
     # ---- python workbench
     def op_python_run(self, a):
