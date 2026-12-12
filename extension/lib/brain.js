@@ -78,6 +78,9 @@ function extraActions(x) {
     L.push('', 'WINDOWS DESKTOP (best: list a window\'s controls, then use them by number):',
       '{"action":"desktop_controls","window":"part of its title"}   {"action":"desktop_use","window":"...","n":3,"do":"click"}   {"action":"desktop_use","window":"...","n":5,"do":"set","text":"..."}',
       '{"action":"desktop_look","window":"... (or leave out for the whole screen)"}   {"action":"desktop_read","window":"...","why":"read its text with Windows text recognition"}');
+    L.push('', 'AUTO CLICKER DIRECT: use these instead of opening the controller tab. Use windows to get the exact target title. Validate a named preset, dry-run it, check status, then request approval for a live run. A started run is not proof of gameplay.',
+      '{"action":"clicker_status"}   {"action":"clicker_preset","name":"practice1","window":"exact title","steps":[{"Action":"Key press","Key":"W","Hold":200,"Delay":100}]}',
+      '{"action":"clicker_run","name":"practice1","live":false}   {"action":"clicker_run","name":"practice1","live":true}   {"action":"clicker_stop"}');
     L.push('', 'WINDOWS DESKTOP, by hand:',
       '{"action":"windows"} (list open windows)   {"action":"window_text","window":"part of its title"}   {"action":"focus_window","window":"..."}',
       '{"action":"open_app","target":"notepad, a file path or a web address"}   {"action":"desktop_type","window":"...","text":"...","enter":false}',
@@ -158,11 +161,11 @@ const ALIASES = { navigate: 'goto', open: 'goto', visit: 'goto', go: 'goto', fil
 export const ACTIONS = ['click', 'double_click', 'right_click', 'hover', 'type', 'select', 'key', 'scroll', 'goto', 'back', 'read', 'find', 'wait', 'ask_user', 'done', 'drag',
   'python', 'scripts', 'files', 'remember_tool', 'tools', 'check_tool',
   'windows', 'window_text', 'focus_window', 'open_app', 'desktop_type', 'desktop_key', 'desktop_click',
-  'look', 'use_skill', 'replay', 'save_skill', 'learn_skill', 'desktop_controls', 'desktop_use', 'desktop_look', 'desktop_read'];
+  'look', 'use_skill', 'replay', 'save_skill', 'learn_skill', 'desktop_controls', 'desktop_use', 'desktop_look', 'desktop_read', 'clicker_status', 'clicker_preset', 'clicker_run', 'clicker_stop'];
 // Actions that never touch a web page (no page id, no page card outline).
 export const OFF_PAGE = new Set(['python', 'scripts', 'files', 'remember_tool', 'tools', 'check_tool',
   'windows', 'window_text', 'focus_window', 'open_app', 'desktop_type', 'desktop_key', 'desktop_click',
-  'use_skill', 'replay', 'save_skill', 'learn_skill', 'desktop_controls', 'desktop_use', 'desktop_look', 'desktop_read']);
+  'use_skill', 'replay', 'save_skill', 'learn_skill', 'desktop_controls', 'desktop_use', 'desktop_look', 'desktop_read', 'clicker_status', 'clicker_preset', 'clicker_run', 'clicker_stop']);
 
 // Safe JSON auto-repair for common LLM slips: raw newlines inside double-quoted
 // string literals (common in Python "code" values) and trailing commas before } or ].
@@ -249,13 +252,15 @@ export function parseAction(text) {
       out.file = o.file ? String(o.file) : '';
       if (!out.code.trim() && !out.script && !(out.skill && out.file)) continue;
     }
+    if (a === 'clicker_preset') { out.name = String(o.name || ''); out.window = String(o.window || ''); out.steps = Array.isArray(o.steps) ? o.steps.slice(0,40) : []; }
+    if (a === 'clicker_run') { out.name = String(o.name || ''); out.live = o.live === true; }
     if (a === 'desktop_type') { out.text = String(o.text == null ? '' : o.text); out.enter = o.enter === true || o.enter === 'true'; }
     if (a === 'desktop_use') { out.n = Math.round(Number(o.n != null ? o.n : o.id)); out.do = ['set', 'focus'].includes(o.do) ? o.do : 'click'; out.text = String(o.text == null ? '' : o.text); }
     if (a === 'use_skill' || a === 'replay') out.name = String(o.name || o.skill || '').trim();
     if (a === 'save_skill') { out.name = String(o.name || '').trim(); out.description = String(o.description || ''); out.instructions = String(o.instructions || o.steps || ''); }
     if (a === 'learn_skill') out.url = o.url ? String(o.url) : '';
     if (a === 'desktop_click') { out.x = Math.round(Number(o.x)); out.y = Math.round(Number(o.y)); }
-    if (['window_text', 'focus_window', 'desktop_type', 'desktop_key', 'desktop_controls', 'desktop_use', 'desktop_look', 'desktop_read'].includes(a)) out.window = o.window == null ? (o.title || '') : String(o.window);
+    if (['window_text', 'focus_window', 'desktop_type', 'desktop_key', 'desktop_controls', 'desktop_use', 'desktop_look', 'desktop_read', 'clicker_status', 'clicker_preset', 'clicker_run', 'clicker_stop'].includes(a)) out.window = o.window == null ? (o.title || '') : String(o.window);
     if (a === 'read') {
       const p = String(o.part == null ? (o.from === 'end' ? 'last' : 'next') : o.part).toLowerCase();
       out.part = p === 'last' || p === 'end' ? 'last' : (p === 'first' ? 1 : (Number(p) > 0 ? Math.floor(Number(p)) : 'next'));
@@ -299,6 +304,10 @@ export function describe(action, el) {
     case 'window_text': return `Read the window "${String(action.window).slice(0, 60)}"`;
     case 'focus_window': return `Bring "${String(action.window).slice(0, 60)}" to the front`;
     case 'open_app': return `Open ${String(action.target || '?').slice(0, 100)} on this PC`;
+    case 'clicker_status': return 'Read local Auto Clicker status';
+    case 'clicker_preset': return `Validate and save Clicker preset ${action.name} for ${action.window} (${action.steps.length} steps)`;
+    case 'clicker_run': return `Run Clicker preset ${action.name} (${action.live ? 'LIVE INPUT' : 'DRY RUN'}, one cycle)`;
+    case 'clicker_stop': return 'Stop Auto Clicker';
     case 'desktop_type': return `Type "${String(action.text).slice(0, 80)}" into "${String(action.window || 'the front window').slice(0, 50)}"${action.enter ? ', then press Enter' : ''}`;
     case 'desktop_key': return `Press ${action.key} in "${String(action.window || 'the front window').slice(0, 50)}"`;
     case 'desktop_click': return `Click the screen at ${action.x}, ${action.y}`;
@@ -318,7 +327,7 @@ export function describe(action, el) {
 
 // Which part of Spider an action uses (for the mission view and SPHERE).
 const DESK = ['windows', 'window_text', 'focus_window', 'open_app', 'desktop_type', 'desktop_key', 'desktop_click'];
-const DESK2 = ['desktop_controls', 'desktop_use', 'desktop_look', 'desktop_read'];
+const DESK2 = ['desktop_controls', 'desktop_use', 'desktop_look', 'desktop_read', 'clicker_status', 'clicker_preset', 'clicker_run', 'clicker_stop'];
 export function capOf(a) {
   if (a === 'python' || a === 'scripts' || a === 'files') return 'python';
   if (DESK2.includes(a)) return 'desktop';
@@ -341,6 +350,9 @@ const CARD = /\b(?:\d[ -]?){13,19}\b/;
 export const AUTO = ['read', 'find', 'scroll', 'wait', 'hover', 'done', 'ask_user', 'scripts', 'files', 'remember_tool', 'tools', 'check_tool', 'windows', 'window_text',
   'look', 'use_skill', 'replay', 'save_skill', 'learn_skill', 'desktop_controls', 'desktop_look', 'desktop_read'];
 export function classify(action, el) {
+  if (action.action === 'clicker_run') return action.live ? 'risky' : 'confirm';
+  if (action.action === 'clicker_preset') return 'confirm';
+  if (action.action === 'clicker_status' || action.action === 'clicker_stop') return 'auto';
   if (AUTO.includes(action.action)) return 'auto';
   if (action.action === 'python' || action.action === 'open_app') return 'risky';
   if (action.action === 'desktop_type') {
