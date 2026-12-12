@@ -95,6 +95,7 @@ export class Engine {
     this.stopped = true;
     if (this.ui.cancelWaiting) this.ui.cancelWaiting();
     if (this.pyToken && this.helper) this.helper.call('python.stop', { token: this.pyToken }, 5000).catch(() => {});
+    if (this.clickerRunning && this.helper) this.helper.call('clicker.stop', {}, 15000).catch(() => {});
   }
 
   // Tell the panel, SPHERE and MILLENNIUM what Spider is really doing now.
