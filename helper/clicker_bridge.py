@@ -28,12 +28,13 @@ class ClickerBridge:
         return result
     def status(self): return self._request('/api/status')
     def config(self): return self._request('/api/config')
-    def command(self, command, config=None):
-        if command not in ('validate','start','once','apply','stop','pause','resume'): raise ValueError('Unknown Clicker command')
+    def command(self, command, config=None, hwnd=0, title=""):
+        if command not in ('validate','start','once','apply','stop','pause','resume','spider_once'): raise ValueError('Unknown Clicker command')
         if command=='stop': return self._request('/api/command',{'command':'stop'})
         s=self.status()
         body={'command':command,'runId':s['runId'],'stopEpoch':s['stopEpoch'],'expiresAt':int(time.time()*1000)+8000}
         if config is not None: body['config']=config
+        if command=='spider_once': body.update(spiderWindow=hwnd,spiderTitle=title)
         return self._request('/api/command',body)
     def preset(self, steps, target, live=False):
         if not isinstance(steps,list) or not 1<=len(steps)<=40: raise ValueError('Provide 1–40 macro steps')
