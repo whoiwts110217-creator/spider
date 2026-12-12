@@ -182,8 +182,11 @@ export const Actions = {
         return 'Validated preset (not started): ' + JSON.stringify(r);
       }
       case 'clicker_run': {
-        const r = await H.call('clicker.run', { name: action.name, live: action.live }, 45000);
-        return 'Clicker accepted the run; verify completion and game state: ' + JSON.stringify(r);
+        this.clickerRunning = true;
+        try {
+          const r = await H.call('clicker.run', { name: action.name, live: action.live }, 75000);
+          return (r.error ? 'FAILED: ' : 'Clicker run returned; verify game state: ') + JSON.stringify(r);
+        } finally { this.clickerRunning = false; }
       }
       case 'clicker_stop': {
         const r = await H.call('clicker.stop', {}, 15000);
