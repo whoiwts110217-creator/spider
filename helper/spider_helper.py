@@ -747,6 +747,60 @@ class Host:
     def op_ping(self, a):
         return {"pong": True, "at": now()}
 
+
+    # ---- direct Auto Clicker integration (explicit pairing; no browser tab)
+    def _clicker(self):
+        from clicker_bridge import ClickerBridge
+        return ClickerBridge()
+
+    def _clicker_preset_path(self, name):
+        if not re.fullmatch(r"[A-Za-z0-9_-]{1,60}", str(name)):
+            raise ValueError("Use a short preset name with letters, numbers, hyphens or underscores")
+        folder = self.ws / "clicker-presets"
+        folder.mkdir(exist_ok=True)
+        return folder / (str(name) + ".json")
+
+    def _clicker_target(self, title):
+        if not isinstance(title, str) or not title.strip():
+            raise ValueError("Give the exact target window title from windows")
+        d = self.desktop()
+        matches = [w for w in d.windows() if w["title"] == title]
+        if len(matches) != 1 or not matches[0]["program"]:
+            raise RuntimeError("Target window missing or ambiguous; list windows again")
+        return d, matches[0], os.path.splitext(matches[0]["program"])[0]
+
+    def op_clicker_status(self, a):
+        s = self._clicker().status()
+        return {k: s.get(k) for k in ("running", "paused", "recording", "updating", "scheduled", "runId", "stopEpoch", "executedSteps", "completed", "error", "desktopDryRun")}
+
+    def op_clicker_preset(self, a):
+        name, title = a.get("name"), a.get("window")
+        path = self._clicker_preset_path(name)
+        d, w, proc = self._clicker_target(title)
+        c = self._clicker()
+        config = c.preset(a.get("steps"), proc)
+        record = {"window": title, "process": proc, "steps": config["Steps"]}
+        # Immutable names avoid a previously reviewed preset changing underneath a run.
+        with path.open("x", encoding="utf-8") as f:
+            json.dump(record, f, allow_nan=False)
+        return {"name": name, "window": title, "steps": len(record["steps"]), "validated": True, "started": False}
+
+    def op_clicker_run(self, a):
+        path = self._clicker_preset_path(a.get("name"))
+        record = json.loads(path.read_text(encoding="utf-8"))
+        d, w, proc = self._clicker_target(record["window"])
+        if proc.lower() != record["process"].lower():
+            raise RuntimeError("Target process changed")
+        live = a.get("live") is True
+        c = self._clicker()
+        config = c.preset(record["steps"], proc, live)
+        if live and not d.focus(w["hwnd"]):
+            raise RuntimeError("Cannot focus exact target window")
+        return c.command("spider_once", config, w["hwnd"], w["title"])
+
+    def op_clicker_stop(self, a):
+        return self._clicker().command("stop")
+
     # ---- python workbench
     def op_python_run(self, a):
         return self.bench.run(a)
