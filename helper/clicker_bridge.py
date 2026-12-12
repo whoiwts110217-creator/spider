@@ -29,8 +29,8 @@ class ClickerBridge:
     def status(self): return self._request('/api/status')
     def config(self): return self._request('/api/config')
     def command(self, command, config=None, hwnd=0, title=""):
-        if command not in ('validate','start','once','apply','stop','pause','resume','spider_once'): raise ValueError('Unknown Clicker command')
-        if command=='stop': return self._request('/api/command',{'command':'stop'})
+        if command not in ('validate','start','once','apply','stop','pause','resume','spider_once','spider_stop'): raise ValueError('Unknown Clicker command')
+        if command in ('stop','spider_stop'): return self._request('/api/command',{'command':command})
         s=self.status()
         body={'command':command,'runId':s['runId'],'stopEpoch':s['stopEpoch'],'expiresAt':int(time.time()*1000)+8000}
         if config is not None: body['config']=config
