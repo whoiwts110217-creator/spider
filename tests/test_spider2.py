@@ -289,13 +289,15 @@ class Harness:
                 break
             time.sleep(0.2)
         assert t, "could not open " + url
-        for _ in range(40):
+        for _ in range(100):                      # a busy machine can take a while: wait for a whole page (body and all)
             try:
-                if t.js("document.readyState") == "complete":
+                if t.js("document.readyState === 'complete' && !!document.body"):
                     break
             except CDPError:
                 pass
             time.sleep(0.2)
+        else:
+            raise AssertionError("the page %s never finished loading" % url)
         return t
 
     def overlay_click(self, page, cls="allow", timeout=30):
