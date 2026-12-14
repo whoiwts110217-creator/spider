@@ -23,11 +23,13 @@ export class Helper {
     this.state = 'unknown';     // unknown | ready | missing | forbidden | broken | closed
     this.error = '';
     this.listeners = [];
+    this.eventListeners = [];   // messages the helper sends by itself (from Spider Desktop)
     this.connecting = null;
   }
 
   get ready() { return this.state === 'ready' && !!this.port; }
   onChange(fn) { this.listeners.push(fn); }
+  onEvent(fn) { this.eventListeners.push(fn); }
   emit() { for (const f of this.listeners) { try { f(this); } catch (e) { /* ui only */ } } }
 
   connect() {
@@ -44,6 +46,10 @@ export class Helper {
       }
       this.port = port;
       port.onMessage.addListener((m) => {
+        if (m && m.event && m.id == null) {         // not an answer: news the helper passes on (Spider Desktop)
+          for (const f of this.eventListeners) { try { f(m.event, m.data || {}); } catch (e) { /* one listener */ } }
+          return;
+        }
         const w = this.waits.get(m && m.id);
         if (!w) return;
         this.waits.delete(m.id);

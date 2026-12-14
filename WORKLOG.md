@@ -84,3 +84,27 @@ Causes found in the code, and fixed:
 - "It could have reopened the tab and kept going": a closed work tab is reopened once (test 70).
 - Prove it: new `spin` check (SPHERE via the debugger + the website served by the helper).
 Tests 63-70 added. Baseline on the uploaded 2.6.0 here: 81 run, 1 failure (test 41, the race above).
+
+# Spider 2.7 (2026-11-22)
+User: "SPIDER 2.6.1: HP desktop integration & direct visual communication": a visible Spider on the Windows
+desktop that they can address and that answers on screen, verified status, ledger, STOP; extend, don't replace.
+- Inspected: helper = native-messaging host (stdlib), already has Windows control (ctypes, UIA/OCR via PowerShell),
+  starts a tkinter test window; helper.js only handled replies (no host-initiated messages).
+- Built: helper/spider_desktop.py (tkinter note + floating spider + right-click menu + Windows hotkeys + own
+  silk-format ledger + named-pipe/AF_UNIX server with own HMAC handshake, JSON only, single instance),
+  helper DesktopLink + note.* ops (desktop.* names were taken: desktop.open opens a program), helper.js events,
+  lib/desktop.js (heartbeat, owner messages to silk with seq ack, brain via engine.askFromDesktop, STOP),
+  panel hooks, setting, Desktop button, DK-NOTE block + Prove-it check, report includes desktop log + ledger.
+- Found by tests: op name clash (desktop.open), attribute clash (Host.desk), key-file creation race on first start.
+- Lab: python3.12 + Xvfb + xdotool (apt python3-tk xdotool). Real keystrokes into the real window (test 71).
+  Not verified on Windows: pipes/hotkeys/pythonw/transparent spider/DPI/HP greeting.
+
+# Spider 3.1 (2026-12-14, branch spider/desktop-note on top of main 3.0.0)
+Owner directive: continue autonomously from the latest verified checkpoint; keep a recoverable ledger.
+- Recovered state: repo main = 3.0.0 (built on 2.6.1 by another session); the 2.7 Spider Desktop work existed only
+  in a Claude session's zip. Ported it as a patch onto 3.0.0: 6 hunks hand-merged (titles/versions), 2 fuzzed
+  panel.html hunks re-placed by hand (they had landed in the footer gap and the Schedules form).
+- New: tasks typed on the note (Send to: Spider, do it -> runAgent from=desktop); every card mirrored on the note
+  with its own buttons, answered only if its card id matches (stale clicks change nothing); real Pause/Resume
+  (engine.pauseTask/resumeTask/holdIfPaused at safe points; pause(ms) already existed in engine-loop.js).
+- Version 3.1.0, helper 2.1.0. PROJECT-LEDGER.md added (objective, checkpoint, decisions, blockers, next step).

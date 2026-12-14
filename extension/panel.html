@@ -12,6 +12,7 @@
   <span id="autobadge" class="badge hidden" title="Auto-allow is on">AUTO</span>
   <span id="status" class="status idle">Starting</span>
   <button id="themebtn" class="iconbtn" title="Switch dark / light theme" aria-label="Switch theme">☀</button>
+  <button id="pausebtn" class="pausebtn" title="Pause at the next safe point (Resume carries on; STOP still stops)" disabled>Pause</button>
   <button id="stop" class="stopbtn" title="Stop everything Spider is doing">STOP</button>
 </header>
 
@@ -95,6 +96,7 @@
   <div class="footbtns">
     <button id="skillsbtn">Skills</button>
     <button id="schedbtn">Schedules</button>
+    <button id="deskbtn" title="Show Spider's note on your desktop (Spider Desktop)">Desktop</button>
     <button id="reportbtn" title="Makes one file with what went wrong, ready to share for support">Report a problem</button>
   </div>
 </footer>
@@ -191,6 +193,7 @@
   <label class="setrow">Pages to read in Research <input id="s_pages" type="number" min="1" max="20"></label>
   <label class="setrow">Longest a Python run may take (seconds) <input id="s_pytimeout" type="number" min="10" max="1800"></label>
   <label class="setrow check"><input id="s_notify" type="checkbox"> Notifications when Spider needs you or finishes</label>
+  <label class="setrow check"><input id="s_desktop" type="checkbox"> Show Spider on my desktop: a note you can talk to (needs the helper)</label>
   <label class="setrow">Phone alerts: your ntfy.sh address (optional) <input id="s_phone" type="text" placeholder="https://ntfy.sh/your-secret-topic"></label>
   <label class="setrow check"><input id="s_close" type="checkbox"> Close the Spider window when a task ends</label>
   <label class="setrow">Search address <input id="s_search" type="text"></label>

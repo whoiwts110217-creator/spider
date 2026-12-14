@@ -58,6 +58,7 @@ export const TESTS = [
   { id: 'lego', kind: 'auto', blocks: ['UI-LEGO'], name: 'The LEGO manual matches the code: every brick it shows exists, every flow step names real bricks' },
   { id: 'views', kind: 'auto', blocks: ['UI-SPHERE', 'UI-MILL'], name: 'SPHERE opens the real record of a task; MILLENNIUM colours follow the evidence' },
   { id: 'spin', kind: 'auto', blocks: ['UI-SPHERE'], name: 'Spider reads SPHERE and presses Spin with real clicks; the SPHERE website spins the same' },
+  { id: 'desknote', kind: 'auto', blocks: ['DK-NOTE'], name: 'Spider Desktop: the note opens on your screen, answers over its locked link, shows a message from Spider, and its ledger checks out' },
   { id: 'recover', kind: 'auto', blocks: ['AG-RECOVER'], name: 'A cut-off task is remembered and handed back to the brain to resume' },
   { id: 'vision', kind: 'auto', blocks: ['VIS-LOOK'], name: 'The AI gets a screenshot of the page with numbered boxes' },
   { id: 'skills', kind: 'auto', blocks: ['SKL-ADD', 'SKL-USE'], name: 'Add a skill (pasted and as a dropped folder), and the brain uses it' },
@@ -454,6 +455,25 @@ export class SelfTest {
       const back = Object.assign({}, before || { on: false, rpm: 12, dir: 1, target: 0, base: 0, since: 0, by: '' }, { at: Date.now() + 1, by: (before && before.by) || '' });
       await chrome.storage.local.set({ [KEY]: back });
     }
+  }
+
+  // Spider Desktop, on this PC: it opens (or is already open), answers a ping over
+  // the key-checked link, shows a note Spider sends, and the helper's own code
+  // checks its ledger. (Typing a message to Spider is yours to do: nothing here
+  // pretends to be you.)
+  async t_desknote() {
+    const info = this.helper.info || {};
+    if (!info.desknote) return [null, 'not testable here: this Python has no tkinter (Tcl/Tk), so Spider Desktop cannot open its window'];
+    const r = await this.helper.call('note.open', { show: true, greet: true }, 30000);
+    const note = `Prove it ${this.nonce}: Spider wrote this note on your desktop.`;
+    await this.helper.call('note.send', { msg: { t: 'note', title: 'Spider (Prove it)', text: note } }, 8000);
+    const st = (await this.helper.call('note.state', {}, 8000)).state;
+    const shown = !!(st && st.note && st.lines.some((l) => l.text === note));
+    const v = await this.helper.call('note.verify', { tail: 6 }, 10000);
+    const logged = v.ok && v.tail.join('\n').includes(this.nonce);
+    const ok = shown && logged;
+    return [ok, ok ? `Spider Desktop ${r.version} answered in ${r.ping_ms} ms over the locked link; the note shows Spider's message; its ledger (${v.count} entries) checks out`
+      : `${shown ? 'note shown' : 'the note did not show the message'}; ledger ${v.ok ? (logged ? 'ok' : 'missing the message') : 'BROKEN: ' + v.msg}`];
   }
 
   async t_vision() {

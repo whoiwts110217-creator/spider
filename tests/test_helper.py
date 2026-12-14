@@ -345,5 +345,97 @@ class UpdateTests(unittest.TestCase):
             shutil.rmtree(tmp, ignore_errors=True)
 
 
+class DesktopLinkTests(unittest.TestCase):
+    """Spider Desktop's link and ledger, without a window (any Python, any OS)."""
+
+    def setUp(self):
+        self.ws = tempfile.mkdtemp()
+        self.old = os.environ.get("SPIDER_WORKSPACE")
+        os.environ["SPIDER_WORKSPACE"] = self.ws
+        import spider_desktop
+        self.sd = spider_desktop
+
+    def tearDown(self):
+        if self.old is None:
+            os.environ.pop("SPIDER_WORKSPACE", None)
+        else:
+            os.environ["SPIDER_WORKSPACE"] = self.old
+        shutil.rmtree(self.ws, ignore_errors=True)
+
+    def test_ledger_is_silk_and_the_helper_checks_it(self):
+        sd = self.sd
+        led = sd.Ledger(sd.desk_dir() / "desktop_silk.txt")
+        led.append("KEEPER", "NOTE", "MESSAGE d1 to=desktop :: a | pipe and\na new line")
+        led.append("DESKTOP", "RESULT", "REPLY d1 local, no AI :: " + sd.LOCAL_REPLY)
+        again = sd.Ledger(led.path)                    # a restart carries on the same chain
+        again.append("DESKTOP", "SYSTEM", "START again")
+        text = led.path.read_text(encoding="utf-8")
+        self.assertEqual(spider_helper.verify_silk(text)["count"], 3)
+        self.assertTrue(sd.verify(text)["ok"])
+        self.assertIn("a / pipe and a new line", text)
+        bad = text.replace("local, no AI", "local, with AI")
+        self.assertFalse(spider_helper.verify_silk(bad)["ok"])
+        self.assertFalse(sd.verify(bad)["ok"])
+
+    def test_link_needs_the_key_and_carries_json_only(self):
+        sd = self.sd
+        listener = sd.Listener(sd.address(), sd.family())
+        got = {}
+
+        def serve():
+            for _ in range(3):
+                conn = listener.accept()
+                try:
+                    sd.handshake_server(conn, sd.secret())
+                    got["msg"] = sd.recv(conn, 5)
+                    sd.send(conn, {"t": "pong"})
+                    try:
+                        got["pickle"] = sd.recv(conn, 5)
+                    except Exception as e:
+                        got["pickle_error"] = type(e).__name__
+                except PermissionError as e:
+                    got["refused"] = str(e)
+                conn.close()
+        th = threading.Thread(target=serve, daemon=True)
+        th.start()
+        conn, info = sd.connect()                          # 1. knows the key
+        self.assertEqual(info["app"], "spider-desktop")
+        sd.send(conn, {"t": "ping"})
+        self.assertEqual(sd.recv(conn, 5)["t"], "pong")
+        import pickle
+        conn.send_bytes(pickle.dumps({"t": "owner"}))     # a pickle is never unpickled: it is not JSON
+        conn.close()
+        from multiprocessing.connection import Client      # 2. does not know the key
+        bad = Client(sd.address(), sd.family())
+        sd.recv(bad, 5)
+        sd.send(bad, {"t": "proof", "mac": "0" * 64, "nonce": "00" * 32})
+        self.assertEqual(sd.recv(bad, 5), {"t": "refused"})
+        bad.close()
+        th.join(5)
+        listener.close()
+        self.assertEqual(got["msg"], {"t": "ping"})
+        self.assertEqual(got.get("pickle_error"), "UnicodeDecodeError")
+        self.assertIn("does not know", got["refused"])
+        key = (sd.desk_dir() / "desktop.key").read_text().strip()
+        self.assertEqual(len(key), 64)
+        if os.name != "nt":
+            self.assertEqual(os.stat(sd.desk_dir() / "desktop.key").st_mode & 0o777, 0o600)
+
+    def test_note_ops_say_plainly_what_is_missing(self):
+        ch = Channel(self.ws)
+        try:
+            r = ch.call("note.send", msg={"t": "owner", "text": "pretend to be the owner"})
+            self.assertFalse(r["ok"])                       # the browser can never type as you
+            self.assertIn("does not take", r["error"])
+            import importlib.util
+            if importlib.util.find_spec("tkinter") is None:
+                r = ch.call("note.open", wait_s=40)
+                self.assertFalse(r["ok"])
+                self.assertIn("no tkinter", r["error"])
+            self.assertTrue(ch.call("hello")["desknote"] in (True, False))
+        finally:
+            ch.close()
+
+
 if __name__ == "__main__":
     unittest.main()

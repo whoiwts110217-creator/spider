@@ -13,6 +13,9 @@ the browser's own channel for extensions ("native messaging"). It gives Spider:
     program, cursor, mouse, keyboard. (Each one asks you first, in Spider.)
   * the test pages for "Prove it on this PC" (127.0.0.1 only, only while a
     self-test runs)
+  * the link to Spider Desktop (spider_desktop.py), the note on your screen
+    that you and Spider write to each other: a local pipe only your account
+    can open, after both sides prove they know a secret key
 
 Standard library only. Small, and it only runs while the Spider panel is open.
 
@@ -43,7 +46,7 @@ import uuid
 import zipfile
 from pathlib import Path
 
-VERSION = "2.0.0"
+VERSION = "2.1.0"
 HOST = "com.cavemanfocus.spider"
 HERE = Path(__file__).resolve().parent
 WIN = os.name == "nt"
@@ -671,6 +674,139 @@ class Desktop:
         return {"opened": target, "new_windows": [{"hwnd": w["hwnd"], "title": w["title"], "program": w["program"]} for w in new]}
 
 
+# ---------------------------------------------------------------------- Spider Desktop (the note on your screen)
+# What Spider in the browser may send to the note. Nothing else goes through.
+DESK_TO_NOTE = ("status", "reply", "ack", "note", "stopped", "show", "hide", "card", "card-done")
+
+
+class DesktopLink:
+    """The helper's end of the link to Spider Desktop (spider_desktop.py).
+
+    Spider Desktop is its own small program, so it stays on your screen when the
+    Spider panel closes; this helper (started by the browser) connects to it,
+    starting it first if needed. Messages are JSON over a local pipe that only
+    your account can open, after a key handshake (see spider_desktop.py)."""
+
+    def __init__(self, host):
+        self.host = host
+        self.conn = None
+        self.info = None
+        self.lock = threading.Lock()          # opening the link
+        self.wlock = threading.Lock()         # writing to it
+        self.waits = {}
+        self.n = 0
+        self.proc = None
+
+    @staticmethod
+    def sd():
+        if str(HERE) not in sys.path:
+            sys.path.insert(0, str(HERE))
+        import spider_desktop
+        return spider_desktop
+
+    def start_app(self):
+        if importlib.util.find_spec("tkinter") is None:
+            raise RuntimeError("this Python has no tkinter (Tcl/Tk), so Spider Desktop can't open its window. "
+                               "Re-run the Python installer, choose Modify, tick 'tcl/tk and IDLE', then try again")
+        exe = sys.executable
+        if WIN:
+            w = Path(exe).with_name("pythonw.exe")             # a window program: no black console window
+            if w.exists():
+                exe = str(w)
+        log = open(self.sd().desk_dir() / "desktop.log", "ab")
+        kw = dict(stdin=subprocess.DEVNULL, stdout=log, stderr=log, cwd=str(HERE), close_fds=True)
+        args = [exe, str(HERE / "spider_desktop.py")]
+        if WIN:
+            base = 0x00000008 | 0x00000200                      # DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP: it outlives the helper
+            try:
+                self.proc = subprocess.Popen(args, creationflags=base | 0x01000000, **kw)   # + CREATE_BREAKAWAY_FROM_JOB
+            except OSError:
+                self.proc = subprocess.Popen(args, creationflags=base, **kw)
+        else:
+            self.proc = subprocess.Popen(args, start_new_session=True, **kw)
+        log.close()
+        self.host.log("started Spider Desktop, pid %s" % self.proc.pid)
+
+    def ensure(self, start=True, wait=20):
+        """Connect (starting Spider Desktop when allowed). True if it had to be started."""
+        with self.lock:
+            if self.conn is not None:
+                return False
+            sd = self.sd()
+            started, last, conn, info = False, None, None, None
+            end = time.time() + wait
+            while time.time() < end:
+                try:
+                    conn, info = sd.connect(timeout=5)
+                    break
+                except Exception as e:
+                    last = e
+                    if not start:
+                        raise RuntimeError("Spider Desktop is not running")
+                    if not started:
+                        self.start_app()
+                        started = True
+                    elif self.proc is not None and self.proc.poll() is not None:
+                        raise RuntimeError("Spider Desktop stopped right after it started (see %s)" % (sd.desk_dir() / "desktop.log"))
+                    time.sleep(0.3)
+            if conn is None:
+                raise RuntimeError("Spider Desktop did not answer (%s)" % last)
+            self.conn, self.info = conn, info
+            threading.Thread(target=self.read_loop, args=(conn,), daemon=True).start()
+            origin = next((x for x in sys.argv[1:] if x.startswith("chrome-extension://")), "")
+            self.send({"t": "hello", "who": "helper", "version": VERSION, "origin": origin, "pid": os.getpid()})
+            return started
+
+    def read_loop(self, conn):
+        sd = self.sd()
+        while True:
+            try:
+                m = sd.recv(conn)
+            except Exception:
+                break
+            t = m.get("t")
+            if t in ("pong", "state") and m.get("n") in self.waits:
+                w = self.waits.pop(m["n"])
+                w[1] = m
+                w[0].set()
+                continue
+            if t == "stop":                                     # STOP on the desktop: Python runs end now, here
+                self.host.bench.stop_all()
+                self.host.log("STOP from Spider Desktop (%s)" % m.get("how", ""))
+            if t in ("owner", "stop", "closed", "answer", "pause", "resume"):   # what you did on the note
+                self.host.send({"event": "desktop", "data": m})
+        if self.conn is conn:
+            self.conn = None
+        self.host.send({"event": "desktop", "data": {"t": "gone"}})
+
+    def send(self, obj):
+        conn = self.conn
+        if conn is None:
+            raise RuntimeError("Spider Desktop is not connected")
+        with self.wlock:
+            self.sd().send(conn, obj)
+
+    def ask(self, obj, wait=5):
+        self.n += 1
+        n = self.n
+        w = self.waits[n] = [threading.Event(), None]
+        self.send(dict(obj, n=n))
+        if not w[0].wait(wait):
+            self.waits.pop(n, None)
+            raise RuntimeError("Spider Desktop did not answer in %ds" % wait)
+        return w[1]
+
+    def close(self):
+        conn, self.conn = self.conn, None
+        if conn is not None:
+            try:
+                with self.wlock:
+                    self.sd().send(conn, {"t": "bye"})
+                conn.close()
+            except Exception:
+                pass
+
+
 # ---------------------------------------------------------------------- the host
 class Host:
     def __init__(self, out):
@@ -684,6 +820,7 @@ class Host:
         self.testform = None
         self._winui = None
         self.controls_cache = {}
+        self.dlink = None
         self.log_path = self.ws / "helper.log"
 
     def log(self, text):
@@ -742,10 +879,51 @@ class Host:
                 "hostname": platform.node(), "workspace": str(self.ws), "files": str(self.ws / "files"),
                 "desktop": d.ok, "desktop_why": d.why, "tkinter": tk, "helper": str(Path(__file__).resolve()),
                 "root": str(install_root()), "powershell": bool(WIN and shutil.which("powershell.exe")),
-                "features": ["python", "tools", "desktop", "uia", "ocr", "shots", "skills", "update", "report", "shadow-dom", "key-combos", "silk-inspector"]}
+                "desknote": (HERE / "spider_desktop.py").exists() and tk,
+                "features": ["python", "tools", "desktop", "uia", "ocr", "shots", "skills", "update", "report", "shadow-dom", "key-combos", "silk-inspector", "desknote"]}
 
     def op_ping(self, a):
         return {"pong": True, "at": now()}
+
+    # ---- Spider Desktop: the note on your screen (note.*; desktop.* are the Windows controls)
+    def notelink(self):
+        if self.dlink is None:
+            self.dlink = DesktopLink(self)
+        return self.dlink
+
+    def op_note_open(self, a):
+        """Connect to Spider Desktop (starting it if needed) and check it really answers."""
+        link = self.notelink()
+        started = link.ensure(start=a.get("start", True) is not False)
+        t0 = time.time()
+        pong = link.ask({"t": "ping"}, 5)
+        if a.get("show", True):
+            link.send({"t": "show", "greet": a.get("greet", True) is not False})
+        return {"connected": True, "started": started, "pid": pong.get("pid"), "version": pong.get("version"),
+                "ping_ms": int((time.time() - t0) * 1000)}
+
+    def op_note_status(self, a):
+        self.notelink().send({"t": "status", "spider": a.get("spider") or {}})
+        return {"sent": True}
+
+    def op_note_send(self, a):
+        m = a.get("msg") or {}
+        if m.get("t") not in DESK_TO_NOTE:
+            raise ValueError("Spider Desktop does not take \"%s\" messages" % m.get("t"))
+        self.notelink().send(m)
+        return {"sent": True}
+
+    def op_note_state(self, a):
+        return {"state": self.notelink().ask({"t": "state?"}, 5)}
+
+    def op_note_verify(self, a):
+        """Check Spider Desktop's ledger with the helper's own silk check (independent of the note's code)."""
+        p = DesktopLink.sd().desk_dir() / "desktop_silk.txt"
+        text = p.read_text(encoding="utf-8") if p.exists() else ""
+        r = verify_silk(text)
+        r["path"] = str(p)
+        r["tail"] = text.splitlines()[-int(a.get("tail", 0)):] if a.get("tail") else []
+        return r
 
     # ---- python workbench
     def op_python_run(self, a):
@@ -1074,8 +1252,11 @@ class Host:
 
     # ---- problem reports
     def op_log_tail(self, a):
+        path = self.log_path
+        if a.get("which") == "desktop":                 # Spider Desktop's own log (what went wrong when it started)
+            path = self.ws / "desktop" / "desktop.log"
         try:
-            lines = self.log_path.read_text(encoding="utf-8", errors="replace").splitlines()
+            lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
         except OSError:
             lines = []
         return {"lines": lines[-int(a.get("lines") or 120):]}
@@ -1088,6 +1269,8 @@ class Host:
 
     def close(self):
         self.bench.stop_all()
+        if self.dlink is not None:
+            self.dlink.close()                 # the note shows "browser not connected" right away
         try:
             self.op_fixtures_stop({})
             self.op_desktop_test_stop({})

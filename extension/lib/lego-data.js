@@ -34,7 +34,7 @@ export const LAYERS = [
  {
   "id": "helper",
   "name": "Helper on your PC",
-  "about": "A small Python program the browser starts: Python runs, files, and the Windows desktop."
+  "about": "A small Python program the browser starts: Python runs, files, and the Windows desktop. Spider Desktop, the note on your screen, links to it."
  },
  {
   "id": "proof",
@@ -59,6 +59,7 @@ export const FILES = [
   "holds": [
    "extension/lib/ai.js",
    "extension/lib/brain.js",
+   "extension/lib/desktop.js",
    "extension/lib/engine-actions.js",
    "extension/lib/engine-loop.js",
    "extension/lib/engine-replay.js",
@@ -110,6 +111,7 @@ export const FILES = [
   "role": "What Spider keeps on this PC besides silk: * tool records: tools and skills Spider found, how to run them, and the proof that they worked (Found -> Understood -> Available -> Tested -> Reusable) * evidence: which capabil",
   "snaps": [],
   "holds": [
+   "extension/lib/desktop.js",
    "extension/lib/engine-actions.js",
    "extension/lib/engine-loop.js",
    "extension/lib/engine-research.js",
@@ -246,7 +248,7 @@ export const FILES = [
   "path": "extension/lib/engine.js",
   "name": "engine.js",
   "layer": "engine",
-  "lines": 814,
+  "lines": 850,
   "role": "The Web: Spider's kernel, inside your browser.",
   "snaps": [
    "extension/lib/ai.js",
@@ -330,7 +332,7 @@ export const FILES = [
   "path": "extension/lib/engine-loop.js",
   "name": "engine-loop.js",
   "layer": "engine",
-  "lines": 187,
+  "lines": 188,
   "role": "A brick of the Engine: The Boba work loop: check in with Boba for the next task, run it with the chosen brain, report back, and keep going.",
   "snaps": [
    "extension/lib/ai.js",
@@ -350,7 +352,7 @@ export const FILES = [
   "path": "extension/lib/engine-research.js",
   "name": "engine-research.js",
   "layer": "engine",
-  "lines": 381,
+  "lines": 415,
   "role": "A brick of the Engine: Ask AIs, Research and Read a site: the same question to several AIs, web research with sources, reading one site politely (robots.txt), and checking which AIs are ready.",
   "snaps": [
    "extension/lib/ai.js",
@@ -477,7 +479,7 @@ export const FILES = [
   "path": "extension/lib/helper.js",
   "name": "helper.js",
   "layer": "helper",
-  "lines": 125,
+  "lines": 131,
   "role": "Talks to the Spider helper: a small Python program on this PC (helper/spider_helper.py) that the browser starts through its own channel for extensions (\"native messaging\").",
   "snaps": [],
   "holds": [
@@ -493,10 +495,11 @@ export const FILES = [
   "path": "helper/spider_helper.py",
   "name": "spider_helper.py",
   "layer": "helper",
-  "lines": 1403,
+  "lines": 1586,
   "role": "Spider helper -- the part of Spider that runs on your PC.",
   "snaps": [
    "helper/selftest_fixtures.py",
+   "helper/spider_desktop.py",
    "helper/winui.py"
   ],
   "holds": [],
@@ -517,6 +520,7 @@ export const FILES = [
    "DK-KEYS",
    "DK-OPEN",
    "DK-READ",
+   "DK-NOTE",
    "SK-PYCOMPAT"
   ]
  },
@@ -558,10 +562,41 @@ export const FILES = [
   "bricks": []
  },
  {
+  "path": "helper/spider_desktop.py",
+  "name": "spider_desktop.py",
+  "layer": "helper",
+  "lines": 905,
+  "role": "Spider Desktop -- Spider on your desktop: a small spider you can click, a note Spider writes to you, and a box where you write back.",
+  "snaps": [],
+  "holds": [
+   "helper/spider_helper.py"
+  ],
+  "bricks": [
+   "DK-NOTE"
+  ]
+ },
+ {
+  "path": "extension/lib/desktop.js",
+  "name": "desktop.js",
+  "layer": "helper",
+  "lines": 212,
+  "role": "Spider in the browser, talking with Spider Desktop: the note on your screen (helper/spider_desktop.py).",
+  "snaps": [
+   "extension/lib/records.js",
+   "extension/lib/util.js"
+  ],
+  "holds": [
+   "extension/panel.js"
+  ],
+  "bricks": [
+   "DK-NOTE"
+  ]
+ },
+ {
   "path": "extension/lib/selftest.js",
   "name": "selftest.js",
   "layer": "proof",
-  "lines": 780,
+  "lines": 800,
   "role": "\"Prove it on this PC\".",
   "snaps": [
    "extension/lib/ai.js",
@@ -585,7 +620,7 @@ export const FILES = [
   "path": "extension/lib/blocks.js",
   "name": "blocks.js",
   "layer": "proof",
-  "lines": 136,
+  "lines": 138,
   "role": "MILLENNIUM: Spider's capabilities as pieces you can inspect.",
   "snaps": [],
   "holds": [
@@ -644,7 +679,7 @@ export const FILES = [
   "path": "extension/panel.html",
   "name": "panel.html",
   "layer": "views",
-  "lines": 210,
+  "lines": 213,
   "role": "The page: Spider",
   "snaps": [
    "extension/panel.js"
@@ -656,10 +691,11 @@ export const FILES = [
   "path": "extension/panel.js",
   "name": "panel.js",
   "layer": "views",
-  "lines": 1222,
+  "lines": 1327,
   "role": "The Spider panel: where you give jobs, say yes or no, and see everything Spider does.",
   "snaps": [
    "extension/lib/ai.js",
+   "extension/lib/desktop.js",
    "extension/lib/dom.js",
    "extension/lib/engine.js",
    "extension/lib/guess.js",
@@ -879,7 +915,7 @@ export const FILES = [
   "path": "extension/lib/lego-data.js",
   "name": "lego-data.js",
   "layer": "views",
-  "lines": 1063,
+  "lines": 1099,
   "role": "Made by tools/make_lego.py from the real code.",
   "snaps": [],
   "holds": [

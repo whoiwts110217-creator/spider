@@ -5,7 +5,7 @@ Made by `tools/make_lego.py` from the code itself. Inside Spider, the **LEGO** b
 Three kinds of bricks:
 
 - **Code bricks** are the files. Each has one job and snaps onto the files it uses.
-- **Capability bricks** are the 77 things Spider can do. MILLENNIUM colours them by proof.
+- **Capability bricks** are the 78 things Spider can do. MILLENNIUM colours them by proof.
 - **Skill bricks** are procedures Spider learned or was given. They snap onto each other with `uses:`.
 
 ## One task, start to finish
@@ -76,7 +76,7 @@ Talking to your web AIs in your own browser, and turning pages and answers into 
 
 The worker. It runs a task step by step: look, ask the AI, ask you, act, write it down, repeat.
 
-- `extension/lib/engine.js` (814 lines): The Web: Spider's kernel, inside your browser.
+- `extension/lib/engine.js` (850 lines): The Web: Spider's kernel, inside your browser.
   - snaps onto: `ai.js`, `brain.js`, `engine-actions.js`, `engine-loop.js`, `engine-replay.js`, `engine-research.js`, `guess.js`, `records.js`, `skills.js`, `tab.js`, `util.js`
   - capabilities: BR-CLICK, BR-COMBO, BR-TYPE, BR-NAV, BR-NEWTAB, BR-OPERATE, POL-APPROVE, POL-RISKY, POL-CODEGATE, VIS-LOOK, AI-FAILOVER, AG-PLAN, AG-VERIFY, AG-MISSION, TL-REUSE, TL-GITHUB
 - `extension/lib/engine-replay.js` (165 lines): A brick of the Engine: Replay and guessing: same task again replays saved steps, a similar one is guessed from them, a renamed control is matched, and every guess is scored.
@@ -85,10 +85,10 @@ The worker. It runs a task step by step: look, ask the AI, ask you, act, write i
 - `extension/lib/engine-actions.js` (241 lines): A brick of the Engine: Steps that happen off the page: Python (shown to you first, always), tool and skill records, using and learning skills, and the Windows desktop through the helper.
   - snaps onto: `records.js`, `skills.js`, `util.js`
   - capabilities: PY-ERR, PY-EXEC, TL-OPERATE, SKL-USE, SKL-SCRIPT, SKL-REPO
-- `extension/lib/engine-loop.js` (187 lines): A brick of the Engine: The Boba work loop: check in with Boba for the next task, run it with the chosen brain, report back, and keep going.
+- `extension/lib/engine-loop.js` (188 lines): A brick of the Engine: The Boba work loop: check in with Boba for the next task, run it with the chosen brain, report back, and keep going.
   - snaps onto: `ai.js`, `brain.js`, `records.js`, `util.js`
   - capabilities: LOOP-BOBA, LOOP-REAL
-- `extension/lib/engine-research.js` (381 lines): A brick of the Engine: Ask AIs, Research and Read a site: the same question to several AIs, web research with sources, reading one site politely (robots.txt), and checking which AIs are ready.
+- `extension/lib/engine-research.js` (415 lines): A brick of the Engine: Ask AIs, Research and Read a site: the same question to several AIs, web research with sources, reading one site politely (robots.txt), and checking which AIs are ready.
   - snaps onto: `ai.js`, `brain.js`, `records.js`, `tab.js`, `util.js`
   - capabilities: AI-SITES, AI-CROSSCHECK
 
@@ -119,25 +119,30 @@ Schedules, page watchers and notifications. The browser wakes Spider at the righ
 
 ### Helper on your PC
 
-A small Python program the browser starts: Python runs, files, and the Windows desktop.
+A small Python program the browser starts: Python runs, files, and the Windows desktop. Spider Desktop, the note on your screen, links to it.
 
-- `extension/lib/helper.js` (125 lines): Talks to the Spider helper: a small Python program on this PC (helper/spider_helper.py) that the browser starts through its own channel for extensions ("native messaging").
+- `extension/lib/helper.js` (131 lines): Talks to the Spider helper: a small Python program on this PC (helper/spider_helper.py) that the browser starts through its own channel for extensions ("native messaging").
   - capabilities: PY-HELPER
-- `helper/spider_helper.py` (1403 lines): Spider helper -- the part of Spider that runs on your PC.
-  - snaps onto: `selftest_fixtures.py`, `winui.py`
-  - capabilities: PY-HELPER, PY-ENV, PY-RUN, PY-OUT, PY-ERR, PY-FILE, PY-TIMEOUT, PY-SAVE, TL-REQ, DK-WINDOWS, DK-FOCUS, DK-CURSOR, DK-MOUSE, DK-KEYS, DK-OPEN, DK-READ, SK-PYCOMPAT
+- `helper/spider_helper.py` (1586 lines): Spider helper -- the part of Spider that runs on your PC.
+  - snaps onto: `selftest_fixtures.py`, `spider_desktop.py`, `winui.py`
+  - capabilities: PY-HELPER, PY-ENV, PY-RUN, PY-OUT, PY-ERR, PY-FILE, PY-TIMEOUT, PY-SAVE, TL-REQ, DK-WINDOWS, DK-FOCUS, DK-CURSOR, DK-MOUSE, DK-KEYS, DK-OPEN, DK-READ, DK-NOTE, SK-PYCOMPAT
 - `helper/winui.py` (362 lines): Windows desktop, the way Spider sees web pages.
   - capabilities: DK-UIA, DK-UIA-ACT, DK-SHOT, DK-OCR
 - `helper/desktop_testwin.py` (78 lines): The little window "Prove it on this PC" uses to test the mouse and keyboard.
 - `helper/install_helper.bat` (21 lines): Sets up the helper on Windows: one double-click.
+- `helper/spider_desktop.py` (905 lines): Spider Desktop -- Spider on your desktop: a small spider you can click, a note Spider writes to you, and a box where you write back.
+  - capabilities: DK-NOTE
+- `extension/lib/desktop.js` (212 lines): Spider in the browser, talking with Spider Desktop: the note on your screen (helper/spider_desktop.py).
+  - snaps onto: `records.js`, `util.js`
+  - capabilities: DK-NOTE
 
 ### Proof
 
 The tests that prove each piece works, and the rules that turn results into colours.
 
-- `extension/lib/selftest.js` (780 lines): "Prove it on this PC".
+- `extension/lib/selftest.js` (800 lines): "Prove it on this PC".
   - snaps onto: `ai.js`, `blocks.js`, `brain.js`, `guess.js`, `lego-data.js`, `records.js`, `schedule.js`, `silk.js`, `skills.js`, `tab.js`, `util.js`
-- `extension/lib/blocks.js` (136 lines): MILLENNIUM: Spider's capabilities as pieces you can inspect.
+- `extension/lib/blocks.js` (138 lines): MILLENNIUM: Spider's capabilities as pieces you can inspect.
 - `extension/lib/status.js` (74 lines): Turns recorded evidence into MILLENNIUM colours.
   - snaps onto: `blocks.js`, `records.js`
   - capabilities: UI-MILL
@@ -148,10 +153,10 @@ The tests that prove each piece works, and the rules that turn results into colo
 
 The panel you work in, and the map, the board, the Python workbench and this Lego manual.
 
-- `extension/panel.html` (210 lines): The page: Spider
+- `extension/panel.html` (213 lines): The page: Spider
   - snaps onto: `panel.js`
-- `extension/panel.js` (1222 lines): The Spider panel: where you give jobs, say yes or no, and see everything Spider does.
-  - snaps onto: `ai.js`, `dom.js`, `engine.js`, `guess.js`, `helper.js`, `notify.js`, `records.js`, `schedule.js`, `selftest.js`, `silk.js`, `skills.js`, `status.js`, `util.js`
+- `extension/panel.js` (1327 lines): The Spider panel: where you give jobs, say yes or no, and see everything Spider does.
+  - snaps onto: `ai.js`, `desktop.js`, `dom.js`, `engine.js`, `guess.js`, `helper.js`, `notify.js`, `records.js`, `schedule.js`, `selftest.js`, `silk.js`, `skills.js`, `status.js`, `util.js`
   - capabilities: BR-TAB, POL-APPROVE, AG-MISSION, AG-RECOVER, TL-GITHUB, SKL-REPO, SCH-RUN, SCH-WATCH, REP-BUNDLE, UPD-APPLY, UI-SILK
 - `extension/sphere.html` (70 lines): The page: SPHERE - Caveman Focus
   - snaps onto: `sphere.js`
@@ -179,12 +184,12 @@ The panel you work in, and the map, the board, the Python workbench and this Leg
 - `extension/lego.js` (322 lines): LEGO: Spider, brick by brick.
   - snaps onto: `blocks.js`, `lego-data.js`, `skills.js`, `status.js`
   - capabilities: UI-LEGO
-- `extension/lib/lego-data.js` (1063 lines): Made by tools/make_lego.py from the real code.
+- `extension/lib/lego-data.js` (1099 lines): Made by tools/make_lego.py from the real code.
 - `extension/welcome.html` (61 lines): The page: Spider 3.0 is installed
   - snaps onto: `welcome.js`
 - `extension/welcome.js` (5 lines): The welcome page: opens Spider in its own window.
 
-## What it can do (77 capability bricks)
+## What it can do (78 capability bricks)
 
 ### Browser
 
@@ -232,7 +237,7 @@ The panel you work in, and the map, the board, the Python workbench and this Leg
 
 ### Python workbench
 
-- **PY-HELPER Helper connection**: The browser starts the Spider helper on this PC and they talk (native messaging). *Holds up:* PY-ENV, TL-REQ, SKL-ADD, SKL-REPO, DK-WINDOWS, DK-CURSOR, DK-SHOT, UPD-APPLY, SK-PYCOMPAT.
+- **PY-HELPER Helper connection**: The browser starts the Spider helper on this PC and they talk (native messaging). *Holds up:* PY-ENV, TL-REQ, SKL-ADD, SKL-REPO, DK-WINDOWS, DK-CURSOR, DK-SHOT, DK-NOTE, UPD-APPLY, SK-PYCOMPAT.
 - **PY-ENV Python environment detection**: Knows which Python is installed and where Spider's workspace is. *Snaps onto:* PY-HELPER. *Holds up:* PY-RUN, PY-EXEC.
 - **PY-RUN Script creation and execution**: Writes a script to its own folder and runs it with this PC's Python. *Snaps onto:* PY-ENV. *Holds up:* PY-OUT, PY-ERR, PY-FILE, PY-TIMEOUT, PY-SAVE, PY-EXEC, TL-STAGES.
 - **PY-OUT Output capture**: Captures what the script printed, exactly. *Snaps onto:* PY-RUN. *Holds up:* PY-SAVE, PY-EXEC.
@@ -265,6 +270,7 @@ The panel you work in, and the map, the board, the Python workbench and this Leg
 - **DK-UIA-ACT Use controls by number**: Press a button or fill a box from that list, without the mouse when the app allows it. *Snaps onto:* DK-UIA.
 - **DK-SHOT Desktop screenshots**: A picture of a window or the whole screen, for the AI to look at. *Snaps onto:* PY-HELPER. *Holds up:* DK-OCR.
 - **DK-OCR Read any window's text**: Windows' own text recognition, for apps that don't share their text. *Snaps onto:* DK-SHOT.
+- **DK-NOTE Spider on your desktop**: A note on your screen that you and Spider write to each other: what you type reaches Spider, its answers and STOP come back, and both sides keep a ledger. *Snaps onto:* PY-HELPER.
 - **DK-V3 SPIDER Desktop v3.3.13 / Forge**: Your earlier Windows desktop builds.
 
 ### Silk and memory

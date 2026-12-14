@@ -110,6 +110,8 @@ export const BLOCKS = [
   b('DK-UIA-ACT', 'desktop', 'Use controls by number', 'Press a button or fill a box from that list, without the mouse when the app allows it.', ['helper/winui.py UIA_ACT', 'helper desktop.use'], ['DK-UIA']),
   b('DK-SHOT', 'desktop', 'Desktop screenshots', 'A picture of a window or the whole screen, for the AI to look at.', ['helper/winui.py capture, png_bytes', 'helper desktop.shot'], ['PY-HELPER']),
   b('DK-OCR', 'desktop', "Read any window's text", "Windows' own text recognition, for apps that don't share their text.", ['helper/winui.py OCR', 'helper desktop.ocr'], ['DK-SHOT']),
+  b('DK-NOTE', 'desktop', 'Spider on your desktop', 'A note on your screen that you and Spider write to each other: what you type reaches Spider, its answers and STOP come back, and both sides keep a ledger.',
+    ['helper/spider_desktop.py App', 'helper/spider_helper.py DesktopLink', 'lib/desktop.js'], ['PY-HELPER']),
   b('DK-V3', 'desktop', 'SPIDER Desktop v3.3.13 / Forge', 'Your earlier Windows desktop builds.', [], [],
     { gray: 'not inspected: the v3.3.13 and Forge v0.4 ZIPs are in your Drive, but their source has not been opened or connected' }),
   // ---- running by itself

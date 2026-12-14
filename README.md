@@ -1,4 +1,4 @@
-# Spider 3.0: the browser extension, the helper, skills, SPHERE, MILLENNIUM and LEGO
+# Spider 3.1: the browser extension, the helper, Spider Desktop, skills, SPHERE, MILLENNIUM and LEGO
 
 **To install it, read INSTRUCTIONS.txt.** This file is for anyone looking under the hood.
 
@@ -52,7 +52,74 @@ exactly what you see, with your logins.
 | MILLENNIUM | `lib/blocks.js`, `lib/status.js`, `millennium.*` | 54 capability pieces with sources and dependencies. Colours come only from evidence, separately for each environment. |
 | SPHERE | `lib/graph.js`, `sphere.*` | A 3-D map built from silk, tool records, the helper's scripts and runs, and evidence. Every node opens its record, and the glow follows live engine state. |
 | SPHERE spin and website | `lib/spin.js`, `sphere-bridge.js`, `site/` | One spin record (`chrome.storage.local` "sphereSpin") shared by every SPHERE tab and the SPHERE website; the turn count comes from the clock, so every view counts the same. `sphere-bridge.js` is a content script that only wakes on a page with `<meta name="spider-sphere-site">` and only passes that record. |
+| Spider Desktop | `helper/spider_desktop.py`, `lib/desktop.js` | The note on your screen and the little spider: you and Spider write to each other, with verified status lights and STOP. Its own program (tkinter), linked to the helper by a local pipe with a key handshake. See 3.1 below. |
 | Self-test | `lib/selftest.js` | "Prove it on this PC": 42 checks of the real code against helper-served pages, with independent checks (the page reports the click, Python re-verifies silk, the test window reports the keys). |
+
+## 3.1: Spider on your desktop (ported from 2.7 onto 3.0)
+
+```
+ ┌─────────────────────────── Edge / Chrome ───────────────────────────┐
+ │ SPIDER BROWSER EXTENSION  panel.html: engine, Allow/Skip/STOP cards  │
+ │  ├─ SPIDER BRAIN   your logged-in ChatGPT / Claude / Gemini tab      │
+ │  └─ silk ledger    IndexedDB, hash-chained (the shared record)       │
+ └──────────────┬───────────────────────────────────────────────────────┘
+                │ Chrome native messaging: stdin/stdout, only this
+                │ extension's ID may start or talk to the helper
+ ┌──────────────▼──────────────────────────── Windows ─────────────────┐
+ │ SPIDER WINDOWS CONTROLLER = the helper (spider_helper.py)            │
+ │   Python runs, files, windows, mouse, keys, UI Automation, shots, OCR│
+ └──────────────┬───────────────────────────────────────────────────────┘
+                │ named pipe \\.\pipe\spider-desktop-<id>: your account only,
+                │ both sides prove the key (HMAC), JSON only, no network
+ ┌──────────────▼───────────────────────────────────────────────────────┐
+ │ SPIDER VISUAL DESKTOP = Spider Desktop (spider_desktop.py)            │
+ │   the spider, the note, your message box, status lights, STOP,        │
+ │   Ctrl+Alt+Home / Ctrl+Alt+End; its own ledger (desktop_silk.txt)     │
+ └──────────────────────────────────────────────────────────────────────┘
+```
+
+**Why this bridge.** A Chrome extension cannot touch Windows by itself. The two usual bridges:
+- *Native messaging* (what Spider already uses): Chrome starts the helper and only Spider's extension ID
+  may talk to it; no port is opened. Its limit: the helper lives only while the Spider panel holds the
+  connection, so it can't be the thing that stays on your screen.
+- *A localhost web server*: any web page in any browser can send requests to 127.0.0.1, so it needs
+  tokens, origin checks and DNS-rebinding defences, and it is a port every program on the PC can try.
+So Spider Desktop is its own small program (it stays when the panel closes), and the helper links to it
+over a named pipe, which Windows opens only to your account, after an HMAC challenge in both directions
+with a key in `SpiderWorkspace\desktop\desktop.key`. Messages are JSON (`send_bytes`), never pickle.
+
+**Rules it keeps.**
+- Only what you type into the note's own box and send is a message from you (`KEEPER` in both ledgers).
+  The helper refuses to pass anything to the note except `status reply ack note stopped show hide`
+  (`DESK_TO_NOTE`), so neither the browser side nor a web page can type as you.
+- The note runs no programs and no commands. Clicks, typing, programs and Python stay in the helper,
+  and each still asks you in the Spider panel.
+- Status lines say Connected only on real traffic: the helper link after its key handshake, the browser
+  while its heartbeat (every 5 s and on every change) is under 15 s old. When the panel closes, the
+  helper says goodbye and the note shows Not connected at once.
+- STOP (button, spider menu, Ctrl+Alt+End) stops Python runs in the helper at once, then Spider in the
+  browser; the note says Stopped only when the browser confirms.
+- "Spider's brain" questions run `askFromDesktop`: the Ask AIs path with one AI at a time (your brain,
+  then the next if it can't answer), reserving the engine like any task, logged in silk.
+- Its greeting says HP only when Windows' BIOS record says HP (`where_words`).
+- Light: tkinter only, no service; idle it waits on the pipe and a 1-second timer.
+
+**What exists, and what is proven where** (lab = this Linux test machine; HP = your PC)
+
+| Capability | In the code | Lab | HP |
+|---|---|---|---|
+| Web pages: read, click, type, keys, scroll, drag, new tabs | extension | yes (tests 01-70) | used; Prove it not passed yet |
+| Talk to your web AIs, failover | `lib/ai.js` | yes (test AIs) | used (ChatGPT, Claude, Gemini) |
+| Python scripts you approve, files in SpiderWorkspace | helper `Workbench` | yes | not yet: helper set up for another copy |
+| Windows: list/focus windows, mouse, keys, open programs, window text | helper `Desktop` (ctypes) | no: Windows only | not yet (Prove it's desktop test) |
+| Windows: control lists and use, screenshots, OCR | `helper/winui.py` (PowerShell) | no: Windows only | not yet |
+| Spider Desktop: note, your messages, local reply, both ledgers | 3.1 | yes: real keystrokes into the real window (test 71) | not yet: PART 7 |
+| Desktop question to the brain, answer on the note | 3.1 | yes (test AI) | not yet |
+| STOP from the desktop; panel closed shows Not connected | 3.1 | yes (test 71) | not yet |
+| Ctrl+Alt+Home / Ctrl+Alt+End anywhere | 3.1, Windows only | no: Windows only | not yet |
+| Tasks typed on the note; Allow/Skip/Stop and questions answered on the note (matched by card id) | 3.1 | yes (test 72) | not yet |
+| System-tray icon | no (the floating spider and its right-click menu instead) | - | - |
+| Pause / Resume a running task (holds at the next safe point; panel and note) | 3.1 | yes (test 72) | not yet |
 
 ## 2.6.1: SPHERE spins, Spider works its own pages, sends that stick
 

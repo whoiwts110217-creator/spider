@@ -1,9 +1,13 @@
-SPIDER 3.0 - START HERE
+SPIDER 3.1 - START HERE
 =======================
 
-Spider 3.0 lives inside your web browser (Microsoft Edge or Google Chrome) and uses the logins
+Spider 3.1 lives inside your web browser (Microsoft Edge or Google Chrome) and uses the logins
 you already have. A small helper program on your PC lets it run Python and use the Windows
 desktop. Spider can prove what works on your PC, and it learns skills as it goes.
+
+WHAT'S NEW IN 3.1:
+ - Spider on your desktop: a note and a small spider on your Windows screen. You type to Spider
+   there and it answers there, with verified status lights and a big red STOP (PART 7).
 
 WHAT'S NEW IN 3.0:
  - Unified Caveman Focus dark UI across the panel, SPHERE, MILLENNIUM, LEGO, Workbench and Welcome
@@ -20,12 +24,14 @@ WHAT'S NEW IN 3.0:
 Do every step once, in order.
 
 
-ALREADY HAVE SPIDER 2.3, 2.4, 2.5 OR 2.6? UPDATE IT (2 minutes, keeps your silk, skills and settings)
+ALREADY HAVE SPIDER 2.3 TO 3.0? UPDATE IT (2 minutes, keeps your silk, skills and settings)
 ------------------------------------------------------------------------------------------------
 From 2.4 on, Spider offers new versions itself (see "UPDATES FROM NOW ON" below), but only when
 the bottom of Spider says "Helper ready". If it says "set up for another copy", update by hand
-with U1-U5, then do PART 5 again. You don't need any version in between: go straight to 2.6.1.
-U1. Right-click Spider2.6.1.zip and choose "Extract All...". Type   C:\   and click Extract.
+with U1-U5, then do PART 5 again. You don't need any version in between: go straight to 3.1.
+U0. Keep a copy of the Spider you have now (for "GOING BACK" at the end of this file): in File
+    Explorer, right-click C:\Spider2, Copy, then Paste in C:\ and rename the copy  Spider2-before-3.1
+U1. Right-click Spider3.1.0.zip and choose "Extract All...". Type   C:\   and click Extract.
 U2. Windows says files already exist: choose "Replace the files in the destination".
 U3. In Edge, go to   edge://extensions , find Spider, and click its round Reload arrow.
     (Edge may say Spider wants new permissions, for notifications and timers. That's expected.)
@@ -40,6 +46,19 @@ Spider again with the orange spider. (You need the helper for this, PART 5.)
 
 WHAT'S NEW SINCE 2.3, AT A GLANCE
 ---------------------------------
+SPIDER ON YOUR DESKTOP (new in 3.1) - see "PART 7 - SPIDER ON YOUR DESKTOP" for the steps
+ - A small spider sits at the bottom right of your screen, next to a note: "SPIDER -> OWNER".
+   Spider writes to you there, and you write back in the box at the bottom of the note.
+ - The note says who you are talking to and what is really connected, checked all the time:
+   Desktop connection, Browser connection, Spider's brain, Current task.
+ - "Send to: Spider Desktop" is answered right there on your PC, with no AI.
+   "Send to: Spider's brain" goes to your AI (ChatGPT, Claude...) through Spider in the
+   browser, and the answer comes back to the note, labelled with the AI that gave it.
+ - The red STOP on the note (or Ctrl+Alt+End) stops Spider. Hide the note any time: Spider
+   keeps running. Click the spider (or Ctrl+Alt+Home) to bring the note back.
+ - Every message, answer and STOP is written down twice: in the note's own ledger on your PC,
+   and in Spider's silk.
+
 SPHERE SPINS, AND SPIDER CAN WORK IT (new in 2.6.1)
  - SPHERE has a Spin card on the left: Spin, Stop, direction, Speed (turns a minute) and
    Turns (stop after that many; leave it empty to keep spinning). It counts the turns, for
@@ -147,7 +166,7 @@ HELP AND UPDATES
 
 PART 1 - PUT THE FOLDER IN PLACE (1 minute)
 -------------------------------------------
-1. Right-click the file Spider2.6.1.zip and choose "Extract All...".
+1. Right-click the file Spider3.1.0.zip and choose "Extract All...".
 2. In the box that shows where to extract, delete what's there and type:   C:\
    (that's C, colon, backslash). Click "Extract".
 3. You now have a folder called C:\Spider2 with the folders "extension" and "helper" inside.
@@ -254,6 +273,78 @@ PART 6 - PROVE IT ON THIS PC (about 4 minutes)
     or send a screenshot of the red pieces, and I'll fix them.
 
 
+PART 7 - SPIDER ON YOUR DESKTOP (5 minutes, once)
+-------------------------------------------------
+You need PART 5 (the helper): Spider Desktop is opened by the helper.
+D1. Check that your Python can draw windows. Open PowerShell and paste:
+        python -c "import tkinter; print('tkinter OK')"
+    It should print  tkinter OK . If it says "No module named tkinter": open Settings > Apps,
+    find Python, click Modify, tick "tcl/tk and IDLE", finish, then do PART 5 again.
+    (The sure way to know: click "Helper" at the bottom of Spider. It ends with "Spider Desktop
+    (the note on your screen): ..." and says "not available" if the helper's Python has no tkinter.)
+D2. Open the Spider panel (click the orange spider). Within a few seconds:
+     - a note appears at the bottom right of your screen, titled SPIDER -> OWNER, saying
+         HELLO, OWNER. THIS IS SPIDER.
+         I AM ADDRESSING YOU DIRECTLY THROUGH YOUR HP WINDOWS DESKTOP.
+         TYPE A MESSAGE BELOW TO COMMUNICATE WITH ME.
+       (It says HP only if Windows reports an HP computer. Otherwise it says YOUR WINDOWS DESKTOP.)
+     - a small spider appears to the right of the note
+     - the Spider panel's log says: "Spider is on your desktop: Spider Desktop 1.0.0 answered in ... ms"
+D3. Read the four lines at the top of the note. They only say Connected when it is true:
+       Desktop connection   Connected to the Spider helper 1.2.0
+       Browser connection   Connected: Spider 3.1.0 panel, heard 2s ago
+       Spider's brain       ChatGPT (chosen in Spider's settings)
+       Current task         None
+D4. THE TEST: click in the box at the bottom of the note, type
+        Spider, can you see this message?
+    and press Enter. With "Send to: Spider Desktop" chosen (it is, at first), you should see:
+       Spider Desktop · local reply (no AI was used)
+       Yes. I received your message through the desktop interface.
+    then a grey line: "Spider in the browser got your message ... (entry #...)".
+    In the Spider panel's log: "You, on your desktop (to Spider Desktop): Spider, can you see this message?"
+D5. Check that it was written down:
+     - the note's own ledger: open  C:\Users\<you>\SpiderWorkspace\desktop\desktop_silk.txt
+       in Notepad. The last lines have MESSAGE ... and REPLY ...
+       To check its chain, paste in PowerShell:  python C:\Spider2\helper\spider_desktop.py --verify
+       It should say "OK: ... entries, chain intact".
+     - Spider's silk: click "Save silk" in the panel. silk_ledger.txt has a line with DESKTOP MESSAGE,
+       and its number is the "entry #" the note showed.
+D6. Ask the brain (this uses your AI site, the same way "Ask AIs" does; no paid API): choose
+    "Send to: Spider's brain", type a question, press Enter. Spider opens your first AI in its
+    brain window, asks, and the answer appears on the note as "Spider's brain · ChatGPT" (or the
+    AI that answered). If Spider is busy with a task, the note says so instead.
+D7. Hide and bring back: click "Hide" (or the X): the note goes, the spider stays and Spider keeps
+    working. Click the spider, or press Ctrl+Alt+Home, to bring the note back.
+D8. STOP: the red "STOP everything" on the note, "STOP everything" in the spider's right-click menu,
+    or Ctrl+Alt+End. It stops the task in the browser and any Python script that is running, and
+    the note says "Stopped" only after Spider in the browser confirms it. The STOP button in the
+    Spider panel works exactly as before.
+D9. Close the Spider panel: within a second the note says "Browser connection: Not connected".
+    Open the panel again and it says Connected again. (Spider Desktop itself stays open.)
+D10. Click "Prove it on this PC" (PART 6). It now also checks Spider Desktop ("DK-NOTE" in
+    MILLENNIUM): the note opens, answers over its locked link, shows a note from Spider, and its
+    ledger checks out. Typing to Spider is the one thing it leaves to you.
+D11. Give Spider a task from the note: choose "Send to: Spider, do it", type the task (for example
+    Find the phone number on this page) and press Enter. Spider works in the tab you are looking at
+    (or the page the task names), exactly as if you had pressed Go in the panel. Every Allow card
+    shows on the note too, with the same buttons: click Allow, Allow + trust this task, Skip or Stop
+    right there. The note comes forward when Spider needs you, and the spider turns yellow. A click
+    on the note answers only the card that is showing; if that card was already answered in the
+    panel, the note says your click changed nothing. The result comes back to the note.
+D12. Pause: the Pause button on the note, or Pause next to STOP in the panel. Spider finishes the
+    step it is on, then holds before its next step (it never stops half-way through a click). The
+    spider turns violet and says "paused". Resume carries on. STOP still stops at any time.
+Starting and quitting it: it starts when you open the Spider panel, when you click "Desktop" at the
+bottom of the panel, or when you double-click  C:\Spider2\helper\Spider Desktop.pyw .
+Right-click the spider and choose "Quit Spider Desktop" to close it. To stop it from opening:
+Settings, untick "Show Spider on my desktop".
+
+What it can and can't do yet: from the note you can talk to Spider, ask its brain, give it tasks,
+answer its cards, pause, resume and stop it. Spider Desktop itself clicks and types nothing: the
+steps of a task (in web pages, and the "desktop" steps in Windows apps) are done by Spider in the
+browser and its helper, and each one still waits for your Allow, on the note or in the panel.
+
+
 THE OTHER BUTTONS
 -----------------
 Ask AIs      Sends the same question to ChatGPT, Claude and Gemini, then compares the answers.
@@ -266,6 +357,7 @@ MILLENNIUM   The capability board with test results.
 Python       The workbench: saved scripts, every run, the code, the output. "Run again" there
              runs a saved script because you clicked it.
 Helper       Shows whether the helper is set up, and how to set it up.
+Desktop      Puts Spider's note on your desktop again (Spider Desktop, PART 7).
 Save silk    Downloads Spider's silk ledger (silk_ledger.txt), the chained record of every step.
 Skills       Everything Spider learned or was given. View, turn off or delete any skill, and add new ones.
 Schedules    Jobs that run by themselves. Add one: choose what, give the task or page, choose when.
@@ -289,6 +381,10 @@ They never include page text or answers. You still answer cards on the PC.
 
 IF SOMETHING GOES WRONG
 -----------------------
+- "Spider Desktop could not open: this Python has no tkinter": do D1 in PART 7.
+- The note never appears: look at the Spider panel's log for "Spider Desktop could not open: ..."
+  and at  C:\Users\<you>\SpiderWorkspace\desktop\desktop.log . "Report a problem" includes them.
+- The note's last line says "Ctrl+Alt+End is taken by another program": use the red STOP button.
 - "Helper: not set up" or "set up for another copy": do PART 5 again (steps 19-23).
 - "Helper: not working": Python may be missing. Install it from python.org (tick "Add
   python.exe to PATH"), then do PART 5 again.
@@ -333,3 +429,19 @@ Safety, whoever writes the task:
  - Spider never types passwords or card numbers. Logins and "are you human" checks come to you.
  - Other questions go back to Boba in the next check-in instead of interrupting you.
  - Everything is in silk: the loop, each Boba task, each step, each decision, each Python run.
+
+
+GOING BACK (if 3.1 gives you trouble)
+-------------------------------------
+Quick switch-off, keeping 3.1: Spider's Settings, untick "Show Spider on my desktop", then
+right-click the spider and choose "Quit Spider Desktop". Everything else works as in 3.0.
+
+Back to the version you had (you made the copy in U0):
+G1. Right-click the spider and choose "Quit Spider Desktop". Close the Spider panel.
+G2. In File Explorer, rename C:\Spider2 to  Spider2-3.1  and rename  Spider2-before-3.1  to  Spider2 .
+G3. In Edge, go to edge://extensions and click Spider's round Reload arrow.
+G4. Double-click C:\Spider2\helper\install_helper.bat (PART 5 again), then open the Spider panel.
+Your silk ledger, skills and settings live in the browser and in SpiderWorkspace, so they stay.
+The note's ledger stays in SpiderWorkspace\desktop; delete that folder if you don't want it.
+If you updated with the green "Install update" bar instead, the previous version is also kept in
+C:\Spider2\backup.

@@ -6,7 +6,7 @@ import { Tab } from './tab.js';
 import { AIChat } from './ai.js';
 import * as B from './brain.js';
 import * as R from './records.js';
-import { sleep, norm, StopError, isWebUrl, host } from './util.js';
+import { sleep, norm, clean, StopError, isWebUrl, host } from './util.js';
 
 const SKIP_EXT = /\.(png|jpe?g|gif|webp|svg|ico|pdf|zip|exe|msi|mp[34]|mov|avi|css|js|woff2?)(\?|$)/i;
 
@@ -119,6 +119,7 @@ export const Research = {
       const rows = [], answers = {};
       for (const n of ais) {
         this.check();
+        await this.holdIfPaused();
         const r = await this.askOne(n, question);
         rows.push(r);
         if (r.text) answers[r.label || n] = r.text;
@@ -136,6 +137,39 @@ export const Research = {
       this.finish(status);
     }
     return { status, note };
+  },
+
+  // ---------------------------------------------------------------- A QUESTION FROM SPIDER DESKTOP
+  // You typed it into the note on your desktop with "Spider's brain" chosen. It goes,
+  // word for word, to your brain AI the way Ask AIs sends it (logged in silk, never
+  // resent blindly); if that AI can't answer, to the next one in your list. No plan
+  // card: you asked for exactly this by sending it. It never clicks or types anywhere.
+  async askFromDesktop(text) {
+    const order = this.order(this.settings.brain).slice(0, 3);
+    if (!order.length) return { ok: false, status: 'FAILED', error: 'No AI is set up in Spider (Settings, AIs).' };
+    await this.begin('ask', text, 'from=desktop brain=' + order[0]);
+    let status = 'DONE', note = '', got = null;
+    const tried = [];
+    this.signal({ state: 'thinking', tid: this.tid, task: 'Question from your desktop: ' + clean(text, 80), step: 0, cap: 'Asking ' + this.label(order[0]), next: '', last: '', made: [], source: 'desktop' });
+    try {
+      for (const n of order) {
+        this.check();
+        await this.holdIfPaused();
+        const r = await this.askOne(n, text);
+        tried.push(`${r.label || n}: ${r.status === 'OK' ? 'answered' : (r.error || r.status)}`);
+        if (r.status === 'OK' && r.text) { got = r; break; }
+      }
+      note = got ? `answered by ${got.label} (${got.text.length} characters)` : 'no AI answered: ' + tried.join('; ');
+      if (!got) status = 'FAILED';
+    } catch (e) {
+      [status, note] = this.failed(e);
+    } finally {
+      await this.endBrain();
+      this.signal({ state: status === 'DONE' ? 'done' : (status === 'FAILED' ? 'error' : 'idle'), cap: status, result: note.slice(0, 300), next: '' });
+      await this.end(status, note);
+      this.finish(status);
+    }
+    return { ok: !!got, status, tid: this.tid, ai: got ? got.ai : '', label: got ? got.label : '', text: got ? got.text : '', error: got ? '' : note, tried };
   },
 
   // ---------------------------------------------------------------- RESEARCH

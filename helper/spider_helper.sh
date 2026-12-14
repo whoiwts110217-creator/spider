@@ -1,2 +1,2 @@
 #!/bin/sh
-exec "/usr/local/bin/python3" -u "/home/user/spider/Spider2/helper/spider_helper.py" "$@"
+exec "/usr/bin/python3.12" -u "/home/user/whoiwts110217-creator/spider/helper/spider_helper.py" "$@"

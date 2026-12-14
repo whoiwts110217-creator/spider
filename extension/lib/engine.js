@@ -91,7 +91,41 @@ export class Engine {
   // ---------------------------------------------------------------- basics
   check() { if (this.stopped) throw new StopError(); }
 
+  // ---------------------------------------------------------------- PAUSE (pauseTask / resumeTask:
+  // pause(ms) is the Boba loop's wait between runs, in engine-loop.js)
+  // Pause takes hold at the next safe point: before Spider looks at the page for
+  // its next step, before it asks an AI, between AIs and between loop runs. Nothing
+  // is cut off half-way, and STOP still works while paused.
+  pauseTask(from) {
+    if (!(this.busy || this.looping) || this.paused) return false;
+    this.paused = true;
+    this.pausedFrom = from || 'panel';
+    this.signal({ paused: true });
+    return true;
+  }
+
+  resumeTask() {
+    if (!this.paused) return false;
+    this.paused = false;
+    this.signal({ paused: false });
+    return true;
+  }
+
+  async holdIfPaused() {
+    if (!this.paused) return;
+    const was = { state: this.live.state, cap: this.live.cap };
+    this.ui.status('Paused', 'wait');
+    this.signal({ state: 'paused', cap: 'Paused: press Resume to carry on' });
+    await this.silk.append('SPIDER', 'NOTE', `${this.tid ? 'TASK ' + this.tid + ' ' : ''}PAUSED at a safe point (asked from ${this.pausedFrom || 'the panel'})`);
+    while (this.paused) { this.check(); await sleep(250); }
+    this.check();
+    await this.silk.append('SPIDER', 'NOTE', `${this.tid ? 'TASK ' + this.tid + ' ' : ''}RESUMED`);
+    this.ui.status('Working', 'work');
+    this.signal({ state: was.state && was.state !== 'paused' ? was.state : 'thinking', cap: was.cap });
+  }
+
   stop() {
+    this.paused = false;
     this.stopped = true;
     if (this.ui.cancelWaiting) this.ui.cancelWaiting();
     if (this.pyToken && this.helper) this.helper.call('python.stop', { token: this.pyToken }, 5000).catch(() => {});
@@ -164,7 +198,7 @@ export class Engine {
     if (this.busy) throw new Error('Spider is already working on something');
     if (this.silk.broken) throw new Error(this.silk.broken + ' - Spider will not act until this is looked at.');
     this.busy = true;
-    if (!this.looping) this.stopped = false;
+    if (!this.looping) { this.stopped = false; this.paused = false; }
     this.trusted = false;
     try {
       this.tid = await this.nextTaskId();
@@ -256,6 +290,7 @@ export class Engine {
   async think(msg, ctx) {
     for (;;) {
       this.check();
+      await this.holdIfPaused();                  // Pause: before asking the AI
       const image = ctx.image || null;
       const r = await ctx.chat.send(msg, { image });
       ctx.image = null;                       // a picture goes with one message only
@@ -295,7 +330,7 @@ export class Engine {
   // opts (work loop): { loop: 'L-0001', run: 3, startUrl, source: 'Boba' }
   // opts.resume: { tid, steps } for a task that was cut off; opts.selftest: a self-test run
   async runAgent(task, tabId, opts = {}) {
-    await this.begin('do', task, `brain=${this.order(this.settings.brain)[0] || '-'}` +
+    await this.begin('do', task, `brain=${this.order(this.settings.brain)[0] || '-'}` + (opts.from ? ` from=${opts.from}` : '') +
       (opts.loop ? ` loop=${opts.loop} run=${opts.run} from=${(opts.source || '').toLowerCase()}` : '') +
       (opts.resume ? ` resumes=${opts.resume.tid}` : '') + (opts.selftest ? ' selftest=1' : '') +
       (/^(Schedule|Watch) S-\d+/.test(opts.source || '') ? ` sched=${opts.source.split(' ')[1]}` : '') +
@@ -341,6 +376,7 @@ export class Engine {
       const sigs = [];
       for (;;) {
         this.check();
+        await this.holdIfPaused();                // Pause: before looking at the page for the next step
         if (ctx.stepGuess) {                      // the AI's guessed step: wrong if it failed or you said no
           if (/^(FAILED|NOT DONE|BLOCKED|SKIPPED)/.test(result)) await this.settleGuess(ctx, ctx.stepGuess, 'wrong', result.split('\n')[0].slice(0, 120));
           else ctx.openGuesses.push(ctx.stepGuess);

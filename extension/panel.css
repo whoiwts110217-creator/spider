@@ -101,6 +101,9 @@ header .ver { font-size: 10.5px; font-weight: 700; padding: 1px 6px; border-radi
 .status.stop, .status.error { background: rgba(255, 107, 107, .18); color: var(--red); border-color: rgba(255, 107, 107, .45); }
 .stopbtn { background: var(--red-solid); color: #fff; border: 0; font-weight: 700; padding: 6px 11px; letter-spacing: .05em; font-size: 12px; }
 .stopbtn:hover { filter: brightness(1.1); }
+.pausebtn { padding: 6px 10px; font-size: 12px; font-weight: 600; border-radius: 7px; background: transparent; border: 1px solid var(--line); }
+.pausebtn.on { background: var(--gold, #ffd43b); color: #111; border-color: transparent; }
+.pausebtn:disabled { opacity: .4; cursor: default; }
 
 .banner { margin: 10px 12px 0; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); }
 .banner.bad { background: var(--risky-bg); border-color: var(--red); color: var(--red); font-weight: 600; }

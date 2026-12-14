@@ -14,6 +14,7 @@ import * as R from './lib/records.js';
 import { SelfTest } from './lib/selftest.js';
 import * as SK from './lib/skills.js';
 import * as G from './lib/guess.js';
+import { Desktop } from './lib/desktop.js';
 
 const $ = (s) => document.querySelector(s);
 const DEFAULTS = {
@@ -38,6 +39,7 @@ const DEFAULTS = {
   notify: true,                    // notifications when Spider needs you or finishes
   notifyWhen: 'away',              // 'away': only when you're not looking at Spider; 'always'
   phoneUrl: '',                    // ntfy.sh address for phone alerts (optional)
+  desktop: true,                   // Spider Desktop: the note on your screen you can talk to (needs the helper)
   theme: 'dark',                   // 'dark' (Caveman Focus) or 'light'
   version: 3,
 };
@@ -58,11 +60,12 @@ const PLACEHOLDERS = {
   tools: 'What should the tool do? e.g. "compare two spreadsheets and list the changed rows"',
 };
 
-let settings, adapters, silk, engine;
+let settings, adapters, silk, engine, desk;
 const helper = new Helper();
 let selftesting = false;
 let mode = 'do';
 let pending = null;            // the card waiting for you
+let cardSeq = 0;
 const state = { status: 'Starting', kind: 'idle', waiting: null, log: [], result: null };
 
 // ---------------------------------------------------------------- the UI the engine talks to
@@ -72,6 +75,33 @@ function setStatus(text, kind) {
   el.textContent = text;
   el.className = 'status ' + (kind || 'idle');
   $('#go').disabled = !!(engine && (engine.busy || engine.looping));
+  showPause();
+}
+
+// Pause / Resume (the panel's button and Spider Desktop's): takes hold at the next safe point.
+function showPause() {
+  const b = $('#pausebtn');
+  if (!b) return;
+  const can = !!(engine && (engine.busy || engine.looping));
+  b.disabled = !can;
+  b.textContent = engine && engine.paused ? 'Resume' : 'Pause';
+  b.classList.toggle('on', !!(engine && engine.paused));
+}
+
+async function pauseOrResume(from, want) {
+  if (!engine) return false;
+  const doResume = want ? want === 'resume' : engine.paused;
+  let done = false;
+  if (doResume) {
+    done = engine.resumeTask();
+    if (done) { log('▶', `Resumed (${from}).`); await silk.append('KEEPER', 'DECISION', `RESUME from ${from}`); }
+  } else {
+    done = engine.pauseTask(from);
+    if (done) { log('⏸', `Pause pressed (${from}): Spider stops at the next safe point. Resume carries on; STOP still stops.`); setStatus('Pausing', 'wait'); await silk.append('KEEPER', 'DECISION', `PAUSE from ${from}`); }
+  }
+  showPause();
+  if (desk) desk.beatSoon();
+  return done;
 }
 
 function toast(text, kind = 'good') {
@@ -101,8 +131,10 @@ function log(icon, text) {
 }
 
 function clearWaiting() {
+  const cid = state.waiting && state.waiting.cid;
   pending = null;
   state.waiting = null;
+  if (desk) { desk.beatSoon(); if (cid) desk.cardDone(cid); }
   const w = $('#waiting');
   w.className = 'hidden';
   w.replaceChildren();
@@ -133,9 +165,11 @@ function card({ type, head, title, text, lines, risky, buttons, input, stopValue
   w.append(row);
   const autoLine = auto ? add('autoline', '') : null;
   if (note) add('wnote', note);
-  state.waiting = { type, title: title || head, text, buttons: buttons.map((b) => b.label), auto: !!auto, autoLeft: auto || 0, paused: false, code: code || '' };
+  const cid = 'c' + (++cardSeq) + '-' + Math.random().toString(36).slice(2, 7);     // this card, and only this card
+  state.waiting = { cid, type, title: title || head, text, buttons: buttons.map((b) => b.label), auto: !!auto, autoLeft: auto || 0, paused: false, code: code || '' };
   if (!auto) tell('waiting', 'Spider needs you', title || head || 'A card is waiting', { tid: engine && engine.tid });
   R.emit('waiting', { title: title || head, type });
+  if (desk) desk.beatSoon();                       // the note on your desktop shows Spider is waiting for you
   try { w.scrollIntoView({ block: 'nearest' }); } catch (e) { /* */ }
   if (box) setTimeout(() => box.focus(), 50);
   return new Promise((resolve) => {
@@ -152,6 +186,7 @@ function card({ type, head, title, text, lines, risky, buttons, input, stopValue
       });
       row.append(btn);
     }
+    if (desk) setTimeout(() => { if (pending === me) desk.cardShown(Object.assign({ head, risky: !!risky, input: !!input }, state.waiting)); }, 0);
     if (auto) {
       let left = auto, paused = false;
       const waitBtn = document.createElement('button');
@@ -209,6 +244,8 @@ const ui = {
       buttons: [{ label: 'Run', value: true, kind: 'go' }, { label: 'Cancel', value: false }] });
   },
   mission(live) {
+    if (desk) desk.beatSoon();
+    showPause();
     const box = $('#mission');
     if (!live || !live.tid) { box.classList.add('hidden'); return; }
     box.classList.remove('hidden');
@@ -303,6 +340,7 @@ async function saveSettings(patch) {
   fillSelectors();
   if (document.querySelector('#autoallow')) showAuto();
   if (patch && 'project' in patch && document.activeElement !== $('#project')) $('#project').value = settings.project || '';
+  if (desk) desk.beatSoon();          // the note on your desktop shows the brain you chose
 }
 
 function fillSelectors() {
@@ -345,6 +383,7 @@ function renderSettings() {
   $('#s_pages').value = settings.pages;
   $('#s_pytimeout').value = settings.pyTimeout;
   $('#s_notify').checked = settings.notify !== false;
+  $('#s_desktop').checked = settings.desktop !== false;
   $('#s_phone').value = settings.phoneUrl || '';
   $('#s_close').checked = settings.closeBrain !== false;
   $('#s_search').value = settings.searchUrl;
@@ -378,6 +417,7 @@ async function saveSettingsFromForm() {
     pages: Math.max(1, Math.min(20, +$('#s_pages').value || 6)),
     pyTimeout: Math.max(10, Math.min(1800, Math.round(+$('#s_pytimeout').value || 300))),
     notify: $('#s_notify').checked,
+    desktop: $('#s_desktop').checked,
     phoneUrl: /^https?:\/\//.test($('#s_phone').value.trim()) ? $('#s_phone').value.trim() : '',
     closeBrain: $('#s_close').checked,
     searchUrl: $('#s_search').value.trim() || DEFAULTS.searchUrl,
@@ -386,6 +426,13 @@ async function saveSettingsFromForm() {
   $('#settings').classList.add('hidden');
   showAuto();
   log('⚙', 'Settings saved.');
+  if (settings.desktop === false && desk && desk.connected) {        // off: the note hides; Spider Desktop itself keeps running until you quit it
+    desk.stopBeating();
+    await desk.send({ t: 'hide' });
+    desk.connected = false;
+  } else if (settings.desktop !== false && desk && !desk.connected && helper.ready) {
+    await openDesktop(true);
+  }
 }
 
 // ---------------------------------------------------------------- silk status
@@ -568,7 +615,8 @@ function showHelper() {
   s.textContent = helper.summary();
   s.className = 'silkstat ' + (helper.ready ? 'ok' : (helper.state === 'unknown' ? '' : 'bad'));
   $('#helpertxt').textContent = helper.ready
-    ? `Ready: helper ${helper.info.version}, Python ${helper.info.python}. Workspace: ${helper.info.workspace}. Desktop: ${helper.info.desktop ? 'on' : 'off (' + (helper.info.desktop_why || '') + ')'}.`
+    ? `Ready: helper ${helper.info.version}, Python ${helper.info.python}. Workspace: ${helper.info.workspace}. Desktop: ${helper.info.desktop ? 'on' : 'off (' + (helper.info.desktop_why || '') + ')'}.` +
+      ` Spider Desktop (the note on your screen): ${desk && desk.connected ? 'connected' : (helper.info.desknote ? 'not connected' : 'not available (this Python has no tkinter)')}.`
     : (helper.error || 'Checking...');
   $('#helpersteps').classList.toggle('hidden', helper.ready);
   $('#helpercmd').textContent = helper.installCommand();
@@ -939,6 +987,12 @@ async function makeReport(note) {
   } catch (e) { L.push('(MILLENNIUM status unavailable: ' + e.message + ')'); }
   L.push('', '== Problems Spider caught in this panel ==', ...(errors.length ? errors.slice(-50) : ['none']));
   try { const t = await helper.call('log.tail', { lines: 120 }, 8000); L.push('', '== Helper log (last 120) ==', ...t.lines); } catch (e) { L.push('', '(helper log unavailable: ' + e.message + ')'); }
+  try {
+    const v = await helper.call('note.verify', { tail: 40 }, 8000);
+    const t = await helper.call('log.tail', { lines: 60, which: 'desktop' }, 8000);
+    L.push('', `== Spider Desktop (the note on your screen): ${desk && desk.connected ? 'connected' : 'not connected'}; its ledger: ${v.msg} ==`, ...v.tail,
+      '', '== Spider Desktop log (last 60) ==', ...(t.lines.length ? t.lines : ['(empty)']));
+  } catch (e) { L.push('', '(Spider Desktop details unavailable: ' + e.message + ')'); }
   try { L.push('', '== Silk (last 250 entries) ==', ...(await silk.entries()).slice(-250).map((e) => `${e.seq} ${e.timestamp} ${e.actor} ${e.kind} ${e.summary}`)); } catch (e) { /* */ }
   const sk = Object.values(await SK.loadSkills()), sc = await SC.loadSchedules();
   L.push('', '== Skills and schedules ==', `${sk.length} skills: ${sk.map((x) => `${x.key}(${x.kind},${SK.stageOf(x)})`).slice(0, 60).join(', ')}`,
@@ -1011,6 +1065,50 @@ async function cleanUp() {
   } catch (e) { /* best effort */ }
 }
 
+// ---------------------------------------------------------------- STOP and Spider Desktop
+// One STOP for the panel's button and for Spider Desktop (its STOP button and Ctrl+Alt+End).
+function stopAll(from) {
+  if (engine.busy || engine.looping || pending) {
+    engine.stop();
+    log('■', from === 'panel' ? 'STOP pressed.' : `STOP pressed on ${from}.`);
+    setStatus('Stopping', 'stop');
+  }
+}
+
+// A button pressed on Spider Desktop's copy of the card: only the card showing now,
+// and only one of its own buttons; it works exactly like your click here.
+function pressFromDesktop(cid, label, text) {
+  if (!pending || !state.waiting || state.waiting.cid !== cid) return false;
+  if (typeof text === 'string' && state.waiting.type === 'ask') { const t = document.querySelector('#waiting textarea'); if (t) t.value = text; }
+  const b = [...document.querySelectorAll('#waiting .btns button')].find((x) => x.textContent === label);
+  if (!b) return false;
+  b.click();
+  return true;
+}
+
+// A task you typed into Spider Desktop with "Spider, do it" chosen: the same as Go in this panel.
+async function taskFromDesktop(text) {
+  if (engine.busy || engine.looping || selftesting) return { status: 'BUSY' };
+  const tab = await workTab(text);
+  log('▶', `Task from your desktop: ${text}`);
+  log('🗂', `Working in: ${tab.title || tab.url}`);
+  const r = await engine.runAgent(text, tab.id, { project: settings.project, from: 'desktop' });
+  return Object.assign({ tid: engine.tid }, r);
+}
+
+async function openDesktop(show) {
+  try {
+    const r = await desk.open(show);
+    log('🖥', `Spider is on your desktop: Spider Desktop ${r.version} answered in ${r.ping_ms} ms${r.started ? ' (it was just started)' : ''}.`);
+    showHelper();
+    return r;
+  } catch (e) {
+    log('ℹ', 'Spider Desktop could not open: ' + String(e.message || e));
+    showHelper();
+    return null;
+  }
+}
+
 async function main() {
   cleanUp();
   await loadSettings();
@@ -1018,12 +1116,17 @@ async function main() {
   silk.onChange(showSilk);
   await silk.init();
   engine = new Engine({ silk, ui, settings, adapters, helper });
+  desk = new Desktop({ helper, engine, silk, log, settings: () => settings, waiting: () => state.waiting, onStop: stopAll,
+    onPause: (from, want) => pauseOrResume(from, want), press: pressFromDesktop, runTask: taskFromDesktop });
+  helper.onEvent((kind, data) => { desk.onEvent(kind, data).catch((e) => log('ℹ', 'Spider Desktop: ' + String(e.message || e))); });
   helper.onChange(showHelper);
+  helper.onChange(() => { if (helper.ready) desk.reconnect(); });
   showHelper();
   helper.connect().then(async () => {
     await noteVersion().catch(() => {});
     await installStarter().catch((e) => log('ℹ', 'Could not add the starter skills: ' + String(e.message || e)));
     if (!helper.ready) return;
+    if (settings.desktop !== false) await openDesktop(true);    // Spider's note on your desktop
     await syncSkills(true).catch(() => {});        // skill folders you dropped in while Spider was closed
     await checkUpdate();
   }).catch(() => {});
@@ -1130,9 +1233,9 @@ async function main() {
   chrome.runtime.onMessage.addListener((m, sender, reply) => { if (m && m.type === 'run-schedule') { queueSchedule(m.id); reply && reply({ ok: true }); } });
   $('#go').addEventListener('click', go);
   $('#task').addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) go(); });
-  $('#stop').addEventListener('click', () => {
-    if (engine.busy || engine.looping || pending) { engine.stop(); log('■', 'STOP pressed.'); setStatus('Stopping', 'stop'); }
-  });
+  $('#stop').addEventListener('click', () => stopAll('panel'));
+  $('#pausebtn').addEventListener('click', () => pauseOrResume('the panel'));
+  $('#deskbtn').addEventListener('click', () => openDesktop(true));
   $('#savesilk').addEventListener('click', async () => download('silk_ledger.txt', await silk.exportText()));
   $('#checkais').addEventListener('click', async () => {
     if (engine.busy) return;
@@ -1185,6 +1288,8 @@ async function main() {
 // Hooks for the automated tests (and for curious Keepers in DevTools).
 window.spider = {
   state: () => JSON.parse(JSON.stringify(state)),
+  desktop: () => desk,
+  openDesktop,
   press: (label) => {
     const b = [...document.querySelectorAll('#waiting .btns button')].find((x) => x.textContent === label);
     if (!b) return false;

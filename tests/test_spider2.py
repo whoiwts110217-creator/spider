@@ -2,6 +2,7 @@
 # Chrome, driving fake websites and fake AIs on 127.0.0.1.
 #   python -m unittest tests.test_spider2 -v
 import json
+import re
 import os
 import shutil
 import subprocess
@@ -65,6 +66,8 @@ LAB_BLOCKS = {
     "test_67_a_notice_that_may_mean_agreeing_is_asked_about_not_clicked": ["AI-CHAT"],
     "test_68_a_stop_button_that_never_goes_away_does_not_stall_spider": ["AI-CHAT"],
     "test_70_a_closed_work_tab_is_opened_again_once": ["AG-RECOVER"],
+    "test_71_spider_desktop_two_way_note": ["DK-NOTE"],
+    "test_72_tasks_cards_and_pause_from_the_desktop": ["DK-NOTE", "POL-APPROVE"],
     "test_99_tampered_silk_locks_spider": ["SK-TAMPER", "SK-CHAIN"],
 }
 
@@ -176,12 +179,33 @@ class Harness:
         with open(EVIDENCE, "w", encoding="utf-8") as f:
             json.dump({"env": env, "version": version, "generated": now, "records": recs}, f, indent=1)
 
+    def desk(self):
+        """Spider Desktop's own module, pointed at this run's workspace (None when it can't run here)."""
+        import importlib.util
+        if importlib.util.find_spec("tkinter") is None or not (os.name == "nt" or os.environ.get("DISPLAY")):
+            return None
+        os.environ["SPIDER_WORKSPACE"] = self.ws
+        sys.path.insert(0, os.path.join(ROOT, "helper"))
+        import spider_desktop
+        return spider_desktop
+
     def close(self):
         try:
             self.proc.terminate()
             self.proc.wait(10)
         except Exception:
             self.proc.kill()
+        sd = self.desk()                       # Spider Desktop outlives the browser on purpose: end it here
+        if sd:
+            try:
+                conn, _ = sd.connect(timeout=3)
+                sd.send(conn, {"t": "state?", "n": 1})
+                pid = sd.recv(conn, 5).get("pid")
+                conn.close()
+                if pid:
+                    os.kill(pid, 15)
+            except Exception:
+                pass
         self.srv.__exit__()
         shutil.rmtree(self.tmp, ignore_errors=True)
         if os.name == "nt" and getattr(self, "_saved_reg", None):
@@ -1040,8 +1064,14 @@ class Spider2(unittest.TestCase):
                   "VIS-LOOK", "SKL-ADD", "SKL-USE", "SKL-LEARN", "SKL-REPLAY", "SCH-RUN", "SCH-WATCH", "REP-BUNDLE",
                   "SKL-PACK", "SKL-REPO", "SKL-GUESS", "UI-LEGO"):
             self.assertIn(b, passed)
-        desk = [x for x in r["records"] if x["block"].startswith("DK-")]
+        desk = [x for x in r["records"] if x["block"].startswith("DK-") and x["block"] != "DK-NOTE"]
         self.assertTrue(desk and all(x["pass"] is None for x in desk), "off Windows the desktop pieces are 'not testable here', not passed")
+        note = [x for x in r["records"] if x["block"] == "DK-NOTE"]           # Spider Desktop needs tkinter and a screen, not Windows
+        self.assertTrue(note)
+        if H.desk() and os.environ.get("DISPLAY"):
+            self.assertTrue(all(x["pass"] is True for x in note), json.dumps(note, indent=1))
+        else:
+            self.assertTrue(all(x["pass"] is None for x in note), json.dumps(note, indent=1))
         self.assertEqual(r["env"]["id"], "lab")
         self.assertFalse(H.busy())
         self.assertEqual(H.js("window.spider.engine.settings.brain"), "planner")     # your settings are back
@@ -1580,21 +1610,23 @@ class Spider2(unittest.TestCase):
         self.assertTrue(os.listdir(os.path.join(H.ws, "reports")), "a copy is kept in the workspace too")
 
     def test_58_update_from_downloads_with_one_click(self):
+        with open(os.path.join(EXT, "manifest.json"), encoding="utf-8") as f:     # always newer than this Spider
+            newer = "%d.0.0" % (int(json.load(f)["version"].split(".")[0]) + 1)
         import zipfile
         z = os.path.join(H.downloads, "Spider2.9.zip")
         with zipfile.ZipFile(z, "w") as zz:
-            zz.writestr("Spider2/extension/manifest.json", json.dumps({"name": "Spider", "version": "2.9.0", "side_panel": {}}))
+            zz.writestr("Spider2/extension/manifest.json", json.dumps({"name": "Spider", "version": newer, "side_panel": {}}))
             zz.writestr("Spider2/extension/marker.txt", "new version")
             zz.writestr("Spider2/INSTRUCTIONS.txt", "new instructions")
         found = H.js("window.spider.checkUpdate()")
-        self.assertEqual(found["version"], "2.9.0")
+        self.assertEqual(found["version"], newer)
         self.assertFalse(H.js("document.querySelector('#update').classList.contains('hidden')"), "the panel offers the update")
         r = H.js("window.spider.installUpdate({noReload: true})")
-        self.assertEqual(r["to"], "2.9.0")
+        self.assertEqual(r["to"], newer)
         with open(os.path.join(H.uproot, "extension", "marker.txt"), encoding="utf-8") as f:
             self.assertEqual(f.read(), "new version")
         self.assertTrue(os.path.isdir(r["backup"]))
-        self.assertIn("UPDATE %s -> 2.9.0" % r["from"], "\n".join(H.silk_lines()))
+        self.assertIn("UPDATE %s -> %s" % (r["from"], newer), "\n".join(H.silk_lines()))
         self.assertIsNone(H.js("window.spider.checkUpdate()"), "nothing newer left")
 
     # ------------------------------------------------------------ SPHERE: Spider works its own page
@@ -1763,6 +1795,211 @@ class Spider2(unittest.TestCase):
             self.assertEqual(text.count("TAB REOPENED"), 1)
         finally:
             H.settings()
+
+    # ------------------------------------------------------------ Spider Desktop: the note on your screen
+    def test_71_spider_desktop_two_way_note(self):
+        sd = H.desk()
+        if sd is None:
+            self.skipTest("Spider Desktop needs tkinter and a screen (DISPLAY) in this test run")
+        if not shutil.which("xdotool"):
+            self.skipTest("xdotool is needed to type into the window like a person")
+        conn, _ = sd.connect(timeout=10) if self.wait_desk(sd) else (None, None)
+        if conn is None:
+            logs = [os.path.join(H.ws, "desktop", "desktop.log"), os.path.join(H.ws, "helper.log")]
+            tails = "\n".join("%s:\n%s" % (p, open(p, encoding="utf-8", errors="replace").read()[-1500:]) for p in logs if os.path.exists(p))
+            panel = [l for l in H.js("[...document.querySelectorAll('#log li')].map(x => x.textContent)") if "esktop" in l]
+            self.fail("the panel did not open Spider Desktop when it started.\npanel: %r\n%s" % (panel, tails))
+        n = [0]
+
+        def state():
+            n[0] += 1
+            sd.send(conn, {"t": "state?", "n": n[0]})
+            while True:
+                m = sd.recv(conn, 5)
+                if m.get("t") == "state" and m.get("n") == n[0]:
+                    return m
+
+        def until(pred, what, secs=60):
+            end = time.time() + secs
+            st = None
+            while time.time() < end:
+                st = state()
+                if pred(st):
+                    return st
+                time.sleep(0.3)
+            raise AssertionError("timed out waiting for %s: %s" % (what, json.dumps(st)[:2500]))
+
+        def click(st, w):
+            x, y, ww, hh = st["widgets"][w]
+            subprocess.run(["xdotool", "mousemove", str(x + ww // 2), str(y + hh // 2), "click", "1"], check=True)
+            time.sleep(0.3)
+
+        def type_line(st, text):
+            click(st, "entry")
+            subprocess.run(["xdotool", "type", "--delay", "25", text], check=True)
+            subprocess.run(["xdotool", "key", "Return"], check=True)
+
+        try:
+            H.settings(ais=["alpha", "beta"], brain="alpha")
+            st = until(lambda s: s["greeted"] and s["facts"]["browser"].startswith("Connected") and s["facts"]["brain"].startswith("Alpha"),
+                       "the greeting, a live browser link and the brain chosen in Spider")
+            self.assertIn("HELLO, OWNER. THIS IS SPIDER.", st["lines"][0]["text"])
+            self.assertIn("TYPE A MESSAGE BELOW TO COMMUNICATE WITH ME.", st["lines"][0]["text"])
+            self.assertTrue(st["facts"]["desktop"].startswith("Connected to the Spider helper"))
+            self.assertEqual(st["facts"]["brain"], "Alpha (chosen in Spider's settings)")
+            # 1. the demonstration: typed into the note like a person, answered on the desktop, in both ledgers
+            type_line(st, "Spider, can you see this message?")
+            st = until(lambda s: any("silk ledger (entry #" in l["text"] for l in s["lines"]), "the browser's receipt")
+            texts = [l["text"] for l in st["lines"]]
+            self.assertIn("Spider, can you see this message?", texts)
+            self.assertIn("Yes. I received your message through the desktop interface.", texts)
+            seq = int(re.search(r"entry #(\d+)", texts[-1]).group(1))
+            line = [l for l in H.silk_lines() if l.startswith("SILK|%d|" % seq)][0]
+            self.assertIn("|KEEPER|NOTE|DESKTOP MESSAGE ", line)
+            self.assertIn("to=desktop :: Spider, can you see this message?", line)
+            self.assertIn("You, on your desktop", H.js("document.getElementById('log').textContent"))
+            # 2. a question to Spider's brain: the real Ask path, answered by the (test) AI
+            click(st, "to_brain")
+            type_line(st, "Where is the Blue Water Bridge?")
+            st = until(lambda s: any(l["head"].startswith("Spider's brain") for l in s["lines"]), "the brain's answer", 120)
+            ans = [l for l in st["lines"] if l["head"].startswith("Spider's brain")][-1]
+            self.assertEqual(ans["head"], "Spider's brain \u00b7 Alpha")
+            self.assertIn("Port Huron", ans["text"])
+            text = "\n".join(H.silk_lines())
+            self.assertRegex(text, r"TASK T-\d+ START mode=ask from=desktop brain=alpha :: Where is the Blue Water Bridge\?")
+            self.assertRegex(text, r"GOT fp=[0-9a-f]{16} ai=alpha")
+            self.assertRegex(text, r"DESKTOP REPLY \S+ from=brain ai=alpha chars=\d+")
+            if os.environ.get("SPIDER_SHOTS"):                     # a picture of the real window, for people
+                subprocess.run(["import", "-window", "root", os.path.join(os.environ["SPIDER_SHOTS"], "spider-desktop-e2e.png")])
+            H.wait_idle()
+            # 3. STOP on the desktop stops a task that is stuck in the browser
+            H.settings(ais=["hang", "planner"], brain="hang", answerTimeout=90)
+            self.work("/store")
+            H.go("do", "Find the price of the blue widget")
+            H.wait(lambda s: H.busy() and "Thinking" in s["status"], 60, "Spider thinking (with an AI that never answers)")
+            click(state(), "stop")
+            H.wait(lambda s: not H.busy(), 30, "Spider to stop")
+            st = until(lambda s: any("confirms it is not working" in l["text"] for l in s["lines"]), "the confirmed stop")
+            text = "\n".join(H.silk_lines())
+            self.assertIn("|KEEPER|DECISION|DESKTOP STOP pressed on your desktop (the STOP button)", text)
+            self.assertRegex(text, r"TASK T-\d+ STOPPED")
+            # 4. hiding the note never stops Spider Desktop; the panel brings it back
+            H.js("window.spider.desktop().send({t: 'hide'}).then(() => true)")
+            st = until(lambda s: not s["note"], "the note to hide")
+            H.js("window.spider.openDesktop(true).then(() => true)")
+            st = until(lambda s: s["note"], "the note to come back")
+            # 5. the panel lets go of the helper: the note says so, from the real link, at once
+            H.js("window.spider.helper.close(); true")
+            st = until(lambda s: s["facts"]["browser"].startswith("Not connected"), "the note to see the browser go", 10)
+            self.assertTrue(st["facts"]["desktop"].startswith("Not connected"))
+            H.js("window.spider.openDesktop(false).then(() => true)")
+            until(lambda s: s["facts"]["browser"].startswith("Connected"), "the link to come back")
+            # 6. its ledger, checked by the helper's own code (not the note's)
+            v = H.js("window.spider.helper.call('note.verify', {tail: 40})")
+            self.assertTrue(v["ok"], v)
+            tail = "\n".join(v["tail"])
+            self.assertIn("|KEEPER|NOTE|MESSAGE ", tail)
+            self.assertIn("|DESKTOP|RESULT|REPLY ", tail)
+            self.assertIn("|SPIDER|RESULT|REPLY ", tail)
+            self.assertIn("|KEEPER|DECISION|STOP pressed on the desktop (the STOP button)", tail)
+        finally:
+            conn.close()
+            H.settings()
+
+    def test_72_tasks_cards_and_pause_from_the_desktop(self):
+        sd = H.desk()
+        if sd is None or not shutil.which("xdotool"):
+            self.skipTest("Spider Desktop needs tkinter, a screen (DISPLAY) and xdotool in this test run")
+        self.assertTrue(self.wait_desk(sd), "Spider Desktop is running")
+        conn, _ = sd.connect(timeout=10)
+        n = [0]
+
+        def state():
+            n[0] += 1
+            sd.send(conn, {"t": "state?", "n": n[0]})
+            while True:
+                m = sd.recv(conn, 5)
+                if m.get("t") == "state" and m.get("n") == n[0]:
+                    return m
+
+        def until(pred, what, secs=60):
+            end, st = time.time() + secs, None
+            while time.time() < end:
+                st = state()
+                if pred(st):
+                    return st
+                time.sleep(0.3)
+            raise AssertionError("timed out waiting for %s: %s" % (what, json.dumps(st)[:2500]))
+
+        def click(st, w):
+            x, y, ww, hh = st["widgets"][w]
+            subprocess.run(["xdotool", "mousemove", str(x + ww // 2), str(y + hh // 2), "click", "1"], check=True)
+            time.sleep(0.3)
+
+        def sends():
+            return sum(1 for l in H.silk_lines() if "|INTENT|SEND fp=" in l)
+
+        try:
+            H.settings(replay=False, learn=False)            # straight to the AI: earlier tests taught Spider this task
+            H.js("window.spider.openDesktop(true).then(() => true)")
+            self.work("/store")
+            st = until(lambda s: s["facts"]["browser"].startswith("Connected"), "a live browser link")
+            # 1. a task typed into the note, with "Spider, do it" chosen
+            click(st, "to_task")
+            click(st, "entry")
+            subprocess.run(["xdotool", "type", "--delay", "20", "Find the price of the blue widget"], check=True)
+            subprocess.run(["xdotool", "key", "Return"], check=True)
+            st = until(lambda s: s["card"] and s["card"]["title"].startswith("Click [") and (s["widgets"].get("card:Allow") or [0, 0, 0])[2] > 10,
+                       "the first Allow card on the note")
+            first = st["card"]["cid"]
+            if os.environ.get("SPIDER_SHOTS"):                     # a picture of the card on the desktop, for people
+                subprocess.run(["import", "-window", "root", os.path.join(os.environ["SPIDER_SHOTS"], "spider-desktop-card.png")])
+            self.assertEqual(st["card"]["buttons"][:4], ["Allow", "Allow + trust this task", "Skip", "Stop"])
+            self.assertEqual(st["state"], "waiting")
+            # 2. Pause on the note, then Allow on the note: the step runs, and Spider holds at the next safe point
+            click(st, "pause")
+            H.wait(lambda s: H.js("window.spider.engine.paused"), 20, "Spider to take the pause")
+            click(state(), "card:Allow")
+            H.wait(lambda s: s["status"] == "Paused", 60, "Spider holding at a safe point")
+            held = sends()
+            time.sleep(3)
+            self.assertEqual(sends(), held, "nothing is sent to the AI while paused")
+            st = until(lambda s: s["state"] == "paused" and s["card"] is None, "the note to show paused")
+            click(st, "pause")                                  # it says Resume now
+            # 3. the next step's card, answered "Allow + trust this task" on the note
+            st = until(lambda s: s["card"] and s["card"]["cid"] != first and (s["widgets"].get("card:Allow + trust this task") or [0, 0, 0])[2] > 10,
+                       "the next card on the note")
+            click(st, "card:Allow + trust this task")
+            st = until(lambda s: any(" done" in l["head"] and "task T-" in l["head"] for l in s["lines"]), "the task's result on the note", 120)
+            res = [l for l in st["lines"] if "task T-" in l["head"]][-1]
+            self.assertIn("$19", res["text"])
+            H.wait_idle()
+            text = "\n".join(H.silk_lines())
+            self.assertRegex(text, r"TASK T-\d+ START mode=do brain=planner from=desktop")
+            self.assertIn("|KEEPER|DECISION|PAUSE from your desktop", text)
+            self.assertIn("|KEEPER|DECISION|RESUME from your desktop", text)
+            self.assertRegex(text, r"PAUSED at a safe point \(asked from your desktop\)")
+            self.assertRegex(text, r'\|KEEPER\|DECISION\|DESKTOP ANSWER %s "Allow" \(pressed on your desktop\)' % re.escape(first))
+            self.assertRegex(text, r'DESKTOP ANSWER c\S+ "Allow \+ trust this task"')
+            self.assertRegex(text, r"DESKTOP TASK \S+ T-\d+ DONE")
+            # 4. a click on a card that is gone changes nothing
+            H.js("window.spider.desktop().answer({cid: 'c0-old', label: 'Allow'}).then(() => true)")
+            until(lambda s: any("already answered" in l["text"] for l in s["lines"]), "the note saying the click changed nothing")
+            self.assertFalse(H.busy())
+        finally:
+            conn.close()
+            H.settings()
+
+    def wait_desk(self, sd, secs=40):
+        end = time.time() + secs
+        while time.time() < end:
+            try:
+                c, _ = sd.connect(timeout=3)
+                c.close()
+                return True
+            except Exception:
+                time.sleep(0.5)
+        return False
 
     # ------------------------------------------------------------ fail closed
     def test_99_tampered_silk_locks_spider(self):

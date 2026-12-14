@@ -132,6 +132,7 @@ export const Loop = {
         if (fails >= 3) { endReason = '3 runs in a row hit a problem'; break; }
         if (n === runs) { endReason = `did ${runs} runs, the most you allowed (Start again to keep going)`; break; }
         if (pause) { this.ui.status(`Loop: next check-in in ${pause}s`, 'work'); await this.pause(pause * 1000); }
+        await this.holdIfPaused();                  // Pause (pauseTask): between loop runs
       }
     } catch (e) {
       endReason = e instanceof StopError ? 'stopped by you' : String((e && e.message) || e);
