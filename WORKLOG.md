@@ -108,3 +108,5 @@ Owner directive: continue autonomously from the latest verified checkpoint; keep
   with its own buttons, answered only if its card id matches (stale clicks change nothing); real Pause/Resume
   (engine.pauseTask/resumeTask/holdIfPaused at safe points; pause(ms) already existed in engine-loop.js).
 - Version 3.1.0, helper 2.1.0. PROJECT-LEDGER.md added (objective, checkpoint, decisions, blockers, next step).
+- Final: browser+helper suites 95/95 with tkinter (Xvfb, real clicks), 95 run / 2 skipped without tkinter; harness
+  fix for a page-load race (test_15); lab evidence refreshed for 3.1.0. Branch pushed to GitHub. Not run on Windows.

@@ -71,7 +71,12 @@ Spider 3.1.0 on branch `spider/desktop-note` (pushed to GitHub). See "Verificati
   the note, stale click ignored): pass.
 - Full suite with tkinter + screen (95 tests): 94 passed; test_15 errored because the test harness
   used /shop before its <body> existed (harness timing, not Spider). Harness fixed in 8f073a8.
-- Full suite without tkinter: see WORKLOG.md (run after this ledger was written).
+- After that fix, final full runs on this code (8f073a8):
+  - with tkinter + a screen (Python 3.12, Xvfb): 95/95 passed (test_spider2 + test_helper);
+  - without tkinter or a screen (Python 3.13): 95 run, 93 passed, the 2 desktop tests skipped as
+    designed (Spider says plainly that the note needs tkinter).
+- MILLENNIUM lab evidence for 3.1.0 (extension/evidence/lab.json): 68 records, none failed;
+  DK-NOTE, POL-APPROVE and UI-SPHERE pass.
 
 ## Next executable step
 Owner: install Spider3.1.0.zip on the HP (U0-U5, PART 5, PART 7). A session: if the HP becomes
