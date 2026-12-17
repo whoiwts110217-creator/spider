@@ -79,7 +79,7 @@ export class Tab {
   constructor(id) { this.id = id; }
 
   async attach() {
-    if (attached.has(this.id)) return;
+    if (attached.has(this.id)) return false;
     try {
       await chrome.debugger.attach({ tabId: this.id }, '1.3');
     } catch (e) {
@@ -87,6 +87,7 @@ export class Tab {
     }
     attached.add(this.id);
     try { await chrome.debugger.sendCommand({ tabId: this.id }, 'Emulation.setFocusEmulationEnabled', { enabled: true }); } catch (e) { /* optional */ }
+    return true;
   }
 
   async send(method, params) {

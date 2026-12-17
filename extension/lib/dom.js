@@ -168,7 +168,11 @@ export function spiderDom(op, a) {
         if (el.getAttribute('aria-expanded') === 'true') line += ' (open)';
         if (el.tagName === 'CANVAS' || el.getAttribute('draggable') === 'true') line += ' (can drag)';
         if (!inView(el)) line += ' (below)';
-        items.push({ id, role, label });
+        const stable = {};
+        for (const [k, attr] of [['domId','id'],['testId','data-testid']]) {
+          const v = el.getAttribute(attr); if (v && v.length <= 120) stable[k] = v;
+        }
+        items.push({ id, role, label, stable, disabled: !!el.disabled || el.getAttribute('aria-disabled') === 'true' });
         lines.push(line);
       });
       // Page text, in parts. Prefer the page's main content when it has one.

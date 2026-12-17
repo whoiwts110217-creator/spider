@@ -25,6 +25,6 @@ jobs:
             node --check "$f"
           done
       - name: Run Node ESM unit tests
-        run: node --test tests/test_js_units.mjs
+        run: node --test tests/test_js_units.mjs tests/test_semantic_controls.mjs
       - name: Run Python helper tests
         run: python -W default -m unittest tests.test_helper -v

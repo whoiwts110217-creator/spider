@@ -12,6 +12,7 @@
 // Stages, earned by evidence: Found > Understood > Available > Tested > Reusable.
 
 import { bm25Top } from './brain.js';
+import { targetFrom } from './semantic-controls.js';
 import { emit } from './records.js';
 import { norm } from './util.js';
 
@@ -237,8 +238,8 @@ export const replayable = (a) => REPLAYABLE.has(a);
 // One step of a recipe, as recorded after it worked.
 export function recipeStep(action, el, nth, url, urlAfter) {
   const a = {};
-  for (const [k, v] of Object.entries(action)) if (!['id', 'why', 'replay', 'shownCode', 'sha', 'version'].includes(k)) a[k] = v;
-  return { action: a, target: el ? { label: el.label, role: el.role, nth: nth || 0 } : null, url: pageOf(url), urlAfter: pageOf(urlAfter) };
+  for (const [k, v] of Object.entries(action)) if (!['id', 'why', 'replay', 'shownCode', 'sha', 'version'].includes(k) && !(k === 'target' && typeof v === 'object')) a[k] = v;
+  return { action: a, target: targetFrom(el), url: pageOf(url), urlAfter: pageOf(urlAfter) };
 }
 
 export function stepWords(st) {
