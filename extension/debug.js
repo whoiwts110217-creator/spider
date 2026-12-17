@@ -123,7 +123,7 @@ async function runChecks() {
     const all = await R.loadAiChecks();
     const latest = Object.values(all).sort((a, b) => String(b.at).localeCompare(String(a.at)))[0];
     if (latest) {
-      const ready = (latest.results || []).filter((x) => x.ok || x.status === 'ready').map((x) => x.name || x.ai);
+      const ready = (latest.results || []).filter((x) => x.ready === true).map((x) => x.label || x.ai);
       add('AI websites', ready.length ? 'good' : 'warn', `Last "Check AIs" ${String(latest.at).slice(0, 16).replace('T', ' ')}: ${ready.length ? 'ready: ' + ready.join(', ') : 'none ready'}`);
     } else add('AI websites', 'off', 'Never checked. Click "Check AIs" in the panel.');
   } catch (e) { /* none */ }

@@ -881,7 +881,7 @@ export const FILES = [
   "path": "extension/panel.js",
   "name": "panel.js",
   "layer": "views",
-  "lines": 1411,
+  "lines": 1414,
   "role": "The Spider panel: where you give jobs, say yes or no, and see everything Spider does.",
   "snaps": [
    "extension/lib/ai.js",
@@ -1122,8 +1122,8 @@ export const FILES = [
   "path": "extension/welcome.html",
   "name": "welcome.html",
   "layer": "views",
-  "lines": 61,
-  "role": "The page: Spider 3.0 is installed",
+  "lines": 66,
+  "role": "The page: Spider 4.0 is installed",
   "snaps": [
    "extension/welcome.js"
   ],

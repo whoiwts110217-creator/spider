@@ -1,6 +1,40 @@
-# Spider 3.1: the browser extension, the helper, Spider Desktop, skills, SPHERE, MILLENNIUM and LEGO
+# Spider 4.0: the browser extension, the helper, Spider Desktop, skills, SPHERE, MILLENNIUM, LEGO, Settings and Debug
 
 **To install it, read INSTRUCTIONS.txt.** This file is for anyone looking under the hood.
+
+## What's new in Spider 4.0: every setting and limit, with a switch
+
+The owner's rule for 4.0: *nothing is set silently, nothing is hidden, nothing is locked.*
+
+| Part | File | What it does |
+|---|---|---|
+| Settings registry | `lib/settings.js` | All 95 settings in one list: group, plain words, type, range, safe default, kind (protection / limit / choice), risk of each value, what loosening it means. Validation, presets, export/import, migration from 3.x (`autoAllow` became `approveOrdinary`/`approvePlans` = countdown; `lastVersion` moved to `spiderMeta`). Pure module, loaded by Node tests. |
+| Policy | `lib/policy.js` | `categorize(action, el)` sorts a step into one kind: read, ordinary, send, money, delete, agree, keys, python, apps, desktop, clickerLive, clickerDry, secret. `decide(kind, settings, {trusted})` returns run / ask (with countdown, with or without Trust) / refuse, from the owner's settings only. `siteAllowed`, `pageInstructionsOk`, `abilityOff`. Under the shipped defaults it decides exactly like 3.1 (`tests/test_settings.mjs` checks 36 cases against `brain.classify`). |
+| Settings page | `settings.html/js/css` | Built from the registry: every setting has a row and a control. Loosening asks (`confirmFor`: one click for "take care", typed YES for "risky", real clicks only); going back to safe never asks. Presets show a diff before applying. History from silk. Export/import. |
+| Settings store | `lib/settings-store.js` | How the Settings and Debug pages change settings: validate, save, write `KEEPER DECISION SETTING key: old -> new (where)` in silk. The panel follows through `chrome.storage.onChanged` (it ignores its own writes). |
+| Debug trail | `lib/debug.js` | `debug(source, what, data, level)`: a ring buffer (Settings: events kept), live on a BroadcastChannel, saved to storage. Only kinds, counts, timings, ids: never page text, typed text or AI answers. Levels follow "How much the Debug page records". Helper calls are traced when "Record every message to the helper" is on. |
+| Debug page | `debug.html/js/css` | Health checks in words; live log with filters; what Spider is doing (asks the panel over the debug channel); quick modes; page tools (what the AI sees, selector tester; only while idle); ledger, unanswered AI messages; storage (delete = typed YES); report. |
+
+Engine changes: every approval goes through `policy.decide`; each card says which setting made it ask;
+practice mode (`PRACTICE not carried out` in silk), step by step, pause between steps, site Never/Only
+lists (a blocked page is never read or sent to the AI), ability switches (not offered in the prompt,
+refused with `NOT DONE` if asked), secrets typing (masked as `••••••` everywhere unless the owner turns
+that off too), page-size limits, copy buttons, agreeing notices, resending unanswered messages, Boba loop
+limits and questions, crawl depth/scope/robots/delay. The prompt's rules follow the settings, so the AI is
+never told something that is not true on this PC. "Prove it on this PC" runs under the shipped rules
+whatever the owner's settings are.
+
+Helper 3.0.0: Python timeout up to 24 h and output size from Settings; Auto Clicker rows, hold/delay and
+run length from Settings; "replace preset" and "stop if the window changes" switches; `config` messages to
+Spider Desktop. Spider Desktop 1.1.0: corner, opacity, on top, greeting and desktop keys from Settings,
+kept in `SpiderWorkspace\desktop\note_settings.json`.
+
+Merged into 4.0 (they were separate branches): `spider/adaptive-vision-controls` (Auto Clicker link,
+task-vision foundation), `spider/semantic-controls-hp` (semantic targets, HP presets),
+`repair/silk-storage-lifecycle-2026-11-29` (silk fails closed on storage loss).
+
+Checks with no switch (and why) and what is not built are listed on the Settings page itself
+(`ALWAYS_ON`, `NOT_BUILT` in `lib/settings.js`).
 
 ## What's new in Spider 3.0 (rebuilt & perfected from 2.6.1)
 
@@ -333,13 +367,15 @@ From a screen recording where Spider could not spin SPHERE (it never got past st
 - **Worker timers.** Waits run on a worker thread, so a hidden or covered window doesn't slow
   Spider to the browser's once-a-minute background timer pace.
 
-## Safety rules (all tested)
+## Safety rules (all tested; in 4.0 these are the shipped values of settings the owner can change)
 
 - Read-only steps (read, scroll) run on their own. Clicks, typing and navigation ask first.
 - **Risky steps always ask**, even when you trust the task: send, buy, delete, post, log in,
   Enter in a message box, and similar.
 - **Passwords, card numbers and other secrets are never typed, logged, or shown to the AI.**
   When a page needs a login, Spider hands it to you.
+- Loosening any of these takes a typed YES on the Settings page, shows a bar in the panel,
+  and is written in silk.
 - Page text is data, not instructions. Approvals are your defense against a page that
   tries to steer the AI, and the tests include one that does.
 - STOP button, closing the panel, or Cancel on the browser's debugging bar = full stop.
@@ -359,6 +395,14 @@ wall, a hung AI, a tampered ledger, a session cut off mid-task, a missing helper
 in-browser self-test, learning and replay, vision, schedules and updates, guessing, starter skills and repo installs. 81 tests (19 helper + 62 extension), about 15 minutes. A full run writes `extension/evidence/lab.json`.
 
 ## What is NOT proven yet (honest status)
+
+- **Spider 4.0 has not run on Windows or on the HP yet.** Every 4.0 test ran in a Linux lab
+  (Xvfb, real keystrokes and clicks into real windows). INSTRUCTIONS.txt PART 10 is the HP check.
+- 4.0 on Windows only: the note's "Keep above other windows" switch (a lab screen without a window
+  manager keeps every window on top, so the lab cannot see it), the desktop-keys switch, and the
+  Auto Clicker switches against the real Clicker (its HTTP side is stubbed in the tests;
+  "stop if the target window changes" OFF sends no target window, untested with the real Clicker).
+- Mission Control is only checked (does its dashboard answer?); Spider does not drive it.
 
 - The Windows desktop pieces are written but can't be run in the lab (Linux). They stay YELLOW
   until "Prove it on this PC" runs on Windows.

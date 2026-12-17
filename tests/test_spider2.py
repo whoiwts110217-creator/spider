@@ -238,6 +238,12 @@ class Harness:
         return self.p.js(expr, timeout=timeout)
 
     def settings(self, **kw):
+        # the lab's settings plus these; everything else stays as it is (like Spider 3)
+        s = dict(self.defaults, **kw)
+        self.js("window.spider.setSettings(%s).then(() => true)" % json.dumps(s))
+
+    def reset_settings(self, **kw):
+        # every one of Spider 4's settings back to how it ships, then the lab's settings: nothing leaks between tests
         s = dict(self.defaults, **kw)
         self.js("import('./lib/settings.js').then((S) => window.spider.setSettings(Object.assign(S.defaults(), %s))).then(() => true)" % json.dumps(s))
 
@@ -399,7 +405,7 @@ def tearDownModule():
 
 class Spider2(unittest.TestCase):
     def setUp(self):
-        H.settings()
+        H.reset_settings()
         H.wait_idle()
         self.tabs = []
 
@@ -2207,7 +2213,7 @@ class Spider2(unittest.TestCase):
         self.assertIn("Never work on these sites", st["result"]["text"])
         H.wait_idle()
         port = H.base.split(":")[-1]
-        H.settings(siteOnly=["127.0.0.1:%s/shop" % port], maxSteps=3, learn=False, replay=False)      # only the shop: the store is off limits
+        H.reset_settings(siteOnly=["127.0.0.1:%s/shop" % port], maxSteps=3, learn=False, replay=False)      # only the shop: the store is off limits
         self.work("/shop")
         n0 = len(H.silk_lines())
         H.go("do", "goto test")
@@ -2321,7 +2327,7 @@ class Spider2(unittest.TestCase):
             self.assertEqual(kept["noteCorner"], "top-left")                # kept for the next start
         finally:
             conn.close()
-            H.settings()
+            H.reset_settings()
 
     def test_84_own_control_pages_stay_off_limits_unless_you_allow(self):
         page = lambda p: H.js("import('./lib/util.js').then((u) => u.spiderPage(%s))" % json.dumps(p))
@@ -2331,7 +2337,7 @@ class Spider2(unittest.TestCase):
         H.settings(ownPages=True)
         self.assertTrue(page("settings.html").endswith("/settings.html"))
         self.assertEqual(page("panel.html"), "")                            # the panel itself never
-        H.settings()
+        H.reset_settings()
         self.assertEqual(page("settings.html"), "")
 
     # ------------------------------------------------------------ fail closed

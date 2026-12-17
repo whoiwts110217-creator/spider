@@ -1,83 +1,83 @@
 # Spider: project ledger (read this first)
 
-Updated 2026-12-14 by a Claude Code session. Short on purpose: the history is in WORKLOG.md.
+Updated 2026-12-16 by a Claude session (Spider 4.0). Short on purpose: the history is in WORKLOG.md.
 
 ## Objective and definition of done
 Spider is the owner's AI worker for Caveman Focus (CF-0): a browser extension that works in the owner's
 own browser and logins, plus a helper on the HP Windows PC, plus a visible Spider on the desktop.
 Done means, on the owner's HP: the owner can see Spider on the desktop, address it there, and see it
 answer there; give it tasks there and approve or stop each step there; Spider works web pages and
-Windows apps only with the owner's OK; everything is in a tamper-evident ledger; STOP always works;
-nothing pretends to be verified when it is not.
+Windows apps only with the owner's OK (as shipped; 4.0 makes every such rule a visible setting the owner
+can change); everything is in a tamper-evident ledger; STOP always works; nothing pretends to be verified
+when it is not.
+
+Owner directive for 4.0 (2026-12-16): "a whole commercial overhaul": more settings, options, controls,
+presets, more software integrated, all the debug tools; any restriction must be listed in Settings with a
+switch to change it completely; never set settings silently, never leave settings unmentioned or
+unchangeable.
 
 ## Where things are
 - Code: github.com/whoiwts110217-creator/spider
-  - `main` = Spider 3.0.0 (release; built on 2.6.1).
-  - `spider/desktop-note` = this work: Spider Desktop ported onto 3.0.0, plus tasks, cards and
-    Pause/Resume from the desktop. Version 3.1.0, helper 2.1.0.
-  - Other branches, NOT merged and not touched here: `spider/adaptive-vision-controls` (continuous
-    vision + Auto Clicker merge, commit 6d3b8a6), `spider/semantic-controls-hp`,
-    `repair/silk-storage-lifecycle-2026-11-29`.
-- The owner's private Google Drive holds the continuous-vision / Auto Clicker checkpoint notes, the
-  separate Mission Control dashboard packages, and the Spider release zips (not copied here).
-- Install guide: INSTRUCTIONS.txt (PART 7 = Spider on the desktop). Architecture: README.md ("3.1").
+  - `main` = Spider 3.0.0 (release). Not touched.
+  - `spider/desktop-note` = Spider 3.1.0 (desktop note, tasks/cards/Pause from the note). Not touched.
+  - `spider/4.0-overhaul` = this work: 3.1.0 + `spider/adaptive-vision-controls` + `spider/semantic-controls-hp`
+    + `repair/silk-storage-lifecycle-2026-11-29`, then the 4.0 settings/debug overhaul. Version 4.0.0,
+    helper 3.0.0, Spider Desktop 1.1.0.
+- The owner's private Google Drive: release zips and checkpoint notes (Spider, Auto Clicker, Mission Control).
+- Install guide: INSTRUCTIONS.txt (PART 8 Settings, PART 9 Debug, PART 10 = the 4.0 check on the HP).
+  Architecture: README.md ("What's new in Spider 4.0").
 
-## Current verified checkpoint
-Spider 3.1.0 on branch `spider/desktop-note` (pushed to GitHub). See "Verification evidence".
+## Current checkpoint
+Spider 4.0.0 on branch `spider/4.0-overhaul`. Install package Spider4.0.0.zip (git archive of the
+branch head). See "Verification evidence": Linux lab only.
 
 ## Completed (code exists)
-- Browser extension 3.0 (UI, silk inspector, shadow DOM, key combos, JSON repair, SPHERE...).
-- Spider Desktop (`helper/spider_desktop.py`): note + floating spider, verified status lines,
-  owner messages (local reply / brain / task), cards answered on the note, Pause/Resume, STOP,
-  Ctrl+Alt+Home / Ctrl+Alt+End (Windows), own hash-chained ledger, key-checked local pipe.
-- Helper link (`DesktopLink`, `note.*` ops), extension link (`lib/desktop.js`), engine
-  `pauseTask/resumeTask/holdIfPaused`, `askFromDesktop`, tasks from the desktop (`from=desktop`).
+- Everything in 3.1 (browser extension, helper, Spider Desktop, skills, SPHERE, MILLENNIUM, LEGO).
+- Merged: Auto Clicker direct link (clicker_* actions, helper/clicker_bridge.py) and task-vision foundation
+  (lib/task-vision.js, not used by tasks yet); semantic targets and HP presets; silk storage repair.
+- 4.0: `lib/settings.js` (95 settings: protections, limits, choices; presets; import/export; migration),
+  `lib/policy.js` (every approval decided by the settings), Settings page, Debug page, `lib/debug.js`
+  trail, `lib/settings-store.js`, practice mode, step by step, pause between steps, site Never/Only lists,
+  ability switches, secrets setting (masked everywhere), page limits, copy buttons, agreeing notices,
+  resending, Boba loop limits, crawl scope/depth/robots/delay, phone alert details, text size, less
+  motion, protections bar, approval cards name the setting that made Spider ask, note settings, Python
+  and Auto Clicker limits in the helper, Mission Control and Auto Clicker health checks.
 
 ## Outstanding requirements
-1. Verify on the owner's HP (nothing here has run on Windows): install 3.1, PART 5, PART 7 D1-D12,
-   Prove it. Windows-only parts never tested anywhere: named pipe on Windows, hotkeys, transparent
-   spider, pythonw start, HP greeting check, survival after the browser closes.
-2. Decide whether `spider/adaptive-vision-controls` (vision + Clicker) should be merged with this
-   branch; they touch different parts, but neither is verified on the HP.
-3. Not built: system-tray icon (the floating spider + menu stand in), files in owner-approved folders
-   outside SpiderWorkspace, Spider Desktop acting without the browser panel open.
+1. Verify on the owner's HP (nothing 4.0 has run on Windows): install 4.0 (U0-U7), PART 5, PART 6,
+   PART 7 D1-D12 (still not done for 3.1 either), PART 10 S1-S8.
+2. Windows-only 4.0 parts never tested anywhere: note "keep above other windows" off, note desktop keys
+   off, Auto Clicker limits and "stop if the window changes" against the real Clicker.
+3. Not built (listed on the Settings page, "Not built"): solving CAPTCHAs (will not be built), working
+   with the panel closed, system-tray icon, clipboard reading, continuous vision during tasks.
+4. Mission Control is only health-checked (does the dashboard answer); no typed adapter to drive it.
 
 ## Decisions
-- Extend, never replace: 3.1 = 3.0.0 + the 2.7 desktop patch (hand-merged where 3.0 had changed).
-- Bridge = Chrome native messaging (existing helper) + a named pipe with an HMAC key handshake to
-  Spider Desktop. No localhost web server (any web page could reach it). JSON only, never pickle.
-- Only the note's own input box makes owner messages; the helper lets only
-  status/reply/ack/note/stopped/show/hide/card/card-done reach the note.
-- Pause holds at safe points only (before reading the page for a step, before asking an AI,
-  between AIs, between loop runs). STOP clears Pause.
-- Tests run in a Linux lab (Xvfb + xdotool, real keystrokes into the real window); that is lab
-  evidence, not Windows evidence.
+- Extend, never replace: 4.0 = 3.1 + the three side branches + the overhaul. `main` untouched.
+- One registry (`lib/settings.js`) is the single source of truth; a test fails if code reads a setting
+  that is not in it ("nothing hidden"). Defaults = the 3.1 behaviour; a test checks the 4.0 policy decides
+  exactly like 3.1's `brain.classify` under the defaults.
+- Every restriction became a setting the owner can change completely, with safe defaults. Loosening asks
+  (typed YES for "risky"), shows a bar in the panel, and is written in silk. Exceptions, listed on the
+  Settings page with the reason: integrity checks whose only effect when off would be letting another
+  program or web page impersonate the owner (real-click-only Allow buttons, the helper's extension ID
+  check, the note's key handshake and owner-message rule, the saved-script fingerprint, update checks,
+  hash-checking the ledger). What happens on a broken ledger IS a setting.
+- CAPTCHA solving is not offered and will not be built (said on the Settings page).
+- "Prove it on this PC" always runs under the shipped rules, whatever the owner's settings are.
+- Settings and Debug pages are Spider control pages: the AI cannot work on them unless the owner turns
+  that on (typed YES).
 
 ## Known defects and blockers
-- Blocker for "verified on the HP": this cloud session cannot reach the HP (no Remote Control folder
-  shared). The owner's minimum action: install and run PART 7 D1-D12, or share a folder through the
-  Claude desktop app's Remote Control so a session can run the checks there.
-- `pause(ms)` in engine-loop.js is the loop's wait; the task pause is `pauseTask` (name clash avoided).
+- Blocker for "verified on the HP": this cloud session cannot reach the HP (no folder linked). The owner's
+  minimum action: install 4.0 and do PART 10, or open this chat in the Claude desktop app on the HP and
+  add the Spider folder (+ menu, Add folder) so a session can run checks there.
+- A lab screen without a window manager keeps every Tk window on top, so "keep above other windows" can
+  only be checked on Windows.
 
 ## Verification evidence (Linux lab only; nothing has run on Windows)
-- CI-equivalent: `make_lego.py --check` ok; `node --check` on every JS file ok; `node --test
-  tests/test_js_units.mjs` 11/11; `tests.test_helper` 23/23 on Python 3.12 and 3.13.
-- Browser suite, port only (before the 3.1 additions): 70/71; the failure was test_58 planting a
-  "newer" 2.9.0 update (stale since 3.0.0; fails on main too). Fixed in the test.
-- test_71 (two-way note: real keystrokes, local reply, silk entry ack, brain answer, STOP of a stuck
-  task, hide/show, panel closed -> Not connected, helper's independent ledger check): pass.
-- test_72 (task typed on the note, its Allow card answered on the note with real clicks, Pause
-  holds with no AI message sent, Resume, "Allow + trust this task" on the note, $19 result back on
-  the note, stale click ignored): pass.
-- Full suite with tkinter + screen (95 tests): 94 passed; test_15 errored because the test harness
-  used /shop before its <body> existed (harness timing, not Spider). Harness fixed in 8f073a8.
-- After that fix, final full runs on this code (8f073a8):
-  - with tkinter + a screen (Python 3.12, Xvfb): 95/95 passed (test_spider2 + test_helper);
-  - without tkinter or a screen (Python 3.13): 95 run, 93 passed, the 2 desktop tests skipped as
-    designed (Spider says plainly that the note needs tkinter).
-- MILLENNIUM lab evidence for 3.1.0 (extension/evidence/lab.json): 68 records, none failed;
-  DK-NOTE, POL-APPROVE and UI-SPHERE pass.
+(Filled in at the end of the session: see the latest WORKLOG.md entry.)
 
 ## Next executable step
-Owner: install Spider3.1.0.zip on the HP (U0-U5, PART 5, PART 7). A session: if the HP becomes
-reachable, run `python helper/spider_desktop.py --verify` and Prove it there, record results here.
+Owner: install Spider4.0.0.zip on the HP (U0-U7 in INSTRUCTIONS.txt), then PART 10 S1-S8, and send the
+"Report a problem" file. A session: if the HP becomes reachable, run PART 10 there and record results here.

@@ -184,7 +184,7 @@ The panel you work in, and the map, the board, the Python workbench and this Leg
 
 - `extension/panel.html` (192 lines): The page: Spider
   - snaps onto: `panel.js`
-- `extension/panel.js` (1411 lines): The Spider panel: where you give jobs, say yes or no, and see everything Spider does.
+- `extension/panel.js` (1414 lines): The Spider panel: where you give jobs, say yes or no, and see everything Spider does.
   - snaps onto: `ai.js`, `debug.js`, `desktop.js`, `dom.js`, `engine.js`, `guess.js`, `helper.js`, `notify.js`, `records.js`, `schedule.js`, `selftest.js`, `settings.js`, `silk.js`, `skills.js`, `status.js`, `util.js`
   - capabilities: BR-TAB, POL-APPROVE, AG-MISSION, AG-RECOVER, TL-GITHUB, SKL-REPO, SCH-RUN, SCH-WATCH, REP-BUNDLE, UPD-APPLY, UI-SILK, SET-LEDGER, DBG-PAGE
 - `extension/sphere.html` (70 lines): The page: SPHERE - Caveman Focus
@@ -214,7 +214,7 @@ The panel you work in, and the map, the board, the Python workbench and this Leg
   - snaps onto: `blocks.js`, `lego-data.js`, `skills.js`, `status.js`
   - capabilities: UI-LEGO
 - `extension/lib/lego-data.js` (1306 lines): Made by tools/make_lego.py from the real code.
-- `extension/welcome.html` (61 lines): The page: Spider 3.0 is installed
+- `extension/welcome.html` (66 lines): The page: Spider 4.0 is installed
   - snaps onto: `welcome.js`
 - `extension/welcome.js` (5 lines): The welcome page: opens Spider in its own window.
 

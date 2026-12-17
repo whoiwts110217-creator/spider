@@ -1,9 +1,27 @@
-SPIDER 3.1 - START HERE
+SPIDER 4.0 - START HERE
 =======================
 
-Spider 3.1 lives inside your web browser (Microsoft Edge or Google Chrome) and uses the logins
+Spider 4.0 lives inside your web browser (Microsoft Edge or Google Chrome) and uses the logins
 you already have. A small helper program on your PC lets it run Python and use the Windows
 desktop. Spider can prove what works on your PC, and it learns skills as it goes.
+
+WHAT'S NEW IN 4.0:
+ - A Settings page with EVERY setting and EVERY limit Spider follows, in plain words, each with
+   a switch. Nothing is hidden and nothing is locked (PART 8). It starts out exactly as safe as
+   3.1: everything that asked you before still asks you.
+ - Loosening a protection asks first: one extra click, or typing YES for the risky ones.
+   Putting it back never asks. Every change is written in Spider's ledger.
+ - Presets: Careful, Balanced, Hands-off, Lockdown, Low-power (for the HP), Debug, Practice,
+   and your own. You see exactly what a preset changes before you apply it.
+ - A Debug page: health checks in words, a live log, what Spider is doing right now, practice
+   mode (Spider plans and asks but does nothing for real), step by step, page tools, storage
+   and a one-click problem report (PART 9).
+ - Your own lists of sites Spider must never touch, or the only sites it may use.
+ - Switch whole abilities off: Python, desktop control, the Auto Clicker, skills, screenshots.
+ - The note on your desktop: choose its corner, how solid it is, on top or not, the greeting,
+   and the desktop keys.
+ - Folded in: the Auto Clicker link and the HP-friendly controls from the other Spider branches,
+   and the silk storage repair.
 
 WHAT'S NEW IN 3.1:
  - Spider on your desktop: a note and a small spider on your Windows screen. You type to Spider
@@ -24,19 +42,22 @@ WHAT'S NEW IN 3.0:
 Do every step once, in order.
 
 
-ALREADY HAVE SPIDER 2.3 TO 3.0? UPDATE IT (2 minutes, keeps your silk, skills and settings)
+ALREADY HAVE SPIDER 2.3 TO 3.1? UPDATE IT (5 minutes, keeps your silk, skills and settings)
 ------------------------------------------------------------------------------------------------
 From 2.4 on, Spider offers new versions itself (see "UPDATES FROM NOW ON" below), but only when
 the bottom of Spider says "Helper ready". If it says "set up for another copy", update by hand
-with U1-U5, then do PART 5 again. You don't need any version in between: go straight to 3.1.
+with U1-U5, then do PART 5 again. You don't need any version in between: go straight to 4.0.
 U0. Keep a copy of the Spider you have now (for "GOING BACK" at the end of this file): in File
-    Explorer, right-click C:\Spider2, Copy, then Paste in C:\ and rename the copy  Spider2-before-3.1
-U1. Right-click Spider3.1.0.zip and choose "Extract All...". Type   C:\   and click Extract.
+    Explorer, right-click C:\Spider2, Copy, then Paste in C:\ and rename the copy  Spider2-before-4.0
+U1. Right-click Spider4.0.0.zip and choose "Extract All...". Type   C:\   and click Extract.
 U2. Windows says files already exist: choose "Replace the files in the destination".
 U3. In Edge, go to   edge://extensions , find Spider, and click its round Reload arrow.
     (Edge may say Spider wants new permissions, for notifications and timers. That's expected.)
-U4. Close the Spider panel and open it again (click the orange spider).
-U5. Click the green "Prove it on this PC" button (PART 6). It now also tests the new parts.
+U4. Close the Spider panel and open it again (click the orange spider). The log may say
+    "Your settings moved to the Spider 4 list": nothing you set was lost.
+U5. Do PART 5 again (the helper is new in 4.0: version 3.0.0).
+U6. Click the green "Prove it on this PC" button (PART 6).
+U7. Do the quick checks in PART 10 (5 minutes). They are how we know 4.0 works on YOUR PC.
 
 UPDATES FROM NOW ON: when you download a newer Spider zip into your Downloads folder, Spider
 shows a green bar: "Spider 2.x is in your Downloads... Install update". Click it. Spider checks
@@ -166,7 +187,7 @@ HELP AND UPDATES
 
 PART 1 - PUT THE FOLDER IN PLACE (1 minute)
 -------------------------------------------
-1. Right-click the file Spider3.1.0.zip and choose "Extract All...".
+1. Right-click the file Spider4.0.0.zip and choose "Extract All...".
 2. In the box that shows where to extract, delete what's there and type:   C:\
    (that's C, colon, backslash). Click "Extract".
 3. You now have a folder called C:\Spider2 with the folders "extension" and "helper" inside.
@@ -217,13 +238,16 @@ PART 4 - USE IT
 
 16. Before Spider clicks or types anything, a card asks:   Allow / Skip / Stop
     The card appears in Spider AND on the page, with the thing Spider wants outlined in orange.
+    The card also says which of your settings made Spider ask.
       - "Allow + trust this task" lets ordinary clicks go ahead without asking, for the rest
         of that one task.
-      - Risky steps ALWAYS ask: send, buy, delete, post, log in, pressing Enter in a message
-        box, every Python run, and opening a program.
+      - As Spider ships, risky steps ALWAYS ask: send, buy, delete, post, log in, pressing
+        Enter in a message box, every Python run, and opening a program. You can change each
+        kind in Settings (PART 8); it asks you to type YES first.
 
-17. Spider NEVER types passwords or card numbers. If a page needs a login, Spider stops and
-    asks you to log in yourself. When you've logged in, type "done" and click "Send answer".
+17. As Spider ships, it NEVER types passwords or card numbers. If a page needs a login, Spider
+    stops and asks you to log in yourself. When you've logged in, type "done" and click
+    "Send answer". (Settings, Protections can change this; it asks you to type YES first.)
 
 18. The red STOP button stops everything, including a Python script that is running.
     While Spider is working in a tab, Edge shows "Spider started debugging this browser".
@@ -289,10 +313,10 @@ D2. Open the Spider panel (click the orange spider). Within a few seconds:
          TYPE A MESSAGE BELOW TO COMMUNICATE WITH ME.
        (It says HP only if Windows reports an HP computer. Otherwise it says YOUR WINDOWS DESKTOP.)
      - a small spider appears to the right of the note
-     - the Spider panel's log says: "Spider is on your desktop: Spider Desktop 1.0.0 answered in ... ms"
+     - the Spider panel's log says: "Spider is on your desktop: Spider Desktop 1.1.0 answered in ... ms"
 D3. Read the four lines at the top of the note. They only say Connected when it is true:
-       Desktop connection   Connected to the Spider helper 1.2.0
-       Browser connection   Connected: Spider 3.1.0 panel, heard 2s ago
+       Desktop connection   Connected to the Spider helper 3.0.0
+       Browser connection   Connected: Spider 4.0.0 panel, heard 2s ago
        Spider's brain       ChatGPT (chosen in Spider's settings)
        Current task         None
 D4. THE TEST: click in the box at the bottom of the note, type
@@ -345,6 +369,79 @@ steps of a task (in web pages, and the "desktop" steps in Windows apps) are done
 browser and its helper, and each one still waits for your Allow, on the note or in the panel.
 
 
+PART 8 - SETTINGS (every setting and every limit, each with a switch)
+----------------------------------------------------------------------
+Open it: click "Settings" at the bottom of Spider. A new tab opens.
+ - The top says, in words, whether every protection is at its safest. If one is not, it is
+   listed with a "Put back" button.
+ - Each row is one setting: what it does, a switch or a box to change it, and "As shipped"
+   (how Spider came). "Take care" (yellow) and "Risky" (red) mark looser values.
+ - Changing something safe saves straight away. Loosening a protection asks first: one click
+   for "take care", or type YES for "risky". Going back to safe never asks.
+ - Every change is written in Spider's silk ledger ("SETTING ... -> ..."). "Changes you made"
+   at the bottom lists them.
+ - "Find a setting..." at the top searches every setting.
+ - Presets change several settings at once. Click "See what it changes" first: the list shows
+   every change, then "Apply these changes". "Save my current settings as a preset" keeps
+   yours.
+ - "Save my settings to a file" and "Load settings from a file" (a load shows its changes
+   first). "Put every setting back to how Spider ships" undoes everything.
+ - "Checks with no switch" lists the few checks that have no switch, and why: switching one
+   off would not let Spider do anything new, it would only let another program or a web page
+   pretend to be you. "Not built" lists what Spider does not do yet, said out loud.
+ - Spider's AI can never open or click the Settings page (unless you switch that on under
+   Protections, which asks you to type YES).
+
+The groups: Asking you first, Protections, What Spider may use, Websites, AI brain, Limits and
+speed, Python, Spider on your desktop, Auto Clicker, Boba work loop, Research and reading
+sites, Skills and learning, Notifications, Connected apps, Look and feel, Debug and testing,
+Advanced.
+
+
+PART 9 - DEBUG (when something is not right)
+--------------------------------------------
+Open it: click "Debug" at the bottom of Spider (or the DEBUG link on the Settings page).
+ - Health: each part says OK, LOOK, PROBLEM or OFF, in words: the Spider panel, the helper,
+   the note on your desktop, the Auto Clicker, the silk ledger, your protections, storage,
+   Mission Control (at the address in Settings, Connected apps) and your AI websites.
+ - Live log: timings and decisions as they happen. Never page text, typed text or AI answers.
+   How much it records: Settings, Debug and testing (or the Modes tab).
+ - What Spider is doing: the task, the step, the card waiting for you, the brain order.
+ - Modes: Practice mode (Spider plans and asks as usual, then does nothing for real),
+   Step by step (every single step asks, even reading), how much to record, a pause between
+   steps.
+ - Page tools: "Show what the AI sees on this tab", and "Count and outline them" to test a
+   CSS selector. Only while Spider is not working.
+ - Ledger and AI messages: check the whole chain, the last 50 entries, and let Spider send
+   again a message to an AI that never got an answer.
+ - Storage: what Spider keeps in the browser, by name and size. Deleting asks you to type YES.
+ - Report: one file with what went wrong, ready to share for help.
+ - The red STOP at the top right stops everything, like the one in the panel.
+
+
+PART 10 - CHECK 4.0 ON YOUR PC (5 minutes; this is how we know it works on the HP)
+-----------------------------------------------------------------------------------
+S1. Click "Settings" at the bottom of Spider. The top should say
+       "Every protection is at its safest".
+S2. Find "Notifications" (type notif in "Find a setting..."), switch it off, then on again.
+    The bottom of the page, "Changes you made", shows both changes.
+S3. Under "Asking you first", change "Spending money" to "Just do it". A box asks you to type
+    YES: click Cancel instead. It stays "Always ask".
+S4. Under Presets, click "See what it changes" on Balanced, then "Apply these changes".
+    In the Spider panel, the "Auto-allow" box is now ticked. Then click "See what it changes"
+    on "Careful (recommended)" and apply it: back to how Spider ships.
+S5. Click "Debug" at the bottom of Spider. Every line in Health should say OK, except the ones
+    you don't use (OFF) and Mission Control if it is not running (LOOK).
+S6. In Debug, Modes, switch "Practice mode" on. In the Spider panel a purple PRACTICE badge
+    appears. Give Spider a small task on any page, click Allow on the first card: the page does
+    not change, and the log says "Practice mode: not done for real". Press STOP, then switch
+    Practice mode off again.
+S7. Settings, "Spider on your desktop", "Where the note sits": choose "Top left". The note
+    moves to the top left of your screen. Put it back to "Bottom right".
+S8. Click "Prove it on this PC" (PART 6) once more. Then click "Report a problem", type
+    "4.0 checks", and send me the file (or tell me which step did not do what it says).
+
+
 THE OTHER BUTTONS
 -----------------
 Ask AIs      Sends the same question to ChatGPT, Claude and Gemini, then compares the answers.
@@ -357,6 +454,8 @@ MILLENNIUM   The capability board with test results.
 Python       The workbench: saved scripts, every run, the code, the output. "Run again" there
              runs a saved script because you clicked it.
 Helper       Shows whether the helper is set up, and how to set it up.
+Settings     Every setting and limit, each with a switch (PART 8).
+Debug        Health checks, live log, practice and step-by-step modes (PART 9).
 Desktop      Puts Spider's note on your desktop again (Spider Desktop, PART 7).
 Save silk    Downloads Spider's silk ledger (silk_ledger.txt), the chained record of every step.
 Skills       Everything Spider learned or was given. View, turn off or delete any skill, and add new ones.
@@ -373,8 +472,9 @@ P1. On your phone, install the free app "ntfy" (Play Store or App Store).
 P2. In the app, tap + and subscribe to a topic name that nobody could guess, for example
     spider-anthony-7k2p9 (letters and numbers, no spaces). Anyone who knows the name can read
     the alerts, so keep it odd.
-P3. In Spider: Settings, then "Phone alerts", and type   https://ntfy.sh/   followed by the
-    same topic name, for example:   https://ntfy.sh/spider-anthony-7k2p9   Click Save.
+P3. In Spider: Settings, then Notifications, "Phone alerts", and type   https://ntfy.sh/
+    followed by the same topic name, for example:   https://ntfy.sh/spider-anthony-7k2p9
+    Click anywhere else: it saves by itself.
 Phone alerts only say what kind of thing happened ("Spider is waiting for your OK (T-0042)").
 They never include page text or answers. You still answer cards on the PC.
 
@@ -390,13 +490,17 @@ IF SOMETHING GOES WRONG
   python.exe to PATH"), then do PART 5 again.
 - A "Log in to ChatGPT" card appears: log in to ChatGPT in the Spider window, then click
   "I'm logged in". Or click "Use another AI".
-- An AI stops answering: Spider moves to your next AI on its own. Change the order in Settings.
-  A shorter "answer wait" in Settings (90 to 120 seconds) means less waiting on a stuck AI.
+- An AI stops answering: Spider moves to your next AI on its own. Change the order in Settings,
+  AI brain. A shorter "Longest wait for an AI's answer" (90 to 120 seconds) means less waiting.
 - A card says "<AI> needs you": that AI's page shows a notice that may mean agreeing to
   something. Look at it in the Spider brain window, click its button yourself if you agree,
   then click "Send again" (or "Use another AI").
 - An AI site changes and Spider can't find its chat box: tell me which AI. The fix is a small
-  paste into Settings > "AI site fixes".
+  paste into Settings, Advanced, "AI website fixes".
+- Spider does something you did not expect: open the Debug page (Debug button at the bottom
+  of Spider). Health tells you what is on or off; "Report" makes one file for help.
+- A yellow or red bar at the top of Spider says protections are loosened: that is you (or a
+  preset) changing a protection. Click Review to see which, and "Put back" to undo it.
 - Edge asks "Turn off extensions in developer mode?": close that message with the X.
 - Whenever you replace the files in C:\Spider2: go to edge://extensions, find Spider, and
   click its Reload arrow.
@@ -423,22 +527,23 @@ B6. Optionally type a note for Boba ("today, focus on the signup page"), then cl
     at your run limit, after 3 failed runs in a row, or when you press STOP.
     Boba's tasks can now use Python and the desktop too, with the same rules as yours.
 
-Safety, whoever writes the task:
+Safety, whoever writes the task (as Spider ships; every rule is a setting, PART 8):
  - Risky steps (send, buy, delete, post, log in, Enter in a message box, Python, opening a
    program) ALWAYS wait for your click. If you're away, the loop waits at that step.
+ - Settings, Boba work loop has: most tasks in one loop, the pause between them, stop after
+   N failed tasks, "Ask me before each task Boba hands over", and where questions go.
  - Spider never types passwords or card numbers. Logins and "are you human" checks come to you.
  - Other questions go back to Boba in the next check-in instead of interrupting you.
  - Everything is in silk: the loop, each Boba task, each step, each decision, each Python run.
 
 
-GOING BACK (if 3.1 gives you trouble)
+GOING BACK (if 4.0 gives you trouble)
 -------------------------------------
-Quick switch-off, keeping 3.1: Spider's Settings, untick "Show Spider on my desktop", then
-right-click the spider and choose "Quit Spider Desktop". Everything else works as in 3.0.
+Quick fix, keeping 4.0: Settings, "Put every setting back to how Spider ships" (at the bottom).
 
 Back to the version you had (you made the copy in U0):
 G1. Right-click the spider and choose "Quit Spider Desktop". Close the Spider panel.
-G2. In File Explorer, rename C:\Spider2 to  Spider2-3.1  and rename  Spider2-before-3.1  to  Spider2 .
+G2. In File Explorer, rename C:\Spider2 to  Spider2-4.0  and rename  Spider2-before-4.0  to  Spider2 .
 G3. In Edge, go to edge://extensions and click Spider's round Reload arrow.
 G4. Double-click C:\Spider2\helper\install_helper.bat (PART 5 again), then open the Spider panel.
 Your silk ledger, skills and settings live in the browser and in SpiderWorkspace, so they stay.

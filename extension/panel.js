@@ -44,6 +44,7 @@ let settings, adapters, silk, engine, desk;
 let meta = {};                 // Spider's bookkeeping (not settings): the last version seen, the settings schema
 let lastSaved = '';            // what this panel last wrote, so its own writes are not read back as news
 const ownWrites = new Set();   // every settings value this panel wrote that storage has not echoed back yet
+let wasDesktop = null;         // "Show Spider on my desktop" before the last change (to open the note when it is switched back on)
 const startNotes = [];         // what changed when settings were loaded (said in the log, never silent)
 const helper = new Helper();
 let selftesting = false;
@@ -372,7 +373,9 @@ async function applySettings() {
     desk.beatSoon();          // the note on your desktop shows the brain you chose
     desk.config().catch(() => {});
     if (settings.desktop === false && desk.connected) { desk.stopBeating(); await desk.send({ t: 'hide' }); desk.connected = false; }
+    else if (settings.desktop !== false && wasDesktop === false && !desk.connected && helper.ready) await openDesktop(true);   // switched back on
   }
+  wasDesktop = settings.desktop;
 }
 
 // Text size, less motion, theme.
@@ -1016,7 +1019,7 @@ async function makeReport(note) {
   L.push('', '== Skills and schedules ==', `${sk.length} skills: ${sk.map((x) => `${x.key}(${x.kind},${SK.stageOf(x)})`).slice(0, 60).join(', ')}`,
     ...sc.map((x) => `${x.id} ${x.kind} ${SC.describeWhen(x.when)} last=${x.last ? x.last.status + ' ' + x.last.note : '-'}`));
   const loose = SET.loosened(settings);
-  L.push('', '== Settings (secrets not shown) ==', SET.exportJson(settings),
+  L.push('', '== Settings ==', '(every setting; secrets are not shown)', SET.exportJson(settings),
     '', '== Protections loosened ==', ...(loose.length ? loose.map((x) => `${x.label}: ${x.value} (${x.risk})`) : ['none: every protection is at its safest']));
   return L.join('\n');
 }
