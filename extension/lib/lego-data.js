@@ -221,7 +221,7 @@ export const FILES = [
   "path": "extension/lib/brain.js",
   "name": "brain.js",
   "layer": "brains",
-  "lines": 576,
+  "lines": 588,
   "role": "How Spider thinks, cheaply.",
   "snaps": [
    "extension/lib/semantic-controls.js",
@@ -264,7 +264,7 @@ export const FILES = [
   "path": "extension/lib/engine.js",
   "name": "engine.js",
   "layer": "engine",
-  "lines": 873,
+  "lines": 874,
   "role": "The Web: Spider's kernel, inside your browser.",
   "snaps": [
    "extension/lib/ai.js",
@@ -327,7 +327,7 @@ export const FILES = [
   "path": "extension/lib/engine-actions.js",
   "name": "engine-actions.js",
   "layer": "engine",
-  "lines": 241,
+  "lines": 260,
   "role": "A brick of the Engine: Steps that happen off the page: Python (shown to you first, always), tool and skill records, using and learning skills, and the Windows desktop through the helper.",
   "snaps": [
    "extension/lib/records.js",
@@ -514,7 +514,7 @@ export const FILES = [
   "path": "helper/spider_helper.py",
   "name": "spider_helper.py",
   "layer": "helper",
-  "lines": 1586,
+  "lines": 1652,
   "role": "Spider helper -- the part of Spider that runs on your PC.",
   "snaps": [
    "helper/selftest_fixtures.py",

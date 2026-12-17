@@ -67,7 +67,7 @@ Talking to your web AIs in your own browser, and turning pages and answers into 
 - `extension/lib/ai.js` (324 lines): Talking to web AIs (ChatGPT, Claude, Gemini, Copilot, Perplexity, DeepSeek, Grok, Mistral, or any site described in adapters.json) in YOUR browser, with YOUR logins.
   - snaps onto: `tab.js`, `util.js`
   - capabilities: AI-CHAT, VIS-LOOK
-- `extension/lib/brain.js` (576 lines): How Spider thinks, cheaply.
+- `extension/lib/brain.js` (588 lines): How Spider thinks, cheaply.
   - snaps onto: `semantic-controls.js`, `util.js`
   - capabilities: BR-READ, POL-RISKY, POL-SECRET, POL-CODEGATE, AI-CROSSCHECK, AG-PLAN, AG-REPAIR, LOOP-BOBA, TL-REUSE, TL-SKILLMD
 - `extension/adapters.json` (68 lines): How to talk to each AI site: where to type, the send button, where the answer appears.
@@ -77,13 +77,13 @@ Talking to your web AIs in your own browser, and turning pages and answers into 
 
 The worker. It runs a task step by step: look, ask the AI, ask you, act, write it down, repeat.
 
-- `extension/lib/engine.js` (873 lines): The Web: Spider's kernel, inside your browser.
+- `extension/lib/engine.js` (874 lines): The Web: Spider's kernel, inside your browser.
   - snaps onto: `ai.js`, `brain.js`, `engine-actions.js`, `engine-loop.js`, `engine-replay.js`, `engine-research.js`, `guess.js`, `records.js`, `semantic-controls.js`, `skills.js`, `tab.js`, `util.js`
   - capabilities: BR-CLICK, BR-COMBO, BR-TYPE, BR-NAV, BR-NEWTAB, BR-OPERATE, POL-APPROVE, POL-RISKY, POL-CODEGATE, VIS-LOOK, AI-FAILOVER, AG-PLAN, AG-VERIFY, AG-MISSION, TL-REUSE, TL-GITHUB
 - `extension/lib/engine-replay.js` (172 lines): A brick of the Engine: Replay and guessing: same task again replays saved steps, a similar one is guessed from them, a renamed control is matched, and every guess is scored.
   - snaps onto: `guess.js`, `semantic-controls.js`, `skills.js`, `util.js`
   - capabilities: SKL-LEARN, SKL-REPLAY, SKL-GUESS
-- `extension/lib/engine-actions.js` (241 lines): A brick of the Engine: Steps that happen off the page: Python (shown to you first, always), tool and skill records, using and learning skills, and the Windows desktop through the helper.
+- `extension/lib/engine-actions.js` (260 lines): A brick of the Engine: Steps that happen off the page: Python (shown to you first, always), tool and skill records, using and learning skills, and the Windows desktop through the helper.
   - snaps onto: `records.js`, `skills.js`, `util.js`
   - capabilities: PY-ERR, PY-EXEC, TL-OPERATE, SKL-USE, SKL-SCRIPT, SKL-REPO
 - `extension/lib/engine-loop.js` (188 lines): A brick of the Engine: The Boba work loop: check in with Boba for the next task, run it with the chosen brain, report back, and keep going.
@@ -124,7 +124,7 @@ A small Python program the browser starts: Python runs, files, and the Windows d
 
 - `extension/lib/helper.js` (131 lines): Talks to the Spider helper: a small Python program on this PC (helper/spider_helper.py) that the browser starts through its own channel for extensions ("native messaging").
   - capabilities: PY-HELPER
-- `helper/spider_helper.py` (1586 lines): Spider helper -- the part of Spider that runs on your PC.
+- `helper/spider_helper.py` (1652 lines): Spider helper -- the part of Spider that runs on your PC.
   - snaps onto: `selftest_fixtures.py`, `spider_desktop.py`, `winui.py`
   - capabilities: PY-HELPER, PY-ENV, PY-RUN, PY-OUT, PY-ERR, PY-FILE, PY-TIMEOUT, PY-SAVE, TL-REQ, DK-WINDOWS, DK-FOCUS, DK-CURSOR, DK-MOUSE, DK-KEYS, DK-OPEN, DK-READ, DK-NOTE, SK-PYCOMPAT
 - `helper/winui.py` (364 lines): Windows desktop, the way Spider sees web pages.
