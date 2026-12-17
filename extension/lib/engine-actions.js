@@ -173,6 +173,25 @@ export const Actions = {
         return missing.length ? `${rec.name}: MISSING ${missing.join(', ')}. Ask the user before installing anything.`
           : `${rec.name}: AVAILABLE (everything it lists is installed${have.length ? ': ' + have.join(', ') : ''}; Python ${r.python}).`;
       }
+      case 'clicker_status': {
+        const r = await H.call('clicker.status', {}, 15000);
+        return 'Auto Clicker status: ' + JSON.stringify(r);
+      }
+      case 'clicker_preset': {
+        const r = await H.call('clicker.preset', { name: action.name, window: action.window, steps: action.steps }, 45000);
+        return 'Validated preset (not started): ' + JSON.stringify(r);
+      }
+      case 'clicker_run': {
+        this.clickerRunning = true;
+        try {
+          const r = await H.call('clicker.run', { name: action.name, live: action.live }, 75000);
+          return (r.error ? 'FAILED: ' : 'Clicker run returned; verify game state: ') + JSON.stringify(r);
+        } finally { this.clickerRunning = false; }
+      }
+      case 'clicker_stop': {
+        const r = await H.call('clicker.stop', {}, 15000);
+        return 'Clicker stop requested: ' + JSON.stringify(r);
+      }
       case 'windows': {
         const w = (await H.call('desktop.windows', {}, 15000)).windows || [];
         if (!w.length) return 'Windows on this PC: none with a title are open.';
