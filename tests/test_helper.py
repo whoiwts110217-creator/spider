@@ -366,7 +366,11 @@ class UpdateTests(unittest.TestCase):
                 f.write("old")
             with open(os.path.join(root, "helper", "com.cavemanfocus.spider.json"), "w") as f:
                 f.write("{}")                                          # made on this PC: must survive
-            self.make_zip(os.path.join(dl, "Spider2.4.zip"), "2.4.0", {"extension/panel.js": "new", "helper/spider_helper.py": "# new"})
+            with open(os.path.join(root, "helper", "spider_helper.bat"), "w") as f:
+                f.write("this PC's launcher")                            # made on this PC: must survive too
+            self.make_zip(os.path.join(dl, "Spider2.4.zip"), "2.4.0", {"extension/panel.js": "new", "helper/spider_helper.py": "# new",
+                                                                       "helper/com.cavemanfocus.spider.json": "{\"path\": \"someone else's\"}",
+                                                                       "helper/spider_helper.bat": "someone else's launcher"})
             self.make_zip(os.path.join(dl, "Spider2.2.zip"), "2.2.0", {"extension/panel.js": "older"})
             with open(os.path.join(dl, "Spider-evil.zip"), "wb") as f:
                 import zipfile
@@ -390,7 +394,12 @@ class UpdateTests(unittest.TestCase):
                     self.assertEqual(f.read(), "new")
                 with open(os.path.join(ok["backup"], "extension", "panel.js")) as f:
                     self.assertEqual(f.read(), "old")
-                self.assertTrue(os.path.exists(os.path.join(root, "helper", "com.cavemanfocus.spider.json")))
+                with open(os.path.join(root, "helper", "com.cavemanfocus.spider.json")) as f:
+                    self.assertEqual(f.read(), "{}")                       # an update never overwrites this PC's helper setup
+                with open(os.path.join(root, "helper", "spider_helper.bat")) as f:
+                    self.assertEqual(f.read(), "this PC's launcher")
+                with open(os.path.join(root, "helper", "spider_helper.py")) as f:
+                    self.assertEqual(f.read(), "# new")
                 self.assertEqual(ch.call("update.find")["current"], "2.4.0")
             finally:
                 ch.close()

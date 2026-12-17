@@ -138,3 +138,9 @@ unchangeable; we need all the debug tools ... grab whatever you need out of the 
   test_settings 13/13 (registry, policy matrix vs 3.1, nothing-hidden audit). Lab evidence 4.0.0: 80 records, none
   failed; the 9 Windows-only desktop pieces "not testable here"; all 12 new 4.0 pieces GREEN in the lab.
   Not run this time: the no-tkinter variant (Python 3.13). Nothing has run on Windows.
+- Found in the final zip check: the zip shipped this PC's helper files (helper launcher with another PC's Python
+  path, and the native-messaging manifest with a lab extension ID), and "Install update" copied them over the
+  installed ones: the likely reason the HP said "set up for another copy" after updates. Fixed for real: those
+  three files are made on each PC by install (PART 5), are no longer in the repo or the zip (.gitignore), and
+  update.apply never overwrites them (MACHINE_FILES; test_update_from_downloads checks it). After this fix:
+  helper 27/27, browser tests 01, 47, 57, 58, 62, 71, 72 re-run and pass; LEGO map regenerated.

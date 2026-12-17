@@ -533,7 +533,7 @@ export const FILES = [
   "path": "helper/spider_helper.py",
   "name": "spider_helper.py",
   "layer": "helper",
-  "lines": 1662,
+  "lines": 1669,
   "role": "Spider helper -- the part of Spider that runs on your PC.",
   "snaps": [
    "helper/selftest_fixtures.py",

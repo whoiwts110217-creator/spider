@@ -1,2 +1,6 @@
 *.pyc
 __pycache__/
+# made on each PC by "spider_helper.py install" (PART 5): never shipped, never overwritten by an update
+helper/com.cavemanfocus.spider.json
+helper/spider_helper.bat
+helper/spider_helper.sh

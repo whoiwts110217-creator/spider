@@ -1,9 +1,0 @@
-{
- "name": "com.cavemanfocus.spider",
- "description": "Spider helper (Python workbench, desktop, self-test)",
- "path": "/home/user/whoiwts110217-creator/spider/helper/spider_helper.sh",
- "type": "stdio",
- "allowed_origins": [
-  "chrome-extension://kioochgmilgpnlmgoipocopnjpmkkjbh/"
- ]
-}

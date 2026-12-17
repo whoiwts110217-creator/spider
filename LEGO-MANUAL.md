@@ -127,7 +127,7 @@ A small Python program the browser starts: Python runs, files, and the Windows d
 - `extension/lib/helper.js` (144 lines): Talks to the Spider helper: a small Python program on this PC (helper/spider_helper.py) that the browser starts through its own channel for extensions ("native messaging").
   - snaps onto: `debug.js`
   - capabilities: PY-HELPER
-- `helper/spider_helper.py` (1662 lines): Spider helper -- the part of Spider that runs on your PC.
+- `helper/spider_helper.py` (1669 lines): Spider helper -- the part of Spider that runs on your PC.
   - snaps onto: `selftest_fixtures.py`, `spider_desktop.py`, `winui.py`
   - capabilities: PY-HELPER, PY-ENV, PY-RUN, PY-OUT, PY-ERR, PY-FILE, PY-TIMEOUT, PY-SAVE, TL-REQ, DK-WINDOWS, DK-FOCUS, DK-CURSOR, DK-MOUSE, DK-KEYS, DK-OPEN, DK-READ, DK-NOTE, SK-PYCOMPAT
 - `helper/winui.py` (364 lines): Windows desktop, the way Spider sees web pages.

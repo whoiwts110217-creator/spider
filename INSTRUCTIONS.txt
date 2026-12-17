@@ -55,7 +55,8 @@ U3. In Edge, go to   edge://extensions , find Spider, and click its round Reload
     (Edge may say Spider wants new permissions, for notifications and timers. That's expected.)
 U4. Close the Spider panel and open it again (click the orange spider). The log may say
     "Your settings moved to the Spider 4 list": nothing you set was lost.
-U5. Do PART 5 again (the helper is new in 4.0: version 3.0.0).
+U5. Do PART 5 again (the helper is new in 4.0: version 3.0.0). From 4.0 on, an update never
+    overwrites your helper set-up, so after this one you should not need PART 5 for updates.
 U6. Click the green "Prove it on this PC" button (PART 6).
 U7. Do the quick checks in PART 10 (5 minutes). They are how we know 4.0 works on YOUR PC.
 

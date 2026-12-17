@@ -85,6 +85,8 @@ branch head). See "Verification evidence": Linux lab only.
   not listed). `tools/make_lego.py --check` ok. Every JS file parses as a module.
 - Lab evidence (extension/evidence/lab.json) for 4.0.0: 80 records, none failed; the 9 Windows-only desktop
   pieces are "not testable here"; SET-*, DBG-* and DK-CONFIG are GREEN in the lab.
+- After the final run, one real fix (see WORKLOG): updates no longer overwrite this PC's helper set-up files,
+  which are no longer shipped. Re-run after it: helper 27/27; browser 01, 47, 57, 58, 62, 71, 72 pass.
 - Not run: the no-tkinter variant (Python 3.13). Nothing has run on Windows or the HP.
 
 ## Next executable step

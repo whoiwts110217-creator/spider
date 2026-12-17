@@ -1415,6 +1415,11 @@ def zip_version(path):
         return None
 
 
+# Made on this PC by "install" (PART 5): your Python's path and your Spider's ID. An update never
+# overwrites them, or the helper would point at someone else's Python and say "set up for another copy".
+MACHINE_FILES = ("helper/" + HOST + ".json", "helper/spider_helper.bat", "helper/spider_helper.sh")
+
+
 def apply_update(zpath):
     """Install a Spider zip over this installation: checked, with a backup, never outside the folder."""
     if not zpath.is_file() or zpath.suffix.lower() != ".zip":
@@ -1438,6 +1443,8 @@ def apply_update(zpath):
                 raise ValueError("the zip has an unsafe file name: %s" % n)
             if parts[0] not in ("extension", "helper", "tests", "tools", "site") and len(parts) > 1:
                 continue
+            if rel.replace("\\", "/") in MACHINE_FILES and (root / rel).exists():
+                continue                                              # this PC's own: kept
             members.append((n, rel))
         backup = root / "backup" / ("%s-%s" % (old, time.strftime("%Y%m%d-%H%M%S")))
         for sub in ("extension", "helper"):

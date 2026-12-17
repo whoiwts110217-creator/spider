@@ -24,7 +24,8 @@ limits and questions, crawl depth/scope/robots/delay. The prompt's rules follow 
 never told something that is not true on this PC. "Prove it on this PC" runs under the shipped rules
 whatever the owner's settings are.
 
-Helper 3.0.0: Python timeout up to 24 h and output size from Settings; Auto Clicker rows, hold/delay and
+Helper 3.0.0: an update never overwrites this PC's own helper files (`MACHINE_FILES`: the launcher and the
+native-messaging manifest, made by install and no longer shipped); Python timeout up to 24 h and output size from Settings; Auto Clicker rows, hold/delay and
 run length from Settings; "replace preset" and "stop if the window changes" switches; `config` messages to
 Spider Desktop. Spider Desktop 1.1.0: corner, opacity, on top, greeting and desktop keys from Settings,
 kept in `SpiderWorkspace\desktop\note_settings.json`.
