@@ -1,4 +1,4 @@
-name: Spider 3.0 CI
+name: Spider 4.0 CI
 
 on:
   push:
@@ -23,8 +23,9 @@ jobs:
         run: |
           for f in $(find extension site -name '*.js'); do
             node --check "$f"
+            node --input-type=module --check < "$f"
           done
-      - name: Run Node ESM unit tests
-        run: node --test tests/test_js_units.mjs tests/test_semantic_controls.mjs
+      - name: Run Node ESM unit tests (incl. Spider 4 settings, policy and the nothing-hidden audit)
+        run: node --test tests/test_js_units.mjs tests/test_semantic_controls.mjs tests/test_settings.mjs
       - name: Run Python helper tests
         run: python -W default -m unittest tests.test_helper -v
