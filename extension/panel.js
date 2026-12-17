@@ -499,10 +499,20 @@ async function workTab(task) {
 }
 
 // ---------------------------------------------------------------- modes and Go
+// The quick switch shows what "Ordinary steps" really is in Settings:
+// the countdown, or "just do it" (set on the Settings page).
 function showAuto() {
-  $('#autoallow').checked = !!settings.autoAllow;
-  $('#autosecs').textContent = settings.autoSecs;
-  $('#autobadge').classList.toggle('hidden', !settings.autoAllow);
+  const v = settings.approveOrdinary;
+  const lbl = $('#autolabel');
+  $('#autoallow').checked = v === 'countdown' || v === 'auto';
+  if (v === 'auto') lbl.replaceChildren(document.createTextNode('Ordinary steps go ahead without asking (Settings)'));
+  else {
+    const n = document.createElement('span'); n.id = 'autosecs'; n.textContent = settings.autoSecs;
+    lbl.replaceChildren(document.createTextNode('Auto-allow after '), n, document.createTextNode('s'));
+  }
+  $('#autobadge').classList.toggle('hidden', !(v === 'countdown' || v === 'auto'));
+  $('#autobadge').title = v === 'auto' ? 'Ordinary steps go ahead without asking' : 'Auto-allow is on';
+  if ($('#hint')) $('#hint').textContent = hintFor(mode);
 }
 
 function applyTheme(theme) {
@@ -545,10 +555,21 @@ async function renderSilkSheet() {
   }));
 }
 
+// The hint under the task box describes the rules as Spider ships; when your
+// settings change them, it says so (nothing pretends).
+function hintFor(m) {
+  const loose = settings ? SET.loosened(settings).filter((x) => x.risk !== 'info') : [];
+  let h = HINTS[m] || '';
+  if ((m === 'do' || m === 'loop') && loose.length) h += ` Your Settings change ${loose.length} of these rules (see the bar above).`;
+  if (m === 'loop' && settings && settings.loopAskTask) h += ' You asked to approve each task Boba hands over.';
+  if (settings && settings.practiceMode) h += ' Practice mode is on: nothing is done for real.';
+  return h;
+}
+
 function setMode(m) {
   mode = m;
   for (const b of document.querySelectorAll('#modes button')) b.classList.toggle('on', b.dataset.mode === m);
-  $('#hint').textContent = HINTS[m];
+  $('#hint').textContent = hintFor(m);
   $('#task').placeholder = PLACEHOLDERS[m];
   $('#brainrow').classList.toggle('hidden', !(m === 'do' || m === 'loop' || m === 'tools'));
   $('#looprow').classList.toggle('hidden', m !== 'loop');

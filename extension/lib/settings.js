@@ -131,8 +131,8 @@ export const SETTINGS = [
   { key: 'trustedPages', group: 'protections', kind: 'choice', type: 'list', item: 'site', default: [],
     label: 'Trusted instruction pages', help: 'Sites whose written instructions Spider may follow (for example docs.google.com for your own task documents). One per line.' },
   { key: 'ownPages', group: 'protections', kind: 'protection', type: 'toggle', default: false, on: 'danger',
-    label: 'Let Spider\'s AI work on Spider\'s own control pages', help: 'Off: only SPHERE and LEGO. On: also Settings, Debug, MILLENNIUM and the Workbench.',
-    offMeans: 'The AI could change Spider\'s settings or run its tests by itself.' },
+    label: 'Let Spider\'s AI work on Spider\'s own control pages', help: 'Off: only SPHERE and LEGO. On: also Settings, Debug, MILLENNIUM and the Python workbench (never the panel itself).',
+    offMeans: 'The AI could change Spider\'s settings, run its tests, or run saved Python scripts by itself (each click still follows your asking-first rules).' },
   { key: 'tamperLock', group: 'protections', kind: 'protection', type: 'choice', default: 'lock',
     options: [
       { value: 'lock', label: 'Stop Spider until I look at it', risk: 'safe' },
@@ -358,7 +358,7 @@ export const ALIASES = {
     const on = v === true || v === 'true';
     for (const k of ['approveOrdinary', 'approvePlans']) {
       if (on) out[k] = 'countdown';
-      else if ((out[k] || cur[k]) === 'countdown') out[k] = 'ask';
+      else if (['countdown', 'auto'].includes(out[k] || cur[k])) out[k] = 'ask';
     }
   },
 };

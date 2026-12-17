@@ -156,7 +156,7 @@ Every setting and limit in one list, the rules that decide what may happen by it
   - capabilities: DBG-TRAIL
 - `extension/settings.html` (95 lines): The page: Settings - Spider
   - snaps onto: `settings.js`
-- `extension/settings.js` (499 lines): Settings.js (the page) -- every Spider setting and limit, each with a switch.
+- `extension/settings.js` (500 lines): Settings.js (the page) -- every Spider setting and limit, each with a switch.
   - snaps onto: `ai.js`, `debug.js`, `settings-store.js`, `settings.js`
   - capabilities: SET-CENTER, SET-CONFIRM, SET-PRESET
 - `extension/debug.html` (103 lines): The page: Debug - Spider
@@ -184,7 +184,7 @@ The panel you work in, and the map, the board, the Python workbench and this Leg
 
 - `extension/panel.html` (192 lines): The page: Spider
   - snaps onto: `panel.js`
-- `extension/panel.js` (1414 lines): The Spider panel: where you give jobs, say yes or no, and see everything Spider does.
+- `extension/panel.js` (1435 lines): The Spider panel: where you give jobs, say yes or no, and see everything Spider does.
   - snaps onto: `ai.js`, `debug.js`, `desktop.js`, `dom.js`, `engine.js`, `guess.js`, `helper.js`, `notify.js`, `records.js`, `schedule.js`, `selftest.js`, `settings.js`, `silk.js`, `skills.js`, `status.js`, `util.js`
   - capabilities: BR-TAB, POL-APPROVE, AG-MISSION, AG-RECOVER, TL-GITHUB, SKL-REPO, SCH-RUN, SCH-WATCH, REP-BUNDLE, UPD-APPLY, UI-SILK, SET-LEDGER, DBG-PAGE
 - `extension/sphere.html` (70 lines): The page: SPHERE - Caveman Focus

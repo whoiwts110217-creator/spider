@@ -96,13 +96,14 @@ function confirmChanges(changes, title) {
       $('#modalyes').onclick = null; $('#modalno').onclick = null; $('#modalword').onkeydown = null;
       resolve(ok);
     };
-    $('#modalyes').onclick = (ev) => {
-      if (!ev.isTrusted) return;                          // only your own click
+    const yes = (trusted) => {
+      if (!trusted) return;                               // only your own click or key, never a page script
       if (typed && $('#modalword').value.trim().toUpperCase() !== 'YES') { $('#modalword').focus(); toast('Type YES to confirm, or Cancel.', true); return; }
       done(true);
     };
+    $('#modalyes').onclick = (ev) => yes(ev.isTrusted);
     $('#modalno').onclick = () => done(false);
-    $('#modalword').onkeydown = (e) => { if (e.key === 'Enter') $('#modalyes').click(); if (e.key === 'Escape') done(false); };
+    $('#modalword').onkeydown = (e) => { if (e.key === 'Enter') yes(e.isTrusted); if (e.key === 'Escape') done(false); };
   });
 }
 

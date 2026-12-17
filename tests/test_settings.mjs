@@ -88,6 +88,8 @@ test('the old autoAllow switch still works, both ways', () => {
   assert.equal(r.settings.approveSend, 'always');
   r = S.applyPatch(r.settings, { autoAllow: false });
   assert.equal(r.settings.approveOrdinary, 'ask');
+  r = S.applyPatch(S.applyPatch(S.defaults(), { approveOrdinary: 'auto' }).settings, { autoAllow: false });
+  assert.equal(r.settings.approveOrdinary, 'ask', 'unticking the quick switch also ends "just do it"');
   const m = S.migrate({ autoAllow: true, version: 3, lastVersion: '3.1.0', maxSteps: 12 }, {});
   assert.equal(m.stored.approveOrdinary, 'countdown');
   assert.equal(m.meta.lastVersion, '3.1.0');

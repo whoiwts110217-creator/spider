@@ -730,7 +730,7 @@ export const FILES = [
   "path": "extension/settings.js",
   "name": "settings.js",
   "layer": "controls",
-  "lines": 499,
+  "lines": 500,
   "role": "Settings.js (the page) -- every Spider setting and limit, each with a switch.",
   "snaps": [
    "extension/lib/ai.js",
@@ -881,7 +881,7 @@ export const FILES = [
   "path": "extension/panel.js",
   "name": "panel.js",
   "layer": "views",
-  "lines": 1414,
+  "lines": 1435,
   "role": "The Spider panel: where you give jobs, say yes or no, and see everything Spider does.",
   "snaps": [
    "extension/lib/ai.js",

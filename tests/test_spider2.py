@@ -1919,7 +1919,7 @@ class Spider2(unittest.TestCase):
                 subprocess.run(["import", "-window", "root", os.path.join(os.environ["SPIDER_SHOTS"], "spider-desktop-e2e.png")])
             H.wait_idle()
             # 3. STOP on the desktop stops a task that is stuck in the browser
-            H.settings(ais=["hang", "planner"], brain="hang", answerTimeout=90)
+            H.settings(ais=["hang", "planner"], brain="hang", answerTimeout=90, replay=False, learn=False)   # straight to the AI that never answers
             self.work("/store")
             H.go("do", "Find the price of the blue widget")
             H.wait(lambda s: H.busy() and "Thinking" in s["status"], 60, "Spider thinking (with an AI that never answers)")
