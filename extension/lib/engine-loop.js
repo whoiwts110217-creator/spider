@@ -11,7 +11,7 @@ export const Loop = {
   // ---------------------------------------------------------------- WORK LOOP (Boba dispatches)
   // Boba writes the work, Spider does it: check in with Boba -> run Boba's task
   // with your brain AI -> report back -> repeat. Ends when Boba says there is
-  // nothing to do, at the run limit, after 3 failed runs in a row, or on STOP.
+  // nothing to do, at the run limit, after N failed runs in a row (Settings, Boba work loop), or on STOP.
   bobaAdapter(url) {
     const base = {
       label: 'Boba', url, marker: true, pick: 'SPIDER TASK|NO TASK', stable_ms: 5000, timeout_s: 300,
@@ -85,12 +85,13 @@ export const Loop = {
 
   async runLoop({ bobaUrl, project, note, runs, pause, selftest }) {
     if (this.busy || this.looping) throw new Error('Spider is already working on something');
-    if (this.silk.broken) throw new Error(this.silk.broken + ' - Spider will not act until this is looked at.');
+    if (!this.silk.writable()) throw new Error(this.silk.broken + ' - Spider will not act until this is looked at (Settings, Protections).');
     if (!isWebUrl(bobaUrl)) throw new Error('Paste your Boba chat address first (or click "Use my open Boba tab").');
     this.looping = true;
     this.stopped = false;
     project = project || 'my project';
-    runs = Math.max(1, Math.min(100, Number(runs) || 10));
+    runs = Math.max(1, Math.min(10000, Number(runs) || 10));
+    const maxFails = Math.max(1, Math.min(1000, Number(this.settings.loopMaxFails) || 3));
     pause = Number.isFinite(Number(pause)) && pause !== '' && pause != null ? Math.max(0, Number(pause)) : 5;
     const lid = await this.nextLoopId();
     const boba = this.bobaAdapter(bobaUrl);
@@ -121,6 +122,11 @@ export const Loop = {
           `${reply.url ? ' url=' + clean(reply.url, 150) : ''}${reply.raw ? ' (whole reply)' : ''}`);
         this.ui.log('📋', `Boba's task ${n}: ${B.oneLine(reply.task, 240)}`);
         this.signal({ state: 'loop', loop: lid, run: n, project });
+        if (this.settings.loopAskTask === true) {                // Settings, Boba work loop: ask me before each task
+          const ok = await this.ui.plan(`Boba's task ${n}`, [B.oneLine(reply.task, 400), reply.url ? 'Start page: ' + reply.url : ''].filter(Boolean), { auto: null });
+          await this.silk.append('KEEPER', 'DECISION', `LOOP ${lid} RUN ${n} TASK ${ok ? 'ALLOW' : 'STOP'}`);
+          if (!ok) { endReason = 'you said no to a task from Boba'; break; }
+        }
         const r = await this.runAgent(reply.task, workTabId, { loop: lid, run: n, startUrl: reply.url, source: 'Boba', project, selftest });
         workTabId = r.tabId || workTabId;
         last = Object.assign({ task: reply.task }, r);
@@ -129,7 +135,7 @@ export const Loop = {
         this.ui.log(r.status === 'DONE' ? '✓' : '•', `Run ${n}: ${r.status}${r.note ? ' - ' + B.oneLine(r.note, 160) : ''}`);
         if (r.byUser) { endReason = 'stopped by you'; break; }
         fails = r.status === 'FAILED' ? fails + 1 : 0;
-        if (fails >= 3) { endReason = '3 runs in a row hit a problem'; break; }
+        if (fails >= maxFails) { endReason = `${maxFails} run${maxFails === 1 ? '' : 's'} in a row hit a problem`; break; }
         if (n === runs) { endReason = `did ${runs} runs, the most you allowed (Start again to keep going)`; break; }
         if (pause) { this.ui.status(`Loop: next check-in in ${pause}s`, 'work'); await this.pause(pause * 1000); }
         await this.holdIfPaused();                  // Pause (pauseTask): between loop runs

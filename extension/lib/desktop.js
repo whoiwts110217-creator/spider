@@ -42,10 +42,12 @@ export class Desktop {
     if (this.opening) return this.opening;
     this.lastTry = Date.now();
     this.opening = (async () => {
-      const r = await this.helper.call('note.open', { show, greet: true }, 30000);
+      const r = await this.helper.call('note.open', { show: false, greet: false }, 30000);
       this.connected = true;
       this.ever = true;
       this.info = r;
+      await this.config();                       // your corner, opacity, greeting... before it shows
+      if (show) await this.send({ t: 'show', greet: this.settings().noteGreeting !== false });
       clearInterval(this.timer);
       this.timer = setInterval(() => this.beat(), BEAT_MS);
       await this.beat();
@@ -93,6 +95,15 @@ export class Desktop {
 
   send(msg) {
     return this.helper.call('note.send', { msg }, 8000).catch(() => null);
+  }
+
+  // Your settings for the note (Settings: Spider on your desktop): corner, how solid,
+  // on top, greeting, desktop keys. The note keeps them for its next start too.
+  config() {
+    if (!this.connected) return Promise.resolve(null);
+    const s = this.settings();
+    return this.send({ t: 'config', settings: { noteCorner: s.noteCorner, noteOpacity: s.noteOpacity, noteOnTop: s.noteOnTop !== false,
+      noteGreeting: s.noteGreeting !== false, noteHotkeys: s.noteHotkeys !== false } });
   }
 
   async onEvent(kind, d) {

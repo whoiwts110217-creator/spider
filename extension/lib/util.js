@@ -60,6 +60,12 @@ export function isWebUrl(u) {
 // (your own accept boxes and Prove it), the Python workbench (runs code) and the
 // welcome page stay off limits, so an AI can never press their buttons for you.
 export const SPIDER_PAGES = ['sphere.html', 'lego.html'];
+// Settings, Protections: "Let Spider's AI work on Spider's own control pages".
+// On: also Settings, Debug, MILLENNIUM and the Workbench (never the panel itself).
+export const CONTROL_PAGES = ['settings.html', 'debug.html', 'millennium.html', 'workbench.html'];
+let controlPagesOk = false;
+export function setOwnPagesAllowed(on) { controlPagesOk = on === true; }
+function ownPagesNow() { return controlPagesOk ? SPIDER_PAGES.concat(CONTROL_PAGES) : SPIDER_PAGES; }
 
 function ownBase() {
   try { return chrome.runtime.getURL(''); } catch (e) { return ''; }
@@ -75,17 +81,17 @@ export function spiderPage(u) {
   let page = '', rest = '';
   const m = /^chrome-extension:\/\/[a-p]{32}\/([^?#\s]*)([?#][^\s]*)?$/i.exec(s);
   if (m) { page = m[1].toLowerCase(); rest = m[2] || ''; } else {
-    const w = /^(sphere|lego)(\.html)?$/i.exec(s);
+    const w = /^(sphere|lego|settings|debug|millennium|workbench)(\.html)?$/i.exec(s);
     if (w) page = w[1].toLowerCase() + '.html';
   }
-  return SPIDER_PAGES.includes(page) ? base + page + rest : '';
+  return ownPagesNow().includes(page) ? base + page + rest : '';
 }
 
 // Is this tab one of the Spider pages above, in THIS copy of Spider?
 export function isSpiderPage(u) {
   const base = ownBase();
   if (!base || !String(u || '').startsWith(base)) return false;
-  return SPIDER_PAGES.includes(String(u).slice(base.length).split(/[?#]/)[0].toLowerCase());
+  return ownPagesNow().includes(String(u).slice(base.length).split(/[?#]/)[0].toLowerCase());
 }
 
 // A tab Spider can work in: a website, or one of its own view pages.

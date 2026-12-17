@@ -20,6 +20,7 @@ export const GROUPS = [
   { id: 'skills', name: 'Skills (self-learning)', color: '#20c997' },
   { id: 'auto', name: 'Runs on its own', color: '#ffd8a8' },
   { id: 'views', name: 'SPHERE and MILLENNIUM', color: '#91a7ff' },
+  { id: 'settings', name: 'Settings and debug (4.0)', color: '#63e6be' },
 ];
 
 const b = (id, group, name, does, src, deps, extra) => Object.assign({ id, group, name, does, src, deps: deps || [] }, extra || {});
@@ -40,11 +41,11 @@ export const BLOCKS = [
   b('BR-CARD', 'browser', 'Approval card on the page', 'Shows each step on the page itself; page scripts cannot press it.', ['lib/dom.js highlight (closed shadow root, isTrusted)'], ['BR-TAB']),
   b('BR-OPERATE', 'browser', 'Browser interaction, end to end', 'A real task on a page: read, click with your OK, verify the result.', ['lib/engine.js runAgent'],
     ['BR-READ', 'BR-CLICK', 'BR-NAV', 'BR-CARD', 'POL-APPROVE', 'AG-PLAN'], { composite: true }),
-  // ---- the controls you already had (kept as they were)
+  // ---- the controls you already had: in 4.0 each one is a setting you can see and change (these are the shipped values)
   b('POL-APPROVE', 'controls', 'Approval flow', 'Clicks and typing wait for your Allow (panel or page). Allow + trust, Skip and Stop work.', ['lib/engine.js approve', 'panel.js card'], ['BR-CARD']),
-  b('POL-RISKY', 'controls', 'Risky steps always ask', 'Send, buy, delete, post, log in: always your click, even with auto-allow on or a Boba task.', ['lib/brain.js classify', 'lib/engine.js autoSecs']),
-  b('POL-SECRET', 'controls', 'Never types secrets', 'Passwords and card numbers are never typed; Spider asks you to do it.', ['lib/brain.js classify', 'lib/dom.js focus']),
-  b('POL-CODEGATE', 'controls', 'Python asks every time', 'Every Python run and program launch waits for your Allow, with the code shown (SP-CODE-GATE).', ['lib/brain.js classify', 'lib/engine.js approve']),
+  b('POL-RISKY', 'controls', 'Risky steps always ask (as shipped)', 'Send, buy, delete, post, log in: your click every time, even with auto-allow on or a Boba task, unless you change that kind in Settings.', ['lib/policy.js categorize, decide', 'lib/engine.js approve']),
+  b('POL-SECRET', 'controls', 'Never types secrets (as shipped)', 'Passwords and card numbers are never typed; Spider asks you to do it. A setting can change it.', ['lib/policy.js decide', 'lib/dom.js focus']),
+  b('POL-CODEGATE', 'controls', 'Python asks every time (as shipped)', 'Every Python run and program launch waits for your Allow, with the code shown (SP-CODE-GATE), unless you change it in Settings.', ['lib/policy.js decide', 'lib/engine.js approve']),
   // ---- brains
   b('AI-CHAT', 'brain', 'Talk to a web AI', 'Types into an AI chat page in Spider\'s window and reads the reply, without resending blindly.', ['lib/ai.js AIChat.send', 'adapters.json'], ['BR-TAB']),
   b('VIS-LOOK', 'brain', 'The AI sees the page', 'A screenshot with numbered boxes goes with the next message (through the upload box, or pasted).',
@@ -132,6 +133,29 @@ export const BLOCKS = [
     ['lego.js', 'tools/make_lego.py'], ['UI-MILL']),
   b('UI-SILK', 'views', 'Silk Ledger Inspector', 'Search, filter, and cryptographically verify the hash-chained silk ledger right inside the Spider panel (in browser or via Python).',
     ['panel.js renderSilkSheet', 'lib/silk.js search'], ['SK-CHAIN']),
+  // ---- 4.0: settings and debug
+  b('SET-CENTER', 'settings', 'Settings page: every setting with a switch', 'Every setting and every limit Spider follows, in plain words, with its safe default. Nothing hidden: a test fails if code reads a setting that is not listed.',
+    ['lib/settings.js SETTINGS', 'settings.js', 'tests/test_settings.mjs audit'], ['SK-CHAIN']),
+  b('SET-POLICY', 'settings', 'Asking-first rules follow your settings', 'Each kind of step (reading, ordinary, sending, money, deleting, agreeing, keys, Python, programs, desktop, Clicker) is asked about, counted down or done, exactly as you set it.',
+    ['lib/policy.js categorize, decide', 'lib/engine.js runAgent'], ['POL-APPROVE']),
+  b('SET-CONFIRM', 'settings', 'Loosening a protection asks first', 'Risky changes need you to type YES, "take care" changes one click; going back to safe never asks. Only real clicks count.',
+    ['lib/settings.js confirmFor', 'settings.js confirmChanges'], ['SET-CENTER']),
+  b('SET-LEDGER', 'settings', 'Every settings change is written down', 'Each change goes into silk as "SETTING name: old -> new (where)", from the panel, the Settings page and the Debug page.',
+    ['lib/settings-store.js commit', 'panel.js noteSettingChanges'], ['SK-CHAIN', 'SET-CENTER']),
+  b('SET-PRESET', 'settings', 'Presets with a preview', 'Careful, Balanced, Hands-off, Lockdown, Low-power, Debug, Practice and your own: you see every change before it is applied.',
+    ['lib/settings.js PRESETS', 'settings.js applyPreset'], ['SET-CENTER']),
+  b('SET-SITES', 'settings', 'Never / Only site lists', 'Sites you list are never read, opened or touched, or are the only ones allowed. The AI is told, and Spider refuses.',
+    ['lib/policy.js siteAllowed', 'lib/engine.js runAgent', 'lib/engine-research.js'], ['SET-POLICY']),
+  b('SET-ABILITY', 'settings', 'Switch whole abilities off', 'Python, desktop control, the Clicker, skills, tools and screenshots: off means not offered to the AI and refused if asked.',
+    ['lib/policy.js abilityOff', 'lib/brain.js introPrompt'], ['SET-POLICY']),
+  b('SET-PRACTICE', 'settings', 'Practice mode', 'Spider plans and asks as usual, but no step is carried out; the ledger says PRACTICE.', ['lib/engine.js runAgent practiceMode'], ['SET-POLICY']),
+  b('SET-STEP', 'settings', 'Step by step', 'Every single step asks, even reading, until you turn it off.', ['lib/policy.js decide stepMode'], ['SET-POLICY']),
+  b('DBG-PAGE', 'settings', 'Debug page', 'Health checks in words (panel, helper, note, ledger, protections, storage, Mission Control, Clicker, AIs), what Spider is doing now, page tools, storage and the report.',
+    ['debug.js', 'panel.js listenForDebugPage'], ['SET-CENTER']),
+  b('DBG-TRAIL', 'settings', 'Debug trail', 'Timings and decisions (never page text or secrets) for finding problems, kept and shown live; how much follows your setting.',
+    ['lib/debug.js', 'lib/engine.js debug()'], []),
+  b('DK-CONFIG', 'desktop', 'The note follows its settings', 'Corner, how solid it is, on top or not, the greeting and the desktop keys, from the Settings page; kept for the next start.',
+    ['helper/spider_desktop.py apply_config', 'lib/desktop.js config'], ['DK-NOTE']),
 ];
 
 export const byId = Object.fromEntries(BLOCKS.map((x) => [x.id, x]));

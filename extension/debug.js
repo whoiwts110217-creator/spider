@@ -1,0 +1,419 @@
+// debug.js (the page) -- health checks, the live debug trail, what Spider is
+// doing right now, quick modes, page tools, the ledger and storage.
+//
+// It talks to the Spider panel over a BroadcastChannel (lib/debug.js CHANNEL):
+// the panel answers "what is going on?" and does the few owner actions you
+// click here (allow resends, check the helper, make a report, STOP). Nothing on
+// this page can be clicked by Spider's AI (Settings, Protections: own pages).
+
+import * as SET from './lib/settings.js';
+import * as B from './lib/brain.js';
+import * as R from './lib/records.js';
+import { SettingsStore } from './lib/settings-store.js';
+import { CHANNEL, LEVELS, savedTrail, catchPageErrors } from './lib/debug.js';
+import { Tab } from './lib/tab.js';
+
+const $ = (s) => document.querySelector(s);
+const store = new SettingsStore();
+let cur = null;
+let bc = null;
+let n = 0;
+const waits = new Map();
+let events = [];
+const seen = new Set();
+let livePaused = false;
+let panelState = null;
+
+catchPageErrors('debug');
+
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+function toast(msg, bad) {
+  const t = $('#toast'); t.textContent = msg; t.className = 'toast' + (bad ? ' bad' : '');
+  clearTimeout(toast.timer); toast.timer = setTimeout(() => t.classList.add('hidden'), 3800);
+}
+function download(name, text) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
+  a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+const hhmmss = (t) => new Date(t).toTimeString().slice(0, 8);
+
+// ---------------------------------------------------------------- talking to the panel
+function ask(msg, ms = 1500) {
+  return new Promise((resolve) => {
+    if (!bc) { resolve(null); return; }
+    const id = ++n;
+    const timer = setTimeout(() => { waits.delete(id); resolve(null); }, ms);
+    waits.set(id, (r) => { clearTimeout(timer); resolve(r); });
+    bc.postMessage(Object.assign({ n: id }, msg));
+  });
+}
+function listen() {
+  try { bc = new BroadcastChannel(CHANNEL); } catch (e) { bc = null; return; }
+  bc.onmessage = (ev) => {
+    const m = ev.data || {};
+    if (m.t === 'ev' && m.ev) { addEvents([m.ev]); return; }
+    if (m.n && waits.has(m.n)) { const f = waits.get(m.n); waits.delete(m.n); f(m); }
+  };
+}
+
+// ---------------------------------------------------------------- health
+async function timedFetch(url, ms) {
+  const ctl = new AbortController();
+  const t0 = performance.now();
+  const timer = setTimeout(() => ctl.abort(), ms);
+  try {
+    const r = await fetch(url, { signal: ctl.signal, cache: 'no-store', credentials: 'omit' });
+    const text = await r.text().catch(() => '');
+    return { ok: r.ok, status: r.status, ms: Math.round(performance.now() - t0), title: (/<title>([^<]{0,120})<\/title>/i.exec(text) || [])[1] || '' };
+  } catch (e) {
+    return { ok: false, status: 0, ms: Math.round(performance.now() - t0), error: e.name === 'AbortError' ? `no answer in ${Math.round(ms / 1000)} s` : String(e.message || e) };
+  } finally { clearTimeout(timer); }
+}
+
+async function runChecks() {
+  const rows = [];
+  const add = (name, st, words) => rows.push([name, st, words]);
+  cur = store.get();
+  add('Spider', 'good', `Version ${chrome.runtime.getManifest().version}`);
+  const snap = await ask({ t: 'state?' });
+  panelState = snap && snap.state;
+  if (panelState) add('Spider panel', 'good', `Open · ${panelState.status}${panelState.busy ? ' · working' : ''}${panelState.paused ? ' · paused' : ''}`);
+  else add('Spider panel', 'off', 'Not open. Tasks only run while the Spider panel is open (click the orange spider).');
+  if (panelState) {
+    const h = await ask({ t: 'cmd', cmd: 'ping' }, 8000);
+    if (h && h.ok) add('Helper (Python and desktop)', 'good', `Answered in ${h.ms} ms · helper ${h.version || '?'} · Python ${h.python || '?'}${h.desktop ? ' · desktop control available' : ''}`);
+    else add('Helper (Python and desktop)', 'bad', 'No answer: ' + ((h && h.msg) || 'the panel could not reach it') + '. INSTRUCTIONS.txt, PART 5 sets it up.');
+    if (cur.desktop === false) add('Spider on your desktop', 'off', 'Switched off in Settings.');
+    else {
+      const d = await ask({ t: 'cmd', cmd: 'note' }, 8000);
+      if (d && d.ok) add('Spider on your desktop', 'good', `The note answers · ${d.note ? 'showing' : 'hidden'} · ${d.entries} entries in its own ledger${d.hotkeys ? ' · ' + d.hotkeys : ''}`);
+      else add('Spider on your desktop', 'warn', 'Not connected: ' + ((d && d.msg) || 'no answer') + '.');
+    }
+    if (cur.useClicker === false || cur.useDesktop === false) add('Auto Clicker', 'off', 'Switched off in Settings (What Spider may use).');
+    else {
+      const c = await ask({ t: 'cmd', cmd: 'clicker' }, 12000);
+      if (c && c.ok) add('Auto Clicker', 'good', `Paired · ${c.running ? 'running' : 'idle'}${c.error ? ' · last error: ' + c.error : ''}`);
+      else add('Auto Clicker', 'off', 'Not paired or not running: ' + ((c && c.msg) || 'no answer') + '.');
+    }
+  } else {
+    add('Helper (Python and desktop)', 'off', 'Checked through the panel: open the Spider panel first.');
+  }
+  if (store.silk) {
+    const v = await store.silk.verify();
+    add('Silk ledger', v.ok ? 'good' : 'bad', v.ok ? v.msg : `${v.msg} · Settings: "${SET.show('tamperLock', cur.tamperLock)}"`);
+  } else add('Silk ledger', 'bad', 'Could not be opened in this browser.');
+  const loose = SET.loosened(cur).filter((x) => x.risk !== 'info');
+  add('Protections', loose.length ? (loose.some((x) => x.risk === 'danger') ? 'bad' : 'warn') : 'good',
+    loose.length ? `${loose.length} loosened: ${loose.map((x) => `${x.label} (${x.value})`).join('; ')}` : 'Every protection is at its safest.');
+  if (cur.practiceMode || cur.stepMode) add('Test modes', 'warn', [cur.practiceMode ? 'Practice mode is on: nothing is done for real' : '', cur.stepMode ? 'Step by step is on: every step asks' : ''].filter(Boolean).join(' · '));
+  if (panelState && panelState.notes && panelState.notes.length) add('Settings notes', 'warn', panelState.notes.join(' · '));
+  try {
+    const bytes = await chrome.storage.local.getBytesInUse(null);
+    add('Browser storage', bytes > 50e6 ? 'warn' : 'good', `${(bytes / 1048576).toFixed(2)} MB used by Spider`);
+  } catch (e) { add('Browser storage', 'warn', 'Could not be measured: ' + e.message); }
+  if (cur.missionControlCheck === false || !cur.missionControlUrl) add('Mission Control', 'off', 'Not checked (Settings, Connected apps).');
+  else {
+    const r = await timedFetch(cur.missionControlUrl, 4000);
+    add('Mission Control', r.ok ? 'good' : 'warn', r.ok ? `Answered ${r.status} in ${r.ms} ms${r.title ? ' · "' + r.title + '"' : ''} · ${cur.missionControlUrl}`
+      : `No dashboard at ${cur.missionControlUrl} (${r.error || 'HTTP ' + r.status}). If it should be running, its own CHECK-HP-HOST.cmd tells you why.`);
+  }
+  try {
+    const all = await R.loadAiChecks();
+    const latest = Object.values(all).sort((a, b) => String(b.at).localeCompare(String(a.at)))[0];
+    if (latest) {
+      const ready = (latest.results || []).filter((x) => x.ok || x.status === 'ready').map((x) => x.name || x.ai);
+      add('AI websites', ready.length ? 'good' : 'warn', `Last "Check AIs" ${String(latest.at).slice(0, 16).replace('T', ' ')}: ${ready.length ? 'ready: ' + ready.join(', ') : 'none ready'}`);
+    } else add('AI websites', 'off', 'Never checked. Click "Check AIs" in the panel.');
+  } catch (e) { /* none */ }
+  const tb = $('#checks');
+  tb.replaceChildren(...rows.map(([name, st, words]) => {
+    const tr = el('tr');
+    const s = el('span', 'st ' + st, { good: 'OK', warn: 'LOOK', bad: 'PROBLEM', off: 'OFF' }[st]);
+    const td = el('td'); td.append(s, document.createTextNode(' ' + words));
+    tr.append(el('td', '', name), td);
+    return tr;
+  }));
+  $('#checkedat').textContent = 'Checked at ' + new Date().toTimeString().slice(0, 8);
+  document.body.dataset.checked = String(Date.now());
+}
+
+// ---------------------------------------------------------------- live log
+function addEvents(list) {
+  let added = 0;
+  for (const ev of list) {
+    const key = `${ev.at}|${ev.n}|${ev.source}|${ev.what}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    events.push(ev);
+    added++;
+    const src = $('#fsource');
+    if (![...src.options].some((o) => o.value === ev.source)) src.append(new Option(ev.source, ev.source));
+  }
+  if (!added) return;
+  events.sort((a, b) => a.at - b.at || a.n - b.n);
+  const keep = Math.max(100, Number(cur && cur.debugKeep) || 2000);
+  if (events.length > keep) events = events.slice(-keep);
+  if (!livePaused) renderLive();
+}
+function details(d) {
+  if (d == null) return '';
+  if (typeof d !== 'object') return String(d);
+  return Object.entries(d).map(([k, v]) => `${k}=${typeof v === 'string' ? v : JSON.stringify(v)}`).join('  ');
+}
+function renderLive() {
+  const src = $('#fsource').value, lvl = Number($('#flevel').value), q = $('#ftext').value.trim().toLowerCase();
+  const rows = events.filter((e) => (!src || e.source === src) && e.lvl <= lvl && (!q || `${e.source} ${e.what} ${details(e.data)}`.toLowerCase().includes(q)));
+  const shown = rows.slice(-1500);
+  const body = $('#livebody');
+  body.replaceChildren(...shown.map((e) => {
+    const tr = el('tr', 'l' + e.lvl);
+    tr.append(el('td', '', hhmmss(e.at)), el('td', '', e.source), el('td', '', e.what), el('td', '', details(e.data)));
+    return tr;
+  }));
+  $('#livecount').textContent = `${rows.length} shown of ${events.length}`;
+  const wrap = body.closest('.logwrap');
+  wrap.scrollTop = wrap.scrollHeight;
+}
+
+// ---------------------------------------------------------------- what Spider is doing
+async function renderNow() {
+  const r = await ask({ t: 'state?' });
+  const s = r && r.state;
+  panelState = s;
+  const dl = $('#nowfacts');
+  if (!s) { $('#nowsrc').textContent = 'The Spider panel is not open, so nothing is running.'; dl.replaceChildren(); $('#nowlog').replaceChildren(); return; }
+  $('#nowsrc').textContent = 'From the Spider panel, ' + new Date(s.at).toTimeString().slice(0, 8);
+  const facts = [
+    ['Status', s.status], ['Mode', s.mode], ['Working', s.busy ? 'yes' : 'no'], ['Paused', s.paused ? 'yes' : 'no'],
+    ['Task', s.task ? `${s.task.tid} step ${s.task.step} · ${s.task.cap}` : 'none'], ['Trusted this task', s.trusted ? 'yes (steps set to "ask" go ahead)' : 'no'],
+    ['Waiting for you', s.waiting ? `${s.waiting.type}: ${s.waiting.title}${s.waiting.auto ? ` (countdown ${s.waiting.auto}s)` : ''}` : 'no'],
+    ['Brain order', (s.brain || []).join(' → ') || '?'], ['Helper', `${s.helper.state}${s.helper.version ? ' ' + s.helper.version : ''}`],
+    ['Desktop note', s.desktop.wanted ? (s.desktop.connected ? 'connected' : 'not connected') : 'switched off'],
+    ['Silk', `${s.silk.count} entries${s.silk.broken ? ' · ' + s.silk.broken : ' · chain intact'}${s.silk.pending ? ` · ${s.silk.pending} unanswered AI message(s)` : ''}`],
+    ['Protections loosened', s.loosened.filter((x) => x.risk !== 'info').length || 'none'],
+  ];
+  dl.replaceChildren(...facts.flatMap(([k, v]) => [el('dt', '', k), el('dd', '', String(v))]));
+  $('#nowlog').replaceChildren(...(s.log || []).slice().reverse().map((l) => el('li', '', typeof l === 'string' ? l : `${l.icon || ''} ${l.text || JSON.stringify(l)}`)));
+}
+
+// ---------------------------------------------------------------- modes
+const MODE_KEYS = ['practiceMode', 'stepMode', 'logLevel', 'traceHelper', 'debugKeep', 'stepDelayMs', 'showProtectionBar', 'labRun'];
+function renderModes() {
+  const box = $('#modes');
+  box.replaceChildren(...MODE_KEYS.map((k) => {
+    const d = SET.def(k), v = cur[k];
+    const r = el('div', 'set');
+    const words = el('div'); words.append(el('div', 'lbl', d.label), el('div', 'help', d.help || ''));
+    const ctl = el('div', 'ctl');
+    if (d.type === 'toggle') {
+      const lab = el('label', 'switch');
+      const c = document.createElement('input'); c.type = 'checkbox'; c.id = 'm-' + k; c.checked = !!v; c.setAttribute('aria-label', d.label);
+      c.onchange = () => setMode(k, c.checked);
+      lab.append(c, el('span', 'track'), el('span', '', v ? 'On' : 'Off'));
+      ctl.append(lab);
+    } else if (d.type === 'choice') {
+      const s = document.createElement('select'); s.id = 'm-' + k;
+      for (const o of d.options) s.append(new Option(o.label, o.value, false, o.value === v));
+      s.onchange = () => setMode(k, s.value);
+      ctl.append(s);
+    } else {
+      const i = document.createElement('input'); i.type = 'number'; i.id = 'm-' + k; i.min = d.min; i.max = d.max; i.value = v;
+      i.onchange = () => setMode(k, i.value);
+      ctl.append(i);
+    }
+    r.append(words, ctl);
+    return r;
+  }));
+  $('#levelword').textContent = SET.show('logLevel', cur.logLevel);
+}
+async function setMode(k, v) {
+  const r = await store.commit({ [k]: v }, 'Debug page');
+  if (!r.ok) toast(r.errors.map((e) => e.error).join('; '), true);
+  else if (r.changes.length) toast(`Saved. ${SET.def(k).label}: ${SET.show(k, store.get()[k])}`);
+  cur = store.get();
+  renderModes();
+}
+
+// ---------------------------------------------------------------- page tools
+async function fillTabs() {
+  const tabs = (await chrome.tabs.query({})).filter((t) => /^https?:/i.test(t.url || ''));
+  const pick = $('#tabpick');
+  pick.replaceChildren(...tabs.map((t) => new Option(`${(t.title || t.url).slice(0, 70)} · ${new URL(t.url).host}`, String(t.id))));
+  if (!tabs.length) pick.append(new Option('(no website tabs are open)', ''));
+}
+async function spiderIdle() {
+  const r = await ask({ t: 'state?' });
+  return !(r && r.state && r.state.busy);
+}
+async function observeTab() {
+  const id = Number($('#tabpick').value);
+  if (!id) return;
+  if (!(await spiderIdle())) { toast('Spider is working on a task: try again when it is done (or press STOP).', true); return; }
+  const t0 = performance.now();
+  try {
+    const tab = new Tab(id);
+    const o = await tab.dom('observe', { part: 1, chars: Number(cur.pageChars) || 2500, max: Number(cur.pageItems) || 120, screen: true,
+      screenChars: Number(cur.pageChars) || 2500, showSecrets: cur.secretsHideFromAI === false, secretsOk: (cur.secretsTyping || 'never') !== 'never' });
+    const text = B.formatPage(o || { unreadable: true, items: [], lines: [] }, 1, false);
+    $('#obsout').textContent = text;
+    $('#obsout').classList.remove('hidden');
+    $('#obsinfo').textContent = `${(o && o.items || []).length} items · ${text.length} letters · ${Math.round(performance.now() - t0)} ms`;
+  } catch (e) { toast('Could not read that tab: ' + e.message, true); }
+}
+async function testSelector() {
+  const id = Number($('#tabpick').value), sel = $('#selector').value.trim();
+  if (!id || !sel) return;
+  if (!(await spiderIdle())) { toast('Spider is working on a task: try again when it is done.', true); return; }
+  try {
+    const [r] = await chrome.scripting.executeScript({ target: { tabId: id }, args: [sel], func: (s) => {
+      let els;
+      try { els = [...document.querySelectorAll(s)]; } catch (e) { return { error: 'not a valid selector' }; }
+      for (const e of els.slice(0, 200)) {
+        const old = e.style.outline;
+        e.style.outline = '3px solid #f76707';
+        setTimeout(() => { e.style.outline = old; }, 3000);
+      }
+      return { count: els.length, first: els[0] ? (els[0].innerText || els[0].value || els[0].tagName).slice(0, 80) : '' };
+    } });
+    const v = r && r.result;
+    $('#selinfo').textContent = v.error ? v.error : `${v.count} match${v.count === 1 ? '' : 'es'} (outlined in orange for 3 seconds)${v.first ? ` · first: "${v.first}"` : ''}`;
+  } catch (e) { toast('Could not test it on that tab: ' + e.message, true); }
+}
+
+// ---------------------------------------------------------------- ledger
+async function renderLedger() {
+  const silk = store.silk;
+  if (!silk) { $('#silkfacts').replaceChildren(el('dd', '', 'The ledger could not be opened.')); return; }
+  const all = await silk.entries();
+  const byKind = {}, byActor = {};
+  for (const e of all) { byKind[e.kind] = (byKind[e.kind] || 0) + 1; byActor[e.actor] = (byActor[e.actor] || 0) + 1; }
+  const settingsLines = all.filter((e) => e.summary.startsWith('SETTING ')).length;
+  const facts = [['Entries', all.length], ['Head', silk.last ? silk.last.slice(0, 16) + '…' : '-'], ['Chain', silk.broken || 'intact'],
+    ['By kind', Object.entries(byKind).map(([k, v]) => `${k} ${v}`).join(' · ')], ['By who', Object.entries(byActor).map(([k, v]) => `${k} ${v}`).join(' · ')],
+    ['Settings changes recorded', settingsLines], ['If tampered', SET.show('tamperLock', cur.tamperLock)]];
+  $('#silkfacts').replaceChildren(...facts.flatMap(([k, v]) => [el('dt', '', k), el('dd', '', String(v))]));
+  $('#silklast').replaceChildren(...all.slice(-50).reverse().map((e) => el('li', '', `${e.seq} ${e.timestamp.slice(11, 19)} ${e.actor} ${e.kind} ${e.summary}`)));
+  const p = silk.pending.size;
+  $('#pendinginfo').textContent = p ? `${p} message(s) to an AI never got an answer, so Spider will not resend them.` : 'None: every message to an AI got an answer (or was closed).';
+  $('#clearpending').classList.toggle('hidden', !p);
+}
+
+// ---------------------------------------------------------------- storage
+const SECRET_KEYS = { settings: ['phoneUrl'] };
+async function renderStorage() {
+  const all = await chrome.storage.local.get(null);
+  const rows = Object.keys(all).sort().map((k) => [k, new Blob([JSON.stringify(all[k])]).size]);
+  const total = rows.reduce((a, [, b]) => a + b, 0);
+  $('#storetotal').textContent = `${rows.length} items · ${(total / 1024).toFixed(1)} KB`;
+  $('#storelist').replaceChildren(...rows.map(([k, size]) => {
+    const tr = el('tr');
+    const act = el('td');
+    const view = el('button', 'small', 'View');
+    view.onclick = () => {
+      let v = JSON.parse(JSON.stringify(all[k]));
+      for (const s of SECRET_KEYS[k] || []) if (v && v[s]) v[s] = '(set, not shown)';
+      if (k === 'debugTrail' && v && v.events) v = { saved: v.saved, events: `${v.events.length} events (see the Live log tab)` };
+      $('#storeview').textContent = `${k}\n` + JSON.stringify(v, null, 1).slice(0, 60000);
+      $('#storeview').classList.remove('hidden');
+    };
+    const del = el('button', 'small danger', 'Delete');
+    del.onclick = async () => {
+      const w = prompt(`Delete "${k}" from Spider's storage? This cannot be undone.${k === 'settings' ? ' Your settings go back to how Spider ships the next time the panel opens.' : ''}\n\nType YES to delete it.`);
+      if (!w || w.trim().toUpperCase() !== 'YES') return;
+      await chrome.storage.local.remove(k);
+      try { if (store.silk && store.silk.writable()) await store.silk.append('KEEPER', 'DECISION', `STORAGE DELETED ${k} (Debug page)`); } catch (e) { /* locked */ }
+      toast(`Deleted "${k}".`);
+      renderStorage();
+    };
+    act.append(view, del);
+    tr.append(el('td', '', k), el('td', '', size < 1024 ? `${size} B` : `${(size / 1024).toFixed(1)} KB`), act);
+    return tr;
+  }));
+}
+
+// ---------------------------------------------------------------- report
+async function localReport() {
+  const L = [`Spider ${chrome.runtime.getManifest().version} problem report (made on the Debug page; the panel was not open)`, new Date().toString(), ''];
+  L.push('== Settings (secrets not shown) ==', SET.exportJson(cur), '');
+  const loose = SET.loosened(cur);
+  L.push('== Protections loosened ==', ...(loose.length ? loose.map((x) => `${x.label}: ${x.value} (${x.risk})`) : ['none']), '');
+  if (store.silk) {
+    const v = await store.silk.verify();
+    L.push('== Silk ==', v.msg, ...(await store.silk.entries()).slice(-150).map((e) => `${e.seq} ${e.timestamp} ${e.actor} ${e.kind} ${e.summary}`), '');
+  }
+  L.push('== Debug trail ==', ...events.slice(-800).map((e) => `${new Date(e.at).toISOString()} L${e.lvl} ${e.source} ${e.what} ${details(e.data)}`));
+  return L.join('\n');
+}
+
+// ---------------------------------------------------------------- start
+function showTab(name) {
+  for (const b of document.querySelectorAll('#tabs button')) b.classList.toggle('on', b.dataset.tab === name);
+  for (const s of document.querySelectorAll('.tab')) s.classList.toggle('hidden', s.id !== 't-' + name);
+  history.replaceState(null, '', '#' + name);
+  if (name === 'now') renderNow();
+  if (name === 'ledger') renderLedger();
+  if (name === 'storage') renderStorage();
+  if (name === 'page') fillTabs();
+  if (name === 'modes') renderModes();
+  if (name === 'live') renderLive();
+}
+
+async function main() {
+  cur = await store.open();
+  document.body.classList.toggle('light', cur.theme === 'light');
+  document.body.classList.toggle('calm', cur.reduceMotion === true);
+  document.documentElement.style.setProperty('--scale', String((Number(cur.textSize) || 100) / 100));
+  listen();
+  store.onChange((s) => { cur = s; if (!$('#t-modes').classList.contains('hidden')) renderModes(); });
+  $('#vers').textContent = `Spider ${chrome.runtime.getManifest().version} · health checks, live log, and tools for finding problems`;
+  for (const b of document.querySelectorAll('#tabs button')) b.addEventListener('click', () => showTab(b.dataset.tab));
+  $('#runchecks').addEventListener('click', runChecks);
+  for (const id of ['#fsource', '#flevel']) $(id).addEventListener('change', renderLive);
+  $('#ftext').addEventListener('input', renderLive);
+  $('#livepause').addEventListener('click', () => { livePaused = !livePaused; $('#livepause').textContent = livePaused ? 'Resume' : 'Pause'; if (!livePaused) renderLive(); });
+  $('#liveclear').addEventListener('click', () => { events = []; seen.clear(); renderLive(); });
+  $('#livesave').addEventListener('click', () => download(`spider-debug-trail-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-')}.txt`,
+    events.map((e) => `${new Date(e.at).toISOString()} L${e.lvl} ${e.source} ${e.what} ${details(e.data)}`).join('\n')));
+  $('#savetrail').addEventListener('click', () => $('#livesave').click());
+  $('#tabsreload').addEventListener('click', fillTabs);
+  $('#observe').addEventListener('click', observeTab);
+  $('#seltest').addEventListener('click', testSelector);
+  $('#verify').addEventListener('click', async () => {
+    const r = await ask({ t: 'cmd', cmd: 'verifySilk' }, 30000);
+    const v = r || (store.silk ? await store.silk.verify() : { ok: false, msg: 'the ledger could not be opened' });
+    $('#verifyinfo').className = 'st ' + (v.ok ? 'good' : 'bad');
+    $('#verifyinfo').textContent = v.ok ? 'Chain intact' + (v.msg ? ': ' + v.msg : '') : (v.msg || 'Broken');
+    renderLedger();
+  });
+  $('#clearpending').addEventListener('click', async () => {
+    const r = await ask({ t: 'cmd', cmd: 'clearPending' }, 10000);
+    if (r && r.ok) toast(`Spider may send ${r.cleared} message(s) again.`);
+    else toast('Open the Spider panel first: it keeps the list of unanswered messages.', true);
+    setTimeout(renderLedger, 400);
+  });
+  $('#storereload').addEventListener('click', renderStorage);
+  $('#makereport').addEventListener('click', async () => {
+    $('#reportinfo').textContent = 'Making the report...';
+    const r = await ask({ t: 'cmd', cmd: 'report' }, 60000);
+    if (r && r.ok) { $('#reportinfo').textContent = 'Saved in your Downloads folder by the Spider panel (and in SpiderWorkspace\\reports).'; return; }
+    download(`spider-report-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-')}.txt`, await localReport());
+    $('#reportinfo').textContent = 'The panel is not open, so this page made a shorter report. Saved in your Downloads folder.';
+  });
+  $('#stopall').addEventListener('click', async () => {
+    const r = await ask({ t: 'cmd', cmd: 'stop' }, 4000);
+    toast(r && r.ok ? 'STOP sent: Spider stops everything.' : 'The Spider panel is not open, so nothing is running.');
+  });
+  addEvents(await savedTrail());
+  const t = await ask({ t: 'trail?' }, 1500);
+  if (t && t.events) addEvents(t.events);
+  setInterval(() => { if (!$('#t-now').classList.contains('hidden') && !document.hidden) renderNow(); }, 2000);
+  const first = (location.hash || '#health').slice(1);
+  showTab(['health', 'live', 'now', 'modes', 'page', 'ledger', 'storage', 'report'].includes(first) ? first : 'health');
+  await runChecks();
+  window.spiderDebug = { runChecks, events: () => events.slice(), ask, setMode, renderLedger, observeTab, testSelector };     // for the tests
+  document.body.dataset.ready = '1';
+}
+
+main().catch((e) => { document.body.prepend(Object.assign(document.createElement('pre'), { className: 'fatal', textContent: 'Debug could not open: ' + (e.stack || e) })); });

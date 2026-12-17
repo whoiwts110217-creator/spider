@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Spider",
-  "version": "3.1.0",
-  "description": "Your AI worker that shows its work: browser (with Shadow DOM & combos), Python, Windows desktop, SPHERE 3D, MILLENNIUM and LEGO. Asks before it acts, and proves what works.",
+  "version": "4.0.0",
+  "description": "Your AI worker that shows its work: browser, Python, Windows desktop, SPHERE, MILLENNIUM, LEGO. Every setting and limit has a switch.",
   "minimum_chrome_version": "116",
   "permissions": [
     "debugger",

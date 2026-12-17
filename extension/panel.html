@@ -8,8 +8,10 @@
 </head>
 <body>
 <header>
-  <span class="logo">🕷</span><b>SPIDER</b><span class="ver" id="verbadge">3.0</span>
+  <span class="logo">🕷</span><b>SPIDER</b><span class="ver" id="verbadge">4.0</span>
   <span id="autobadge" class="badge hidden" title="Auto-allow is on">AUTO</span>
+  <span id="practicebadge" class="badge practice hidden" title="Practice mode: Spider plans and asks, but does nothing for real (Settings, Debug)">PRACTICE</span>
+  <span id="stepbadge" class="badge step hidden" title="Step by step: every step asks (Settings, Debug)">STEP</span>
   <span id="status" class="status idle">Starting</span>
   <button id="themebtn" class="iconbtn" title="Switch dark / light theme" aria-label="Switch theme">☀</button>
   <button id="pausebtn" class="pausebtn" title="Pause at the next safe point (Resume carries on; STOP still stops)" disabled>Pause</button>
@@ -17,6 +19,7 @@
 </header>
 
 <div id="silkbad" class="banner bad hidden"></div>
+<div id="protbar" class="protbar hidden" role="status"></div>
 
 <nav id="modes">
   <button data-mode="do" class="on">Do it</button>
@@ -45,7 +48,7 @@
   <div id="looprow" class="hidden">
     <label class="field">Boba chat <input id="bobaurl" type="text" spellcheck="false" placeholder="https://web.boba.app/?chat=..."></label>
     <div class="row"><button id="bobahere" class="small">Use my open Boba tab</button><button id="bobacheck" class="small">Check Boba</button></div>
-    <label class="field">Runs before stopping <input id="loopruns" type="number" min="1" max="100"></label>
+    <label class="field">Runs before stopping <input id="loopruns" type="number" min="1" max="10000"></label>
   </div>
   <textarea id="task" rows="3"></textarea>
   <div id="recentrow" class="recentrow hidden" aria-label="Recent tasks"></div>
@@ -91,7 +94,8 @@
     <button id="silkbtn" title="Inspect, search and verify the silk ledger">Silk</button>
     <button id="savesilk">Save silk</button>
     <button id="popout" title="Open Spider in its own window">Pop out</button>
-    <button id="settingsbtn">Settings</button>
+    <button id="settingsbtn" title="Every setting and every limit, with a switch">Settings</button>
+    <button id="debugbtn" title="Health checks, live log, practice and step-by-step modes">Debug</button>
   </div>
   <div class="footbtns">
     <button id="skillsbtn">Skills</button>
@@ -180,32 +184,7 @@
   <div class="row"><button id="sc_add" class="small go">Add schedule</button><button id="closesched" class="small">Close</button></div>
 </section>
 
-<section id="settings" class="hidden sheet">
-  <h3>Settings</h3>
-  <div class="setgroup">
-    <div class="setlabel">Your AIs (Spider uses them in this order; ticked = allowed)</div>
-    <div id="aiorder"></div>
-  </div>
-  <label class="setrow">Steps before Spider asks to keep going <input id="s_maxsteps" type="number" min="5" max="200"></label>
-  <label class="setrow">Auto-allow countdown (seconds) <input id="s_autosecs" type="number" min="3" max="120"></label>
-  <label class="setrow">Pause between loop runs (seconds) <input id="s_looppause" type="number" min="0" max="600"></label>
-  <label class="setrow">Seconds to wait for an AI's answer <input id="s_timeout" type="number" min="30" max="900"></label>
-  <label class="setrow">Pages to read in Research <input id="s_pages" type="number" min="1" max="20"></label>
-  <label class="setrow">Longest a Python run may take (seconds) <input id="s_pytimeout" type="number" min="10" max="1800"></label>
-  <label class="setrow check"><input id="s_notify" type="checkbox"> Notifications when Spider needs you or finishes</label>
-  <label class="setrow check"><input id="s_desktop" type="checkbox"> Show Spider on my desktop: a note you can talk to (needs the helper)</label>
-  <label class="setrow">Phone alerts: your ntfy.sh address (optional) <input id="s_phone" type="text" placeholder="https://ntfy.sh/your-secret-topic"></label>
-  <label class="setrow check"><input id="s_close" type="checkbox"> Close the Spider window when a task ends</label>
-  <label class="setrow">Search address <input id="s_search" type="text"></label>
-  <details>
-    <summary>AI site fixes (advanced)</summary>
-    <p class="small">If an AI site changes and Spider can't find its chat box, paste fixed selectors here as JSON, for example
-      {"chatgpt":{"input":["#prompt-textarea"]}}. Leave empty to use the built-in ones.</p>
-    <textarea id="s_adapters" rows="5" spellcheck="false"></textarea>
-  </details>
-  <div class="setrow"><span id="pendingtxt"></span> <button id="clearpending" class="hidden small">Allow resends</button></div>
-  <div class="row"><button id="savesettings" class="go small">Save settings</button><button id="closesettings" class="small">Close</button></div>
-</section>
+<!-- Settings moved to their own page (settings.html): every setting and limit, with a switch. -->
 
 <script type="module" src="panel.js"></script>
 </body>

@@ -441,7 +441,7 @@ async function getText(u) {
   return r.text();
 }
 
-export async function repoSkills(url, { maxSkills = 40, maxFiles = 12, maxBytes = 200000 } = {}) {
+export async function repoSkills(url, { maxSkills = 40, maxFiles = 12, maxBytes = 200000 } = {}) {   // maxSkills: Settings, Skills and learning
   const r = repoOf(url);
   if (!r) return null;
   const base = `${GH.api}/repos/${r.owner}/${r.repo}`;
@@ -468,8 +468,8 @@ export async function repoSkills(url, { maxSkills = 40, maxFiles = 12, maxBytes 
 
 // Add every skill in a repo. The scripts are saved next to each skill (needs the
 // helper); they still only run through the Python card, like any Python.
-export async function addRepo(url, helper, { kind = 'added', task = '' } = {}) {
-  const found = await repoSkills(url);
+export async function addRepo(url, helper, { kind = 'added', task = '', maxSkills = 40 } = {}) {
+  const found = await repoSkills(url, { maxSkills: Math.max(1, Math.min(1000, Number(maxSkills) || 40)) });
   if (!found || !found.skills.length) return null;
   const recs = [];
   for (const sk of found.skills) {

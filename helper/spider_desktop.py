@@ -34,7 +34,7 @@ import time
 from multiprocessing.connection import Client, Listener
 from pathlib import Path
 
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 WIN = os.name == "nt"
 GENESIS = "0" * 64
 LOCAL_REPLY = "Yes. I received your message through the desktop interface."
@@ -49,6 +49,22 @@ def now():
 
 def workspace():
     return Path(os.environ.get("SPIDER_WORKSPACE") or (Path.home() / "SpiderWorkspace"))
+
+
+def load_note_settings():
+    """The note's own settings, as Spider's Settings page last sent them (or none yet)."""
+    try:
+        v = json.loads((desk_dir() / "note_settings.json").read_text(encoding="utf-8"))
+        return v if isinstance(v, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def save_note_settings(cfg):
+    try:
+        (desk_dir() / "note_settings.json").write_text(json.dumps(cfg, sort_keys=True), encoding="utf-8")
+    except OSError:
+        pass
 
 
 def desk_dir():
@@ -257,6 +273,8 @@ class App:
         self.lines = []               # what the conversation shows, for the read-only state view
         self.error = ""
         self.hotkeys = None
+        self.cfg = load_note_settings()   # Spider's Settings page: "Spider on your desktop" (kept for the next start)
+        self.keys_note = None
         self.ledger = Ledger(desk_dir() / "desktop_silk.txt")
         self.ledger.append("DESKTOP", "SYSTEM", "START Spider Desktop %s pid=%d python=%s on %s" % (
             VERSION, os.getpid(), sys.version.split()[0], platform.platform()))
@@ -268,6 +286,7 @@ class App:
         threading.Thread(target=self.accept_loop, daemon=True).start()
         if WIN:
             threading.Thread(target=self.hotkey_loop, daemon=True).start()
+        self.apply_config(self.cfg, record=False)
         self.root.after(120, self.pump)
         self.root.after(1000, self.tick)
 
@@ -419,6 +438,55 @@ class App:
             self.toggle()
 
     # ---- showing and hiding (never stops anything)
+    # ---- your settings (the Settings page in Spider: "Spider on your desktop")
+    def setting(self, key, default):
+        v = self.cfg.get(key, default)
+        return default if v is None else v
+
+    def corner_spots(self, w, h):
+        """Where the note (w x h) and the little spider go, for the corner you chose."""
+        sw, sh = self.root.winfo_screenwidth(), self.root.winfo_screenheight()
+        c = self.setting("noteCorner", "bottom-right")
+        right, bottom = c.endswith("right"), c.startswith("bottom")
+        nx = max(0, sw - w - 110) if right else 110
+        ny = max(0, sh - h - 70) if bottom else 40
+        bx = sw - 92 if right else 20
+        by = sh - 170 if bottom else 60
+        return nx, ny, bx, by
+
+    def apply_config(self, cfg, record=True):
+        """Corner, how solid, on top or not, the greeting and the desktop keys."""
+        clean = {}
+        for k, ok in (("noteCorner", lambda v: v in ("bottom-right", "bottom-left", "top-right", "top-left")),
+                      ("noteOpacity", lambda v: isinstance(v, (int, float)) and 40 <= v <= 100),
+                      ("noteOnTop", lambda v: isinstance(v, bool)), ("noteGreeting", lambda v: isinstance(v, bool)),
+                      ("noteHotkeys", lambda v: isinstance(v, bool))):
+            if k in (cfg or {}) and ok(cfg[k]):
+                clean[k] = cfg[k]
+        changed = {k: v for k, v in clean.items() if self.cfg.get(k) != v}
+        self.cfg.update(clean)
+        r = self.root
+        try:
+            r.attributes("-topmost", bool(self.setting("noteOnTop", True)))
+            r.attributes("-alpha", max(0.4, min(1.0, float(self.setting("noteOpacity", 100)) / 100.0)))
+        except Exception:
+            pass
+        try:
+            r.update_idletasks()
+            w, h = max(r.winfo_width(), 380), max(r.winfo_height(), 420)
+            nx, ny, bx, by = self.corner_spots(w, h)
+            r.geometry("+%d+%d" % (nx, ny))
+            self.bubble.geometry("+%d+%d" % (bx, by))
+        except Exception:
+            pass
+        if not self.setting("noteHotkeys", True):
+            self.keys_note = "Desktop keys are off (Spider's Settings)"
+        else:
+            self.keys_note = None
+        if record and changed:
+            save_note_settings(self.cfg)
+            self.ledger.append("DESKTOP", "SYSTEM", "SETTINGS %s" % ", ".join("%s=%s" % kv for kv in sorted(changed.items())))
+
     def show(self, greet=False):
         self.root.deiconify()
         self.root.lift()
@@ -427,7 +495,7 @@ class App:
             self.entry.focus_set()
         except Exception:
             pass
-        if greet and not self.greeted:
+        if greet and not self.greeted and self.setting("noteGreeting", True):
             self.greet()
 
     def hide(self):
@@ -688,13 +756,25 @@ class App:
         self.dot.create_oval(2, 2, 13, 13, fill=color, outline="")
         self.state_lbl.configure(text=words + ("" if self.browser_ok() else " (browser not connected)"))
         self.draw_spider(color)
-        if self.hotkeys is not None:
-            self.keys_lbl.configure(text=self.hotkeys)
+        if self.keys_note or self.hotkeys is not None:
+            self.keys_lbl.configure(text=self.keys_note or self.hotkeys)
         b = self.browser if self.browser_ok() else None
         self.pause_btn.configure(text="\u25b6 Resume" if b and b.get("paused") else "\u23f8 Pause",
                                  state="normal" if b and (b.get("busy") or b.get("paused")) else "disabled")
         if self.card and not self.browser_ok():
             self.hide_card()                        # a card from a browser that is gone can't be answered
+
+    def _alpha(self):
+        try:
+            return round(float(self.root.attributes("-alpha")), 2)
+        except Exception:
+            return None
+
+    def _topmost(self):
+        try:
+            return bool(int(self.root.attributes("-topmost")))
+        except Exception:
+            return None
 
     def snapshot(self):
         """Read-only: what the window shows now (for the helper's checks and tests)."""
@@ -705,7 +785,8 @@ class App:
         return {"t": "state", "version": VERSION, "pid": os.getpid(), "note": self.root.state() != "withdrawn",
                 "greeted": self.greeted, "state": self.current_state(), "facts": self.fact_texts(),
                 "lines": self.lines[-30:], "ledger": str(self.ledger.path), "entries": self.ledger.seq,
-                "links": len(self.links), "browser": self.browser_ok(), "hotkeys": self.hotkeys, "to": self.to.get(),
+                "links": len(self.links), "browser": self.browser_ok(), "hotkeys": self.keys_note or self.hotkeys, "to": self.to.get(),
+                "cfg": dict(self.cfg), "alpha": self._alpha(), "topmost": self._topmost(),
                 "card": dict(self.card) if self.card else None,
                 "widgets": dict({k: self.geo(w) for k, w in (("entry", self.entry), ("send", self.send_btn), ("stop", self.stop_btn),
                                                               ("pause", self.pause_btn), ("to_desktop", self.radios["desktop"]),
@@ -771,7 +852,9 @@ class App:
                 elif kind == "hotkeys":
                     self.hotkeys = item[1]
                 elif kind == "hotkey":
-                    if item[1] == 1:
+                    if not self.setting("noteHotkeys", True):
+                        pass                                   # Desktop keys are off (Spider's Settings)
+                    elif item[1] == 1:
                         self.toggle()
                     elif item[1] == 2:
                         self.stop("Ctrl+Alt+End")
@@ -831,6 +914,8 @@ class App:
             self.show_card(m)
         elif t == "card-done":
             self.hide_card(m.get("cid"))
+        elif t == "config":
+            self.apply_config(m.get("settings") or {})
         elif t == "stopped":
             busy = m.get("busy")
             self.add("browser", "Spider in the browser \u00b7 STOP", "Stopped. Spider in the browser confirms it is not working on anything." if not busy

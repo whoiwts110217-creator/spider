@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Debug - Spider</title>
+<link rel="stylesheet" href="views.css">
+<link rel="stylesheet" href="settings.css">
+<link rel="stylesheet" href="debug.css">
+</head>
+<body class="cf">
+<div class="haze" aria-hidden="true"></div>
+<header class="top">
+  <div class="brand"><span class="glyph" style="color:var(--cyan)">⛭</span> SPIDER DEBUG <small id="vers">health checks, live log, and tools for finding problems</small></div>
+  <nav class="jump"><a href="settings.html">SETTINGS</a><a href="millennium.html">MILLENNIUM</a><button id="stopall" class="danger" title="Stop everything Spider is doing">STOP</button></nav>
+</header>
+
+<nav class="tabs" id="tabs" role="tablist">
+  <button data-tab="health" class="on" role="tab">Health</button>
+  <button data-tab="live" role="tab">Live log</button>
+  <button data-tab="now" role="tab">What Spider is doing</button>
+  <button data-tab="modes" role="tab">Modes</button>
+  <button data-tab="page" role="tab">Page tools</button>
+  <button data-tab="ledger" role="tab">Ledger and AI messages</button>
+  <button data-tab="storage" role="tab">Storage</button>
+  <button data-tab="report" role="tab">Report</button>
+</nav>
+
+<main class="dmain">
+  <section class="card tab" id="t-health">
+    <h2>Health checks</h2>
+    <p class="muted">Each check says what it found, in words. Nothing here changes anything.</p>
+    <div class="row"><button id="runchecks" class="go">Run all checks again</button><span id="checkedat" class="muted"></span></div>
+    <table class="checks"><tbody id="checks"></tbody></table>
+  </section>
+
+  <section class="card tab hidden" id="t-live">
+    <h2>Live log</h2>
+    <p class="muted">What Spider records for finding problems (Settings, Debug: <b id="levelword"></b>). Never page text, typed text or AI answers.</p>
+    <div class="row">
+      <select id="fsource" aria-label="Which part"><option value="">Every part</option></select>
+      <select id="flevel" aria-label="Which level">
+        <option value="3">Everything</option><option value="2">Detail and up</option><option value="1">Normal and up</option><option value="0">Problems only</option>
+      </select>
+      <input id="ftext" type="search" placeholder="Filter..." aria-label="Filter the log">
+      <button id="livepause">Pause</button><button id="liveclear">Clear the view</button><button id="livesave">Save to a file</button>
+      <span id="livecount" class="muted"></span>
+    </div>
+    <div class="logwrap"><table class="log"><thead><tr><th>Time</th><th>Part</th><th>What</th><th>Details</th></tr></thead><tbody id="livebody"></tbody></table></div>
+  </section>
+
+  <section class="card tab hidden" id="t-now">
+    <h2>What Spider is doing</h2>
+    <p class="muted" id="nowsrc">Asking the Spider panel...</p>
+    <div class="grid2">
+      <dl id="nowfacts" class="facts"></dl>
+      <div><h3>Recent lines from the panel</h3><ol id="nowlog" class="history"></ol></div>
+    </div>
+  </section>
+
+  <section class="card tab hidden" id="t-modes">
+    <h2>Modes</h2>
+    <p class="muted">Quick switches for testing. Each change is written in the ledger, the same as on the Settings page.</p>
+    <div id="modes"></div>
+  </section>
+
+  <section class="card tab hidden" id="t-page">
+    <h2>Page tools</h2>
+    <p class="muted">Look at a tab the way Spider's AI does. Only while Spider is not working (it shares the page with a running task).</p>
+    <div class="row"><select id="tabpick" aria-label="Which tab"></select><button id="tabsreload">Refresh the list</button></div>
+    <div class="row"><button id="observe" class="go">Show what the AI sees on this tab</button><span id="obsinfo" class="muted"></span></div>
+    <pre id="obsout" class="code hidden"></pre>
+    <div class="row"><input id="selector" type="text" placeholder="A CSS selector, e.g. button.buy" aria-label="CSS selector"><button id="seltest">Count and outline them</button><span id="selinfo" class="muted"></span></div>
+  </section>
+
+  <section class="card tab hidden" id="t-ledger">
+    <h2>Silk ledger</h2>
+    <div class="row"><button id="verify" class="go">Check the whole chain</button><span id="verifyinfo"></span></div>
+    <div class="grid2"><dl id="silkfacts" class="facts"></dl><div><h3>Last 50 entries</h3><ol id="silklast" class="history"></ol></div></div>
+    <h2>AI messages that never got an answer</h2>
+    <p class="muted">Spider writes every message down before sending it, and never sends the same one twice by itself (Settings, Protections).</p>
+    <div class="row"><span id="pendinginfo"></span><button id="clearpending" class="hidden">Allow Spider to send them again</button></div>
+  </section>
+
+  <section class="card tab hidden" id="t-storage">
+    <h2>What Spider keeps in this browser</h2>
+    <p class="muted">Spider's own storage, by name and size. Deleting something cannot be undone, so it asks you to type YES.</p>
+    <div class="row"><button id="storereload">Refresh</button><span id="storetotal" class="muted"></span></div>
+    <table class="checks"><thead><tr><th>Name</th><th>Size</th><th></th></tr></thead><tbody id="storelist"></tbody></table>
+    <pre id="storeview" class="code hidden"></pre>
+  </section>
+
+  <section class="card tab hidden" id="t-report">
+    <h2>Report a problem</h2>
+    <p class="muted">One file with what went wrong: versions, settings (secrets not shown), the ledger's last entries, the helper's log and this debug trail. Ready to share for help.</p>
+    <div class="row"><button id="makereport" class="go">Make the report</button><button id="savetrail">Save just the debug trail</button><span id="reportinfo" class="muted"></span></div>
+  </section>
+</main>
+<div id="toast" class="toast hidden" role="status"></div>
+<script type="module" src="debug.js"></script>
+</body>
+</html>

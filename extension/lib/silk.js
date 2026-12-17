@@ -59,6 +59,7 @@ export class Silk {
   constructor() {
     this.db = null;
     this.broken = null;      // message when the chain is broken
+    this.tamper = 'lock';    // Settings, Protections: 'lock' | 'warn' | 'off' when the chain is broken
     this.count = 0;
     this.last = GENESIS;
     this.pending = new Map(); // fingerprints sent with no answer recorded
@@ -176,18 +177,26 @@ export class Silk {
 
   _emit() { for (const fn of this.listeners) { try { fn(this); } catch (e) { /* ui only */ } } }
 
+  // Settings, Protections ("If the ledger has been tampered with"). An edited
+  // chain stops Spider unless you chose to keep working; then new entries
+  // carry on after the last stored one and verify() still reports the break.
+  // Storage that is not available always stops Spider.
+  setTamperRule(v) { this.tamper = ['lock', 'warn', 'off'].includes(v) ? v : 'lock'; }
+  writable() { return !this.broken || (this.broken.startsWith('BROKEN:') && this.tamper !== 'lock'); }
+  lockedByTamper() { return !!this.broken && this.broken.startsWith('BROKEN:') && this.tamper === 'lock'; }
+
   async append(actor, kind, summary) {
-    if (this.broken) throw new SilkBroken(this.broken);
+    if (!this.writable()) throw new SilkBroken(this.broken);
     if (!KINDS.includes(kind)) throw new Error('bad silk kind ' + kind);
     actor = clean(actor, 20);
     summary = clean(summary);
     return lock(async () => {
-      if (this.broken) throw new SilkBroken(this.broken);
+      if (!this.writable()) throw new SilkBroken(this.broken);
       const db = this.db;
       if (!db) throw new SilkBroken('Silk database unavailable');
       try {
       for (let attempt = 0; attempt < 5; attempt++) {
-        if (this.broken || db !== this.db) throw new SilkBroken(this.broken || 'Silk database unavailable');
+        if (!this.writable() || db !== this.db) throw new SilkBroken(this.broken || 'Silk database unavailable');
         const tx0 = db.transaction('silk', 'readonly');
         const cur = await req(tx0.objectStore('silk').openCursor(null, 'prev'));
         const lastRec = cur ? cur.value : null;
@@ -197,7 +206,7 @@ export class Silk {
         const hash = await sha256hex([seq, timestamp, actor, kind, summary, prev].join('|'));
         const rec = { seq, timestamp, actor, kind, summary, prev, hash };
         try {
-          if (this.broken || db !== this.db) throw new SilkBroken(this.broken || 'Silk database unavailable');
+          if (!this.writable() || db !== this.db) throw new SilkBroken(this.broken || 'Silk database unavailable');
           const tx = db.transaction('silk', 'readwrite');
           await committedAdd(tx, rec);
           this.count = seq;

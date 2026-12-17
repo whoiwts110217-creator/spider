@@ -290,6 +290,59 @@ class HelperTests(unittest.TestCase):
                 self.assertIn("Windows", r["error"])
 
 
+    def test_20_python_limits_follow_spider_settings(self):
+        # Settings, Python: a run may be longer than the old 30-minute cap, and the
+        # output kept for the AI follows "Python output shown to the AI".
+        r = self.ch.call("python.run", code="print('x' * 5000)\nprint('END')", timeout=5000, out_chars=600)
+        self.assertTrue(r["ok"], r)
+        self.assertEqual(r["exit_code"], 0)
+        self.assertLessEqual(len(r["stdout"]), 700)
+        self.assertIn("END", r["stdout"])
+        r = self.ch.call("python.run", code="print('x' * 5000)", timeout=30)
+        self.assertGreaterEqual(len(r["stdout"]), 5000)          # the old default (8000) still applies when not given
+
+    def test_21_the_note_takes_config_messages_but_never_owner_ones(self):
+        r = self.ch.call("note.send", msg={"t": "config", "settings": {"noteCorner": "top-left"}})
+        self.assertNotIn("does not take", r.get("error", ""))    # a config message is allowed through to the note
+        r = self.ch.call("note.send", msg={"t": "owner", "text": "x"})
+        self.assertIn("does not take", r["error"])
+
+
+class ClickerLimitTests(unittest.TestCase):
+    """The Auto Clicker limits come from Spider's Settings (no Clicker needed: the HTTP side is stubbed)."""
+
+    def make(self):
+        import clicker_bridge
+
+        class Stub(clicker_bridge.ClickerBridge):
+            def __init__(self):
+                self.sent = []
+            def config(self):
+                return {"Steps": []}
+            def command(self, command, config=None, hwnd=0, title=""):
+                self.sent.append((command, config, hwnd, title))
+                return {"ok": True, "runId": 1}
+        return Stub()
+
+    def rows(self, n, delay=100):
+        return [{"Action": "Key press", "Key": "W", "Hold": 100, "Delay": delay} for _ in range(n)]
+
+    def test_rows_and_timing_follow_the_settings(self):
+        c = self.make()
+        with self.assertRaises(ValueError) as e:
+            c.preset(self.rows(45), "game")                          # 3.x limit: 40 rows
+        self.assertIn("Settings", str(e.exception))
+        cfg = c.preset(self.rows(45), "game", max_rows=50, max_secs=90)
+        self.assertEqual(len(cfg["Steps"]), 45)
+        self.assertEqual(cfg["Duration"], 90)
+        with self.assertRaises(ValueError):
+            c.preset(self.rows(2, delay=9000), "game")               # longer than 5 s by default
+        cfg = c.preset(self.rows(2, delay=9000), "game", max_timing_ms=10000)
+        self.assertEqual(cfg["Steps"][0]["Delay"], 9000.0)
+        self.assertTrue(cfg["DryRun"])                               # never live unless asked
+        self.assertEqual(c.sent[-1][0], "validate")
+
+
 class UpdateTests(unittest.TestCase):
     """A newer Spider zip in Downloads installs over the folder, with a backup."""
 
@@ -420,6 +473,14 @@ class DesktopLinkTests(unittest.TestCase):
         self.assertEqual(len(key), 64)
         if os.name != "nt":
             self.assertEqual(os.stat(sd.desk_dir() / "desktop.key").st_mode & 0o777, 0o600)
+
+    def test_note_settings_are_kept_for_the_next_start(self):
+        sd = self.sd
+        self.assertEqual(sd.load_note_settings(), {})
+        sd.save_note_settings({"noteCorner": "top-left", "noteOpacity": 80, "noteHotkeys": False})
+        self.assertEqual(sd.load_note_settings()["noteCorner"], "top-left")
+        (sd.desk_dir() / "note_settings.json").write_text("not json", encoding="utf-8")
+        self.assertEqual(sd.load_note_settings(), {})                # a damaged file is ignored, never fatal
 
     def test_note_ops_say_plainly_what_is_missing(self):
         ch = Channel(self.ws)

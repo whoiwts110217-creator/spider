@@ -37,6 +37,11 @@ export const LAYERS = [
   "about": "A small Python program the browser starts: Python runs, files, and the Windows desktop. Spider Desktop, the note on your screen, links to it."
  },
  {
+  "id": "controls",
+  "name": "Your controls (4.0)",
+  "about": "Every setting and limit in one list, the rules that decide what may happen by itself, and the pages where you see and change them."
+ },
+ {
   "id": "proof",
   "name": "Proof",
   "about": "The tests that prove each piece works, and the rules that turn results into colours."
@@ -53,7 +58,7 @@ export const FILES = [
   "path": "extension/lib/util.js",
   "name": "util.js",
   "layer": "foundation",
-  "lines": 129,
+  "lines": 135,
   "role": "Small shared helpers.",
   "snaps": [],
   "holds": [
@@ -87,13 +92,14 @@ export const FILES = [
   "path": "extension/lib/silk.js",
   "name": "silk.js",
   "layer": "foundation",
-  "lines": 251,
+  "lines": 260,
   "role": "The ledger, inside the browser.",
   "snaps": [
    "extension/lib/util.js"
   ],
   "holds": [
    "extension/lib/selftest.js",
+   "extension/lib/settings-store.js",
    "extension/panel.js",
    "extension/sphere.js"
   ],
@@ -111,6 +117,7 @@ export const FILES = [
   "role": "What Spider keeps on this PC besides silk: * tool records: tools and skills Spider found, how to run them, and the proof that they worked (Found -> Understood -> Available -> Tested -> Reusable) * evidence: which capabil",
   "snaps": [],
   "holds": [
+   "extension/debug.js",
    "extension/lib/desktop.js",
    "extension/lib/engine-actions.js",
    "extension/lib/engine-loop.js",
@@ -143,6 +150,7 @@ export const FILES = [
    "extension/lib/util.js"
   ],
   "holds": [
+   "extension/debug.js",
    "extension/lib/ai.js",
    "extension/lib/engine-research.js",
    "extension/lib/engine.js",
@@ -198,7 +206,7 @@ export const FILES = [
   "path": "extension/lib/ai.js",
   "name": "ai.js",
   "layer": "brains",
-  "lines": 324,
+  "lines": 335,
   "role": "Talking to web AIs (ChatGPT, Claude, Gemini, Copilot, Perplexity, DeepSeek, Grok, Mistral, or any site described in adapters.json) in YOUR browser, with YOUR logins.",
   "snaps": [
    "extension/lib/tab.js",
@@ -210,6 +218,7 @@ export const FILES = [
    "extension/lib/engine.js",
    "extension/lib/selftest.js",
    "extension/panel.js",
+   "extension/settings.js",
    "extension/sphere.js"
   ],
   "bricks": [
@@ -221,30 +230,30 @@ export const FILES = [
   "path": "extension/lib/brain.js",
   "name": "brain.js",
   "layer": "brains",
-  "lines": 588,
+  "lines": 608,
   "role": "How Spider thinks, cheaply.",
   "snaps": [
    "extension/lib/semantic-controls.js",
    "extension/lib/util.js"
   ],
   "holds": [
+   "extension/debug.js",
    "extension/lib/engine-loop.js",
    "extension/lib/engine-research.js",
    "extension/lib/engine.js",
+   "extension/lib/policy.js",
    "extension/lib/selftest.js",
    "extension/lib/skills.js"
   ],
   "bricks": [
    "BR-READ",
-   "POL-RISKY",
-   "POL-SECRET",
-   "POL-CODEGATE",
    "AI-CROSSCHECK",
    "AG-PLAN",
    "AG-REPAIR",
    "LOOP-BOBA",
    "TL-REUSE",
-   "TL-SKILLMD"
+   "TL-SKILLMD",
+   "SET-ABILITY"
   ]
  },
  {
@@ -264,16 +273,18 @@ export const FILES = [
   "path": "extension/lib/engine.js",
   "name": "engine.js",
   "layer": "engine",
-  "lines": 874,
+  "lines": 959,
   "role": "The Web: Spider's kernel, inside your browser.",
   "snaps": [
    "extension/lib/ai.js",
    "extension/lib/brain.js",
+   "extension/lib/debug.js",
    "extension/lib/engine-actions.js",
    "extension/lib/engine-loop.js",
    "extension/lib/engine-replay.js",
    "extension/lib/engine-research.js",
    "extension/lib/guess.js",
+   "extension/lib/policy.js",
    "extension/lib/records.js",
    "extension/lib/semantic-controls.js",
    "extension/lib/skills.js",
@@ -299,7 +310,11 @@ export const FILES = [
    "AG-VERIFY",
    "AG-MISSION",
    "TL-REUSE",
-   "TL-GITHUB"
+   "TL-GITHUB",
+   "SET-POLICY",
+   "SET-SITES",
+   "SET-PRACTICE",
+   "DBG-TRAIL"
   ]
  },
  {
@@ -327,7 +342,7 @@ export const FILES = [
   "path": "extension/lib/engine-actions.js",
   "name": "engine-actions.js",
   "layer": "engine",
-  "lines": 260,
+  "lines": 267,
   "role": "A brick of the Engine: Steps that happen off the page: Python (shown to you first, always), tool and skill records, using and learning skills, and the Windows desktop through the helper.",
   "snaps": [
    "extension/lib/records.js",
@@ -350,7 +365,7 @@ export const FILES = [
   "path": "extension/lib/engine-loop.js",
   "name": "engine-loop.js",
   "layer": "engine",
-  "lines": 188,
+  "lines": 194,
   "role": "A brick of the Engine: The Boba work loop: check in with Boba for the next task, run it with the chosen brain, report back, and keep going.",
   "snaps": [
    "extension/lib/ai.js",
@@ -370,11 +385,12 @@ export const FILES = [
   "path": "extension/lib/engine-research.js",
   "name": "engine-research.js",
   "layer": "engine",
-  "lines": 415,
+  "lines": 436,
   "role": "A brick of the Engine: Ask AIs, Research and Read a site: the same question to several AIs, web research with sources, reading one site politely (robots.txt), and checking which AIs are ready.",
   "snaps": [
    "extension/lib/ai.js",
    "extension/lib/brain.js",
+   "extension/lib/policy.js",
    "extension/lib/records.js",
    "extension/lib/tab.js",
    "extension/lib/util.js"
@@ -384,7 +400,8 @@ export const FILES = [
   ],
   "bricks": [
    "AI-SITES",
-   "AI-CROSSCHECK"
+   "AI-CROSSCHECK",
+   "SET-SITES"
   ]
  },
  {
@@ -468,7 +485,7 @@ export const FILES = [
   "path": "extension/lib/notify.js",
   "name": "notify.js",
   "layer": "own",
-  "lines": 27,
+  "lines": 29,
   "role": "Tells you when Spider needs you or finished something: a Windows notification, and (if you set it up) a short alert on your phone through ntfy.sh.",
   "snaps": [
    "extension/lib/records.js"
@@ -498,9 +515,11 @@ export const FILES = [
   "path": "extension/lib/helper.js",
   "name": "helper.js",
   "layer": "helper",
-  "lines": 131,
+  "lines": 144,
   "role": "Talks to the Spider helper: a small Python program on this PC (helper/spider_helper.py) that the browser starts through its own channel for extensions (\"native messaging\").",
-  "snaps": [],
+  "snaps": [
+   "extension/lib/debug.js"
+  ],
   "holds": [
    "extension/panel.js",
    "extension/sphere.js",
@@ -514,7 +533,7 @@ export const FILES = [
   "path": "helper/spider_helper.py",
   "name": "spider_helper.py",
   "layer": "helper",
-  "lines": 1652,
+  "lines": 1662,
   "role": "Spider helper -- the part of Spider that runs on your PC.",
   "snaps": [
    "helper/selftest_fixtures.py",
@@ -584,21 +603,22 @@ export const FILES = [
   "path": "helper/spider_desktop.py",
   "name": "spider_desktop.py",
   "layer": "helper",
-  "lines": 905,
+  "lines": 990,
   "role": "Spider Desktop -- Spider on your desktop: a small spider you can click, a note Spider writes to you, and a box where you write back.",
   "snaps": [],
   "holds": [
    "helper/spider_helper.py"
   ],
   "bricks": [
-   "DK-NOTE"
+   "DK-NOTE",
+   "DK-CONFIG"
   ]
  },
  {
   "path": "extension/lib/desktop.js",
   "name": "desktop.js",
   "layer": "helper",
-  "lines": 212,
+  "lines": 223,
   "role": "Spider in the browser, talking with Spider Desktop: the note on your screen (helper/spider_desktop.py).",
   "snaps": [
    "extension/lib/records.js",
@@ -608,14 +628,163 @@ export const FILES = [
    "extension/panel.js"
   ],
   "bricks": [
-   "DK-NOTE"
+   "DK-NOTE",
+   "DK-CONFIG"
+  ]
+ },
+ {
+  "path": "extension/lib/settings.js",
+  "name": "settings.js",
+  "layer": "controls",
+  "lines": 643,
+  "role": "Every setting Spider has, in one place.",
+  "snaps": [],
+  "holds": [
+   "extension/debug.js",
+   "extension/lib/selftest.js",
+   "extension/lib/settings-store.js",
+   "extension/panel.js",
+   "extension/settings.js"
+  ],
+  "bricks": [
+   "SET-CENTER",
+   "SET-CONFIRM",
+   "SET-PRESET"
+  ]
+ },
+ {
+  "path": "extension/lib/policy.js",
+  "name": "policy.js",
+  "layer": "controls",
+  "lines": 169,
+  "role": "What Spider may do by itself, decided only by YOUR settings.",
+  "snaps": [
+   "extension/lib/brain.js"
+  ],
+  "holds": [
+   "extension/lib/engine-research.js",
+   "extension/lib/engine.js",
+   "extension/lib/selftest.js"
+  ],
+  "bricks": [
+   "POL-RISKY",
+   "POL-SECRET",
+   "POL-CODEGATE",
+   "SET-POLICY",
+   "SET-SITES",
+   "SET-ABILITY",
+   "SET-STEP"
+  ]
+ },
+ {
+  "path": "extension/lib/settings-store.js",
+  "name": "settings-store.js",
+  "layer": "controls",
+  "lines": 61,
+  "role": "Reading and changing settings from a Spider page that is not the panel (the Settings page, the Debug page).",
+  "snaps": [
+   "extension/lib/debug.js",
+   "extension/lib/settings.js",
+   "extension/lib/silk.js"
+  ],
+  "holds": [
+   "extension/debug.js",
+   "extension/settings.js"
+  ],
+  "bricks": [
+   "SET-LEDGER"
+  ]
+ },
+ {
+  "path": "extension/lib/debug.js",
+  "name": "debug.js",
+  "layer": "controls",
+  "lines": 103,
+  "role": "Spider's debug trail, for the Debug page.",
+  "snaps": [],
+  "holds": [
+   "extension/debug.js",
+   "extension/lib/engine.js",
+   "extension/lib/helper.js",
+   "extension/lib/settings-store.js",
+   "extension/panel.js",
+   "extension/settings.js"
+  ],
+  "bricks": [
+   "DBG-TRAIL"
+  ]
+ },
+ {
+  "path": "extension/settings.html",
+  "name": "settings.html",
+  "layer": "controls",
+  "lines": 95,
+  "role": "The page: Settings - Spider",
+  "snaps": [
+   "extension/settings.js"
+  ],
+  "holds": [],
+  "bricks": []
+ },
+ {
+  "path": "extension/settings.js",
+  "name": "settings.js",
+  "layer": "controls",
+  "lines": 499,
+  "role": "Settings.js (the page) -- every Spider setting and limit, each with a switch.",
+  "snaps": [
+   "extension/lib/ai.js",
+   "extension/lib/debug.js",
+   "extension/lib/settings-store.js",
+   "extension/lib/settings.js"
+  ],
+  "holds": [
+   "extension/settings.html"
+  ],
+  "bricks": [
+   "SET-CENTER",
+   "SET-CONFIRM",
+   "SET-PRESET"
+  ]
+ },
+ {
+  "path": "extension/debug.html",
+  "name": "debug.html",
+  "layer": "controls",
+  "lines": 103,
+  "role": "The page: Debug - Spider",
+  "snaps": [
+   "extension/debug.js"
+  ],
+  "holds": [],
+  "bricks": []
+ },
+ {
+  "path": "extension/debug.js",
+  "name": "debug.js",
+  "layer": "controls",
+  "lines": 420,
+  "role": "Debug.js (the page) -- health checks, the live debug trail, what Spider is doing right now, quick modes, page tools, the ledger and storage.",
+  "snaps": [
+   "extension/lib/brain.js",
+   "extension/lib/debug.js",
+   "extension/lib/records.js",
+   "extension/lib/settings-store.js",
+   "extension/lib/settings.js",
+   "extension/lib/tab.js"
+  ],
+  "holds": [
+   "extension/debug.html"
+  ],
+  "bricks": [
+   "DBG-PAGE"
   ]
  },
  {
   "path": "extension/lib/selftest.js",
   "name": "selftest.js",
   "layer": "proof",
-  "lines": 800,
+  "lines": 808,
   "role": "\"Prove it on this PC\".",
   "snaps": [
    "extension/lib/ai.js",
@@ -623,8 +792,10 @@ export const FILES = [
    "extension/lib/brain.js",
    "extension/lib/guess.js",
    "extension/lib/lego-data.js",
+   "extension/lib/policy.js",
    "extension/lib/records.js",
    "extension/lib/schedule.js",
+   "extension/lib/settings.js",
    "extension/lib/silk.js",
    "extension/lib/skills.js",
    "extension/lib/tab.js",
@@ -639,7 +810,7 @@ export const FILES = [
   "path": "extension/lib/blocks.js",
   "name": "blocks.js",
   "layer": "proof",
-  "lines": 138,
+  "lines": 162,
   "role": "MILLENNIUM: Spider's capabilities as pieces you can inspect.",
   "snaps": [],
   "holds": [
@@ -698,7 +869,7 @@ export const FILES = [
   "path": "extension/panel.html",
   "name": "panel.html",
   "layer": "views",
-  "lines": 213,
+  "lines": 192,
   "role": "The page: Spider",
   "snaps": [
    "extension/panel.js"
@@ -710,10 +881,11 @@ export const FILES = [
   "path": "extension/panel.js",
   "name": "panel.js",
   "layer": "views",
-  "lines": 1329,
+  "lines": 1411,
   "role": "The Spider panel: where you give jobs, say yes or no, and see everything Spider does.",
   "snaps": [
    "extension/lib/ai.js",
+   "extension/lib/debug.js",
    "extension/lib/desktop.js",
    "extension/lib/dom.js",
    "extension/lib/engine.js",
@@ -723,6 +895,7 @@ export const FILES = [
    "extension/lib/records.js",
    "extension/lib/schedule.js",
    "extension/lib/selftest.js",
+   "extension/lib/settings.js",
    "extension/lib/silk.js",
    "extension/lib/skills.js",
    "extension/lib/status.js",
@@ -742,7 +915,9 @@ export const FILES = [
    "SCH-WATCH",
    "REP-BUNDLE",
    "UPD-APPLY",
-   "UI-SILK"
+   "UI-SILK",
+   "SET-LEDGER",
+   "DBG-PAGE"
   ]
  },
  {
@@ -934,7 +1109,7 @@ export const FILES = [
   "path": "extension/lib/lego-data.js",
   "name": "lego-data.js",
   "layer": "views",
-  "lines": 1118,
+  "lines": 1306,
   "role": "Made by tools/make_lego.py from the real code.",
   "snaps": [],
   "holds": [
@@ -1030,19 +1205,32 @@ export const FLOW = [
  },
  {
   "title": "It sorts the step",
-  "text": "Fine, risky (send, buy, delete, post, log in) or secret (passwords, card numbers: never typed). Python always counts as needing you.",
+  "text": "Reading, an ordinary step, sending, money, deleting, agreeing, risky keys, Python, a program, the desktop, the Clicker, or a secret.",
   "bricks": [
    "POL-RISKY",
    "POL-SECRET",
    "POL-CODEGATE"
   ],
   "files": [
-   "extension/lib/brain.js"
+   "extension/lib/policy.js"
+  ]
+ },
+ {
+  "title": "Your settings decide",
+  "text": "For that kind of step: ask you, ask with a countdown, just do it, or refuse. As shipped, everything but reading asks and secrets are refused.",
+  "bricks": [
+   "SET-POLICY",
+   "SET-SITES",
+   "SET-ABILITY"
+  ],
+  "files": [
+   "extension/lib/policy.js",
+   "extension/lib/settings.js"
   ]
  },
  {
   "title": "It asks you",
-  "text": "A card on the page and in the panel: Allow, Skip or Stop. Nothing on the page can press it for you.",
+  "text": "A card on the page and in the panel: Allow, Skip or Stop, and which setting made it ask. Nothing on the page can press it for you.",
   "bricks": [
    "POL-APPROVE",
    "BR-CARD"

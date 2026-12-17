@@ -7,6 +7,7 @@ import { AIChat } from './ai.js';
 import * as B from './brain.js';
 import * as R from './records.js';
 import { sleep, norm, clean, StopError, isWebUrl, host } from './util.js';
+import * as P from './policy.js';
 
 const SKIP_EXT = /\.(png|jpe?g|gif|webp|svg|ico|pdf|zip|exe|msi|mp[34]|mov|avi|css|js|woff2?)(\?|$)/i;
 
@@ -111,7 +112,7 @@ export const Research = {
   async askAll(question, ais, judge) {
     const plan = [`Send your question, word for word, to: ${ais.map((n) => this.label(n)).join(', ')}`,
       judge ? `Then ${this.label(judge)} compares the answers` : '', 'Cross-check the answers here, on this PC'].filter(Boolean);
-    const go = await this.ui.plan('Ask several AIs', plan, { auto: this.autoSecs(false) });
+    const go = await this.askPlan('Ask several AIs', plan);
     if (!go) return { status: 'CANCELLED' };
     await this.begin('ask', question, 'ais=' + ais.join(',') + (go === 'auto' ? ' plan=auto-allowed' : ''));
     let status = 'DONE', note = '';
@@ -195,7 +196,7 @@ export const Research = {
   },
 
   async fetchPage(url) {
-    if (!(await this.robotsAllow(url))) return { url, ok: false, error: 'robots.txt says no' };
+    if (this.settings.crawlRobots !== false && !(await this.robotsAllow(url))) return { url, ok: false, error: 'robots.txt says no' };
     this.check();
     await this.polite(url);
     let page;
@@ -258,10 +259,10 @@ export const Research = {
 
   async research(question, ais, judge) {
     const n = this.settings.pages || 6;
-    const plan = [`Search the web for: "${question}"`, `Read up to ${n} public pages from the results (robots.txt honoured)`,
+    const plan = [`Search the web for: "${question}"`, `Read up to ${n} public pages from the results (${this.settings.crawlRobots !== false ? 'robots.txt honoured' : 'robots.txt not checked: your setting'})`,
       `Send your question plus up to 6 short excerpts to: ${ais.map((x) => this.label(x)).join(', ')}`,
       judge ? `Then ${this.label(judge)} compares the answers` : '', 'Cross-check the answers here, on this PC'].filter(Boolean);
-    const go = await this.ui.plan('Research', plan, { auto: this.autoSecs(false) });
+    const go = await this.askPlan('Research', plan);
     if (!go) return { status: 'CANCELLED' };
     await this.begin('research', question, 'ais=' + ais.join(',') + (go === 'auto' ? ' plan=auto-allowed' : ''));
     let status = 'DONE', note = '';
@@ -275,6 +276,8 @@ export const Research = {
       for (const r of results) {
         if (docs.length >= n) break;
         this.check();
+        const where = P.siteAllowed(r.url, this.settings);
+        if (!where.ok) { this.ui.log('⛔', `Skipped ${host(r.url)}: ${where.why}`); continue; }
         this.ui.status(`Reading ${host(r.url)}`, 'work');
         const p = await this.fetchPage(r.url);
         this.ui.log(p.ok && p.text.length > 200 ? '📄' : '–', `${p.ok ? p.title || r.url : r.url}${p.ok ? '' : ' (' + p.error + ')'}`);
@@ -309,12 +312,29 @@ export const Research = {
   },
 
   // ---------------------------------------------------------------- READ A SITE
+  // A plan, asked about (or not) the way your settings say (Asking you first: Plans).
+  async askPlan(title, plan) {
+    const rule = this.planRule();
+    if (rule.skip) {
+      this.ui.log('📋', `${title}: ${plan.join('; ')} (your settings: plans go ahead without asking)`);
+      return 'auto';
+    }
+    return this.ui.plan(title, plan, { auto: rule.auto });
+  },
+
   async crawl(start, maxPages) {
     let origin;
     try { origin = new URL(start).origin; } catch (e) { this.ui.result({ title: 'Not a web address', text: 'Type a full address like https://example.com' }); return { status: 'CANCELLED' }; }
-    const plan = [`Read up to ${maxPages} pages on ${host(start)} (this site only)`, 'robots.txt honoured, one page per second',
+    const st = this.settings;
+    const where = P.siteAllowed(start, st);
+    if (!where.ok) { this.ui.result({ title: 'Blocked by your settings', text: where.why + '.' }); return { status: 'CANCELLED' }; }
+    const same = st.crawlSameSite !== false, robots = st.crawlRobots !== false, skipFiles = st.skipFiles !== false;
+    const depthMax = Math.max(1, Math.min(20, Number(st.crawlDepth) || 3));
+    const delay = st.crawlDelayMs == null ? 1000 : Number(st.crawlDelayMs);
+    const plan = [`Read up to ${maxPages} pages ${same ? `on ${host(start)} (this site only)` : `starting at ${host(start)} (links to other sites too)`}, up to ${depthMax} links deep`,
+      `${robots ? 'robots.txt honoured' : 'robots.txt NOT checked (your setting)'}, ${delay > 0 ? `${Math.round(delay / 100) / 10} s between pages of a site` : 'no pause between pages (your setting)'}`,
       'Nothing is sent to any AI', 'You get one text file with everything Spider read'];
-    const go = await this.ui.plan('Read a site', plan, { auto: this.autoSecs(false) });
+    const go = await this.askPlan('Read a site', plan);
     if (!go) return { status: 'CANCELLED' };
     await this.begin('crawl', start, `pages=${maxPages}` + (go === 'auto' ? ' plan=auto-allowed' : ''));
     let status = 'DONE', note = '';
@@ -324,7 +344,8 @@ export const Research = {
       while (queue.length && good < maxPages && tries < maxPages * 4) {
         this.check();
         const [url, depth] = queue.shift();
-        if (seen.has(url) || SKIP_EXT.test(url)) continue;
+        if (seen.has(url) || (skipFiles && SKIP_EXT.test(url))) continue;
+        if (!P.siteAllowed(url, st).ok) { seen.add(url); continue; }            // your Never / Only lists
         seen.add(url);
         tries++;
         this.ui.status(`Reading page ${good + 1}`, 'work');
@@ -332,7 +353,7 @@ export const Research = {
         pages.push(p);
         if (p.ok) good++;
         this.ui.log(p.ok ? '📄' : '–', `${p.ok ? (p.title || url) : url}${p.ok ? '' : ' (' + p.error + ')'}`);
-        if (p.ok && depth < 3) for (const l of p.links || []) if (l.startsWith(origin) && !seen.has(l)) queue.push([l, depth + 1]);
+        if (p.ok && depth < depthMax) for (const l of p.links || []) if ((!same || l.startsWith(origin)) && /^https?:/i.test(l) && !seen.has(l)) queue.push([l, depth + 1]);
       }
       const ok = pages.filter((p) => p.ok);
       note = `${ok.length} pages read from ${host(start)}`;

@@ -15,34 +15,14 @@ import { SelfTest } from './lib/selftest.js';
 import * as SK from './lib/skills.js';
 import * as G from './lib/guess.js';
 import { Desktop } from './lib/desktop.js';
+import * as SET from './lib/settings.js';
+import { debug, debugError, configure as configureDebug, catchPageErrors, trail, CHANNEL as DEBUG_CHANNEL } from './lib/debug.js';
+import { setOwnPagesAllowed } from './lib/util.js';
 
 const $ = (s) => document.querySelector(s);
-const DEFAULTS = {
-  ais: ['chatgpt', 'claude', 'gemini'],
-  brain: 'chatgpt',
-  judge: '',
-  maxSteps: 30,
-  answerTimeout: 240,
-  pages: 6,
-  closeBrain: false,               // keep ONE Spider window and reuse it
-  searchUrl: 'https://html.duckduckgo.com/html/?q={q}',
-  adapterOverrides: {},
-  autoAllow: false,                // your toggle: allow ordinary steps by themselves after a countdown
-  autoSecs: 10,
-  bobaUrl: '',                     // your Boba chat (the dispatcher for work loops)
-  project: 'Caveman Focus',
-  loopRuns: 10,
-  loopPause: 5,
-  pyTimeout: 300,                  // longest a Python run may take (seconds)
-  learn: true,                     // learn a skill from each task that works
-  replay: true,                    // replay saved steps when the same task comes again
-  notify: true,                    // notifications when Spider needs you or finishes
-  notifyWhen: 'away',              // 'away': only when you're not looking at Spider; 'always'
-  phoneUrl: '',                    // ntfy.sh address for phone alerts (optional)
-  desktop: true,                   // Spider Desktop: the note on your screen you can talk to (needs the helper)
-  theme: 'dark',                   // 'dark' (Caveman Focus) or 'light'
-  version: 3,
-};
+// Every setting, its safe default and its words live in lib/settings.js (the
+// Settings page is built from it). Nothing here sets anything silently.
+const DEFAULTS = SET.defaults();
 const HINTS = {
   do: 'Spider works in the tab you are looking at, using your own logins. It shows that page to the brain AI to pick each step, and asks you before every click or typing. Risky steps (send, buy, delete, log in) always ask. It never types passwords.',
   ask: 'Sends your question to the AIs you tick and cross-checks their answers. Spider shows you the plan first.',
@@ -61,6 +41,10 @@ const PLACEHOLDERS = {
 };
 
 let settings, adapters, silk, engine, desk;
+let meta = {};                 // Spider's bookkeeping (not settings): the last version seen, the settings schema
+let lastSaved = '';            // what this panel last wrote, so its own writes are not read back as news
+const ownWrites = new Set();   // every settings value this panel wrote that storage has not echoed back yet
+const startNotes = [];         // what changed when settings were loaded (said in the log, never silent)
 const helper = new Helper();
 let selftesting = false;
 let mode = 'do';
@@ -222,13 +206,17 @@ const ui = {
   clearWaiting,
   cancelWaiting() { if (pending) { const p = pending; clearWaiting(); p.resolve(p.stopValue); } },
   pauseAuto() { if (pending && pending.pause) pending.pause(); },
-  approve({ title, why, risky, canTrust, auto, onPause, code }) {
+  approve({ title, why, risky, canTrust, auto, onPause, code, rule }) {
     const buttons = [{ label: 'Allow', value: 'allow', kind: 'go' }];
     if (canTrust) buttons.push({ label: 'Allow + trust this task', value: 'trust', kind: 'trust' });
     buttons.push({ label: 'Skip', value: 'skip' }, { label: 'Stop', value: 'stop', kind: 'stop' });
+    // Which of your settings made Spider ask (Settings, Asking you first).
+    const d = rule && SET.def(rule);
+    const ruleNote = d ? `Asking because of your setting "${d.label}": ${SET.show(rule, settings[rule])}.` : '';
+    const autoNote = risky && settings.autoAllow && !auto ? 'Risky steps always wait for your click, even with auto-allow on.' : '';
     return card({ type: 'approve', head: risky ? 'Spider wants to do this - check carefully:' : 'Spider wants to:', title,
       text: why ? 'Why: ' + why : '', risky, buttons, stopValue: 'stop', auto, autoValue: 'auto', onPause, code,
-      note: risky && settings.autoAllow ? 'Risky steps always wait for your click, even with auto-allow on.' : '' });
+      note: [autoNote, settings.practiceMode ? 'Practice mode is on: even if you allow it, this step is not done for real.' : '', ruleNote].filter(Boolean).join(' ') });
   },
   ask(question) {
     return card({ type: 'ask', head: 'Spider is asking you:', title: question, input: true, stopValue: null,
@@ -316,32 +304,129 @@ const ui = {
 };
 
 // ---------------------------------------------------------------- settings
+function plain(o) { return JSON.parse(JSON.stringify(o)); }
+
+// autoAllow is no longer stored: it reads as "ordinary steps use the countdown".
+function derived(s) {
+  Object.defineProperty(s, 'autoAllow', { get() { return this.approveOrdinary === 'countdown'; }, enumerable: false, configurable: true });
+  return s;
+}
+
 async function loadSettings() {
-  const got = await chrome.storage.local.get('settings');
-  const stored = got.settings || {};
-  settings = Object.assign({}, DEFAULTS, stored);
-  if ((stored.version || 1) < 2) {
-    // Spider 2.0 closed its window after every task, so the next task had to
-    // open a new one. Now one window is kept and reused.
-    settings.closeBrain = false;
-    settings.version = 2;
-    await chrome.storage.local.set({ settings });
-  }
+  const got = await chrome.storage.local.get(['settings', 'spiderMeta']);
+  const mig = SET.migrate(got.settings || {}, got.spiderMeta || {});
+  const r = SET.resolve(mig.stored);
+  settings = derived(r.settings);
+  meta = mig.meta;
+  startNotes.push(...mig.notes, ...r.problems.map((p) => `Setting "${p.key}": ${p.why}.`));
   adapters = await loadAdapters(settings.adapterOverrides);
   settings.ais = settings.ais.filter((n) => adapters[n] && n !== 'boba');
   if (!settings.ais.length) settings.ais = DEFAULTS.ais.slice();
+  if (!settings.ais.includes(settings.brain)) settings.brain = settings.ais[0];
+  lastSaved = JSON.stringify(plain(settings));
+  await chrome.storage.local.set({ settings: plain(settings), spiderMeta: meta });
 }
 
-async function saveSettings(patch) {
-  Object.assign(settings, patch || {});
-  await chrome.storage.local.set({ settings });
+// A change made in this panel (your click here, or an automation hook). Every real
+// change is written in silk as a KEEPER DECISION "SETTING ..." line, unless the
+// caller writes its own line (quiet). Bad values are refused and said, never guessed.
+async function saveSettings(patch, opts = {}) {
+  const r = SET.applyPatch(settings, patch || {});
+  if (r.errors.length) {
+    const msg = r.errors.map((e) => e.error).join('; ');
+    log('✎', 'Not saved: ' + msg);
+    if (opts.strict) throw new Error(msg);
+  }
+  settings = derived(r.settings);
+  lastSaved = JSON.stringify(plain(settings));
+  ownWrites.add(lastSaved);
+  await chrome.storage.local.set({ settings: plain(settings) });
+  await applySettings();
+  if (!opts.quiet && r.changes.length) await noteSettingChanges(r.changes, opts.where || 'panel');
+  return r;
+}
+
+async function noteSettingChanges(changes, where) {
+  for (const c of changes) {
+    debug('settings', 'change', { key: c.key, from: SET.show(c.key, c.from), to: SET.show(c.key, c.to), where }, 1);
+    try { if (silk && silk.writable()) await silk.append('KEEPER', 'DECISION', `SETTING ${c.key}: ${SET.show(c.key, c.from)} -> ${SET.show(c.key, c.to)} (${where})`); } catch (e) { /* silk locked */ }
+  }
+}
+
+// Make every part of Spider follow the current settings.
+async function applySettings() {
   adapters = await loadAdapters(settings.adapterOverrides);
   if (engine) { engine.settings = settings; engine.adapters = adapters; }
-  fillSelectors();
+  configureDebug(settings);
+  helper.trace = settings.traceHelper === true;
+  if (silk) silk.setTamperRule(settings.tamperLock);
+  setOwnPagesAllowed(settings.ownPages === true);
+  applyLook();
+  if ($('#brain')) fillSelectors();
   if (document.querySelector('#autoallow')) showAuto();
-  if (patch && 'project' in patch && document.activeElement !== $('#project')) $('#project').value = settings.project || '';
-  if (desk) desk.beatSoon();          // the note on your desktop shows the brain you chose
+  if ($('#project') && document.activeElement !== $('#project')) $('#project').value = settings.project || '';
+  if ($('#loopruns') && document.activeElement !== $('#loopruns')) $('#loopruns').value = settings.loopRuns;
+  if ($('#bobaurl') && document.activeElement !== $('#bobaurl')) $('#bobaurl').value = settings.bobaUrl || '';
+  showProtections();
+  if (desk) {
+    desk.beatSoon();          // the note on your desktop shows the brain you chose
+    desk.config().catch(() => {});
+    if (settings.desktop === false && desk.connected) { desk.stopBeating(); await desk.send({ t: 'hide' }); desk.connected = false; }
+  }
 }
+
+// Text size, less motion, theme.
+function applyLook() {
+  const scale = (Number(settings.textSize) || 100) / 100;
+  document.documentElement.style.setProperty('--scale', String(scale));
+  document.documentElement.style.fontSize = `${Math.round(14 * scale)}px`;
+  document.body.classList.toggle('calm', settings.reduceMotion === true);
+  applyTheme(settings.theme);
+}
+
+// The bar that says when protections are loosened, and the PRACTICE / STEP badges.
+function showProtections() {
+  const bar = $('#protbar');
+  if (!bar) return;
+  $('#practicebadge').classList.toggle('hidden', !settings.practiceMode);
+  $('#stepbadge').classList.toggle('hidden', !settings.stepMode);
+  const loose = SET.loosened(settings).filter((x) => x.risk !== 'info');
+  if (!loose.length || settings.showProtectionBar === false) { bar.classList.add('hidden'); bar.replaceChildren(); return; }
+  const danger = loose.some((x) => x.risk === 'danger');
+  bar.className = 'protbar ' + (danger ? 'danger' : 'caution');
+  const t = document.createElement('span');
+  t.className = 'prottxt';
+  t.textContent = `${loose.length} protection${loose.length === 1 ? ' is' : 's are'} loosened: ` +
+    loose.slice(0, 3).map((x) => `${x.label} (${x.value})`).join('; ') + (loose.length > 3 ? `; and ${loose.length - 3} more` : '');
+  const b = document.createElement('button'); b.className = 'small'; b.textContent = 'Review';
+  b.onclick = () => openSettingsPage('#protections');
+  bar.replaceChildren(t, b);
+}
+
+async function openSettingsPage(hash = '') {
+  return openOwnPage('settings.html' + hash);
+}
+async function openOwnPage(page) {
+  const url = chrome.runtime.getURL(page);
+  const base = chrome.runtime.getURL(page.split('#')[0]);
+  const [open] = (await chrome.tabs.query({})).filter((t) => (t.url || '').startsWith(base));
+  if (open) { await chrome.tabs.update(open.id, { active: true, url }); await chrome.windows.update(open.windowId, { focused: true }).catch(() => {}); return open; }
+  return chrome.tabs.create({ url, active: true });
+}
+
+// Settings changed somewhere else (the Settings page, an import): follow them.
+chrome.storage.onChanged.addListener(async (ch, area) => {
+  if (area !== 'local' || !ch.settings || !ch.settings.newValue || !settings) return;
+  const raw = JSON.stringify(ch.settings.newValue);
+  if (ownWrites.has(raw)) { ownWrites.delete(raw); return; }   // our own write coming back
+  if (raw === lastSaved) return;
+  const r = SET.resolve(ch.settings.newValue);
+  const changes = SET.diff(settings, r.settings);
+  settings = derived(r.settings);
+  lastSaved = JSON.stringify(plain(settings));
+  await applySettings();
+  if (changes.length) log('⚙', `Settings changed outside the panel (Settings or Debug page): ${changes.slice(0, 4).map((c) => SET.def(c.key).label).join('; ')}${changes.length > 4 ? ` and ${changes.length - 4} more` : ''}.`);
+});
 
 function fillSelectors() {
   const label = (n) => (adapters[n] && adapters[n].label) || n;
@@ -362,79 +447,6 @@ function chosenAIs() {
   return [...document.querySelectorAll('#aipick input:checked')].map((c) => c.value);
 }
 
-function renderSettings() {
-  const box = $('#aiorder');
-  const order = settings.ais.concat(Object.keys(adapters).filter((n) => !settings.ais.includes(n) && n !== 'boba'));
-  box.replaceChildren(...order.map((n) => {
-    const d = document.createElement('div');
-    const c = document.createElement('input'); c.type = 'checkbox'; c.value = n; c.checked = settings.ais.includes(n);
-    const lbl = el('span', 'ainame', (adapters[n] && adapters[n].label) || n);
-    const up = document.createElement('button'); up.textContent = '↑'; up.title = 'Move up';
-    up.onclick = () => { if (d.previousElementSibling) box.insertBefore(d, d.previousElementSibling); };
-    const dn = document.createElement('button'); dn.textContent = '↓'; dn.title = 'Move down';
-    dn.onclick = () => { if (d.nextElementSibling) box.insertBefore(d.nextElementSibling, d); };
-    d.append(c, lbl, up, dn);
-    return d;
-  }));
-  $('#s_maxsteps').value = settings.maxSteps;
-  $('#s_autosecs').value = settings.autoSecs;
-  $('#s_looppause').value = settings.loopPause;
-  $('#s_timeout').value = settings.answerTimeout;
-  $('#s_pages').value = settings.pages;
-  $('#s_pytimeout').value = settings.pyTimeout;
-  $('#s_notify').checked = settings.notify !== false;
-  $('#s_desktop').checked = settings.desktop !== false;
-  $('#s_phone').value = settings.phoneUrl || '';
-  $('#s_close').checked = settings.closeBrain !== false;
-  $('#s_search').value = settings.searchUrl;
-  $('#s_adapters').value = Object.keys(settings.adapterOverrides || {}).length ? JSON.stringify(settings.adapterOverrides, null, 1) : '';
-  const n = silk.pending.size;
-  $('#pendingtxt').textContent = n ? `${n} message(s) to an AI never got an answer, so Spider won't resend them.` : 'No unanswered AI messages.';
-  $('#clearpending').classList.toggle('hidden', !n);
-}
-
-async function saveSettingsFromForm() {
-  let overrides = {};
-  const raw = $('#s_adapters').value.trim();
-  if (raw) {
-    try {
-      const o = JSON.parse(raw);
-      for (const [k, v] of Object.entries(o)) {
-        const base = adapters[k] || {};
-        overrides[k] = Object.assign({}, base, v);
-      }
-    } catch (e) { alert('The AI site fixes are not valid JSON: ' + e.message); return; }
-  }
-  const ais = [...document.querySelectorAll('#aiorder input')].filter((c) => c.checked).map((c) => c.value);
-  if (!ais.length) { alert('Tick at least one AI.'); return; }
-  await saveSettings({
-    ais,
-    brain: ais.includes(settings.brain) ? settings.brain : ais[0],
-    maxSteps: Math.max(5, +$('#s_maxsteps').value || 30),
-    autoSecs: Math.max(3, Math.min(120, Math.round(+$('#s_autosecs').value || 10))),
-    loopPause: Math.max(0, Math.min(600, Math.round(+$('#s_looppause').value || 0))),
-    answerTimeout: Math.max(30, +$('#s_timeout').value || 240),
-    pages: Math.max(1, Math.min(20, +$('#s_pages').value || 6)),
-    pyTimeout: Math.max(10, Math.min(1800, Math.round(+$('#s_pytimeout').value || 300))),
-    notify: $('#s_notify').checked,
-    desktop: $('#s_desktop').checked,
-    phoneUrl: /^https?:\/\//.test($('#s_phone').value.trim()) ? $('#s_phone').value.trim() : '',
-    closeBrain: $('#s_close').checked,
-    searchUrl: $('#s_search').value.trim() || DEFAULTS.searchUrl,
-    adapterOverrides: overrides,
-  });
-  $('#settings').classList.add('hidden');
-  showAuto();
-  log('⚙', 'Settings saved.');
-  if (settings.desktop === false && desk && desk.connected) {        // off: the note hides; Spider Desktop itself keeps running until you quit it
-    desk.stopBeating();
-    await desk.send({ t: 'hide' });
-    desk.connected = false;
-  } else if (settings.desktop !== false && desk && !desk.connected && helper.ready) {
-    await openDesktop(true);
-  }
-}
-
 // ---------------------------------------------------------------- silk status
 function showSilk() {
   const s = $('#silkstat');
@@ -443,8 +455,10 @@ function showSilk() {
     s.textContent = 'Silk ' + silk.broken;
     $('#silkbad').textContent = silk.broken.startsWith('UNAVAILABLE:')
       ? 'Silk storage is unavailable. Stop the current task, re-verify Silk in the ledger inspector, and review interrupted actions before starting again. Do not clear browser data.'
-      : 'Spider\'s silk ledger is damaged, so Spider will not act. Click "Save silk" to keep a copy, and look at it before using Spider again.';
-    $('#silkbad').classList.remove('hidden');
+      : (silk.lockedByTamper()
+        ? 'Spider\'s silk ledger is damaged, so Spider will not act. Click "Save silk" to keep a copy, and look at it before using Spider again. (Settings, Protections: "If the ledger has been tampered with".)'
+        : 'Spider\'s silk ledger is damaged. Your setting lets Spider keep working; new entries carry on after the last one, and the break stays visible.');
+    $('#silkbad').classList.toggle('hidden', !silk.broken.startsWith('UNAVAILABLE:') && settings.tamperLock === 'off');
   } else {
     s.className = 'silkstat ok';
     s.textContent = `Silk: ${silk.count} entries, chain intact`;
@@ -547,7 +561,8 @@ async function go() {
   const text = $('#task').value.trim();
   if (!text && mode !== 'loop') { $('#task').focus(); log('✎', 'Type what you want first.'); return; }
   if (engine.busy || engine.looping || selftesting) return;
-  if (silk.broken) { showSilk(); return; }
+  if (!silk.writable()) { showSilk(); return; }
+  if (silk.broken) log('⚠', 'The silk ledger was changed by someone: Spider keeps working because of your setting (Settings, Protections). ' + silk.broken);
   $('#result').className = 'hidden';
   state.result = null;
   setStatus('Starting', 'work');
@@ -783,7 +798,7 @@ async function addSkillFrom(v) {
   if (/^https?:\/\//.test(v) && !/\n/.test(v)) {
     if (SK.repoOf(v)) {
       let got = null, why = '';
-      try { got = await SK.addRepo(v, helper); } catch (e) { why = String(e.message || e); }
+      try { got = await SK.addRepo(v, helper, { maxSkills: settings.repoMaxSkills }); } catch (e) { why = String(e.message || e); }
       if (got && got.recs.length) {
         const py = got.recs.reduce((n, r) => n + r.scripts.length, 0);
         if (py && !helper.ready) log('ℹ', `${py} Python file(s) came with these skills. They need the helper (Helper button) to be saved and run.`);
@@ -995,12 +1010,14 @@ async function makeReport(note) {
     L.push('', `== Spider Desktop (the note on your screen): ${desk && desk.connected ? 'connected' : 'not connected'}; its ledger: ${v.msg} ==`, ...v.tail,
       '', '== Spider Desktop log (last 60) ==', ...(t.lines.length ? t.lines : ['(empty)']));
   } catch (e) { L.push('', '(Spider Desktop details unavailable: ' + e.message + ')'); }
+  L.push('', '== Debug trail (last 600 events) ==', ...trail().slice(-600).map((e) => `${new Date(e.at).toISOString()} L${e.lvl} ${e.source} ${e.what} ${e.data ? JSON.stringify(e.data) : ''}`));
   try { L.push('', '== Silk (last 250 entries) ==', ...(await silk.entries()).slice(-250).map((e) => `${e.seq} ${e.timestamp} ${e.actor} ${e.kind} ${e.summary}`)); } catch (e) { /* */ }
   const sk = Object.values(await SK.loadSkills()), sc = await SC.loadSchedules();
   L.push('', '== Skills and schedules ==', `${sk.length} skills: ${sk.map((x) => `${x.key}(${x.kind},${SK.stageOf(x)})`).slice(0, 60).join(', ')}`,
     ...sc.map((x) => `${x.id} ${x.kind} ${SC.describeWhen(x.when)} last=${x.last ? x.last.status + ' ' + x.last.note : '-'}`));
-  const safe = Object.assign({}, settings, { phoneUrl: settings.phoneUrl ? '(set, not shown)' : '' });
-  L.push('', '== Settings ==', JSON.stringify(safe));
+  const loose = SET.loosened(settings);
+  L.push('', '== Settings (secrets not shown) ==', SET.exportJson(settings),
+    '', '== Protections loosened ==', ...(loose.length ? loose.map((x) => `${x.label}: ${x.value} (${x.risk})`) : ['none: every protection is at its safest']));
   return L.join('\n');
 }
 
@@ -1043,11 +1060,70 @@ async function installUpdate(opts = {}) {
 
 async function noteVersion() {
   const v = R.VERSION;
-  if (settings.lastVersion && settings.lastVersion !== v) {
-    log('✓', `Updated: Spider ${settings.lastVersion} -> ${v}.`);
-    R.addEvidence(R.envFrom(helper.info, settings.labRun), [{ block: 'UPD-APPLY', test: 'real use', pass: true, detail: `updated ${settings.lastVersion} -> ${v} on this PC` }]).catch(() => {});
+  if (meta.lastVersion && meta.lastVersion !== v) {
+    log('✓', `Updated: Spider ${meta.lastVersion} -> ${v}.`);
+    R.addEvidence(R.envFrom(helper.info, settings.labRun), [{ block: 'UPD-APPLY', test: 'real use', pass: true, detail: `updated ${meta.lastVersion} -> ${v} on this PC` }]).catch(() => {});
   }
-  if (settings.lastVersion !== v) await saveSettings({ lastVersion: v });
+  if (meta.lastVersion !== v) { meta.lastVersion = v; await chrome.storage.local.set({ spiderMeta: meta }); }
+}
+
+// ---------------------------------------------------------------- the Debug page
+// The Debug page is its own tab. It asks this panel for a snapshot of what is
+// going on, and can ask for a few owner actions you click there.
+function snapshot() {
+  const live = (engine && engine.live) || {};
+  return {
+    version: R.VERSION, at: Date.now(), mode, status: state.status, kind: state.kind,
+    busy: !!(engine && (engine.busy || engine.looping)), paused: !!(engine && engine.paused), trusted: !!(engine && engine.trusted),
+    task: live.tid ? { tid: live.tid, step: live.step || 0, cap: live.cap || '', state: live.state || '' } : null,
+    waiting: state.waiting ? { type: state.waiting.type, title: String(state.waiting.title || '').slice(0, 160), auto: state.waiting.auto || null } : null,
+    silk: { count: silk ? silk.count : 0, broken: silk ? silk.broken : null, pending: silk ? silk.pending.size : 0, writable: silk ? silk.writable() : false },
+    helper: { state: helper.state, ready: !!helper.ready, version: helper.info && helper.info.version, python: helper.info && helper.info.python,
+      desktop: !!(helper.info && helper.info.desktop), trace: !!helper.trace },
+    desktop: { wanted: settings.desktop !== false, connected: !!(desk && desk.connected) },
+    brain: engine ? engine.order(settings.brain).slice(0, 3) : [],
+    loosened: SET.loosened(settings), notes: startNotes.slice(), log: state.log.slice(-40),
+  };
+}
+
+function listenForDebugPage() {
+  let bc;
+  try { bc = new BroadcastChannel(DEBUG_CHANNEL); } catch (e) { return; }
+  bc.onmessage = async (ev) => {
+    const m = ev.data || {};
+    try {
+      if (m.t === 'state?') bc.postMessage({ t: 'state', n: m.n, state: snapshot() });
+      else if (m.t === 'trail?') bc.postMessage({ t: 'trail', n: m.n, events: trail() });
+      else if (m.t === 'cmd' && m.cmd === 'clearPending') {
+        const n = silk.pending.size;
+        for (const fp of [...silk.pending.keys()]) await silk.append('KEEPER', 'DECISION', `CLEAR fp=${fp} resend allowed (Debug page)`);
+        log('✓', `Spider may resend ${n} unanswered AI message(s) now (you allowed it on the Debug page).`);
+        bc.postMessage({ t: 'done', n: m.n, ok: true, cleared: n });
+      } else if (m.t === 'cmd' && m.cmd === 'verifySilk') {
+        const v = await silk.verify();
+        showSilk();
+        bc.postMessage({ t: 'done', n: m.n, ok: v.ok, msg: v.msg || '' });
+      } else if (m.t === 'cmd' && m.cmd === 'stop') {
+        stopAll('the Debug page');
+        bc.postMessage({ t: 'done', n: m.n, ok: true });
+      } else if (m.t === 'cmd' && m.cmd === 'ping') {
+        const t0 = Date.now();
+        await helper.call('ping', {}, 6000);
+        bc.postMessage({ t: 'done', n: m.n, ok: true, ms: Date.now() - t0, version: helper.info && helper.info.version,
+          python: helper.info && helper.info.python, desktop: !!(helper.info && helper.info.desktop) });
+      } else if (m.t === 'cmd' && m.cmd === 'note') {
+        const st = await helper.call('note.state', {}, 6000);
+        const x = st.state || {};
+        bc.postMessage({ t: 'done', n: m.n, ok: true, note: !!x.note, entries: x.entries, hotkeys: x.hotkeys || '', cfg: x.cfg || {} });
+      } else if (m.t === 'cmd' && m.cmd === 'clicker') {
+        const c = await helper.call('clicker.status', {}, 10000);
+        bc.postMessage({ t: 'done', n: m.n, ok: true, running: !!c.running, error: c.error || '' });
+      } else if (m.t === 'cmd' && m.cmd === 'report') {
+        await report('made from the Debug page');
+        bc.postMessage({ t: 'done', n: m.n, ok: true });
+      }
+    } catch (e) { bc.postMessage({ t: 'done', n: m.n, ok: false, msg: String(e.message || e) }); debugError('panel', e); }
+  };
 }
 
 // ---------------------------------------------------------------- start up
@@ -1112,11 +1188,17 @@ async function openDesktop(show) {
 }
 
 async function main() {
+  catchPageErrors('panel');
   cleanUp();
   await loadSettings();
+  configureDebug(settings);
+  helper.trace = settings.traceHelper === true;
+  setOwnPagesAllowed(settings.ownPages === true);
   silk = new Silk();
+  silk.setTamperRule(settings.tamperLock);
   silk.onChange(showSilk);
   await silk.init();
+  listenForDebugPage();
   engine = new Engine({ silk, ui, settings, adapters, helper });
   desk = new Desktop({ helper, engine, silk, log, settings: () => settings, waiting: () => state.waiting, onStop: stopAll,
     onPause: (from, want) => pauseOrResume(from, want), press: pressFromDesktop, runTask: taskFromDesktop });
@@ -1134,13 +1216,16 @@ async function main() {
   }).catch(() => {});
   await engine.loadBrain();
   showSilk();
+  for (const n of startNotes) log('⚙', n);
+  debug('panel', 'start', { version: R.VERSION, notes: startNotes.length, loosened: SET.loosened(settings).length }, 1);
   if (!silk.broken) {
     const cut = await engine.markInterrupted();
     if (cut.length) log('ℹ', `Last time, ${cut.join(', ')} was cut off when Spider closed. It is marked in silk.`);
     await offerResume(cut);
   }
   fillSelectors();
-  applyTheme(settings.theme);
+  applyLook();
+  showProtections();
   const vb = $('#verbadge'); if (vb) vb.textContent = R.VERSION;
   setMode('do');
   setStatus('Idle');
@@ -1173,12 +1258,12 @@ async function main() {
   $('#silkexport').addEventListener('click', async () => download('silk_ledger.txt', await silk.exportText()));
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
-      for (const id of ['#helperbox', '#silkbox', '#skillsbox', '#schedbox', '#settings']) $(id).classList.add('hidden');
+      for (const id of ['#helperbox', '#silkbox', '#skillsbox', '#schedbox']) $(id).classList.add('hidden');
     }
   });
   $('#autoallow').addEventListener('change', async (e) => {
     const on = e.target.checked;
-    await saveSettings({ autoAllow: on });
+    await saveSettings({ autoAllow: on }, { quiet: true });
     showAuto();
     await silk.append('KEEPER', 'DECISION', on
       ? `SETTING auto-allow ON after ${settings.autoSecs}s (ordinary steps and plans; risky steps still wait)`
@@ -1245,14 +1330,8 @@ async function main() {
     await engine.checkAIs(settings.ais);
   });
   $('#popout').addEventListener('click', () => chrome.windows.create({ url: chrome.runtime.getURL('panel.html'), type: 'popup', width: 440, height: 860 }));
-  $('#settingsbtn').addEventListener('click', () => { renderSettings(); $('#settings').classList.toggle('hidden'); });
-  $('#closesettings').addEventListener('click', () => $('#settings').classList.add('hidden'));
-  $('#savesettings').addEventListener('click', saveSettingsFromForm);
-  $('#clearpending').addEventListener('click', async () => {
-    for (const fp of [...silk.pending.keys()]) await silk.append('KEEPER', 'DECISION', `CLEAR fp=${fp} resend allowed`);
-    renderSettings();
-    log('✓', 'Spider may resend those messages now.');
-  });
+  $('#settingsbtn').addEventListener('click', () => openSettingsPage());
+  $('#debugbtn').addEventListener('click', () => openOwnPage('debug.html'));
   window.addEventListener('beforeunload', () => { if (engine.busy || engine.looping) engine.stop(); });
   // ---- Boba loop fields
   $('#bobaurl').value = settings.bobaUrl || '';
@@ -1260,7 +1339,7 @@ async function main() {
   $('#loopruns').value = settings.loopRuns || 10;
   $('#bobaurl').addEventListener('change', () => saveSettings({ bobaUrl: $('#bobaurl').value.trim() }));
   $('#project').addEventListener('change', () => saveSettings({ project: $('#project').value.trim() }));
-  $('#loopruns').addEventListener('change', () => saveSettings({ loopRuns: Math.max(1, Math.min(100, +$('#loopruns').value || 10)) }));
+  $('#loopruns').addEventListener('change', () => saveSettings({ loopRuns: Math.max(1, Math.min(10000, +$('#loopruns').value || 10)) }));
   $('#bobahere').addEventListener('click', async () => {
     // Copy the exact address of the Boba chat you have open (no retyping, no I-vs-l mix-ups).
     const [active] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
@@ -1299,7 +1378,10 @@ window.spider = {
     return true;
   },
   answer: (text) => { const t = document.querySelector('#waiting textarea'); if (!t) return false; t.value = text; return window.spider.press('Send answer'); },
-  setSettings: (patch) => saveSettings(patch),
+  setSettings: (patch) => saveSettings(patch, { where: 'automation' }),
+  getSettings: () => plain(settings),
+  settingsInfo: () => ({ loosened: SET.loosened(settings), meta: Object.assign({}, meta), notes: startNotes.slice() }),
+  debugTrail: () => trail(),
   setMode,
   exportSilk: () => silk.exportText(),
   silkCount: () => silk.count,

@@ -1,0 +1,236 @@
+// Spider 4 settings: the registry, presets, the asking-first policy, and the
+// "nothing hidden" audit.   node --test tests/test_settings.mjs
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+const S = await import(join(ROOT, 'extension/lib/settings.js'));
+const P = await import(join(ROOT, 'extension/lib/policy.js'));
+const B = await import(join(ROOT, 'extension/lib/brain.js'));
+
+function walk(dir, ext, out = []) {
+  for (const n of readdirSync(dir)) {
+    const p = join(dir, n);
+    if (statSync(p).isDirectory()) { if (n !== 'skills' && n !== 'evidence') walk(p, ext, out); } else if (n.endsWith(ext)) out.push(p);
+  }
+  return out;
+}
+
+test('every setting is complete: group, words, a valid default', () => {
+  const groups = new Set(S.GROUPS.map((g) => g.id));
+  const seen = new Set();
+  for (const d of S.SETTINGS) {
+    assert.ok(!seen.has(d.key), 'duplicate key ' + d.key); seen.add(d.key);
+    assert.ok(groups.has(d.group), d.key + ' has an unknown group ' + d.group);
+    assert.ok(d.label && d.label.length > 3, d.key + ' needs a label');
+    assert.ok(typeof d.help === 'string', d.key + ' needs help text (may be empty)');
+    assert.ok(['protection', 'limit', 'choice'].includes(d.kind), d.key + ' kind');
+    const r = S.validate(d.key, d.default);
+    assert.ok(r.ok, d.key + ' default does not validate: ' + r.error);
+    assert.deepEqual(r.value, d.default, d.key + ' default changes when validated');
+    if (d.type === 'choice') assert.ok(d.options.length >= 2, d.key + ' needs at least two options');
+    if (d.type === 'number') assert.ok(d.min < d.max && d.default >= d.min && d.default <= d.max, d.key + ' range');
+  }
+  for (const g of S.GROUPS) assert.ok(S.SETTINGS.some((d) => d.group === g.id), 'empty group ' + g.id);
+});
+
+test('defaults are the safest choice for every protection', () => {
+  const d = S.defaults();
+  for (const x of S.SETTINGS) {
+    if (x.kind !== 'protection') continue;
+    assert.equal(S.riskOf(x.key, d[x.key]), 'safe', x.key + ' default is not the safe value');
+  }
+  assert.deepEqual(S.loosened(d), []);
+});
+
+test('every protection can be changed: each has at least two allowed values', () => {
+  for (const x of S.SETTINGS) {
+    if (x.type === 'toggle') { assert.ok(S.validate(x.key, true).ok && S.validate(x.key, false).ok, x.key); continue; }
+    if (x.type === 'choice') { for (const o of x.options) assert.ok(S.validate(x.key, o.value).ok, x.key + '=' + o.value); continue; }
+    if (x.type === 'number') { assert.ok(S.validate(x.key, x.min).ok && S.validate(x.key, x.max).ok, x.key); }
+  }
+});
+
+test('risky values ask for confirmation, going back to safe never does', () => {
+  assert.equal(S.confirmFor('approveMoney', 'always', 'auto'), 'type');
+  assert.equal(S.confirmFor('approveMoney', 'always', 'ask'), 'click');
+  assert.equal(S.confirmFor('approveMoney', 'auto', 'always'), null);
+  assert.equal(S.confirmFor('secretsHideFromAI', true, false), 'type');
+  assert.equal(S.confirmFor('secretsHideFromAI', false, true), null);
+  assert.equal(S.confirmFor('maxSteps', 30, 9000), null);
+  assert.equal(S.confirmFor('ownPages', false, true), 'type');
+  // every protection with a danger value says what switching it means
+  for (const x of S.SETTINGS) {
+    const vals = x.type === 'toggle' ? [true, false] : (x.type === 'choice' ? x.options.map((o) => o.value) : []);
+    if (vals.some((v) => S.riskOf(x.key, v) === 'danger')) assert.ok(x.offMeans, x.key + ' needs offMeans words');
+  }
+});
+
+test('resolve: bad and unknown values fall back, and each fallback is reported', () => {
+  const r = S.resolve({ maxSteps: 'lots', approveSend: 'whenever', zzz: 1, ais: [], brain: 'nope', lastVersion: '3.1.0' });
+  const d = S.defaults();
+  assert.equal(r.settings.maxSteps, d.maxSteps);
+  assert.equal(r.settings.approveSend, 'always');
+  assert.deepEqual(r.settings.ais, d.ais);
+  assert.equal(r.settings.brain, d.ais[0]);
+  assert.equal(r.settings.zzz, undefined);
+  assert.deepEqual(r.problems.map((p) => p.key).sort(), ['ais', 'approveSend', 'maxSteps', 'zzz']);
+});
+
+test('the old autoAllow switch still works, both ways', () => {
+  const d = S.defaults();
+  let r = S.applyPatch(d, { autoAllow: true });
+  assert.equal(r.settings.approveOrdinary, 'countdown');
+  assert.equal(r.settings.approvePlans, 'countdown');
+  assert.equal(r.settings.approveSend, 'always');
+  r = S.applyPatch(r.settings, { autoAllow: false });
+  assert.equal(r.settings.approveOrdinary, 'ask');
+  const m = S.migrate({ autoAllow: true, version: 3, lastVersion: '3.1.0', maxSteps: 12 }, {});
+  assert.equal(m.stored.approveOrdinary, 'countdown');
+  assert.equal(m.meta.lastVersion, '3.1.0');
+  assert.equal('version' in m.stored, false);
+  assert.ok(m.notes.length >= 1);
+});
+
+test('export and import round-trip, and the phone address stays out unless asked', () => {
+  const r = S.applyPatch(S.defaults(), { maxSteps: 77, siteBlock: ['https://www.Bank.com/', 'shop.example.com'], phoneUrl: 'https://ntfy.sh/secret-x' });
+  assert.deepEqual(r.errors, []);
+  assert.deepEqual(r.settings.siteBlock, ['bank.com', 'shop.example.com']);
+  const text = S.exportJson(r.settings);
+  assert.ok(!text.includes('secret-x'));
+  const back = S.importJson(text);
+  assert.deepEqual(back.errors, []);
+  assert.equal(back.patch.maxSteps, 77);
+  assert.equal('phoneUrl' in back.patch, false, 'an empty exported secret does not wipe yours');
+  assert.ok(S.exportJson(r.settings, { withSecrets: true }).includes('secret-x'));
+  const junk = S.importJson('{"settings":{"maxSteps":0,"nope":1}}');
+  assert.equal(junk.errors.length, 2);
+  assert.ok(S.importJson('not json').errors.length);
+});
+
+test('every preset is made of real settings with valid values', () => {
+  for (const p of S.PRESETS) {
+    assert.ok(p.name && p.blurb, p.id);
+    for (const [k, v] of Object.entries(p.values)) assert.ok(S.validate(k, v).ok, `${p.id}: ${k}=${JSON.stringify(v)}`);
+  }
+  const careful = S.PRESETS.find((p) => p.id === 'careful');
+  const loose = S.applyPatch(S.defaults(), { approveMoney: 'auto', ownPages: true, secretsTyping: 'auto' }).settings;
+  const back = S.applyPatch(loose, careful.values).settings;
+  assert.deepEqual(S.loosened(back), [], 'Careful puts every protection back');
+  const hands = S.applyPatch(S.defaults(), S.PRESETS.find((p) => p.id === 'handsoff').values).settings;
+  assert.equal(hands.approveMoney, 'always', 'Hands-off never stops asking about money');
+});
+
+test('policy: under the default settings, Spider 4 decides exactly like Spider 3', () => {
+  const s = S.defaults();
+  const cases = [
+    [{ action: 'read' }, null], [{ action: 'scroll' }, null], [{ action: 'look' }, null], [{ action: 'clicker_status' }, null],
+    [{ action: 'click', id: 1 }, { label: 'Next page' }], [{ action: 'click', id: 1 }, { label: 'Send message' }],
+    [{ action: 'click', id: 1 }, { label: 'Buy now' }], [{ action: 'click', id: 1 }, { label: 'Delete account' }],
+    [{ action: 'click', id: 1 }, { label: 'Log in' }], [{ action: 'click', id: 1 }, { label: 'Unsubscribe' }],
+    [{ action: 'type', id: 1, text: 'hello' }, { label: 'Message', role: 'textbox' }],
+    [{ action: 'type', id: 1, text: 'hello', submit: true }, { label: 'Message', role: 'textbox' }],
+    [{ action: 'type', id: 1, text: 'shoes', submit: true }, { label: 'Search', role: 'searchbox' }],
+    [{ action: 'type', id: 1, text: 'hunter2' }, { label: 'Password', role: 'password' }],
+    [{ action: 'type', id: 1, text: '4111 1111 1111 1111' }, { label: 'Card', role: 'textbox' }],
+    [{ action: 'key', key: 'Enter' }, null], [{ action: 'key', key: 'Tab' }, null], [{ action: 'key', key: 'Ctrl+W' }, null],
+    [{ action: 'python', code: 'print(1)' }, null], [{ action: 'open_app', target: 'notepad' }, null],
+    [{ action: 'desktop_type', window: 'Notepad', text: 'hi' }, null], [{ action: 'desktop_type', window: 'Notepad', text: 'hi', enter: true }, null],
+    [{ action: 'desktop_type', window: 'Password', text: 'x' }, null], [{ action: 'desktop_key', window: 'x', key: 'alt+f4' }, null],
+    [{ action: 'desktop_key', window: 'x', key: 'ctrl+s' }, null], [{ action: 'desktop_click', x: 1, y: 2 }, null],
+    [{ action: 'desktop_use', window: 'x', n: 1, do: 'click' }, { label: 'OK' }], [{ action: 'desktop_use', window: 'x', n: 1, do: 'click' }, { label: 'Send' }],
+    [{ action: 'desktop_use', window: 'x', n: 1, do: 'set', text: 'a' }, { label: 'Name' }], [{ action: 'desktop_use', window: 'x', n: 1, do: 'set', text: 'a' }, { label: 'PIN', secret: true }],
+    [{ action: 'clicker_run', name: 'a', live: true }, null], [{ action: 'clicker_run', name: 'a', live: false }, null], [{ action: 'clicker_preset', name: 'a' }, null],
+    [{ action: 'drag', id: 1, toLabel: 'Trash: delete' }, { label: 'file' }], [{ action: 'goto', url: 'https://x.com' }, null], [{ action: 'select', id: 1 }, { label: 'State' }],
+  ];
+  for (const [a, el] of cases) {
+    const old = B.classify(a, el);
+    const kind = P.categorize(a, el);
+    assert.equal(P.legacyClass(kind), old, `${JSON.stringify(a)} ${JSON.stringify(el)}: 3.x said ${old}, 4.0 sorted it as ${kind}`);
+    const d = P.decide(kind, s, { trusted: false });
+    const want = old === 'auto' ? 'run' : (old === 'blocked' ? 'refuse' : 'ask');
+    assert.equal(d.mode, want, `${kind} untrusted`);
+    const t = P.decide(kind, s, { trusted: true });
+    const wantT = old === 'auto' || old === 'confirm' ? 'run' : (old === 'blocked' ? 'refuse' : 'ask');
+    assert.equal(t.mode, wantT, `${kind} trusted`);
+    if (old === 'risky') assert.equal(d.canTrust, false, kind + ' risky steps cannot be trusted by default');
+  }
+});
+
+test('policy: your choices change the answer, for every kind of step', () => {
+  for (const [kind, key] of Object.entries(P.SETTING_FOR)) {
+    if (kind === 'secret') continue;
+    const base = S.defaults();
+    const opts = S.def(key).options.map((o) => o.value);
+    for (const v of opts) {
+      const s = S.applyPatch(base, { [key]: v, autoSecs: 7 }).settings;
+      const d = P.decide(kind, s, { trusted: false });
+      if (v === 'auto') assert.equal(d.mode, 'run', `${kind}=${v}`);
+      if (v === 'countdown') { assert.equal(d.mode, 'ask'); assert.equal(d.secs, 7); }
+      if (v === 'ask') { assert.equal(d.mode, 'ask'); assert.equal(d.canTrust, true); assert.equal(P.decide(kind, s, { trusted: true }).mode, 'run'); }
+      if (v === 'always') { assert.equal(d.mode, 'ask'); assert.equal(d.canTrust, false); assert.equal(P.decide(kind, s, { trusted: true }).mode, 'ask'); }
+    }
+  }
+  const s = S.defaults();
+  assert.equal(P.decide('secret', s).mode, 'refuse');
+  assert.equal(P.decide('secret', S.applyPatch(s, { secretsTyping: 'ask' }).settings).mode, 'ask');
+  assert.equal(P.decide('secret', S.applyPatch(s, { secretsTyping: 'auto' }).settings).mode, 'run');
+  const step = S.applyPatch(s, { stepMode: true, approveSend: 'auto' }).settings;
+  assert.equal(P.decide('read', step).mode, 'ask', 'step by step asks even for reading');
+  assert.equal(P.decide('send', step, { trusted: true }).mode, 'ask');
+});
+
+test('website lists and trusted instruction pages', () => {
+  const s = S.applyPatch(S.defaults(), { siteBlock: ['bank.com'], trustedPages: ['docs.google.com'] }).settings;
+  assert.equal(P.siteAllowed('https://www.bank.com/login', s).ok, false);
+  assert.equal(P.siteAllowed('https://online.bank.com/', s).ok, false);
+  assert.equal(P.siteAllowed('https://notbank.com/', s).ok, true);
+  assert.equal(P.siteAllowed('chrome-extension://abc/sphere.html', s).ok, true);
+  const local = S.applyPatch(S.defaults(), { siteBlock: ['127.0.0.1'] }).settings;
+  assert.equal(P.siteAllowed('http://127.0.0.1:51234/store', local).ok, false, 'a site without a port covers every port');
+  const port = S.applyPatch(S.defaults(), { siteOnly: ['127.0.0.1:8000'] }).settings;
+  assert.equal(P.siteAllowed('http://127.0.0.1:8000/x', port).ok, true);
+  assert.equal(P.siteAllowed('http://127.0.0.1:9000/x', port).ok, false, 'a site with a port covers only that port');
+  const only = S.applyPatch(S.defaults(), { siteOnly: ['example.com/shop'] }).settings;
+  assert.equal(P.siteAllowed('https://example.com/shop/item', only).ok, true);
+  assert.equal(P.siteAllowed('https://example.com/admin', only).ok, false);
+  assert.equal(P.pageInstructionsOk('https://docs.google.com/document/x', s), false, 'never by default');
+  const tr = S.applyPatch(s, { pageInstructions: 'trusted' }).settings;
+  assert.equal(P.pageInstructionsOk('https://docs.google.com/document/x', tr), true);
+  assert.equal(P.pageInstructionsOk('https://evil.example/', tr), false);
+  assert.equal(P.abilityOff('python', S.applyPatch(s, { usePython: false }).settings).length > 0, true);
+  assert.equal(P.abilityOff('clicker_stop', S.applyPatch(s, { useClicker: false }).settings), '', 'stopping is never switched off');
+});
+
+// ---------------------------------------------------------------- the audit
+test('nothing hidden: every setting the code reads is on the Settings page', () => {
+  const known = new Set(S.keys());
+  const files = walk(join(ROOT, 'extension'), '.js').filter((f) => !f.endsWith('lego-data.js'));
+  const missing = [];
+  const re = /\bsettings(?:\.([A-Za-z_$][\w$]*)|\[\s*['"]([^'"]+)['"]\s*\])/g;
+  // storage change records (ch.settings.newValue) are not settings
+  const skip = new Set(['settings', 'version', 'then', 'catch', 'length', 'newValue', 'oldValue']);
+  for (const f of files) {
+    const src = readFileSync(f, 'utf8');
+    for (const m of src.matchAll(re)) {
+      const k = m[1] || m[2];
+      if (!k || skip.has(k)) continue;
+      if (['js', 'html', 'css', 'json'].includes(k)) continue;
+      if (!known.has(k) && !S.META_KEYS.includes(k) && !(k in S.ALIASES)) missing.push(`${f.slice(ROOT.length + 1)}: settings.${k}`);
+    }
+  }
+  assert.deepEqual(missing, [], 'settings read in code but not listed in lib/settings.js');
+});
+
+test('nothing hidden: the helper and the desktop note only read listed settings', () => {
+  const known = new Set(S.keys());
+  const missing = [];
+  for (const f of ['helper/spider_helper.py', 'helper/spider_desktop.py']) {
+    const src = readFileSync(join(ROOT, f), 'utf8');
+    for (const m of src.matchAll(/\bsetting\(\s*["']([A-Za-z_]\w*)["']/g)) if (!known.has(m[1])) missing.push(`${f}: setting("${m[1]}")`);
+  }
+  assert.deepEqual(missing, []);
+});

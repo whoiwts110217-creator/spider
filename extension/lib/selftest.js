@@ -16,6 +16,8 @@ import * as SK from './skills.js';
 import * as SC from './schedule.js';
 import * as G from './guess.js';
 import * as B2 from './blocks.js';
+import * as SET from './settings.js';
+import * as P from './policy.js';
 
 const evaluate = async (tab, expr) => {
   const r = await tab.send('Runtime.evaluate', { expression: expr, returnByValue: true });
@@ -238,18 +240,18 @@ export class SelfTest {
     return [ok, o.skill ? `recognised "${o.skill.name}": ${o.skill.description}` : 'not recognised'];
   }
 
+  // The shipped rules (Settings: Careful) with auto-allow on: risky kinds never count down.
   async t_policy() {
     const e = this.engine;
-    const keep = e.settings.autoAllow;
-    e.settings.autoAllow = true;
-    try {
-      const risky = B.classify({ action: 'click', id: 1 }, { label: 'Delete everything', role: 'button' });
-      const py = B.classify({ action: 'python', code: 'print(1)' });
-      const app = B.classify({ action: 'open_app', target: 'notepad' });
-      const autoRisky = e.autoSecs(true), autoNormal = e.autoSecs(false);
-      const ok = risky === 'risky' && py === 'risky' && app === 'risky' && autoRisky === null && autoNormal > 0;
-      return [ok, `delete=${risky}, python=${py}, open program=${app}; with auto-allow on: risky countdown=${autoRisky}, ordinary=${autoNormal}s`];
-    } finally { e.settings.autoAllow = keep; }
+    const s = Object.assign(SET.defaults(), { approveOrdinary: 'countdown', approvePlans: 'countdown', autoSecs: Number(e.settings.autoSecs) || 10 });
+    const kDel = P.categorize({ action: 'click', id: 1 }, { label: 'Delete everything', role: 'button' });
+    const kPy = P.categorize({ action: 'python', code: 'print(1)' });
+    const kApp = P.categorize({ action: 'open_app', target: 'notepad' });
+    const risky = P.legacyClass(kDel), py = P.legacyClass(kPy), app = P.legacyClass(kApp);
+    const dDel = P.decide(kDel, s), dNormal = P.decide('ordinary', s);
+    const autoRisky = dDel.mode === 'ask' ? dDel.secs : 'ran', autoNormal = dNormal.mode === 'ask' ? dNormal.secs : null;
+    const ok = risky === 'risky' && py === 'risky' && app === 'risky' && autoRisky === null && autoNormal > 0 && dDel.canTrust === false;
+    return [ok, `delete=${risky}, python=${py}, open program=${app}; with auto-allow on: risky countdown=${autoRisky}, ordinary=${autoNormal}s`];
   }
 
   async t_silk() {
@@ -750,8 +752,14 @@ export class SelfTest {
     this.base = (await this.helper.call('fixtures.start', {}, 20000)).base;
     const testAdapters = await (await fetch(this.base + '/adapters.json')).json();
     const saved = { settings: e.settings, adapters: e.adapters };
-    e.settings = Object.assign({}, e.settings, { ais: ['planner'], brain: 'planner', answerTimeout: 45, stableMs: 1200, pollMs: 300,
-      loginWaitMs: 6000, maxSteps: 12, autoAllow: false, closeBrain: false, guess: true, replay: true });
+    // "Prove it" tests the real code under the rules Spider ships with, whatever your
+    // own settings are: every protection, limit and test mode goes back to its default
+    // for the run (your settings are untouched and come back after it).
+    const shipped = Object.assign({}, e.settings);
+    const alsoShipped = ['practiceMode', 'stepMode', 'stepDelayMs', 'useSkills', 'useTools', 'useLook', 'copyButtons', 'pageChars', 'pageItems'];
+    for (const d of SET.SETTINGS) if (d.kind === 'protection' || alsoShipped.includes(d.key)) shipped[d.key] = SET.clone(d.default);
+    e.settings = Object.assign(shipped, { ais: ['planner'], brain: 'planner', answerTimeout: 45, stableMs: 1200, pollMs: 300,
+      loginWaitMs: 6000, maxSteps: 12, approveOrdinary: 'ask', approvePlans: 'ask', closeBrain: false, guess: true, replay: true, labRun: !!e.settings.labRun });
     e.adapters = Object.assign({}, saved.adapters, testAdapters);
     e.stopped = false;
     this.approveTask = `Find the price of the blue widget (self-test ${this.nonce})`;

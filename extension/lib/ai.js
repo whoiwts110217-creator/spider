@@ -11,7 +11,7 @@
 //   - a timeout gives AMBIGUOUS with the partial text, never a silent retry
 
 import { Tab } from './tab.js';
-import { sleep, norm, sha256hex } from './util.js';
+import { sleep, norm, sha256hex, clean } from './util.js';
 
 export async function loadAdapters(override) {
   const base = await (await fetch(chrome.runtime.getURL('adapters.json'))).json();
@@ -156,6 +156,7 @@ export class AIChat {
   async send(prompt, opts = {}) {
     const { silk, check } = this.env;
     const ad = this.ad, tab = this.tab;
+    const original = prompt;
     let pic = '';
     if (opts.image) {
       pic = await this.attach(opts.image);
@@ -167,7 +168,10 @@ export class AIChat {
     const timeoutMs = ad.timeout_s ? ad.timeout_s * 1000 : this.env.timeout;
     const fp = await fingerprint(this.name, prompt);
     if (silk.pending.has(fp)) {
-      return { status: 'BLOCKED', fp, error: `this exact message was sent to ${this.label()} before with no answer recorded` };
+      if (this.env.resend !== 'auto') {
+        return { status: 'BLOCKED', fp, error: `this exact message was sent to ${this.label()} before with no answer recorded` };
+      }
+      await silk.append('AUTO', 'DECISION', `RESEND fp=${fp} ai=${this.name} (Keeper's setting resendUnanswered=auto)`);
     }
     if (!(await this.ready(5000))) return { status: 'NEEDS_LOGIN', fp, error: `no chat box on ${ad.url}` };
     const sIn = ad.input, sSend = ad.send || [], sAns = ad.answer || [], sBusy = ad.busy || [];
@@ -262,6 +266,13 @@ export class AIChat {
       const asks = await tab.dom('notices', { texts: AGREEING_NOTICES.concat(ad.agree || []), click: false }).catch(() => null);
       await silk.append('SPIDER', 'RESULT', `UNSENT fp=${fp} ai=${this.name} send did not register (tried ${tries.join(', ')}): ${why}` +
         (asks && asks.length ? `; notice "${asks[0].button}": ${asks[0].text.slice(0, 120)}` : ''));
+      if (asks && asks.length && this.env.agree === 'click' && !opts.agreedOnce) {
+        // Settings, Protections: "Notices on AI websites that mean agreeing: click them".
+        await tab.dom('notices', { texts: AGREEING_NOTICES.concat(ad.agree || []), click: true }).catch(() => null);
+        await silk.append('AUTO', 'DECISION', `NOTICE ai=${this.name} clicked "${clean(asks[0].button, 40)}" (Keeper's setting agreeNotices=click)`);
+        await sleep(800);
+        return this.send(original, Object.assign({}, opts, { agreedOnce: true }));
+      }
       if (asks && asks.length) {
         return { status: 'NEEDS_YOU', fp, notice: asks[0], why,
           error: `${this.label()} shows a notice that needs your click ("${asks[0].button}"): ${asks[0].text.slice(0, 160)}` };
@@ -296,7 +307,7 @@ export class AIChat {
       else if (text && !busy && Date.now() - since >= stableNeed) break;
       else if (text && busy && Date.now() - since >= stuckMs) { stuckBusy = true; break; }
       if (busy || text) started = true;
-      if (!started && Date.now() - t0 > Math.min(timeoutMs, NO_START_MS)) {
+      if (!started && Date.now() - t0 > Math.min(timeoutMs, this.env.noStart || NO_START_MS)) {   // Settings, AI brain
         const secs = Math.round((Date.now() - t0) / 1000);
         await silk.append('SPIDER', 'RESULT', `AMBIGUOUS fp=${fp} ai=${this.name} no answer started in ${secs}s; not resent`);
         return { status: 'AMBIGUOUS', fp, text: '', method, error: `${this.label()} did not start answering in ${secs}s` };

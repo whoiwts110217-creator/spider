@@ -4,6 +4,8 @@
 // the Windows desktop, and serve the "Prove it on this PC" test pages.
 // Spider works without it; those parts just say the helper is missing.
 
+import { debug } from './debug.js';
+
 export const HOST = 'com.cavemanfocus.spider';
 
 function explain(msg) {
@@ -93,12 +95,23 @@ export class Helper {
   }
 
   // Call the helper; starts it first if needed. Throws a plain-words error.
+  // With "Record every message to the helper" on (Settings, Debug), each call
+  // goes on the debug trail: which job, how long, whether it worked. Never the contents.
   async call(op, args, ms = 60000) {
     if (!this.ready) {
       await this.connect();
       if (!this.ready) throw new Error(this.error || 'the helper is not set up on this PC');
     }
-    return this.send(op, args, ms);
+    if (!this.trace) return this.send(op, args, ms);
+    const t0 = Date.now();
+    try {
+      const r = await this.send(op, args, ms);
+      debug('helper', op, { ms: Date.now() - t0, ok: true }, 1);
+      return r;
+    } catch (e) {
+      debug('helper', op, { ms: Date.now() - t0, ok: false, error: String((e && e.message) || e).slice(0, 160) }, 0);
+      throw e;
+    }
   }
 
   // Let go of the helper (it exits). The next call starts it again.

@@ -152,13 +152,13 @@ export function spiderDom(op, a) {
         let line = `[${id}] ${role} "${label.replace(/"/g, "'")}"`;
         const secretish = /pass|card|cvv|cvc|ssn|social sec|routing|account n|\bpin\b|otp|one.?time|security code/i
           .test(label + ' ' + (el.getAttribute('autocomplete') || '') + ' ' + (el.getAttribute('name') || ''));
-        if (role === 'password') line += ' (password field - Spider never types here)';
+        if (role === 'password') line += a.showSecrets ? ` (password field) value="${norm(el.value).slice(0, 40).replace(/"/g, "'")}"` : (a.secretsOk ? ' (password field)' : ' (password field - Spider never types here)');
         else if (role === 'slider') {
           const val = el.value != null ? el.value : (el.getAttribute('aria-valuenow') || '');
           const mn = el.min || el.getAttribute('aria-valuemin') || '', mx = el.max || el.getAttribute('aria-valuemax') || '';
           line += ` value="${val}"${mn !== '' && mx !== '' ? ` (${mn}..${mx})` : ''}`;
         }
-        else if (isField(el) && role === 'textbox' && secretish) line += el.value ? ' value="(hidden)"' : ' value=""';
+        else if (isField(el) && role === 'textbox' && secretish && !a.showSecrets) line += el.value ? ' value="(hidden)"' : ' value=""';
         else if (isField(el) && role === 'textbox') line += ` value="${norm(el.value).slice(0, 40).replace(/"/g, "'")}"`;
         else if (el.isContentEditable) line += ` value="${norm(el.innerText).slice(0, 40).replace(/"/g, "'")}"`;
         if (el.tagName === 'SELECT' && el.selectedOptions && el.selectedOptions[0]) line += ` selected="${norm(el.selectedOptions[0].text).slice(0, 30)}"`;
@@ -336,7 +336,7 @@ export function spiderDom(op, a) {
         const inner = el.querySelector && el.querySelector('input:not([type=hidden]),textarea,[contenteditable="true"],[contenteditable=""]');
         if (inner) { el = inner; S.els[a.id - 1] = inner; }
       }
-      if (el.type === 'password') return { ok: false, why: 'password' };
+      if (el.type === 'password' && !a.allowSecret) return { ok: false, why: 'password' };
       el.scrollIntoView({ block: 'center', behavior: 'instant' });
       el.focus();
       if (isField(el)) { try { el.select(); } catch (e) { /* some inputs can't select */ } return { ok: true, kind: 'field' }; }

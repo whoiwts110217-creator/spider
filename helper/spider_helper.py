@@ -46,7 +46,7 @@ import uuid
 import zipfile
 from pathlib import Path
 
-VERSION = "2.1.0"
+VERSION = "3.0.0"
 HOST = "com.cavemanfocus.spider"
 HERE = Path(__file__).resolve().parent
 WIN = os.name == "nt"
@@ -250,7 +250,8 @@ class Workbench:
             raise ValueError("the saved script changed after you approved it, so nothing was run")
         name = clean_name(name or "script")
         purpose = str(a.get("purpose") or "")[:300]
-        timeout = max(1, min(1800, int(a.get("timeout") or 120)))
+        timeout = max(1, min(86400, int(a.get("timeout") or 120)))      # Spider's Settings: Python, longest run
+        out_chars = max(500, min(500000, int(a.get("out_chars") or 8000)))
         args = [str(x) for x in (a.get("args") or [])][:20]
         expect = str(a.get("expect") or "")
         with self.lock:
@@ -305,7 +306,7 @@ class Workbench:
                "code_sha": hashlib.sha256(code.encode("utf-8")).hexdigest()[:16], "task": a.get("task") or "",
                "tool": a.get("tool") or "", "at": now(), "args": args}
         write_json(rdir / "run.json", res)
-        res = dict(res, stdout=tail(out_s, 8000), stderr=tail(err_s, 4000))
+        res = dict(res, stdout=tail(out_s, out_chars), stderr=tail(err_s, max(500, out_chars // 2)))
         return res
 
     def stop(self, rid):
@@ -676,7 +677,7 @@ class Desktop:
 
 # ---------------------------------------------------------------------- Spider Desktop (the note on your screen)
 # What Spider in the browser may send to the note. Nothing else goes through.
-DESK_TO_NOTE = ("status", "reply", "ack", "note", "stopped", "show", "hide", "card", "card-done")
+DESK_TO_NOTE = ("status", "reply", "ack", "note", "stopped", "show", "hide", "card", "card-done", "config")
 
 
 class DesktopLink:
@@ -950,15 +951,22 @@ class Host:
         s = self._clicker().status()
         return {k: s.get(k) for k in ("running", "paused", "recording", "updating", "scheduled", "runId", "stopEpoch", "executedSteps", "completed", "error", "desktopDryRun")}
 
+    @staticmethod
+    def _clicker_limits(a):
+        return dict(max_rows=a.get("max_rows") or 40, max_timing_ms=a.get("max_timing_ms") or 5000, max_secs=a.get("max_secs") or 30)
+
     def op_clicker_preset(self, a):
         name, title = a.get("name"), a.get("window")
         path = self._clicker_preset_path(name)
         d, w, proc = self._clicker_target(title)
         c = self._clicker()
-        config = c.preset(a.get("steps"), proc)
+        config = c.preset(a.get("steps"), proc, **self._clicker_limits(a))
         record = {"window": title, "process": proc, "steps": config["Steps"]}
-        # Immutable names avoid a previously reviewed preset changing underneath a run.
-        with path.open("x", encoding="utf-8") as f:
+        # Immutable names avoid a previously reviewed preset changing underneath a run,
+        # unless you allowed replacing presets (Settings: Auto Clicker).
+        if path.exists() and a.get("replace") is not True:
+            raise FileExistsError('a preset named "%s" already exists; pick a new name (or allow replacing presets in Settings)' % name)
+        with path.open("w" if a.get("replace") is True else "x", encoding="utf-8") as f:
             json.dump(record, f, allow_nan=False)
         return {"name": name, "window": title, "steps": len(record["steps"]), "validated": True, "started": False}
 
@@ -970,12 +978,14 @@ class Host:
             raise RuntimeError("Target process changed")
         live = a.get("live") is True
         c = self._clicker()
-        config = c.preset(record["steps"], proc, live)
+        limits = self._clicker_limits(a)
+        config = c.preset(record["steps"], proc, live, **limits)
         if live and not d.focus(w["hwnd"]):
             raise RuntimeError("Cannot focus exact target window")
-        result = c.command("spider_once", config, w["hwnd"], w["title"])
+        watch = a.get("watch_window") is not False      # Settings: Auto Clicker, stop if the target window changes
+        result = c.command("spider_once", config, w["hwnd"] if watch else 0, w["title"] if watch else "")
         run = result.get("runId")
-        deadline = time.monotonic() + 38
+        deadline = time.monotonic() + max(1, min(3600, int(limits["max_secs"]))) + 8
         # Wait locally so the AI conversation does not steal focus mid-run.
         while time.monotonic() < deadline:
             s = c.status()
@@ -1176,8 +1186,8 @@ class Host:
         if n < 1 or n > len(items):
             raise ValueError("there is no control [%s] in the list" % n)
         item, do, text = items[n - 1], str(a.get("do") or "click"), str(a.get("text") or "")
-        if item.get("pw"):
-            raise RuntimeError("that is a password box: Spider never fills those")
+        if item.get("pw") and a.get("allow_secret") is not True:
+            raise RuntimeError("that is a password box: Spider never fills those (Settings, Protections)")
         if do not in ("click", "set", "focus"):
             raise ValueError('"do" must be click, set or focus')
         r = w.act(h, item, do, text)

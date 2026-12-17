@@ -348,3 +348,13 @@ pre.code {
 .toast.out { animation: toastout .45s ease forwards; }
 @keyframes toastin { to { opacity: 1; transform: translate(-50%, 0); } }
 @keyframes toastout { from { opacity: 1; transform: translate(-50%, 0); } to { opacity: 0; transform: translate(-50%, -8px); } }
+
+/* ---- Spider 4: protections bar, practice / step badges, less motion */
+.protbar { margin: 8px 12px 0; padding: 8px 10px; border-radius: 10px; display: flex; gap: 8px; align-items: center; font-size: .92em; border: 1px solid var(--line); }
+.protbar .prottxt { flex: 1; }
+.protbar.caution { background: var(--wait-bg); border-color: var(--yellow); color: var(--ink); }
+.protbar.danger { background: var(--risky-bg); border-color: var(--red); color: var(--ink); }
+.protbar.danger .prottxt::before { content: "⚠ "; color: var(--red); font-weight: 700; }
+.badge.practice { background: rgba(151, 117, 250, .2); color: var(--violet); border-color: rgba(151, 117, 250, .5); }
+.badge.step { background: rgba(59, 201, 219, .18); color: var(--cyan); border-color: rgba(59, 201, 219, .5); }
+body.calm *, body.calm *::before, body.calm *::after { animation: none !important; transition: none !important; }

@@ -42,14 +42,15 @@ export const Actions = {
 
   async runPython(ctx, action) {
     const token = 'py-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
-    const timeout = Math.max(10, Math.min(1800, Number(this.settings.pyTimeout) || 300));
+    const timeout = Math.max(1, Math.min(86400, Number(this.settings.pyTimeout) || 300));       // Settings, Python
+    const outChars = Math.max(500, Math.min(500000, Number(this.settings.pyOutputChars) || 8000));
     this.pyToken = token;
     let r;
     try {
       r = await this.helper.call('python.run', {
         code: action.shownCode ? '' : action.code, script: action.shownCode ? action.script : '', version: action.version, sha: action.sha,
         name: action.name, purpose: action.purpose || action.why || '', args: action.args || [], expect: action.expect || '',
-        keep: !!action.keep, tool: action.tool || '', task: this.tid, token, timeout,
+        keep: !!action.keep, tool: action.tool || '', task: this.tid, token, timeout, out_chars: outChars,
       }, (timeout + 30) * 1000);
     } finally { this.pyToken = null; }
     this.check();
@@ -67,8 +68,8 @@ export const Actions = {
     const L = [`${ok ? '' : 'FAILED: '}PYTHON RUN ${r.run} ("${r.name}"${r.from_script ? `, saved script v${r.version}` : ''}): ` +
       (r.timed_out ? `stopped after ${r.seconds}s because it ran too long` : r.stopped ? 'stopped by the user' : `finished, exit code ${r.exit_code}, ${r.seconds}s`) + '.'];
     L.push(r.expect ? `CHECK: EXPECTED "${r.expect}": ${r.passed ? 'FOUND (passed)' : 'NOT FOUND (failed)'}` : 'CHECK: no "expect" was given, so only the exit code says it worked.');
-    L.push('OUTPUT:', String(r.stdout || '').trim() ? cut(r.stdout.trim(), 2500) : '(nothing printed)');
-    if (String(r.stderr || '').trim()) L.push('ERRORS:', cut(r.stderr.trim(), 1500));
+    L.push('OUTPUT:', String(r.stdout || '').trim() ? cut(r.stdout.trim(), Math.max(500, Math.round(outChars * 0.6))) : '(nothing printed)');
+    if (String(r.stderr || '').trim()) L.push('ERRORS:', cut(r.stderr.trim(), Math.max(300, Math.round(outChars * 0.35))));
     if ((r.files || []).length) L.push(`FILES IT MADE (in ${r.run_dir}): ` + r.files.map((f) => `${f.name} (${f.size} bytes)`).join(', '));
     if (r.kept) L.push(`SAVED: reusable script "${r.kept.name}" v${r.kept.version}${r.kept.verified ? ' (its check passed)' : ''}.`);
     else if (action.keep) L.push('NOT SAVED: only a run that worked is kept.');
@@ -122,7 +123,7 @@ export const Actions = {
         if (S.repoOf(here.url)) action.url = here.url;
       }
       if (action.url && S.repoOf(action.url)) {          // a GitHub repo or folder: every skill in it
-        const got = await S.addRepo(action.url, this.helper, { kind: 'found', task: this.tid }).catch(() => null);
+        const got = await S.addRepo(action.url, this.helper, { kind: 'found', task: this.tid, maxSkills: this.settings.repoMaxSkills }).catch(() => null);
         if (got && got.recs.length) {
           ctx.silkNote = `SKILL repo ${got.repo} skills=${got.recs.length}`;
           const py = got.recs.reduce((n, r) => n + r.scripts.length, 0);
@@ -178,13 +179,18 @@ export const Actions = {
         return 'Auto Clicker status: ' + JSON.stringify(r);
       }
       case 'clicker_preset': {
-        const r = await H.call('clicker.preset', { name: action.name, window: action.window, steps: action.steps }, 45000);
+        const st = this.settings;
+        const r = await H.call('clicker.preset', { name: action.name, window: action.window, steps: action.steps,
+          max_rows: st.clickerMaxRows, max_timing_ms: st.clickerMaxTimingMs, max_secs: st.clickerMaxSecs, replace: st.clickerReplacePresets === true }, 45000);
         return 'Validated preset (not started): ' + JSON.stringify(r);
       }
       case 'clicker_run': {
         this.clickerRunning = true;
         try {
-          const r = await H.call('clicker.run', { name: action.name, live: action.live }, 75000);
+          const st = this.settings;
+          const secs = Math.max(1, Math.min(3600, Number(st.clickerMaxSecs) || 30));
+          const r = await H.call('clicker.run', { name: action.name, live: action.live, max_rows: st.clickerMaxRows, max_timing_ms: st.clickerMaxTimingMs,
+            max_secs: secs, watch_window: st.clickerWatchWindow !== false }, (secs + 45) * 1000);
           return (r.error ? 'FAILED: ' : 'Clicker run returned; verify game state: ') + JSON.stringify(r);
         } finally { this.clickerRunning = false; }
       }
@@ -233,7 +239,8 @@ export const Actions = {
       }
       case 'desktop_use': {
         if (!action.window || !Number.isFinite(action.n)) return 'FAILED: desktop_use needs "window" and the control number "n" from desktop_controls.';
-        const r = await H.call('desktop.use', { window: action.window, n: action.n, do: action.do, text: action.text }, 90000);
+        const r = await H.call('desktop.use', { window: action.window, n: action.n, do: action.do, text: action.text,
+          allow_secret: (this.settings.secretsTyping || 'never') !== 'never' }, 90000);
         return action.do === 'set' ? `Filled [${r.n}] ${r.type} "${r.name}" (${r.how})${r.value != null ? `; it now holds "${String(r.value).slice(0, 60)}"` : ''}.`
           : `${action.do === 'focus' ? 'Went to' : 'Pressed'} [${r.n}] ${r.type} "${r.name}" (${r.how}).`;
       }

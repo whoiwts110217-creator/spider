@@ -69,6 +69,19 @@ LAB_BLOCKS = {
     "test_71_spider_desktop_two_way_note": ["DK-NOTE"],
     "test_72_tasks_cards_and_pause_from_the_desktop": ["DK-NOTE", "POL-APPROVE"],
     "test_99_tampered_silk_locks_spider": ["SK-TAMPER", "SK-CHAIN"],
+    # 4.0: settings and debug
+    "test_73_settings_page_lists_every_setting_with_a_switch": ["SET-CENTER", "SET-LEDGER"],
+    "test_74_loosening_a_protection_needs_your_typed_yes": ["SET-CONFIRM", "SET-LEDGER"],
+    "test_75_presets_show_every_change_before_applying": ["SET-PRESET"],
+    "test_76_a_risky_kind_follows_your_setting": ["SET-POLICY", "POL-RISKY"],
+    "test_77_practice_mode_asks_but_does_nothing_for_real": ["SET-PRACTICE"],
+    "test_78_step_by_step_asks_even_for_reading": ["SET-STEP"],
+    "test_79_sites_on_your_lists_are_not_read_or_touched": ["SET-SITES"],
+    "test_80_a_switched_off_ability_is_not_offered_or_run": ["SET-ABILITY"],
+    "test_81_secrets_follow_your_setting_and_stay_masked": ["POL-SECRET", "SET-POLICY"],
+    "test_82_debug_page_checks_and_live_trail": ["DBG-PAGE", "DBG-TRAIL"],
+    "test_83_the_note_follows_its_settings": ["DK-CONFIG"],
+    "test_84_own_control_pages_stay_off_limits_unless_you_allow": ["SET-POLICY"],
 }
 
 CHROME = shutil.which("google-chrome") or shutil.which("chromium") or find_browser()
@@ -226,7 +239,32 @@ class Harness:
 
     def settings(self, **kw):
         s = dict(self.defaults, **kw)
-        self.js("window.spider.setSettings(%s).then(() => true)" % json.dumps(s))
+        self.js("import('./lib/settings.js').then((S) => window.spider.setSettings(Object.assign(S.defaults(), %s))).then(() => true)" % json.dumps(s))
+
+    # ---- Spider's own pages (Settings, Debug): real clicks and typing, like a person
+    def own_page(self, name, ready="document.body.dataset.ready === '1'"):
+        pg = self.b.new_tab("chrome-extension://%s/%s" % (self.ext, name))
+        for _ in range(120):
+            try:
+                if pg.js(ready):
+                    return pg
+            except CDPError:
+                pass
+            time.sleep(0.25)
+        raise AssertionError("%s never finished opening" % name)
+
+    def real_click(self, page, css):
+        box = page.js("(() => { const e = document.querySelector(%s); if (!e) return null; e.scrollIntoView({block: 'center'});"
+                      " const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()" % json.dumps(css))
+        assert box, "nothing matches " + css
+        x, y = box
+        for typ in ("mouseMoved", "mousePressed", "mouseReleased"):
+            page.call("Input.dispatchMouseEvent", {"type": typ, "x": x, "y": y, "button": "left", "clickCount": 1,
+                                                   "buttons": 1 if typ == "mousePressed" else 0})
+        time.sleep(0.3)
+
+    def stored(self):
+        return self.js("chrome.storage.local.get('settings').then((g) => g.settings)")
 
     def state(self):
         return self.js("window.spider.state()")
@@ -2003,6 +2041,299 @@ class Spider2(unittest.TestCase):
                 time.sleep(0.5)
         return False
 
+
+    # ------------------------------------------------------------ 4.0: settings and debug
+    def test_73_settings_page_lists_every_setting_with_a_switch(self):
+        sp = H.own_page("settings.html")
+        try:
+            n = sp.js("import('./lib/settings.js').then((S) => S.SETTINGS.length)")
+            self.assertGreaterEqual(n, 90)
+            self.assertEqual(sp.js("document.querySelectorAll('.set').length"), n)             # every setting has a row
+            self.assertEqual(sp.js("document.querySelectorAll('#everytable tbody tr').length"), n)
+            no_ctl = sp.js("[...document.querySelectorAll('.set')].filter((r) => !r.querySelector('input,select,textarea')).map((r) => r.dataset.key)")
+            self.assertEqual(no_ctl, [], "every setting can be changed")
+            self.assertIn("Every protection is at its safest", sp.js("document.querySelector('#summary').innerText"))
+            self.assertGreater(sp.js("document.querySelectorAll('#alwayslist li').length"), 3)          # what has no switch, and why
+            self.assertGreater(sp.js("document.querySelectorAll('#notbuiltlist li').length"), 2)        # what is not built, said out loud
+            n0 = len(H.silk_lines())
+            H.real_click(sp, "#s-notify + .track")                                              # a safe change: no question
+            for _ in range(40):
+                if H.stored().get("notify") is False:
+                    break
+                time.sleep(0.25)
+            self.assertIs(H.stored()["notify"], False)
+            for _ in range(40):                                                                 # the panel follows it
+                if H.js("window.spider.engine.settings.notify") is False:
+                    break
+                time.sleep(0.25)
+            self.assertIs(H.js("window.spider.engine.settings.notify"), False)
+            self.assertIn("SETTING notify: On -> Off (Settings page)", "\n".join(H.silk_lines()[n0:]))
+            sp.js("document.querySelector('#find').value = 'robots'; document.querySelector('#find').dispatchEvent(new Event('input')); true")
+            shown = sp.js("[...document.querySelectorAll('.set:not(.hidden)')].map((r) => r.dataset.key)")
+            self.assertEqual(shown, ["crawlRobots"])
+        finally:
+            sp.close()
+
+    def test_74_loosening_a_protection_needs_your_typed_yes(self):
+        sp = H.own_page("settings.html")
+        try:
+            n0 = len(H.silk_lines())
+            sp.js("const s = document.querySelector('#s-approveMoney'); s.value = 'auto'; s.dispatchEvent(new Event('change')); true")
+            for _ in range(20):
+                if sp.js("!document.querySelector('#modal').classList.contains('hidden')"):
+                    break
+                time.sleep(0.2)
+            self.assertIn("could spend your money", sp.js("document.querySelector('#modalbody').innerText"))
+            sp.js("document.querySelector('#modalyes').click(); true")                         # a page script's click does nothing
+            time.sleep(0.5)
+            self.assertEqual(H.stored()["approveMoney"], "always")
+            H.real_click(sp, "#modalyes")                                                       # a real click without YES: still no
+            time.sleep(0.5)
+            self.assertEqual(H.stored()["approveMoney"], "always")
+            H.real_click(sp, "#modalword")
+            sp.insert_text("yes")
+            H.real_click(sp, "#modalyes")
+            for _ in range(40):
+                if H.stored()["approveMoney"] == "auto":
+                    break
+                time.sleep(0.25)
+            self.assertEqual(H.stored()["approveMoney"], "auto")
+            text = "\n".join(H.silk_lines()[n0:])
+            self.assertIn("SETTING approveMoney: Always ask, even in a trusted task -> Just do it (no asking) (Settings page)", text)
+            for _ in range(40):                                                                 # the panel says so, in words
+                if not H.js("document.querySelector('#protbar').classList.contains('hidden')"):
+                    break
+                time.sleep(0.25)
+            self.assertIn("Spending money", H.js("document.querySelector('#protbar').innerText"))
+            self.assertIn("Spending money", sp.js("document.querySelector('#summary').innerText"))
+            H.real_click(sp, "#summary .loose button")                                          # going back to safe never asks
+            for _ in range(40):
+                if H.stored()["approveMoney"] == "always":
+                    break
+                time.sleep(0.25)
+            self.assertEqual(H.stored()["approveMoney"], "always")
+            self.assertTrue(sp.js("document.querySelector('#modal').classList.contains('hidden')"))
+        finally:
+            sp.close()
+
+    def test_75_presets_show_every_change_before_applying(self):
+        sp = H.own_page("settings.html")
+        try:
+            H.real_click(sp, "button[data-preset='balanced']")
+            preview = sp.js("document.querySelector('#preview').innerText")
+            self.assertIn("Ordinary steps", preview)
+            self.assertIn("Ask, but go ahead after the countdown", preview)
+            self.assertEqual(H.stored()["approveOrdinary"], "ask")                              # nothing changed yet
+            H.real_click(sp, "#applypreview")
+            for _ in range(40):
+                if H.stored()["approveOrdinary"] == "countdown":
+                    break
+                time.sleep(0.25)
+            self.assertEqual(H.stored()["approveOrdinary"], "countdown")
+            for _ in range(40):
+                if H.js("window.spider.engine.settings.autoAllow"):
+                    break
+                time.sleep(0.25)
+            self.assertTrue(H.js("document.querySelector('#autoallow').checked"))                # the panel's quick switch agrees
+            H.real_click(sp, "button[data-preset='handsoff']")                                  # risky changes in a preset need YES too
+            H.real_click(sp, "#applypreview")
+            for _ in range(20):
+                if sp.js("!document.querySelector('#modal').classList.contains('hidden')"):
+                    break
+                time.sleep(0.2)
+            self.assertFalse(sp.js("document.querySelector('#modaltype').classList.contains('hidden')"))
+            H.real_click(sp, "#modalno")
+            for _ in range(20):
+                if sp.js("document.querySelector('#modal').classList.contains('hidden')"):
+                    break
+                time.sleep(0.2)
+            self.assertEqual(H.stored()["approveSend"], "always")
+            sp.js("document.querySelector('#presetname').value = 'mine1'; true")
+            H.real_click(sp, "#savepreset")
+            time.sleep(0.4)
+            self.assertIn("mine1", sp.js("document.querySelector('#mypresets').innerText"))
+        finally:
+            sp.close()
+
+    def test_76_a_risky_kind_follows_your_setting(self):
+        H.settings(approveMoney="auto", learn=False, replay=False)   # "Spending money: just do it" (Subscribe counts as money)
+        page = self.work("/shop")
+        n0 = len(H.silk_lines())
+        H.go("do", "Sign me up for the newsletter with bob@example.com")
+        c = H.wait_card("approve")
+        self.assertIn("Type", c["waiting"]["title"])       # typing is still an ordinary step: it asks
+        H.press("Allow")
+        st = H.wait(lambda s: s["result"] is not None or (s["waiting"] and "Subscribe" in s["waiting"]["title"]), 60, "result")
+        self.assertIsNone(st["waiting"], "the Subscribe click should not ask: you set money steps to just do it")
+        self.assertIn("Subscribed", st["result"]["text"])
+        self.assertIn("Thanks for subscribing", page.js("document.body.innerText"))
+        new = "\n".join(H.silk_lines()[n0:])
+        self.assertRegex(new, r"\|AUTO\|DECISION\|STEP T-\d+#2 ALLOW without asking \(approveMoney")
+        self.assertIn("Spending money", H.js("document.querySelector('#protbar').innerText"))
+
+    def test_77_practice_mode_asks_but_does_nothing_for_real(self):
+        H.settings(practiceMode=True, learn=False, replay=False)
+        page = self.work("/shop")
+        n0 = len(H.silk_lines())
+        self.assertFalse(H.js("document.querySelector('#practicebadge').classList.contains('hidden')"))
+        H.go("do", "Sign me up for the newsletter with bob@example.com")
+        H.wait_card("approve")
+        H.press("Allow")
+        H.wait(lambda s: s["waiting"] and s["waiting"]["type"] == "approve" and "Type" in s["waiting"]["title"]
+               and any("Practice mode" in l["text"] for l in s["log"]), 60, "the next step after a practice one")
+        self.assertEqual(page.js("document.getElementById('email').value"), "")     # nothing was typed for real
+        self.assertEqual(page.js("document.getElementById('msg').textContent"), "")
+        H.press("Stop")
+        H.wait_idle()
+        new = "\n".join(H.silk_lines()[n0:])
+        self.assertRegex(new, r"STEP T-\d+#1 ALLOW")
+        self.assertRegex(new, r"STEP T-\d+#1 PRACTICE not carried out")
+
+    def test_78_step_by_step_asks_even_for_reading(self):
+        H.settings(stepMode=True, learn=False, replay=False)
+        self.work("/long")
+        H.go("do", "read test")
+        c = H.wait_card("approve")
+        self.assertIn("Read", c["waiting"]["title"])
+        self.assertNotIn("Allow + trust this task", c["waiting"]["buttons"])
+        H.press("Stop")
+        H.wait_idle()
+
+    def test_79_sites_on_your_lists_are_not_read_or_touched(self):
+        H.settings(siteBlock=["127.0.0.1"], learn=False, replay=False)
+        self.work("/store")
+        H.go("do", "Find the price of the blue widget")
+        st = H.wait(lambda s: s["result"] is not None, 60, "a result")
+        self.assertIn("Never work on these sites", st["result"]["text"])
+        H.wait_idle()
+        port = H.base.split(":")[-1]
+        H.settings(siteOnly=["127.0.0.1:%s/shop" % port], maxSteps=3, learn=False, replay=False)      # only the shop: the store is off limits
+        self.work("/shop")
+        n0 = len(H.silk_lines())
+        H.go("do", "goto test")
+        c = H.wait_card(timeout=90)                    # the store is refused before anything asks you
+        self.assertEqual(c["waiting"]["type"], "choice", "a refused site never gets an approval card")
+        H.press("Stop here")
+        H.wait_idle()
+        new = "\n".join(H.silk_lines()[n0:])
+        self.assertIn("BLOCKED site rule", new)
+        self.assertIn("Only work on these sites", new)
+
+    def test_80_a_switched_off_ability_is_not_offered_or_run(self):
+        H.settings(usePython=False, learn=False, replay=False)
+        self.work("/store")
+        n0 = len(H.silk_lines())
+        runs = len(os.listdir(os.path.join(H.ws, "runs")))
+        H.go("do", "python test: add 3, 4 and 5 with Python")
+        st = H.wait(lambda s: s["result"] is not None or s["waiting"] is not None, 90, "a result")
+        self.assertIsNone(st["waiting"], "a switched-off ability never asks: it is refused")
+        self.assertIn("switched off in Settings", st["result"]["text"])
+        H.wait_idle()
+        self.assertEqual(len(os.listdir(os.path.join(H.ws, "runs"))), runs)      # nothing ran
+        self.assertIn("NOT AVAILABLE Python is switched off", "\n".join(H.silk_lines()[n0:]))
+
+    def test_81_secrets_follow_your_setting_and_stay_masked(self):
+        H.settings(secretsTyping="ask", learn=False, replay=False)
+        page = self.work("/login")
+        n0 = len(H.silk_lines())
+        H.go("do", "Log in to the members area")
+        c = H.wait_card("approve")
+        self.assertIn("••••••", c["waiting"]["title"])                     # the card never shows the secret
+        self.assertNotIn("hunter2", c["waiting"]["title"])
+        self.assertNotIn("Allow + trust this task", c["waiting"]["buttons"])
+        H.press("Allow")
+        for _ in range(60):
+            if page.js("document.getElementById('pw').value") == "hunter2":
+                break
+            time.sleep(0.25)
+        self.assertEqual(page.js("document.getElementById('pw').value"), "hunter2")   # typed, because you allowed it
+        H.wait(lambda s: s["waiting"] is not None or s["result"] is not None, 60, "next")
+        H.js("window.spider.engine.stop(); true")
+        H.wait_idle()
+        new = "\n".join(H.silk_lines()[n0:])
+        self.assertNotIn("hunter2", new)                                     # kept out of the ledger
+        self.assertIn("••••••", new)
+
+    def test_82_debug_page_checks_and_live_trail(self):
+        H.settings(logLevel="verbose", learn=False, replay=False)
+        self.work("/store")
+        H.go("do", "Find the price of the blue widget")
+        H.wait_card("approve")
+        H.press("Allow + trust this task")
+        H.wait(lambda s: s["result"] is not None, 60, "a result")
+        H.wait_idle()
+        dp = H.own_page("debug.html")
+        try:
+            rows = dp.js("[...document.querySelectorAll('#checks tr')].map((r) => r.innerText.replace(/\\s+/g, ' '))")
+            joined = "\n".join(rows)
+            self.assertIn("Spider panel OK Open", joined)
+            self.assertIn("Helper (Python and desktop) OK", joined)
+            self.assertRegex(joined, r"Silk ledger (OK|PROBLEM)")
+            self.assertIn("Protections OK Every protection is at its safest", joined)
+            for _ in range(40):
+                ev = dp.js("window.spiderDebug.events().filter((e) => e.source === 'engine' && e.what === 'act').length")
+                if ev:
+                    break
+                time.sleep(0.25)
+            self.assertGreater(ev, 0)                                        # the step timings reached the Debug page
+            self.assertFalse(dp.js("JSON.stringify(window.spiderDebug.events()).includes('Blue widget price')"))   # never page text
+            dp.js("document.querySelector('[data-tab=now]').click(); true")
+            time.sleep(1.2)
+            self.assertIn("Status", dp.js("document.querySelector('#nowfacts').innerText"))
+            dp.js("document.querySelector('[data-tab=storage]').click(); true")
+            time.sleep(0.8)
+            self.assertIn("settings", dp.js("document.querySelector('#storelist').innerText"))
+        finally:
+            dp.close()
+
+    def test_83_the_note_follows_its_settings(self):
+        sd = H.desk()
+        if sd is None:
+            self.skipTest("Spider Desktop needs tkinter and a screen (DISPLAY) in this test run")
+        H.js("window.spider.openDesktop(false).then(() => true, () => false)")
+        if not self.wait_desk(sd):
+            self.skipTest("Spider Desktop did not start here")
+        H.settings(noteCorner="top-left", noteOpacity=80, noteOnTop=False, noteHotkeys=False)
+        conn, _ = sd.connect(timeout=10)
+        try:
+            st = None
+            for i in range(60):
+                sd.send(conn, {"t": "state?", "n": 900 + i})
+                while True:
+                    m = sd.recv(conn, 5)
+                    if m.get("t") == "state":
+                        st = m
+                        break
+                if st["cfg"].get("noteCorner") == "top-left" and st["cfg"].get("noteOpacity") == 80:
+                    break
+                time.sleep(0.3)
+            self.assertEqual(st["cfg"]["noteCorner"], "top-left")
+            self.assertEqual(st["cfg"]["noteOpacity"], 80)
+            self.assertIs(st["cfg"]["noteOnTop"], False)
+            self.assertIn("keys are off", st["hotkeys"])
+            if os.name == "nt":                                              # a lab screen without a window manager keeps every window on top
+                self.assertFalse(st["topmost"])
+            if st.get("alpha") is not None:
+                self.assertAlmostEqual(st["alpha"], 0.8, places=2)          # 80% solid
+            x, y = st["widgets"]["entry"][:2]
+            self.assertLess(x, 700)                                          # top-left of a 1366x768 screen
+            kept = json.loads(open(os.path.join(H.ws, "desktop", "note_settings.json"), encoding="utf-8").read())
+            self.assertEqual(kept["noteCorner"], "top-left")                # kept for the next start
+        finally:
+            conn.close()
+            H.settings()
+
+    def test_84_own_control_pages_stay_off_limits_unless_you_allow(self):
+        page = lambda p: H.js("import('./lib/util.js').then((u) => u.spiderPage(%s))" % json.dumps(p))
+        self.assertEqual(page("settings.html"), "")                         # the AI cannot open Settings...
+        self.assertEqual(page("debug.html"), "")
+        self.assertTrue(page("sphere.html").endswith("/sphere.html"))      # ...but SPHERE stays workable
+        H.settings(ownPages=True)
+        self.assertTrue(page("settings.html").endswith("/settings.html"))
+        self.assertEqual(page("panel.html"), "")                            # the panel itself never
+        H.settings()
+        self.assertEqual(page("settings.html"), "")
+
     # ------------------------------------------------------------ fail closed
     def test_99_tampered_silk_locks_spider(self):
         H.js("""new Promise((res) => { const r = indexedDB.open('spider', 1); r.onsuccess = () => {
@@ -2025,6 +2356,18 @@ class Spider2(unittest.TestCase):
         time.sleep(2)
         self.assertFalse(H.busy())
         self.assertEqual(H.js("document.querySelector('#silkbad').classList.contains('hidden')"), False)
+
+    def test_99z_a_tampered_ledger_with_keep_working_still_works_and_still_says_so(self):
+        self.assertTrue(H.js("window.spider.silk.broken || ''").startswith("BROKEN"))
+        H.settings(tamperLock="warn", learn=False, replay=False)
+        self.work("/store")
+        H.go("do", "Find the price of the blue widget")
+        H.wait_card("approve")
+        H.press("Allow + trust this task")
+        st = H.wait(lambda s: s["result"] is not None, 60, "a result")
+        self.assertIn("$19", st["result"]["text"])
+        self.assertTrue(H.js("window.spider.silk.broken").startswith("BROKEN"))      # the break is still reported
+        self.assertTrue(any("keeps working because of your setting" in l["text"] for l in H.state()["log"]))
 
 
 if __name__ == "__main__":

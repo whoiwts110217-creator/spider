@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Settings - Spider</title>
+<link rel="stylesheet" href="views.css">
+<link rel="stylesheet" href="settings.css">
+</head>
+<body class="cf">
+<div class="haze" aria-hidden="true"></div>
+<header class="top">
+  <div class="brand"><span class="glyph">⚙</span> SPIDER SETTINGS <small id="vers">every setting and every limit, each with a switch</small></div>
+  <nav class="jump">
+    <input id="find" type="search" placeholder="Find a setting..." aria-label="Find a setting">
+    <a href="debug.html">DEBUG</a><a href="millennium.html">MILLENNIUM</a>
+  </nav>
+</header>
+
+<div id="fatal" class="fatal hidden"></div>
+
+<div class="layout">
+  <aside class="nav" id="nav" aria-label="Setting groups"></aside>
+  <main class="main">
+    <section class="card" id="summary" aria-live="polite"></section>
+
+    <section class="card" id="presets">
+      <h2>Presets</h2>
+      <p class="muted">A preset changes several settings at once. You always see exactly what it will change first.</p>
+      <div id="presetlist" class="presetlist"></div>
+      <div id="mypresets"></div>
+      <div class="row">
+        <input id="presetname" type="text" maxlength="40" placeholder="Name for your own preset">
+        <button id="savepreset">Save my current settings as a preset</button>
+      </div>
+    </section>
+
+    <section class="card hidden" id="preview" aria-live="polite"></section>
+
+    <div id="groups"></div>
+
+    <section class="card" id="always">
+      <h2>Checks with no switch</h2>
+      <p class="muted">These have no switch because switching one off would not let Spider do anything new: it would only let
+        another program or a web page pretend to be you.</p>
+      <ul id="alwayslist" class="plain"></ul>
+    </section>
+
+    <section class="card" id="notbuilt">
+      <h2>Not built (said out loud, not hidden)</h2>
+      <ul id="notbuiltlist" class="plain"></ul>
+    </section>
+
+    <section class="card" id="history">
+      <h2>Changes you made</h2>
+      <p class="muted">Every settings change is written in Spider's silk ledger. The newest are first.</p>
+      <ol id="historylist" class="history"></ol>
+    </section>
+
+    <section class="card" id="backup">
+      <h2>Save, load and start over</h2>
+      <div class="row">
+        <button id="export">Save my settings to a file</button>
+        <label class="check"><input id="withsecrets" type="checkbox"> include my phone alert address</label>
+      </div>
+      <div class="row">
+        <button id="import">Load settings from a file</button>
+        <input id="importfile" type="file" accept=".json,application/json" class="hidden">
+      </div>
+      <div class="row">
+        <button id="resetall" class="danger">Put every setting back to how Spider ships</button>
+      </div>
+    </section>
+
+    <section class="card" id="every">
+      <h2>Every setting, in one table</h2>
+      <p class="muted">The same list as above, as plain data: name, what it is now, and how Spider ships.</p>
+      <div class="tablewrap"><table id="everytable"><thead><tr><th>Setting</th><th>Name in the code</th><th>Now</th><th>As shipped</th><th>Kind</th></tr></thead><tbody></tbody></table></div>
+    </section>
+  </main>
+</div>
+
+<div id="modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="modaltitle">
+  <div class="box">
+    <h3 id="modaltitle"></h3>
+    <div id="modalbody"></div>
+    <div id="modaltype" class="hidden"><label>Type <b>YES</b> to confirm <input id="modalword" type="text" autocomplete="off" spellcheck="false"></label></div>
+    <div class="row end"><button id="modalno">Cancel</button><button id="modalyes" class="go">Change it</button></div>
+  </div>
+</div>
+<div id="toast" class="toast hidden" role="status"></div>
+<script type="module" src="settings.js"></script>
+</body>
+</html>
