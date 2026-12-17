@@ -22,7 +22,7 @@ let seq = 0;
 const listeners = new Set();
 let storage = null;           // chrome.storage.local, when there is one
 
-try { bc = new BroadcastChannel(CHANNEL); } catch (e) { bc = null; }
+try { bc = new BroadcastChannel(CHANNEL); if (bc && bc.unref) bc.unref(); } catch (e) { bc = null; }   // unref: Node only, lets a test exit
 try { if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) storage = chrome.storage.local; } catch (e) { storage = null; }
 
 // Called with the settings whenever they change.
@@ -51,7 +51,8 @@ export function debugError(source, err, data) {
 }
 export function onDebug(f) { listeners.add(f); return () => listeners.delete(f); }
 export function trail() { return ring.slice(); }
-export function clearTrail() { ring = []; scheduleSave(true); }
+export function clearTrail() { ring = []; cleared = true; return scheduleSave(true); }
+export function saveTrailNow() { return scheduleSave(true); }
 
 // Small, safe copies only: strings are cut, nested objects flattened one level.
 function tidy(data) {
@@ -66,14 +67,34 @@ function tidy(data) {
   return out;
 }
 
+// The panel, the Settings page and the Debug page each keep their own events and
+// save them under one key, so a save adds to what the others saved instead of
+// replacing it (or the Settings page would wipe the panel's trail, which is what
+// you need after a crash). Saves from this page run one at a time.
+const keyOf = (e) => `${e.at}|${e.n}|${e.source}|${e.what}`;
+let saving = Promise.resolve();
+let cleared = false;
 function scheduleSave(now) {
-  if (!storage) return;
-  if (saveTimer && !now) return;
+  if (!storage) return Promise.resolve();
+  if (saveTimer && !now) return saving;
   const run = () => {
     saveTimer = null;
-    try { storage.set({ [KEY]: { saved: Date.now(), events: ring.slice(-keep) } }); } catch (e) { /* storage gone */ }
+    const wipe = cleared;
+    cleared = false;
+    saving = saving.then(async () => {
+      try {
+        const old = wipe ? [] : (((await storage.get(KEY))[KEY] || {}).events || []);
+        const mine = new Set(ring.map(keyOf));
+        const events = old.filter((e) => e && !mine.has(keyOf(e))).concat(ring)
+          .sort((a, b) => a.at - b.at || a.n - b.n).slice(-keep);
+        await storage.set({ [KEY]: { saved: Date.now(), events } });
+      } catch (e) { /* storage gone */ }
+    });
+    return saving;
   };
-  if (now) { if (saveTimer) clearTimeout(saveTimer); run(); } else saveTimer = setTimeout(run, 1500);
+  if (now) { if (saveTimer) clearTimeout(saveTimer); return run(); }
+  saveTimer = setTimeout(run, 1500);
+  return saving;
 }
 
 export async function savedTrail() {

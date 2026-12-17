@@ -46,7 +46,7 @@ import uuid
 import zipfile
 from pathlib import Path
 
-VERSION = "3.1.0"
+VERSION = "3.1.1"
 HOST = "com.cavemanfocus.spider"
 HERE = Path(__file__).resolve().parent
 WIN = os.name == "nt"
@@ -993,9 +993,16 @@ class Host:
         config = c.preset(record["steps"], proc, live, **limits)
         if live and not d.focus(w["hwnd"]):
             raise RuntimeError("Cannot focus exact target window")
-        watch = a.get("watch_window") is not False      # Settings: Auto Clicker, stop if the target window changes
+        # Settings: Auto Clicker, "Stop if the target window changes". The paired Auto Clicker
+        # (v1.5.25) refuses a live run without the exact window ("Target window not in front")
+        # and then always stops it if that window leaves the front, so a live run always sends
+        # the window: the setting can only matter for a dry run, and the result says so.
+        watch_setting = a.get("watch_window") is not False
+        watch = live or watch_setting
         result = c.command("spider_once", config, w["hwnd"] if watch else 0, w["title"] if watch else "")
         run = result.get("runId")
+        note = ("this Auto Clicker always stops a live run when its window leaves the front "
+                "(your setting cannot switch that off)") if live and not watch_setting else ""
         deadline = time.monotonic() + max(1, min(86400, int(limits["max_secs"]))) + 8
         # Wait locally so the AI conversation does not steal focus mid-run.
         while time.monotonic() < deadline:
@@ -1003,8 +1010,11 @@ class Host:
             if s.get("runId") != run:
                 raise RuntimeError("Run identity changed; verify before retrying")
             if not s.get("running"):
-                return {"runId": run, "running": False, "dryRun": not live,
-                        "completed": s.get("completed"), "executedSteps": s.get("executedSteps"), "error": s.get("error")}
+                out = {"runId": run, "running": False, "dryRun": not live, "windowWatched": watch,
+                       "completed": s.get("completed"), "executedSteps": s.get("executedSteps"), "error": s.get("error")}
+                if note:
+                    out["note"] = note
+                return out
             time.sleep(0.5)
         c.command("spider_stop")
         raise RuntimeError("Run exceeded observation deadline; stop requested")

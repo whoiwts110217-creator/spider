@@ -34,12 +34,14 @@ import time
 from multiprocessing.connection import Client, Listener
 from pathlib import Path
 
-VERSION = "1.2.1"
+VERSION = "1.2.2"
 WIN = os.name == "nt"
 GENESIS = "0" * 64
 LOCAL_REPLY = "Yes. I received your message through the desktop interface."
 MAX_MSG = 1 << 20
 FRESH_S = 15                     # the browser counts as connected if it was heard from this recently
+WM_HOTKEY = 0x0312               # Windows: a desktop key was pressed
+WM_KEYS_SETTING = 0x8001         # Windows (WM_APP + 1): "Desktop keys" changed, take or let go of the keys
 
 
 # ---------------------------------------------------------------- places and the key
@@ -295,6 +297,8 @@ class App:
         self.hotkeys = None
         self.cfg = load_note_settings()   # Spider's Settings page: "Spider on your desktop" (kept for the next start)
         self.keys_note = None
+        self.placed = False               # put in your corner yet? (after that only a new corner moves it)
+        self.hotkey_tid = None            # Windows: the thread that holds the desktop keys
         self.ledger = Ledger(desk_dir() / "desktop_silk.txt")
         self.ledger.append("DESKTOP", "SYSTEM", "START Spider Desktop %s pid=%d python=%s on %s" % (
             VERSION, os.getpid(), sys.version.split()[0], platform.platform()))
@@ -485,6 +489,7 @@ class App:
             if k in (cfg or {}) and ok(cfg[k]):
                 clean[k] = cfg[k]
         changed = {k: v for k, v in clean.items() if self.cfg.get(k) != v}
+        corner = self.setting("noteCorner", "bottom-right")
         self.cfg.update(clean)
         r = self.root
         try:
@@ -492,18 +497,25 @@ class App:
             r.attributes("-alpha", max(0.4, min(1.0, float(self.setting("noteOpacity", 100)) / 100.0)))
         except Exception:
             pass
-        try:
-            r.update_idletasks()
-            w, h = max(r.winfo_width(), 380), max(r.winfo_height(), 420)
-            nx, ny, bx, by = self.corner_spots(w, h)
-            r.geometry("+%d+%d" % (nx, ny))
-            self.bubble.geometry("+%d+%d" % (bx, by))
-        except Exception:
-            pass
+        # Into the corner at the start and when you choose another corner, never otherwise:
+        # Spider resends these settings whenever any setting changes, and a note or little
+        # spider you dragged somewhere else must stay where you put it.
+        if not self.placed or self.setting("noteCorner", "bottom-right") != corner:
+            try:
+                r.update_idletasks()
+                w, h = max(r.winfo_width(), 380), max(r.winfo_height(), 420)
+                nx, ny, bx, by = self.corner_spots(w, h)
+                r.geometry("+%d+%d" % (nx, ny))
+                self.bubble.geometry("+%d+%d" % (bx, by))
+                self.placed = True
+            except Exception:
+                pass
         if not self.setting("noteHotkeys", True):
             self.keys_note = "Desktop keys are off (Spider's Settings)"
         else:
             self.keys_note = None
+        if "noteHotkeys" in changed:
+            self.keys_setting_changed()
         if record and changed:
             save_note_settings(self.cfg)
             self.ledger.append("DESKTOP", "SYSTEM", "SETTINGS %s" % ", ".join("%s=%s" % kv for kv in sorted(changed.items())))
@@ -969,20 +981,49 @@ class App:
 
     # ---- keys that work everywhere (Windows)
     def hotkey_loop(self):
+        """Holds Ctrl+Alt+Home / Ctrl+Alt+End while "Desktop keys" is on (Spider's Settings) and
+        lets go of them while it is off, so other programs (Remote Desktop uses Ctrl+Alt+End) get
+        them back. Windows ties a hotkey to the thread that took it, so this thread does both."""
         import ctypes
         from ctypes import wintypes
-        user32 = ctypes.windll.user32
+        user32, kernel32 = ctypes.windll.user32, ctypes.windll.kernel32
         mods = 0x0001 | 0x0002 | 0x4000                    # Alt + Ctrl, no auto-repeat
-        ok_home = user32.RegisterHotKey(None, 1, mods, 0x24)    # Ctrl+Alt+Home: show / hide the note
-        ok_end = user32.RegisterHotKey(None, 2, mods, 0x23)     # Ctrl+Alt+End: STOP everything
-        words = []
-        words.append("Ctrl+Alt+Home: show/hide" if ok_home else "Ctrl+Alt+Home is taken by another program")
-        words.append("Ctrl+Alt+End: STOP" if ok_end else "Ctrl+Alt+End is taken by another program: use the STOP button")
-        self.q.put(("hotkeys", " \u00b7 ".join(words)))
+        held = False
+
+        def sync():
+            nonlocal held
+            want = bool(self.setting("noteHotkeys", True))
+            if want and not held:
+                ok_home = user32.RegisterHotKey(None, 1, mods, 0x24)    # Ctrl+Alt+Home: show / hide the note
+                ok_end = user32.RegisterHotKey(None, 2, mods, 0x23)     # Ctrl+Alt+End: STOP everything
+                held = True
+                words = []
+                words.append("Ctrl+Alt+Home: show/hide" if ok_home else "Ctrl+Alt+Home is taken by another program")
+                words.append("Ctrl+Alt+End: STOP" if ok_end else "Ctrl+Alt+End is taken by another program: use the STOP button")
+                self.q.put(("hotkeys", " \u00b7 ".join(words)))
+            elif held and not want:
+                user32.UnregisterHotKey(None, 1)
+                user32.UnregisterHotKey(None, 2)
+                held = False
+
         msg = wintypes.MSG()
+        user32.PeekMessageW(ctypes.byref(msg), None, 0, 0, 0)     # gives this thread its message queue first
+        self.hotkey_tid = kernel32.GetCurrentThreadId()          # from now on a changed setting wakes this thread
+        sync()
         while user32.GetMessageW(ctypes.byref(msg), None, 0, 0) > 0:
-            if msg.message == 0x0312:                        # WM_HOTKEY
+            if msg.message == WM_HOTKEY:
                 self.q.put(("hotkey", int(msg.wParam)))
+            elif msg.message == WM_KEYS_SETTING:
+                sync()
+
+    def keys_setting_changed(self):
+        """Wake the hotkey thread to take or let go of the desktop keys (Windows only)."""
+        if WIN and self.hotkey_tid:
+            try:
+                import ctypes
+                ctypes.windll.user32.PostThreadMessageW(self.hotkey_tid, WM_KEYS_SETTING, 0, 0)
+            except Exception:
+                pass
 
 
 # ---------------------------------------------------------------- start

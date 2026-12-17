@@ -405,7 +405,7 @@ export const FILES = [
   "path": "extension/lib/engine-research.js",
   "name": "engine-research.js",
   "layer": "engine",
-  "lines": 441,
+  "lines": 447,
   "role": "A brick of the Engine: Ask AIs, Research and Read a site: the same question to several AIs, web research with sources, reading one site politely (robots.txt), and checking which AIs are ready.",
   "snaps": [
    "extension/lib/ai.js",
@@ -555,7 +555,7 @@ export const FILES = [
   "path": "helper/spider_helper.py",
   "name": "spider_helper.py",
   "layer": "helper",
-  "lines": 1750,
+  "lines": 1760,
   "role": "Spider helper -- the part of Spider that runs on your PC.",
   "snaps": [
    "helper/selftest_fixtures.py",
@@ -626,7 +626,7 @@ export const FILES = [
   "path": "helper/spider_desktop.py",
   "name": "spider_desktop.py",
   "layer": "helper",
-  "lines": 1035,
+  "lines": 1076,
   "role": "Spider Desktop -- Spider on your desktop: a small spider you can click, a note Spider writes to you, and a box where you write back.",
   "snaps": [],
   "holds": [
@@ -660,7 +660,7 @@ export const FILES = [
   "path": "extension/lib/settings.js",
   "name": "settings.js",
   "layer": "controls",
-  "lines": 805,
+  "lines": 806,
   "role": "Every setting Spider has, in one place.",
   "snaps": [],
   "holds": [
@@ -728,7 +728,7 @@ export const FILES = [
   "path": "extension/lib/debug.js",
   "name": "debug.js",
   "layer": "controls",
-  "lines": 103,
+  "lines": 124,
   "role": "Spider's debug trail, for the Debug page.",
   "snaps": [],
   "holds": [

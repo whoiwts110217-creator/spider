@@ -10,6 +10,10 @@ import { sleep, norm, clean, StopError, isWebUrl, host } from './util.js';
 import * as P from './policy.js';
 import { def } from './settings.js';
 
+export function sameOrigin(u, origin) {
+  try { return new URL(u).origin === origin; } catch (e) { return false; }
+}
+
 const SKIP_EXT = /\.(png|jpe?g|gif|webp|svg|ico|pdf|zip|exe|msi|mp[34]|mov|avi|css|js|woff2?)(\?|$)/i;
 
 async function fetchT(url, ms, opts) {
@@ -358,7 +362,9 @@ export const Research = {
         pages.push(p);
         if (p.ok) good++;
         this.ui.log(p.ok ? '📄' : '–', `${p.ok ? (p.title || url) : url}${p.ok ? '' : ' (' + p.error + ')'}`);
-        if (p.ok && depth < depthMax) for (const l of (p.links || []).slice(0, perPage)) if ((!same || l.startsWith(origin)) && /^https?:/i.test(l) && !seen.has(l)) queue.push([l, depth + 1]);
+        // "This site only" means the same origin, not the same first letters: https://example.com.other.net
+        // starts with https://example.com but is another site.
+        if (p.ok && depth < depthMax) for (const l of (p.links || []).slice(0, perPage)) if ((!same || sameOrigin(l, origin)) && /^https?:/i.test(l) && !seen.has(l)) queue.push([l, depth + 1]);
       }
       const ok = pages.filter((p) => p.ok);
       note = `${ok.length} pages read from ${host(start)}`;

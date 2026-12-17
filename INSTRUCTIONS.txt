@@ -5,6 +5,21 @@ Spider 4.3 lives inside your web browser (Microsoft Edge or Google Chrome) and u
 you already have. A small helper program on your PC lets it run Python and use the Windows
 desktop. Spider can prove what works on your PC, and it learns skills as it goes.
 
+WHAT'S NEW IN 4.3.1: FIVE FIXES BROUGHT BACK
+ - Five fixes made in 4.0.1 never reached 4.1, 4.2 or 4.3 (those were built from 4.0 without them).
+   They are all back, on top of everything 4.3 does:
+ - The note and the little spider stay where you drag them. Before, changing ANY setting put them
+   back in their corner.
+ - Desktop keys OFF really lets go of Ctrl+Alt+Home and Ctrl+Alt+End, so other programs (Remote
+   Desktop uses Ctrl+Alt+End) get them back. Before, Spider kept them and just ignored them.
+ - Live Auto Clicker runs work with "Stop if the target window changes" OFF. Before, the Clicker
+   refused every live run then. The Clicker itself still stops a live run when its window leaves
+   the front, and Spider says so in the run's result and on the Settings page.
+ - The Debug page's saved log keeps everything: before, a change on the Settings page could wipe
+   what the panel had saved (the very log you want after a crash).
+ - "Read a site" stays on that site: an address that only starts the same (example.com.other.net)
+   is another site and is no longer followed.
+
 WHAT'S NEW IN 4.3: NO MORE FIXED WAITS
  - After each step, Spider used to wait about a second for the page, every time. Now it watches the
    page change and what the step made it load, and goes on the moment the page is still. When a
@@ -104,16 +119,17 @@ the bottom of Spider says "Helper ready". If it says "set up for another copy", 
 with U1-U5, then do PART 5 again. You don't need any version in between: go straight to 4.3.
 U0. Keep a copy of the Spider you have now (for "GOING BACK" at the end of this file): in File
     Explorer, right-click C:\Spider2, Copy, then Paste in C:\ and rename the copy  Spider2-before-4.3
-U1. Right-click Spider4.3.0.zip and choose "Extract All...". Type   C:\   and click Extract.
+U1. Right-click Spider4.3.1.zip and choose "Extract All...". Type   C:\   and click Extract.
 U2. Windows says files already exist: choose "Replace the files in the destination".
 U3. In Edge, go to   edge://extensions , find Spider, and click its round Reload arrow.
     (Edge may say Spider wants new permissions, for notifications and timers. That's expected.)
 U4. Close the Spider panel and open it again (click the orange spider). The log may say
     "Your settings moved to the Spider 4 list": nothing you set was lost.
-U5. Coming from 3.x: do PART 5 again (the helper is 3.1.0 in 4.3). Coming from 4.0, 4.1 or 4.2: you
+U5. Coming from 3.x: do PART 5 again (the helper is 3.1.1 in 4.3.1). Coming from 4.0, 4.1, 4.2 or 4.3: you
     don't need to; the new helper starts by itself when the panel opens. An update never overwrites
     your helper set-up (unless you switch that off in Settings, Updates). The note on your desktop
-    has one small fix in 4.3; it gets it the next time the note starts.
+    has fixes in 4.3.1 (it stays where you drag it; Desktop keys OFF lets go of the keys); it
+    gets them the next time the note starts.
 U6. Click the green "Prove it on this PC" button (PART 6).
 U7. Do the quick checks in PART 10 (5 minutes). They are how we know 4.3 works on YOUR PC.
 
@@ -245,7 +261,7 @@ HELP AND UPDATES
 
 PART 1 - PUT THE FOLDER IN PLACE (1 minute)
 -------------------------------------------
-1. Right-click the file Spider4.3.0.zip and choose "Extract All...".
+1. Right-click the file Spider4.3.1.zip and choose "Extract All...".
 2. In the box that shows where to extract, delete what's there and type:   C:\
    (that's C, colon, backslash). Click "Extract".
 3. You now have a folder called C:\Spider2 with the folders "extension" and "helper" inside.
@@ -371,10 +387,10 @@ D2. Open the Spider panel (click the orange spider). Within a few seconds:
          TYPE A MESSAGE BELOW TO COMMUNICATE WITH ME.
        (It says HP only if Windows reports an HP computer. Otherwise it says YOUR WINDOWS DESKTOP.)
      - a small spider appears to the right of the note
-     - the Spider panel's log says: "Spider is on your desktop: Spider Desktop 1.2.0 answered in ... ms"
+     - the Spider panel's log says: "Spider is on your desktop: Spider Desktop 1.2.2 answered in ... ms"
 D3. Read the four lines at the top of the note. They only say Connected when it is true:
-       Desktop connection   Connected to the Spider helper 3.1.0
-       Browser connection   Connected: Spider 4.3.0 panel, heard 2s ago
+       Desktop connection   Connected to the Spider helper 3.1.1
+       Browser connection   Connected: Spider 4.3.1 panel, heard 2s ago
        Spider's brain       ChatGPT (chosen in Spider's settings)
        Current task         None
 D4. THE TEST: click in the box at the bottom of the note, type
@@ -520,6 +536,8 @@ S6. In Debug, Modes, switch "Practice mode" on. In the Spider panel a purple PRA
     Practice mode off again.
 S7. Settings, "Spider on your desktop", "Where the note sits": choose "Top left". The note
     moves to the top left of your screen. Put it back to "Bottom right".
+    Then drag the note (by its title bar) to the middle of the screen, and in Settings change
+    "Text size" and back: the note stays where you dragged it (4.1 to 4.3 put it back in the corner).
 S8. Settings, "Security checks": there are 8 rows, each with a switch. Under Presets, the first
     card is "Fully autonomous". Click "See what it changes": the list shows every change. Click
     Cancel (or apply it, if that's how you want Spider to run: it asks you to type YES once).
@@ -528,7 +546,7 @@ S9. Click "Prove it on this PC" (PART 6) once more. Prove it always tests with S
 S10. Give Spider a small form to fill in (any site, with your OK). In the panel's list you should
     see "planned N steps at once", often "Finished in the same reply as the plan", and after a task
     it has done before, "Finished without asking the AI". Then click "Report a problem", type
-    "4.3 checks", and send me the file (or tell me which step did not do what it says).
+    "4.3.1 checks", and send me the file (or tell me which step did not do what it says).
 
 
 THE OTHER BUTTONS

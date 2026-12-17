@@ -298,7 +298,8 @@ export const SETTINGS = [
   { key: 'clickerMaxTimingMs', group: 'clicker', kind: 'limit', type: 'number', min: 100, max: 600000, unit: 'ms', default: 5000,
     label: 'Longest hold or delay in one row', help: 'How long one key may be held, or one wait may last.' },
   { key: 'clickerWatchWindow', group: 'clicker', kind: 'protection', type: 'toggle', default: true, off: 'danger',
-    label: 'Stop if the target window changes', help: 'If another window comes to the front, the run stops.',
+    label: 'Stop if the target window changes', help: 'If another window comes to the front, the run stops. '
+      + 'The Auto Clicker (v1.5.25) itself always does this in live runs and will not start one without it, so for now switching this off changes nothing.',
     offMeans: 'A macro could keep pressing keys in whatever window comes to the front.' },
   { key: 'clickerReplacePresets', group: 'clicker', kind: 'protection', type: 'toggle', default: false, on: 'caution',
     label: 'Let Spider replace a saved preset', help: 'Off: a preset you approved can never change under the same name.' },

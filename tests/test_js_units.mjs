@@ -246,3 +246,43 @@ test('Silk storage lifecycle: commit, abort, closed connection and verified reco
     else delete globalThis.indexedDB;
   }
 });
+
+test('debug trail: one Spider page saving never wipes what another page saved', async () => {
+  // The panel, the Settings page and the Debug page each keep their own events and save
+  // them under one key. A Settings change must not erase the panel's trail (after a crash
+  // it is the only record of what happened).
+  const store = {};
+  const old = globalThis.chrome, oldBC = globalThis.BroadcastChannel;
+  globalThis.BroadcastChannel = class { postMessage() {} close() {} };   // a real one keeps Node running
+  globalThis.chrome = { storage: { local: {
+    get: async (k) => ({ [k]: store[k] && JSON.parse(JSON.stringify(store[k])) }),
+    set: async (o) => { Object.assign(store, JSON.parse(JSON.stringify(o))); } } } };
+  try {
+    const panel = await import('../extension/lib/debug.js?page=panel');
+    const page = await import('../extension/lib/debug.js?page=settings');
+    for (const m of [panel, page]) m.configure({ logLevel: 'normal', debugKeep: 2000 });
+    for (let i = 0; i < 5; i++) panel.debug('engine', 'step', { i }, 1);
+    await panel.saveTrailNow();
+    page.debug('settings', 'change', { key: 'logLevel' }, 1);
+    await page.saveTrailNow();
+    panel.debug('engine', 'step', { i: 5 }, 1);
+    await panel.saveTrailNow();                          // the panel saves again: the Settings event stays too
+    const saved = await page.savedTrail();
+    assert.equal(saved.filter((e) => e.source === 'engine').length, 6);
+    assert.equal(saved.filter((e) => e.source === 'settings').length, 1);
+    assert.ok(saved.every((e, i) => i === 0 || saved[i - 1].at <= e.at), 'oldest first');
+    await page.clearTrail();
+    assert.deepEqual(await panel.savedTrail(), []);
+  } finally {
+    if (old === undefined) delete globalThis.chrome; else globalThis.chrome = old;
+    globalThis.BroadcastChannel = oldBC;
+  }
+});
+
+test('read a site: "this site only" means the same origin, not a look-alike address', async () => {
+  const { sameOrigin } = await import('../extension/lib/engine-research.js');
+  assert.equal(sameOrigin('https://example.com/about', 'https://example.com'), true);
+  assert.equal(sameOrigin('https://example.com.other.net/', 'https://example.com'), false);   // starts the same, another site
+  assert.equal(sameOrigin('https://example.com:8443/', 'https://example.com'), false);
+  assert.equal(sameOrigin('javascript:alert(1)', 'https://example.com'), false);
+});

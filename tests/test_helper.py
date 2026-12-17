@@ -402,6 +402,43 @@ class ClickerLimitTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             c.preset([{"Action": "Key press", "Key": "Enter; rm -rf /", "Delay": 1}], "game", any_key=True)
 
+    def test_a_live_run_always_gives_the_clicker_its_window(self):
+        """The paired Auto Clicker (v1.5.25) refuses a live spider_once without the exact window
+        ("Target window not in front"). With "Stop if the target window changes" off, a live run
+        must still work, and the result must say the Clicker keeps watching the window."""
+        import types
+        c = self.make()
+
+        def command(command, config=None, hwnd=0, title=""):
+            c.sent.append((command, config, hwnd, title))
+            if command == "spider_once" and not config["DryRun"] and (not hwnd or not title):
+                raise RuntimeError("Clicker rejected the command. Check its local status.")   # what the Clicker does
+            return {"ok": True, "runId": 7}
+        c.command = command
+        c.status = lambda: {"runId": 7, "running": False, "completed": True, "executedSteps": 2, "error": ""}
+        ws = tempfile.mkdtemp()
+        try:
+            host = spider_helper.Host.__new__(spider_helper.Host)
+            host.ws = spider_helper.Path(ws)
+            win = {"hwnd": 4242, "title": "Game", "program": "game.exe"}
+            desk = types.SimpleNamespace(focus=lambda hwnd: True)
+            host._clicker = lambda: c
+            host._clicker_target = lambda title: (desk, win, "game")
+            host._clicker_preset_path("p1").write_text(json.dumps({"window": "Game", "process": "game", "steps": self.rows(2)}))
+            r = host.op_clicker_run({"name": "p1", "live": True, "watch_window": False})
+            self.assertEqual(c.sent[-1][2:], (4242, "Game"))         # the window went to the Clicker
+            self.assertTrue(r["completed"])
+            self.assertTrue(r["windowWatched"])
+            self.assertIn("cannot switch that off", r["note"])
+            r = host.op_clicker_run({"name": "p1", "live": False, "watch_window": False})
+            self.assertEqual(c.sent[-1][2:], (0, ""))                # a practice run follows the setting
+            self.assertFalse(r["windowWatched"])
+            self.assertNotIn("note", r)
+            host.op_clicker_run({"name": "p1", "live": True})
+            self.assertEqual(c.sent[-1][2:], (4242, "Game"))
+        finally:
+            shutil.rmtree(ws, ignore_errors=True)
+
 
 class UpdateTests(unittest.TestCase):
     """A newer Spider zip in Downloads installs over the folder, with a backup."""
@@ -631,6 +668,94 @@ class DesktopLinkTests(unittest.TestCase):
         self.assertEqual(sd.load_note_settings()["noteCorner"], "top-left")
         (sd.desk_dir() / "note_settings.json").write_text("not json", encoding="utf-8")
         self.assertEqual(sd.load_note_settings(), {})                # a damaged file is ignored, never fatal
+
+    def _fake_app(self, cfg):
+        """An App with stand-ins for the window (no tkinter or screen needed): records moves."""
+        import queue
+        import types
+        sd = self.sd
+        moves = []
+
+        class Win:
+            def __init__(self, name):
+                self.name = name
+
+            def geometry(self, spot):
+                moves.append((self.name, spot))
+
+            def __getattr__(self, attr):                    # attributes(), update_idletasks(), winfo_*()
+                return lambda *a, **k: 0
+        app = types.SimpleNamespace(cfg=dict(cfg), q=queue.Queue(), root=Win("note"), bubble=Win("spider"),
+                                    keys_note=None, placed=False, hotkey_tid=None, ledger=sd.Ledger(sd.desk_dir() / "t_silk.txt"))
+        for name in ("setting", "corner_spots", "apply_config", "keys_setting_changed", "hotkey_loop"):
+            setattr(app, name, getattr(sd.App, name).__get__(app))
+        return app, moves
+
+    def test_a_settings_change_never_moves_a_note_you_placed(self):
+        app, moves = self._fake_app({})
+        app.apply_config({}, record=False)                                   # the start: into your corner
+        self.assertEqual([m[0] for m in moves], ["note", "spider"])
+        base = {"noteCorner": "bottom-right", "noteOpacity": 100, "noteOnTop": True, "noteGreeting": True, "noteHotkeys": True}
+        moves.clear()
+        app.apply_config(base)                                               # Spider resends them (any setting changed)
+        app.apply_config(dict(base, noteOpacity=80))
+        self.assertEqual(moves, [])                                          # stays where you dragged it
+        app.apply_config(dict(base, noteCorner="top-left"))                  # you chose another corner: it goes there
+        self.assertEqual([m[0] for m in moves], ["note", "spider"])
+
+    def test_desktop_keys_off_gives_the_keys_back(self):
+        """Windows only for real; here with a stand-in for user32. Off must let go of Ctrl+Alt+Home
+        and Ctrl+Alt+End (other programs get them back), on takes them again."""
+        import ctypes
+        import types
+        from unittest import mock
+        sd = self.sd
+        app, _ = self._fake_app({"noteHotkeys": True})
+        calls, posted = [], []
+
+        def turn(on):
+            def f():
+                app.cfg["noteHotkeys"] = on
+            return f
+        inbox = [(turn(False), sd.WM_KEYS_SETTING, 0), (turn(True), sd.WM_KEYS_SETTING, 0), (lambda: None, sd.WM_HOTKEY, 2)]
+
+        class User32:
+            def RegisterHotKey(self, hwnd, i, mods, vk):
+                calls.append(("take", i))
+                return 1
+
+            def UnregisterHotKey(self, hwnd, i):
+                calls.append(("let go", i))
+                return 1
+
+            def PeekMessageW(self, *a):
+                return 0
+
+            def GetMessageW(self, ref, *a):
+                if not inbox:
+                    return 0
+                before, kind, wparam = inbox.pop(0)
+                before()
+                ref._obj.message, ref._obj.wParam = kind, wparam
+                return 1
+
+            def PostThreadMessageW(self, tid, kind, w, l):
+                posted.append((tid, kind))
+                return 1
+        fake = types.SimpleNamespace(user32=User32(), kernel32=types.SimpleNamespace(GetCurrentThreadId=lambda: 4242))
+        with mock.patch.object(ctypes, "windll", fake, create=True), mock.patch.object(sd, "WIN", True):
+            app.hotkey_loop()
+            self.assertEqual(calls, [("take", 1), ("take", 2), ("let go", 1), ("let go", 2), ("take", 1), ("take", 2)])
+            self.assertEqual(app.hotkey_tid, 4242)
+            got = []
+            while not app.q.empty():
+                got.append(app.q.get())
+            self.assertEqual([g[0] for g in got], ["hotkeys", "hotkeys", "hotkey"])
+            self.assertEqual(got[-1], ("hotkey", 2))
+            app.apply_config({"noteHotkeys": False})                         # the setting changes: the key thread is woken
+            app.apply_config({"noteHotkeys": False, "noteOpacity": 90})      # other settings: it is not
+            self.assertEqual(posted, [(4242, sd.WM_KEYS_SETTING)])
+            self.assertIn("keys are off", app.keys_note)
 
     def test_note_ops_say_plainly_what_is_missing(self):
         ch = Channel(self.ws)

@@ -2,6 +2,17 @@
 
 **To install it, read INSTRUCTIONS.txt.** This file is for anyone looking under the hood.
 
+## Spider 4.3.1: the five 4.0.1 fixes, brought back
+
+4.1, 4.2 and 4.3 were built from 4.0 (`spider/4.0-overhaul`), not from 4.0.1, so five fixes and their tests
+were missing. 4.3.1 is 4.3 plus that one commit (9762377), merged by hand where 4.1 to 4.3 changed the same
+lines: the note stays where you drag it; Desktop keys OFF unregisters Ctrl+Alt+Home/End; the debug trail
+merges saves from the panel, Settings and Debug pages; a live Auto Clicker run always sends its window; and
+"Read a site, this site only" compares URL origins (keeping 4.1's links-per-page limit). One new fix found
+while merging: `debug.js` now unrefs its BroadcastChannel (as `records.js` does), because since 4.1 `ai.js`
+imports it and Node tests that load the engine never exited. Versions 4.3.1, helper 3.1.1, Spider Desktop
+1.2.2. The restored helper tests fail on 4.3.0 and pass here.
+
 ## What's new in Spider 4.3: no fixed waits
 
 Owner's ask (2026-12-18): keep refining speed and accuracy, "preferably speed". First the time of each task
@@ -518,9 +529,12 @@ in-browser self-test, learning and replay, vision, schedules and updates, guessi
 - **Spider 4.0 has not run on Windows or on the HP yet.** Every 4.0 test ran in a Linux lab
   (Xvfb, real keystrokes and clicks into real windows). INSTRUCTIONS.txt PART 10 is the HP check.
 - 4.0 on Windows only: the note's "Keep above other windows" switch (a lab screen without a window
-  manager keeps every window on top, so the lab cannot see it), the desktop-keys switch, and the
-  Auto Clicker switches against the real Clicker (its HTTP side is stubbed in the tests;
-  "stop if the target window changes" OFF sends no target window, untested with the real Clicker).
+  manager keeps every window on top, so the lab cannot see it), the desktop-keys switch (4.0.1: OFF
+  unregisters the keys on the thread that registered them; tested here with a stand-in for user32
+  only), and the Auto Clicker switches against the real Clicker (its HTTP side is stubbed in the
+  tests). 4.0.1: the paired Clicker (v1.5.25 source) refuses a live run without the exact window and
+  always stops a live run when that window leaves the front, so a live run always sends the window
+  and "stop if the target window changes" OFF changes nothing yet (the run result says so).
 - Mission Control is only checked (does its dashboard answer?); Spider does not drive it.
 
 - The Windows desktop pieces are written but can't be run in the lab (Linux). They stay YELLOW

@@ -145,6 +145,38 @@ unchangeable; we need all the debug tools ... grab whatever you need out of the 
   update.apply never overwrites them (MACHINE_FILES; test_update_from_downloads checks it). After this fix:
   helper 27/27, browser tests 01, 47, 57, 58, 62, 71, 72 re-run and pass; LEGO map regenerated.
 
+# Spider 4.0.1 (2026-12-17, branch spider/4.0.1-debug on top of spider/4.0-overhaul = 778d291)
+Owner: "Debug spider 4.0". Restored 4.0 from the Drive checkpoint (bundle SHA-256 matched, head 778d291).
+- Baseline on 778d291, in a fresh Linux lab: CI steps all pass (LEGO check, every JS file parses, node 12+1+13,
+  helper 27/27). Browser suite on Python 3.13 WITHOUT tkinter (the variant never run before): 85 run, 82 ok,
+  3 skipped (desktop note needs tkinter), 0 failed, 999 s.
+- Bugs found by reading the 4.0 code and reproducing each one before fixing it:
+  1. The note and the little spider snapped back to their corner whenever ANY setting changed (the panel
+     resends the note's settings on every change; apply_config repositioned every time). Reproduced with the
+     real note (Python 3.12 + tkinter, Xvfb, xdotool moving the window). Fix: place at start and when the
+     effective corner changes only. Test: test_a_settings_change_never_moves_a_note_you_placed.
+  2. "Desktop keys" OFF kept Ctrl+Alt+Home / Ctrl+Alt+End registered system-wide and only ignored them, so
+     other programs (Remote Desktop's Ctrl+Alt+End) still lost them. Fix: the hotkey thread registers and
+     unregisters them as the setting changes (woken by WM_APP+1; Windows ties hotkeys to the registering
+     thread). Test with a stand-in for user32: test_desktop_keys_off_gives_the_keys_back. Not run on Windows.
+  3. The Debug trail: the panel, Settings and Debug pages each saved their own events to the one storage key,
+     so the last page to save wiped the others (a Settings change while the panel was closed erased the
+     panel's trail). Fix: each save merges with what is stored. Node test added; fails on 778d291.
+  4. Auto Clicker: with "Stop if the target window changes" OFF the helper sent window 0 / no title, and the
+     paired Clicker (v1.5.25 source from Drive, CavemanFocus-Spider-AutoClicker-Merge-001: its bridge is
+     byte-identical to Spider's) refuses a live spider_once without them ("Target window not in front"), so
+     every live run failed. The Clicker also always stops a live run when that window leaves the front.
+     Fix: a live run always sends the window; the result says the Clicker keeps watching
+     (windowWatched, note); the setting's help text says it changes nothing with this Clicker.
+     Test: test_a_live_run_always_gives_the_clicker_its_window (fails on 778d291).
+  5. (from 3.x) Read a site, "this site only": links were kept by startsWith(origin), so
+     https://example.com.other.net counted as example.com. Fix: compare URL origins. Node test.
+- Version 4.0.1, helper 3.0.1, Spider Desktop 1.1.1. INSTRUCTIONS (what's new, zip name, PART 10 S7 drag
+  check), README (honest status) and the LEGO map updated.
+- On the fixed branch (Python 3.12 + tkinter, Xvfb 1366x768): node 13+1+14 = 28/28, LEGO check ok,
+  helper 30/30 (3 new). Full browser suite was still running at the Drive checkpoint (37 ok, 0 failed so far);
+  see PROJECT-LEDGER.md for the final count when it lands.
+
 # Spider 4.1 (2026-12-17, branch spider/4.1-every-switch on top of spider/4.0-overhaul = 4.0.0)
 
 Owner (2026-12-17), about 4.0's seven "always on" checks and the CAPTCHA line: "all of that needs to get
@@ -259,3 +291,22 @@ Owner (2026-12-18 10:47): "Keep refining, speed, and accuracy", then "Preferably
   before its first look at the page); 9 more runs with every helper message traced did not show it again.
 - Final, on the last commit: 124/124 in 650 s (32 helper, 92 browser); node 12/12, 12/12, 23/23; LEGO ok. The
   whole suite itself went from 1023 s (4.2) to 650 s.
+
+# Spider 4.3.1 (2026-12-18, branch spider/4.3.1-five-fixes on top of spider/4.3-no-fixed-waits = 4.3.0)
+
+Owner (2026-12-18): found Spider 4.3.0 in Drive; its history continued from 4.0 without the five 4.0.1 fixes,
+and all five reproduced on 4.3.0. Then: "proceed with construction of the new massive update".
+- Restored from Drive: spider-4.3-no-fixed-waits.bundle (complete history, 614,869 bytes) and
+  spider-4.0.1-debug.bundle (SHA-256 70c145db... as recorded; its four prerequisite commits are on GitHub).
+- Cherry-picked 9762377 onto c4c0c28. Merged by hand: engine-research (kept 4.1's crawlLinksPerPage slice and
+  4.0.1's sameOrigin), spider_helper op_clicker_run (kept 4.1's 86,400 s ceiling and 4.0.1's note), both tests
+  in ClickerLimitTests, versions (4.3.1 / helper 3.1.1 / Spider Desktop 1.2.2), docs (a 4.3.1 section instead of
+  an out-of-order 4.0.1 one; PART 10 S7 drag check; the owner decision on "Stop if the target window changes").
+  lego-data.js and LEGO-MANUAL.md regenerated with tools/make_lego.py.
+- Found while merging: test_js_units never exited on 4.3. Since 4.1, ai.js imports debug.js, and debug.js opened
+  a BroadcastChannel without unref, so any Node test that loads the engine hung (the 4.0.1 crawl test does).
+  Fix: unref it, as records.js already did (no effect in browsers).
+- Proof the restored tests guard the regressions: on pristine 4.3.0 the three restored helper tests error and
+  the other 32 pass; the two JS tests need saveTrailNow and sameOrigin, which 4.3.0 does not have.
+- Lab (Python 3.13 without tkinter, node 22): JS syntax all files ok; node test_js_units 14/14 (2 restored),
+  test_semantic_controls 12/12, test_settings 23/23; helper 35/35 (3 restored); make_lego.py --check ok.

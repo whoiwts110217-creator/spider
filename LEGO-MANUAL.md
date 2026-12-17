@@ -91,7 +91,7 @@ The worker. It runs a task step by step: look, ask the AI, ask you, act, write i
 - `extension/lib/engine-loop.js` (206 lines): A brick of the Engine: The Boba work loop: check in with Boba for the next task, run it with the chosen brain, report back, and keep going.
   - snaps onto: `ai.js`, `brain.js`, `records.js`, `settings.js`, `util.js`
   - capabilities: LOOP-BOBA, LOOP-REAL
-- `extension/lib/engine-research.js` (441 lines): A brick of the Engine: Ask AIs, Research and Read a site: the same question to several AIs, web research with sources, reading one site politely (robots.txt), and checking which AIs are ready.
+- `extension/lib/engine-research.js` (447 lines): A brick of the Engine: Ask AIs, Research and Read a site: the same question to several AIs, web research with sources, reading one site politely (robots.txt), and checking which AIs are ready.
   - snaps onto: `ai.js`, `brain.js`, `policy.js`, `records.js`, `settings.js`, `tab.js`, `util.js`
   - capabilities: AI-SITES, AI-CROSSCHECK, SET-SITES
 
@@ -127,14 +127,14 @@ A small Python program the browser starts: Python runs, files, and the Windows d
 - `extension/lib/helper.js` (144 lines): Talks to the Spider helper: a small Python program on this PC (helper/spider_helper.py) that the browser starts through its own channel for extensions ("native messaging").
   - snaps onto: `debug.js`
   - capabilities: PY-HELPER
-- `helper/spider_helper.py` (1750 lines): Spider helper -- the part of Spider that runs on your PC.
+- `helper/spider_helper.py` (1760 lines): Spider helper -- the part of Spider that runs on your PC.
   - snaps onto: `selftest_fixtures.py`, `spider_desktop.py`, `winui.py`
   - capabilities: PY-HELPER, PY-ENV, PY-RUN, PY-OUT, PY-ERR, PY-FILE, PY-TIMEOUT, PY-SAVE, TL-REQ, DK-WINDOWS, DK-FOCUS, DK-CURSOR, DK-MOUSE, DK-KEYS, DK-OPEN, DK-READ, DK-NOTE, SK-PYCOMPAT, SEC-SWITCH
 - `helper/winui.py` (364 lines): Windows desktop, the way Spider sees web pages.
   - capabilities: DK-UIA, DK-UIA-ACT, DK-SHOT, DK-OCR
 - `helper/desktop_testwin.py` (78 lines): The little window "Prove it on this PC" uses to test the mouse and keyboard.
 - `helper/install_helper.bat` (21 lines): Sets up the helper on Windows: one double-click.
-- `helper/spider_desktop.py` (1035 lines): Spider Desktop -- Spider on your desktop: a small spider you can click, a note Spider writes to you, and a box where you write back.
+- `helper/spider_desktop.py` (1076 lines): Spider Desktop -- Spider on your desktop: a small spider you can click, a note Spider writes to you, and a box where you write back.
   - capabilities: DK-NOTE, DK-CONFIG, SEC-SWITCH
 - `extension/lib/desktop.js` (225 lines): Spider in the browser, talking with Spider Desktop: the note on your screen (helper/spider_desktop.py).
   - snaps onto: `records.js`, `util.js`
@@ -144,7 +144,7 @@ A small Python program the browser starts: Python runs, files, and the Windows d
 
 Every setting, limit and security check in one list, each with a switch; the rules that decide what may happen by itself; and the pages where you see and change them.
 
-- `extension/lib/settings.js` (805 lines): Every setting Spider has, in one place.
+- `extension/lib/settings.js` (806 lines): Every setting Spider has, in one place.
   - capabilities: SET-CENTER, SET-CONFIRM, SET-PRESET, SEC-SWITCH, SET-AUTONOMOUS
 - `extension/lib/policy.js` (169 lines): What Spider may do by itself, decided only by YOUR settings.
   - snaps onto: `brain.js`
@@ -152,7 +152,7 @@ Every setting, limit and security check in one list, each with a switch; the rul
 - `extension/lib/settings-store.js` (64 lines): Reading and changing settings from a Spider page that is not the panel (the Settings page, the Debug page).
   - snaps onto: `debug.js`, `settings.js`, `silk.js`
   - capabilities: SET-LEDGER
-- `extension/lib/debug.js` (103 lines): Spider's debug trail, for the Debug page.
+- `extension/lib/debug.js` (124 lines): Spider's debug trail, for the Debug page.
   - capabilities: DBG-TRAIL
 - `extension/settings.html` (95 lines): The page: Settings - Spider
   - snaps onto: `settings.js`

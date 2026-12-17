@@ -1,6 +1,6 @@
 # Spider: project ledger (read this first)
 
-Updated 2026-12-18 by a Claude session (Spider 4.3). Short on purpose: the history is in WORKLOG.md.
+Updated 2026-12-18 by a Claude session (Spider 4.3.1: the five 4.0.1 fixes brought onto 4.3). Short on purpose: the history is in WORKLOG.md.
 
 ## Objective and definition of done
 Spider is the owner's AI worker for Caveman Focus (CF-0): a browser extension that works in the owner's
@@ -45,6 +45,8 @@ replayed task needs it, and stopped learning from tasks the AI says could not be
   - `spider/4.3-no-fixed-waits` = 4.2 + quick page check, plan finish, AI page only when needed, failed tasks
     not learned. Version 4.3.0, helper 3.1.0, Spider Desktop 1.2.1. Local only (in the git bundle on Drive);
     nothing was pushed to GitHub.
+  - `spider/4.0.1-debug` = 4.0 + the five fixes (9762377). 4.1 to 4.3 were built from 4.0 without them.
+  - `spider/4.3.1-five-fixes` = 4.3 + the five 4.0.1 fixes. Version 4.3.1, helper 3.1.1, Spider Desktop 1.2.2.
 - The owner's private Google Drive: release zips and checkpoint notes (Spider, Auto Clicker, Mission Control).
 - Install guide: INSTRUCTIONS.txt (PART 8 Settings, PART 9 Debug, PART 10 = the 4.1 check on the HP).
   Architecture: README.md ("What's new in Spider 4.3", then 4.2, 4.1 and 4.0). Speed bench: tests/bench_speed.py
@@ -52,8 +54,9 @@ replayed task needs it, and stopped learning from tasks the AI says could not be
   seconds went).
 
 ## Current checkpoint
-Spider 4.3.0 on branch `spider/4.3-no-fixed-waits`. Install package Spider4.3.0.zip (git archive of the
-branch head). See "Verification evidence": Linux lab only.
+Spider 4.3.1 on branch `spider/4.3.1-five-fixes` (4.3.0 = `spider/4.3-no-fixed-waits` c4c0c28 + the five
+4.0.1 fixes from `spider/4.0.1-debug` 9762377, see WORKLOG). Install package Spider4.3.1.zip (git archive
+of the branch head). See "Verification evidence": Linux lab only.
 
 ## Completed (code exists)
 - Everything in 3.1 (browser extension, helper, Spider Desktop, skills, SPHERE, MILLENNIUM, LEGO).
@@ -85,16 +88,18 @@ branch head). See "Verification evidence": Linux lab only.
   (/aispeed). 148 settings.
 
 ## Outstanding requirements
-1. Verify on the owner's HP (nothing 4.x has run on Windows): install 4.2 (U0-U7), PART 5, PART 6,
+1. Verify on the owner's HP (nothing 4.x has run on Windows): install 4.3.1 (U0-U7), PART 5, PART 6,
    PART 7 D1-D12 (still not done for 3.1 either), PART 10 S1-S10.
 1b. Measure 4.3 with the owner's real free AIs (the lab's test AI is cooperative; whether real ones send good
    plans and plan-ending dones is untested). Next speed-ups to try: when the first AI is slow, also ask the
    next one and take the first valid step (costs the second AI's free messages only on slow answers); keep
    Boba and the brain AI in separate tabs so a loop doesn't reload each page for every task.
 2. Windows-only parts never tested anywhere: note "keep above other windows" off, note desktop keys
-   off, Auto Clicker limits, "stop if the window changes", "any key" and "same program" against the real
+   off (4.3.1 unregisters them; only a user32 stand-in tested), Auto Clicker limits, "stop if the window changes", "any key" and "same program" against the real
    Clicker, and the helper's extension list through the Windows registry (the manifest file it points to is
    what `set_extra_ids` rewrites; tested on Linux files only).
+   Owner decision (from 4.0.1, still open): "Stop if the target window changes" cannot be switched off
+   with Clicker v1.5.25 (it enforces it): remove that switch, or change the Clicker to allow it.
 3. Not built (listed on the Settings page, "Not built"): solving CAPTCHAs (Claude's decision, see below),
    working with the panel closed, system-tray icon, clipboard reading, continuous vision during tasks.
 4. Mission Control is only health-checked (does the dashboard answer); no typed adapter to drive it.
@@ -126,7 +131,7 @@ branch head). See "Verification evidence": Linux lab only.
   page must be still" (400 ms) with nothing loading in between (a timer, not the network): the test pages
   cover the network case. Raise the setting for such a site.
 - Blocker for "verified on the HP": this cloud session cannot reach the HP (no folder linked). The owner's
-  minimum action: install 4.2 and do PART 10, or open this chat in the Claude desktop app on the HP and
+  minimum action: install 4.3.1 and do PART 10, or open this chat in the Claude desktop app on the HP and
   add the Spider folder (+ menu, Add folder) so a session can run checks there.
 - "Prove it on this PC" tests the shipped settings on purpose (it checks that a page can't press Allow,
   among others), so it asks for a few clicks even when the owner runs Fully autonomous.
@@ -161,10 +166,14 @@ branch head). See "Verification evidence": Linux lab only.
   not listed). `tools/make_lego.py --check` ok. Every JS file parses as a module.
 - Lab evidence (extension/evidence/lab.json) for 4.0.0: 80 records, none failed; the 9 Windows-only desktop
   pieces are "not testable here"; SET-*, DBG-* and DK-CONFIG are GREEN in the lab.
+- 4.0.1 (2026-12-17): 778d291 on Python 3.13 without tkinter (first run of that variant): browser 82 ok,
+  3 skipped, 0 failed. Five fixes with tests (note snap-back, desktop keys really released, debug trail
+  overwrite, live Clicker runs with window-watch off, crawl look-alike origin). On the fix: node 28/28,
+  helper 30/30, LEGO ok; full browser suite on Python 3.12 + tkinter was running at the Drive checkpoint.
 - After the final run, one real fix (see WORKLOG): updates no longer overwrite this PC's helper set-up files,
   which are no longer shipped. Re-run after it: helper 27/27; browser 01, 47, 57, 58, 62, 71, 72 pass.
-- Not run: the no-tkinter variant (Python 3.13). Nothing has run on Windows or the HP.
+- Nothing has run on Windows or the HP.
 
 ## Next executable step
-Owner: install Spider4.0.0.zip on the HP (U0-U7 in INSTRUCTIONS.txt), then PART 10 S1-S8, and send the
+Owner: install Spider4.3.1.zip on the HP (U0-U7 in INSTRUCTIONS.txt), then PART 10 S1-S10, and send the
 "Report a problem" file. A session: if the HP becomes reachable, run PART 10 there and record results here.
