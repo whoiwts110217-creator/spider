@@ -110,3 +110,31 @@ Owner directive: continue autonomously from the latest verified checkpoint; keep
 - Version 3.1.0, helper 2.1.0. PROJECT-LEDGER.md added (objective, checkpoint, decisions, blockers, next step).
 - Final: browser+helper suites 95/95 with tkinter (Xvfb, real clicks), 95 run / 2 skipped without tkinter; harness
   fix for a page-load race (test_15); lab evidence refreshed for 3.1.0. Branch pushed to GitHub. Not run on Windows.
+
+# Spider 4.0 (2026-12-16, branch spider/4.0-overhaul on top of spider/desktop-note = 3.1.0)
+Owner: "make this 1 million times better ... more settings, more options, more controls, more presets, more
+software ... a whole commercial overhaul, and any restrictions need to be mentioned in a settings with a
+toggle to change them completely; do not silently set settings or leave settings unmentioned, and
+unchangeable; we need all the debug tools ... grab whatever you need out of the drive".
+- Checked first: the 3.1 checkpoint in Drive was current (branch head 265b9ea, zip SHA-256 matched).
+  Baseline here: 3.1.0 = 95/95 (Python 3.12 + tkinter, Xvfb 1366x768).
+- Merged the three side branches (vision + Auto Clicker, semantic controls HP, silk storage repair):
+  LEGO map conflicts regenerated; spider_helper.py conflict = both sides kept (note.* and clicker.* ops).
+- Inventory of every restriction in the code (brain.classify, engine, dom, ai, research, loop, helper,
+  clicker_bridge, desktop note) -> lib/settings.js (95 settings) + lib/policy.js. Decided: every behaviour
+  limit is a setting; integrity checks that only stop impersonation stay on and are listed with the reason;
+  CAPTCHA solving is not offered (listed as not built, will not be built).
+- Built: Settings page, Debug page, settings store, debug trail, practice/step modes, site lists, ability
+  switches, secrets setting (masked everywhere), protections bar, approval cards naming the setting,
+  note settings (helper DESK_TO_NOTE + "config"), Python/Clicker limits from Settings (helper 3.0.0,
+  Spider Desktop 1.1.0), Mission Control + Clicker health checks, 4.0 MILLENNIUM pieces, LEGO layer.
+- Found by tests: a code comment that swallowed a closing brace (node --check missed it; checked as a
+  module since); learned skills replaying in later tests (new tests turn learning off); the confirm box's
+  buttons fell off a short screen when a preset listed many risky changes (box now scrolls, buttons stay);
+  H.settings() semantics (tests now reset everything in setUp, in-test changes stay cumulative); a report
+  header the self-test looks for; Tk's "-topmost" cannot change under Xvfb without a window manager.
+- Final, on the last commit: browser + helper suites 112/112 with tkinter (Python 3.12, Xvfb 1366x768): 27 helper
+  tests (4 new) and 85 browser tests (13 new: 73-84, 99z), plus node: test_js_units 12/12, test_semantic_controls 12/12,
+  test_settings 13/13 (registry, policy matrix vs 3.1, nothing-hidden audit). Lab evidence 4.0.0: 80 records, none
+  failed; the 9 Windows-only desktop pieces "not testable here"; all 12 new 4.0 pieces GREEN in the lab.
+  Not run this time: the no-tkinter variant (Python 3.13). Nothing has run on Windows.

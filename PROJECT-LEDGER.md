@@ -76,7 +76,16 @@ branch head). See "Verification evidence": Linux lab only.
   only be checked on Windows.
 
 ## Verification evidence (Linux lab only; nothing has run on Windows)
-(Filled in at the end of the session: see the latest WORKLOG.md entry.)
+- Baseline before any change: 3.1.0 = 95/95 in this lab (Python 3.12 + tkinter, Xvfb 1366x768).
+- 4.0.0, final run on the last commit: `python -m unittest tests.test_helper tests.test_spider2` = 112/112
+  (27 helper, 85 browser; new: helper 20-21, ClickerLimitTests, note settings; browser 73-84 and 99z).
+- Node: `tests/test_js_units.mjs` 12/12, `tests/test_semantic_controls.mjs` 12/12, `tests/test_settings.mjs` 13/13
+  (every setting complete and changeable, safe defaults, typed-YES rules, export/import, presets, the 4.0 policy
+  decides like 3.1 under the defaults on 36 cases, site lists, and the audit: no code reads a setting that is
+  not listed). `tools/make_lego.py --check` ok. Every JS file parses as a module.
+- Lab evidence (extension/evidence/lab.json) for 4.0.0: 80 records, none failed; the 9 Windows-only desktop
+  pieces are "not testable here"; SET-*, DBG-* and DK-CONFIG are GREEN in the lab.
+- Not run: the no-tkinter variant (Python 3.13). Nothing has run on Windows or the HP.
 
 ## Next executable step
 Owner: install Spider4.0.0.zip on the HP (U0-U7 in INSTRUCTIONS.txt), then PART 10 S1-S8, and send the
