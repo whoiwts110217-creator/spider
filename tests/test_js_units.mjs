@@ -157,3 +157,92 @@ test('graph.js parses silk tasks and builds connected graph', () => {
   assert.ok(g.nodes.some((n) => n.id === 'task:T-0001'));
   assert.ok(g.edges.some((e) => e.b === 'task:T-0001'));
 });
+
+
+test('Silk storage lifecycle: commit, abort, closed connection and verified recovery', async () => {
+  const old = Object.getOwnPropertyDescriptor(globalThis, 'indexedDB');
+  const rows = [];
+  let db, write, failNextRead = false;
+  const makeDb = () => ({
+    close() {},
+    transaction(_store, mode) {
+      if (failNextRead) {
+        failNextRead = false;
+        throw new DOMException('The database connection is closing.', 'InvalidStateError');
+      }
+      const tx = {
+        objectStore() {
+          return {
+            getAll() {
+              const req = { result: rows.slice() };
+              queueMicrotask(() => req.onsuccess());
+              return req;
+            },
+            openCursor() {
+              const req = { result: rows.length ? { value: rows.at(-1) } : null };
+              queueMicrotask(() => req.onsuccess());
+              return req;
+            },
+            add(rec) {
+              assert.equal(mode, 'readwrite');
+              write = {
+                complete() { rows.push(rec); tx.oncomplete(); },
+                abort() { tx.error = new DOMException('write aborted', 'AbortError'); tx.onabort(); }
+              };
+              return {};
+            }
+          };
+        }
+      };
+      return tx;
+    }
+  });
+  Object.defineProperty(globalThis, 'indexedDB', { configurable: true, value: {
+    open() {
+      db = makeDb();
+      const req = { result: db };
+      queueMicrotask(() => req.onsuccess());
+      return req;
+    }
+  }});
+  const untilWrite = async () => {
+    for (let i = 0; i < 100 && !write; i++) await new Promise(r => setTimeout(r, 1));
+    assert.ok(write, 'write transaction was created');
+  };
+  try {
+    const silk = new SL.Silk();
+    assert.equal((await silk.init()).ok, true);
+    const first = silk.append('SPIDER', 'NOTE', 'committed');
+    await untilWrite();
+    assert.equal(silk.count, 0, 'request must not advance the ledger before commit');
+    write.complete();
+    await first;
+    assert.equal(silk.count, 1);
+    const head = silk.last;
+    write = null;
+    const second = silk.append('SPIDER', 'NOTE', 'aborted');
+    const rejected = assert.rejects(second, /UNAVAILABLE/);
+    await untilWrite();
+    write.abort();
+    await rejected;
+    assert.equal(silk.count, 1);
+    assert.equal(silk.last, head);
+    await assert.rejects(silk.append('SPIDER', 'NOTE', 'must not replay'), /UNAVAILABLE/);
+    assert.equal((await silk.verify()).ok, true);
+    assert.equal(silk.count, 1);
+    db.onclose();
+    await assert.rejects(silk.append('SPIDER', 'NOTE', 'closed'), /UNAVAILABLE/);
+    assert.equal((await silk.verify()).ok, true);
+    failNextRead = true;
+    await assert.rejects(silk.append('SPIDER', 'NOTE', 'closing'), /UNAVAILABLE/);
+    assert.equal((await silk.verify()).ok, true);
+    db.onversionchange();
+    rows.length = 0;
+    assert.equal((await silk.verify()).ok, false, 'missing known head must not be accepted');
+    assert.match(silk.broken, /previously verified ledger head/);
+    assert.equal(silk.count, 1);
+  } finally {
+    if (old) Object.defineProperty(globalThis, 'indexedDB', old);
+    else delete globalThis.indexedDB;
+  }
+});
