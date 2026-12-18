@@ -507,6 +507,17 @@ export function spiderDom(op, a) {
     case 'last': { const l = all(a.sels); return l.length ? (l[l.length - 1].innerText || '').trim() : ''; }
     case 'busy': return !!first(a.sels);
     case 'body': return document.body ? document.body.innerText : '';
+    case 'hasText': {                    // does the page show this (text, or what is in a box)? Settings, AI brain: expectations
+      const want = norm(a.text).toLowerCase();
+      if (!want) return true;
+      if (norm(document.body ? document.body.innerText : '').toLowerCase().includes(want)) return true;
+      for (const el of document.querySelectorAll('input, textarea, select')) {
+        if (el.type === 'password' || el.closest('[data-spider-self]')) continue;
+        const v = el.tagName === 'SELECT' ? (el.selectedOptions[0] ? el.selectedOptions[0].textContent : '') : el.value;
+        if (norm(v).toLowerCase().includes(want)) return true;
+      }
+      return false;
+    }
     case 'matches': return (a.sels || []).map((s) => { try { return [s, queryDeep(s).length]; } catch (e) { return [s, -1]; } });
     case 'focusInput': {
       const el = first(a.sels);

@@ -45,6 +45,33 @@ document.getElementById('sub').addEventListener('click', (e) => {
 });
 </script></body></html>""",
 
+    "/address": """<html><head><title>Delivery details</title></head><body>
+<h1>Delivery details</h1>
+<p><label for=name>Name</label> <input id=name></p>
+<p><label for=street>Street</label> <input id=street></p>
+<p><label for=city>City</label> <input id=city></p>
+<p><label for=zip>ZIP code</label> <input id=zip></p>
+<button id=save>Save address</button><p id=msg></p>
+<script>
+document.getElementById('save').addEventListener('click', () => {
+  const v = (k) => document.getElementById(k).value.trim();
+  if (/fail=1/.test(location.search)) { document.getElementById('msg').textContent = 'Saving failed: please try again later.'; return; }
+  document.getElementById('msg').textContent = (v('name') && v('street') && v('city') && v('zip'))
+    ? 'Address saved for ' + v('name') + ': ' + v('street') + ', ' + v('city') + ' ' + v('zip') + '.'
+    : 'Please fill in every box.';
+});
+</script></body></html>""",
+
+    "/shifty": """<html><head><title>Shifty page</title></head><body>
+<h1>Options</h1><button id=show>Show details</button> <button id=old>Old option</button><p id=msg></p>
+<script>
+document.getElementById('show').addEventListener('click', () => {
+  document.getElementById('old').remove();
+  document.getElementById('msg').textContent = 'Details shown';
+});
+document.getElementById('old').addEventListener('click', () => { document.getElementById('msg').textContent = 'Old option chosen'; });
+</script></body></html>""",
+
     "/store": "<html><head><title>Widget Store</title></head><body><h1>Widget Store</h1>"
               "<p>Welcome. Browse our catalog.</p><a href='/products'>Products</a> "
               "<a href='/about'>About us</a></body></html>",
@@ -231,12 +258,38 @@ function plan(q) {
   const els = [...page.matchAll(/\[(\d+)\] ([\w-]+) "([^"]*)"([^\n]*)/g)].map(m => ({id: +m[1], role: m[2], label: m[3], rest: m[4]}));
   const find = (re, role) => els.find(e => re.test(e.label) && (!role || e.role === role));
   const J = (o) => '```json\n' + JSON.stringify(o) + '\n```';
+  const bm = q.match(/up to (\d+) steps at once/);        // Spider 4.2: the AI may plan several steps per reply
+  if (bm) window.__batch = +bm[1];
+  const MAX = window.__batch || 1;
   if (/I could not read one action/.test(q)) return J({action: 'done', summary: 'Recovered after a bad reply'});
+  if (/shifty test/i.test(t)) {                // a plan whose second button goes away after the first click
+    if (/stopped the rest of the plan/.test(q)) return J({action: 'done', summary: 'The plan was stopped because a planned button went away'});
+    const show = find(/show details/i, 'button'), old = find(/old option/i, 'button');
+    if (show && old && MAX > 1) return J({steps: [{action: 'click', id: show.id, why: 'show the details'}, {action: 'click', id: old.id, why: 'choose the old option'}], why: 'two clicks'});
+    return J({action: 'done', summary: 'Nothing left to do on the shifty page'});
+  }
+  if (/delivery address/i.test(t)) {
+    if (/Saving failed/.test(page)) return J({action: 'done', summary: 'Could not save the address: the site says saving failed'});
+    if (/Address saved for Ada Lovelace/.test(page)) return J({action: 'done', summary: 'Saved the delivery address for Ada Lovelace: 12 Lake Road, Port Huron 48060'});
+    const want = [['name', 'Ada Lovelace'], ['street', '12 Lake Road'], ['city', 'Port Huron'], ['zip', '48060']];
+    const field = (k) => find(new RegExp('^' + k, 'i'), 'textbox');
+    const todo = want.filter(([k, v]) => field(k) && field(k).rest.indexOf('value="' + v + '"') < 0);
+    const save = find(/save address/i, 'button');
+    const steps = todo.map(([k, v]) => ({action: 'type', id: field(k).id, text: v, why: 'fill in the ' + k}));
+    if (MAX > 1 && save) {
+      steps.push({action: 'click', id: save.id, why: 'save the address', expect: 'Address saved'});
+      return steps.length > 1 ? J({steps: steps.slice(0, MAX), why: 'fill in the form and save it'}) : J(steps[0]);
+    }
+    if (steps.length) return J(steps[0]);
+    if (save) return J({action: 'click', id: save.id, why: 'save the address'});
+  }
   if (/garbage/i.test(t)) return 'I think you should probably click the thing on the left.';
   if (/newsletter/i.test(t)) {
     if (/Thanks for subscribing/.test(page)) return J({action: 'done', summary: 'Subscribed bob@example.com to the newsletter'});
     const email = find(/email/i, 'textbox');
     if (email && /value="bob@example\.com"/.test(email.rest)) return J({action: 'click', id: find(/subscribe/i, 'button').id, why: 'send the form'});
+    if (email && MAX > 1) return J({steps: [{action: 'type', id: email.id, text: 'bob@example.com', why: 'fill in the email'},
+      {action: 'click', id: find(/subscribe/i, 'button').id, why: 'send the form', expect: 'Thanks for subscribing'}], why: 'fill in and send the form'});
     if (email) return J({action: 'type', id: email.id, text: 'bob@example.com', why: 'fill in the email'});
   }
   if (/red widget/i.test(t)) {

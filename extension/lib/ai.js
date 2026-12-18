@@ -281,12 +281,16 @@ export class AIChat {
       return { status: 'FAIL', fp, why, error: `${this.label()} did not accept the message (${why}; nothing was sent)` };
     }
     // 4. wait for a NEW, finished answer
-    let last = '', since = Date.now(), method = 'selector', started = false, stuckBusy = false;
+    let last = '', since = Date.now(), method = 'selector', started = false, stuckBusy = false, quickHit = false;
+    // Settings, AI brain: "Take the AI's answer the moment it is a complete step". The caller
+    // says what complete means (a whole JSON action at the end); the site must be done writing.
+    const quick = this.env.quick !== false && typeof opts.complete === 'function';
     // A "still writing" signal that never goes away (a Stop button that is not the
     // answer's) must not hold Spider for the whole wait: an answer that has not
     // changed for this long is finished.
     const stuckMs = this.env.stuck || 45000;                                  // Settings, Advanced
     const stableNeed = busy0 ? Math.max(stableMs, 8000) : stableMs;   // no busy signal to trust: wait a little longer
+    const quickNeed = busy0 ? 1500 : 300;                               // a complete step that has stopped changing
     const tail0 = tailAfter((await tab.dom('body')) || '', prompt, chromeLines);
     for (;;) {
       check();
@@ -305,6 +309,7 @@ export class AIChat {
         if (text === tail0) text = '';
       }
       if (text !== last) { last = text; since = Date.now(); }
+      else if (quick && text && !busy && Date.now() - since >= quickNeed && opts.complete(text)) { quickHit = true; break; }
       else if (text && !busy && Date.now() - since >= stableNeed) break;
       else if (text && busy && Date.now() - since >= stuckMs) { stuckBusy = true; break; }
       if (busy || text) started = true;
@@ -317,11 +322,11 @@ export class AIChat {
         await silk.append('SPIDER', 'RESULT', `AMBIGUOUS fp=${fp} ai=${this.name} timeout after ${Math.round(timeoutMs / 1000)}s, partial ${last.length} chars; not resent`);
         return { status: 'AMBIGUOUS', fp, text: last, method, error: `${this.label()} took too long` };
       }
-      await sleep(this.env.poll);
+      await sleep(quick && started ? Math.min(this.env.poll, 250) : this.env.poll);   // look more often once the answer is coming
     }
     const sha = (await sha256hex(last)).slice(0, 16);
     const secs = Math.round((Date.now() - t0) / 1000);
-    await silk.append('SPIDER', 'RESULT', `GOT fp=${fp} ai=${this.name} chars=${last.length} sha=${sha} secs=${secs} via=${method}` +
+    await silk.append('SPIDER', 'RESULT', `GOT fp=${fp} ai=${this.name} chars=${last.length} sha=${sha} secs=${secs} via=${method}${quickHit ? ' quick' : ''}` +
       (stuckBusy ? ' busy-signal-never-cleared' : '') + (busy0 ? ' busy-signal-ignored' : '') + (tries.length > 1 ? ` sent-by=${sentBy}` : ''));
     return { status: 'OK', fp, text: last, method, sentBy, secs, stuckBusy, notes };
   }

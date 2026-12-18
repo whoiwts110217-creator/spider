@@ -583,8 +583,10 @@ export class SelfTest {
     const start = lines.lastIndexOf(lines.filter((l) => l.startsWith(`TASK ${this.engine.tid} START`)).pop());
     const sends = lines.slice(start).filter((l) => l.startsWith('SEND fp=')).length;
     const replayed = lines.slice(start).some((l) => l.startsWith(`TASK ${this.engine.tid} REPLAY skill=`));
-    return [r.status === 'DONE' && /\$19/.test(r.note) && replayed && sends === 1,
-      `${r.status}: ${r.note}; replayed ${sk.recipe.steps.length} saved steps, ${sends} message(s) to the AI (only to read the result)`];
+    // 4.2: none at all when the page shows the same result as last time (Settings, Skills and learning)
+    return [r.status === 'DONE' && /\$19/.test(r.note) && replayed && sends <= 1,
+      `${r.status}: ${r.note}; replayed ${sk.recipe.steps.length} saved steps, ${sends} message(s) to the AI` +
+        (sends ? ' (only to read the result)' : ' (the page showed the same result as last time, so none)')];
   }
 
   async t_lego() {

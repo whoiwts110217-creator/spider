@@ -5,7 +5,7 @@ Made by `tools/make_lego.py` from the code itself. Inside Spider, the **LEGO** b
 Three kinds of bricks:
 
 - **Code bricks** are the files. Each has one job and snaps onto the files it uses.
-- **Capability bricks** are the 94 things Spider can do. MILLENNIUM colours them by proof.
+- **Capability bricks** are the 98 things Spider can do. MILLENNIUM colours them by proof.
 - **Skill bricks** are procedures Spider learned or was given. They snap onto each other with `uses:`.
 
 ## One task, start to finish
@@ -58,20 +58,20 @@ How Spider sees and touches a web page the way a person does: reading it, clicki
 - `extension/lib/tab.js` (246 lines): One browser tab, driven the way a person drives it.
   - snaps onto: `dom.js`, `util.js`
   - capabilities: BR-TAB, BR-CLICK, BR-COMBO, BR-TYPE, BR-KEY, BR-NAV
-- `extension/lib/dom.js` (600 lines): Spider's eyes and fingers inside a page, including open Shadow DOMs.
-  - capabilities: BR-READ, BR-SHADOW, BR-FIND, BR-SCROLL, BR-CARD, POL-SECRET, VIS-LOOK, TL-SKILLMD, SEC-SWITCH, SEC-PAGECLICK
+- `extension/lib/dom.js` (611 lines): Spider's eyes and fingers inside a page, including open Shadow DOMs.
+  - capabilities: BR-READ, BR-SHADOW, BR-FIND, BR-SCROLL, BR-CARD, POL-SECRET, VIS-LOOK, TL-SKILLMD, FAST-EXPECT, SEC-SWITCH, SEC-PAGECLICK
 - `extension/lib/semantic-controls.js` (40 lines): Semantic targeting: exact identity, no positional guessing.
 
 ### Brains
 
 Talking to your web AIs in your own browser, and turning pages and answers into one clear step at a time.
 
-- `extension/lib/ai.js` (336 lines): Talking to web AIs (ChatGPT, Claude, Gemini, Copilot, Perplexity, DeepSeek, Grok, Mistral, or any site described in adapters.json) in YOUR browser, with YOUR logins.
+- `extension/lib/ai.js` (341 lines): Talking to web AIs (ChatGPT, Claude, Gemini, Copilot, Perplexity, DeepSeek, Grok, Mistral, or any site described in adapters.json) in YOUR browser, with YOUR logins.
   - snaps onto: `tab.js`, `util.js`
-  - capabilities: AI-CHAT, VIS-LOOK
-- `extension/lib/brain.js` (616 lines): How Spider thinks, cheaply.
+  - capabilities: AI-CHAT, VIS-LOOK, FAST-QUICK
+- `extension/lib/brain.js` (680 lines): How Spider thinks, cheaply.
   - snaps onto: `semantic-controls.js`, `util.js`
-  - capabilities: BR-READ, AI-CROSSCHECK, AG-PLAN, AG-REPAIR, LOOP-BOBA, TL-REUSE, TL-SKILLMD, SET-ABILITY
+  - capabilities: BR-READ, AI-CROSSCHECK, AG-PLAN, AG-REPAIR, LOOP-BOBA, TL-REUSE, TL-SKILLMD, SET-ABILITY, FAST-QUICK, FAST-PLAN
 - `extension/adapters.json` (68 lines): How to talk to each AI site: where to type, the send button, where the answer appears.
   - capabilities: AI-CHAT, AI-SITES
 
@@ -79,12 +79,12 @@ Talking to your web AIs in your own browser, and turning pages and answers into 
 
 The worker. It runs a task step by step: look, ask the AI, ask you, act, write it down, repeat.
 
-- `extension/lib/engine.js` (980 lines): The Web: Spider's kernel, inside your browser.
+- `extension/lib/engine.js` (1067 lines): The Web: Spider's kernel, inside your browser.
   - snaps onto: `ai.js`, `brain.js`, `debug.js`, `engine-actions.js`, `engine-loop.js`, `engine-replay.js`, `engine-research.js`, `guess.js`, `policy.js`, `records.js`, `semantic-controls.js`, `skills.js`, `tab.js`, `util.js`
-  - capabilities: BR-CLICK, BR-COMBO, BR-TYPE, BR-NAV, BR-NEWTAB, BR-OPERATE, POL-APPROVE, POL-RISKY, POL-CODEGATE, VIS-LOOK, AI-FAILOVER, AG-PLAN, AG-VERIFY, AG-MISSION, TL-REUSE, TL-GITHUB, SET-POLICY, SET-SITES, SET-PRACTICE, DBG-TRAIL, SEC-PAGECLICK
-- `extension/lib/engine-replay.js` (172 lines): A brick of the Engine: Replay and guessing: same task again replays saved steps, a similar one is guessed from them, a renamed control is matched, and every guess is scored.
+  - capabilities: BR-CLICK, BR-COMBO, BR-TYPE, BR-NAV, BR-NEWTAB, BR-OPERATE, POL-APPROVE, POL-RISKY, POL-CODEGATE, VIS-LOOK, AI-FAILOVER, AG-PLAN, AG-VERIFY, AG-MISSION, TL-REUSE, TL-GITHUB, SET-POLICY, SET-SITES, SET-PRACTICE, DBG-TRAIL, FAST-PLAN, FAST-EXPECT, SEC-PAGECLICK
+- `extension/lib/engine-replay.js` (222 lines): A brick of the Engine: Replay and guessing: same task again replays saved steps, a similar one is guessed from them, a renamed control is matched, and every guess is scored.
   - snaps onto: `guess.js`, `semantic-controls.js`, `skills.js`, `util.js`
-  - capabilities: SKL-LEARN, SKL-REPLAY, SKL-GUESS
+  - capabilities: SKL-LEARN, SKL-REPLAY, SKL-GUESS, FAST-FINISH
 - `extension/lib/engine-actions.js` (273 lines): A brick of the Engine: Steps that happen off the page: Python (shown to you first, always), tool and skill records, using and learning skills, and the Windows desktop through the helper.
   - snaps onto: `records.js`, `settings.js`, `skills.js`, `util.js`
   - capabilities: PY-ERR, PY-EXEC, TL-OPERATE, SKL-USE, SKL-SCRIPT, SKL-REPO
@@ -99,9 +99,9 @@ The worker. It runs a task step by step: look, ask the AI, ask you, act, write i
 
 Skills it learns by doing or is given, and its guesses with their score.
 
-- `extension/lib/skills.js` (592 lines): Spider's skills: procedures it can follow, and learn.
+- `extension/lib/skills.js` (596 lines): Spider's skills: procedures it can follow, and learn.
   - snaps onto: `brain.js`, `records.js`, `semantic-controls.js`, `util.js`
-  - capabilities: SKL-ADD, SKL-USE, SKL-LEARN, SKL-PACK, SKL-REPO, SKL-GUESS
+  - capabilities: SKL-ADD, SKL-USE, SKL-LEARN, SKL-PACK, SKL-REPO, SKL-GUESS, FAST-FINISH
 - `extension/lib/guess.js` (127 lines): Spider's guesses, and how often they were right.
   - snaps onto: `records.js`
   - capabilities: SKL-GUESS
@@ -144,7 +144,7 @@ A small Python program the browser starts: Python runs, files, and the Windows d
 
 Every setting, limit and security check in one list, each with a switch; the rules that decide what may happen by itself; and the pages where you see and change them.
 
-- `extension/lib/settings.js` (786 lines): Every setting Spider has, in one place.
+- `extension/lib/settings.js` (797 lines): Every setting Spider has, in one place.
   - capabilities: SET-CENTER, SET-CONFIRM, SET-PRESET, SEC-SWITCH, SET-AUTONOMOUS
 - `extension/lib/policy.js` (169 lines): What Spider may do by itself, decided only by YOUR settings.
   - snaps onto: `brain.js`
@@ -169,13 +169,13 @@ Every setting, limit and security check in one list, each with a switch; the rul
 
 The tests that prove each piece works, and the rules that turn results into colours.
 
-- `extension/lib/selftest.js` (808 lines): "Prove it on this PC".
+- `extension/lib/selftest.js` (810 lines): "Prove it on this PC".
   - snaps onto: `ai.js`, `blocks.js`, `brain.js`, `guess.js`, `lego-data.js`, `policy.js`, `records.js`, `schedule.js`, `settings.js`, `silk.js`, `skills.js`, `tab.js`, `util.js`
-- `extension/lib/blocks.js` (171 lines): MILLENNIUM: Spider's capabilities as pieces you can inspect.
+- `extension/lib/blocks.js` (180 lines): MILLENNIUM: Spider's capabilities as pieces you can inspect.
 - `extension/lib/status.js` (74 lines): Turns recorded evidence into MILLENNIUM colours.
   - snaps onto: `blocks.js`, `records.js`
   - capabilities: UI-MILL
-- `helper/selftest_fixtures.py` (607 lines): A tiny fake internet for testing Spider 2, served on 127.0.0.1 only: - websites: a shop with a newsletter form, a store with products, a members login page, a hostile page that tries to trick and auto-approve Spider, a l
+- `helper/selftest_fixtures.py` (660 lines): A tiny fake internet for testing Spider 2, served on 127.0.0.1 only: - websites: a shop with a newsletter form, a store with products, a members login page, a hostile page that tries to trick and auto-approve Spider, a l
 - `extension/evidence/lab.json` (data): The test results from the lab that ship with this version (MILLENNIUM shows them).
 
 ### What you see
@@ -184,7 +184,7 @@ The panel you work in, and the map, the board, the Python workbench and this Leg
 
 - `extension/panel.html` (192 lines): The page: Spider
   - snaps onto: `panel.js`
-- `extension/panel.js` (1482 lines): The Spider panel: where you give jobs, say yes or no, and see everything Spider does.
+- `extension/panel.js` (1485 lines): The Spider panel: where you give jobs, say yes or no, and see everything Spider does.
   - snaps onto: `ai.js`, `debug.js`, `desktop.js`, `dom.js`, `engine.js`, `guess.js`, `helper.js`, `notify.js`, `records.js`, `schedule.js`, `selftest.js`, `settings.js`, `silk.js`, `skills.js`, `status.js`, `util.js`
   - capabilities: BR-TAB, POL-APPROVE, AG-MISSION, AG-RECOVER, TL-GITHUB, SKL-REPO, SCH-RUN, SCH-WATCH, REP-BUNDLE, UPD-APPLY, UI-SILK, SET-LEDGER, DBG-PAGE, SEC-LEDGERCHECK
 - `extension/sphere.html` (70 lines): The page: SPHERE - Caveman Focus
@@ -213,12 +213,12 @@ The panel you work in, and the map, the board, the Python workbench and this Leg
 - `extension/lego.js` (322 lines): LEGO: Spider, brick by brick.
   - snaps onto: `blocks.js`, `lego-data.js`, `skills.js`, `status.js`
   - capabilities: UI-LEGO
-- `extension/lib/lego-data.js` (1323 lines): Made by tools/make_lego.py from the real code.
-- `extension/welcome.html` (68 lines): The page: Spider 4.1 is installed
+- `extension/lib/lego-data.js` (1331 lines): Made by tools/make_lego.py from the real code.
+- `extension/welcome.html` (68 lines): The page: Spider 4.2 is installed
   - snaps onto: `welcome.js`
 - `extension/welcome.js` (5 lines): The welcome page: opens Spider in its own window.
 
-## What it can do (94 capability bricks)
+## What it can do (98 capability bricks)
 
 ### Browser
 
@@ -226,7 +226,7 @@ The panel you work in, and the map, the board, the Python workbench and this Leg
 - **BR-READ Page inspection**: Turns a page into text plus a numbered list of controls the brain can point at. *Snaps onto:* BR-TAB. *Holds up:* BR-SHADOW, BR-FIND, BR-CLICK, BR-TYPE, BR-OPERATE, VIS-LOOK, AG-PLAN, TL-SKILLMD.
 - **BR-SHADOW Shadow DOM inspection**: Pierces open Shadow DOM roots so modern Web Components (YouTube, GitHub, Reddit, Gemini) are fully visible and clickable. *Snaps onto:* BR-READ.
 - **BR-FIND Find on page**: Searches the whole page for words and scrolls to the first match. *Snaps onto:* BR-READ.
-- **BR-CLICK Click (targeting + real input)**: Clicks the exact element, as real mouse input, and checks the click landed. *Snaps onto:* BR-READ. *Holds up:* BR-COMBO, BR-NEWTAB, BR-OPERATE, SKL-REPLAY.
+- **BR-CLICK Click (targeting + real input)**: Clicks the exact element, as real mouse input, and checks the click landed. *Snaps onto:* BR-READ. *Holds up:* BR-COMBO, BR-NEWTAB, BR-OPERATE, SKL-REPLAY, FAST-PLAN.
 - **BR-COMBO Keyboard combos & hover/mouse**: Sends modifier chords (Ctrl+A, Shift+Tab, F1-F12), hover, double-click and right-click as real trusted input. *Snaps onto:* BR-CLICK, BR-KEY.
 - **BR-TYPE Typing**: Types into a box and checks the text really went in. *Snaps onto:* BR-READ.
 - **BR-KEY Keys**: Presses keys such as Enter, Tab and Escape. *Snaps onto:* BR-TAB. *Holds up:* BR-COMBO.
@@ -253,11 +253,14 @@ The panel you work in, and the map, the board, the Python workbench and this Leg
 
 ### Missions
 
-- **AG-PLAN Task planning**: The brain picks one action at a time from the real page; replies are parsed and repaired. *Snaps onto:* AI-CHAT, BR-READ. *Holds up:* BR-OPERATE, AG-REPAIR, AG-VERIFY, AG-MISSION, LOOP-BOBA, PY-EXEC, SKL-USE, SKL-LEARN, SCH-RUN.
+- **AG-PLAN Task planning**: The brain picks one action at a time from the real page; replies are parsed and repaired. *Snaps onto:* AI-CHAT, BR-READ. *Holds up:* BR-OPERATE, AG-REPAIR, AG-VERIFY, AG-MISSION, LOOP-BOBA, PY-EXEC, SKL-USE, SKL-LEARN, SCH-RUN, FAST-QUICK, FAST-PLAN, FAST-EXPECT.
 - **AG-REPAIR Tolerant JSON action repair**: Automatically rescues trailing commas and multi-line raw strings (such as Python code) in AI JSON replies without wasting retries. *Snaps onto:* AG-PLAN.
 - **AG-VERIFY Result verification**: Each step is checked (page changed, click landed, text typed, Python output expected). *Snaps onto:* AG-PLAN.
 - **AG-MISSION Mission view**: Goal, step, part in use, next action and last result, live in the panel and SPHERE. *Snaps onto:* AG-PLAN.
 - **AG-RECOVER Continuity recovery**: A task cut off by a closed browser is remembered and can resume where it stopped. *Snaps onto:* SK-CHAIN.
+- **FAST-QUICK Take the answer the moment it is complete**: Spider looks 4 times a second while the AI writes and takes the answer as soon as it holds a whole step and the AI website is done, instead of waiting for it to sit still. *Snaps onto:* AG-PLAN.
+- **FAST-PLAN Several steps from one reply**: The AI may plan the obvious next steps together; Spider finds each control again by its role and words before using it and stops the plan at the first surprise. *Snaps onto:* AG-PLAN, BR-CLICK.
+- **FAST-EXPECT Check what a step should show**: When the AI says what the page will show after a step, Spider looks for it and tells the AI (and stops a plan) when it is not there. *Snaps onto:* AG-PLAN.
 
 ### Boba loop
 
@@ -314,11 +317,12 @@ The panel you work in, and the map, the board, the Python workbench and this Leg
 - **SKL-ADD Add skills on the fly**: Paste a SKILL.md or a link, or drop a skill folder into SpiderWorkspace\skills: Spider picks it up while running. *Snaps onto:* PY-HELPER. *Holds up:* SKL-SCRIPT, SKL-PACK, SKL-REPO.
 - **SKL-USE Use a skill in a task**: The skills that fit a task are offered to the brain; use_skill hands it the full instructions. *Snaps onto:* AG-PLAN. *Holds up:* TL-OPERATE.
 - **SKL-LEARN Learn a skill by doing**: Every task that works is written down as a skill, with the exact steps that worked. *Snaps onto:* AG-PLAN. *Holds up:* SKL-REPLAY.
-- **SKL-REPLAY Replay without asking the AI**: The same task again replays the saved steps (your OK rules unchanged); the AI only reads the result. If the site changed, the AI takes over and the skill updates itself. *Snaps onto:* SKL-LEARN, BR-CLICK. *Holds up:* SKL-GUESS.
+- **SKL-REPLAY Replay without asking the AI**: The same task again replays the saved steps (your OK rules unchanged); when the page shows the same result as last time Spider finishes on its own, otherwise the AI reads the result. If the site changed, the AI takes over and the skill updates itself. *Snaps onto:* SKL-LEARN, BR-CLICK. *Holds up:* SKL-GUESS, FAST-FINISH.
 - **SKL-SCRIPT Run a skill's own scripts**: Python files that come with a skill run like any Python: shown to you first, with your OK. *Snaps onto:* PY-EXEC, SKL-ADD. *Holds up:* TL-OPERATE.
 - **SKL-PACK Starter skills**: Spider comes with starter skills (from your screenshots): added once, never duplicated; your edits and deletions are kept. *Snaps onto:* SKL-ADD.
 - **SKL-REPO A whole repo of skills**: A GitHub repo link adds every SKILL.md in it, with the scripts next to each (e.g. the eleven founder skills). *Snaps onto:* SKL-ADD, PY-HELPER.
 - **SKL-GUESS Guess, and learn from it**: When unsure, Spider guesses instead of stopping: a similar task reuses saved steps with words swapped, a renamed button is matched to the closest one, and the AI marks its guesses. Each guess is scored right or wrong; Spider guesses less where it is often wrong. *Snaps onto:* SKL-REPLAY.
+- **FAST-FINISH Finish a replay without the AI**: A replay ends on its own only when the page shows what it showed last time: the message that appeared, and every number, amount, address or link in the old answer. *Snaps onto:* SKL-REPLAY.
 
 ### Runs on its own
 

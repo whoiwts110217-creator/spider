@@ -1129,6 +1129,9 @@ async function noteVersion() {
     if (/^([0-3]\.|4\.0\.)/.test(meta.lastVersion)) {
       log('⚙', 'New in 4.1: every security check has a switch now, and a "Fully autonomous" preset turns off all asking at once (Settings, Presets). Nothing changed by itself: your settings are as you left them.');
     }
+    if (/^([0-3]\.|4\.[01]\.)/.test(meta.lastVersion)) {
+      log('⚡', 'New in 4.2: Spider takes the AI\'s answer the moment it is complete, lets the AI plan a few obvious steps at once (each one checked), and can finish a task it has done before without the AI when the page shows the same result. All in Settings, AI brain and Skills and learning.');
+    }
     R.addEvidence(R.envFrom(helper.info, settings.labRun), [{ block: 'UPD-APPLY', test: 'real use', pass: true, detail: `updated ${meta.lastVersion} -> ${v} on this PC` }]).catch(() => {});
   }
   if (meta.lastVersion !== v) { meta.lastVersion = v; await chrome.storage.local.set({ spiderMeta: meta }); }

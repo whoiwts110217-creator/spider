@@ -190,3 +190,35 @@ shit, I'm bringing that to the people."
   switch, the autonomous preset runs every kind without asking and Careful undoes it, the AI's instructions follow
   the settings). Lab evidence 4.1.0: 84 records, none failed; 9 Windows-only pieces "not testable here"; the 4 new
   pieces GREEN. Not run: the no-tkinter variant; nothing on Windows.
+
+# Spider 4.2 (2026-12-18, branch spider/4.2-faster on top of spider/4.1-every-switch = 4.1.0)
+
+Owner (2026-12-17 22:14): "figure out how to make spider recognize and perform tasks faster without losing
+accuracy, but rather gaining accuracy exponentially".
+- Measured first (tests/bench_speed.py: real engine, lab pages, the lab's test AI, shipped timings): each AI
+  turn cost about 6 s, of which ~1 s was the AI writing and 3-4 s was Spider waiting for the answer to sit
+  still (stableMs 3000, pollMs 1000); a four-box form took 6 AI turns; a learned task still asked the AI once
+  to read the result. Baseline 4.1: newsletter 19.3 s / 3 turns, four-box form 37.0 s / 6, price lookup over
+  three pages 20.3 s / 3, the form again (learned) 10.6 s / 1. All runs right.
+- Built (each a setting, on as shipped): quickFinish (take a whole JSON step the moment the site stops
+  writing; poll 4x/s while it writes), batchSteps 6 (the AI may plan the obvious next steps; each planned
+  control is found again by role+label before it runs; the plan stops at the first surprise; done/ask_user/
+  Python/apps never ride along; goto/back end a plan), expectCheck ("expect" text looked for in page text
+  and form values; tells the AI, stops plans and replays), replayFinish (learned tasks keep the lines that
+  appeared after their last step; an exact replay finishes with last time's answer only when the page shows
+  every one of them and every number/amount/address/link in that answer).
+- After: newsletter 8.0 s / 2 turns, form 10.9 s / 2, price lookup 10.6 s / 3, form again 5.5 s / 0 turns;
+  every run right, checked on the page. All four switched off: 19.4 / 36.9 / 20.3 / 10.6 s, the same as 4.1.
+- Found on the way: the old autoAllow alias overrode a setting named in the same change (it ran after it);
+  aliases now apply first. "Save" counts as agreeing, so tests that save a form allow that kind.
+- Honest limits: the lab's test AI is cooperative and fast; real free AIs write slower (that part is not
+  cut) and may plan less well. Accuracy is claimed as measured (no run got worse; more steps are checked).
+- Found by the first full run (122 tests, 3 failures, all expectations of 4.1 behaviour, not wrong answers):
+  test_07's hung AI was never asked because the task it used had been learned earlier and now finishes
+  without the AI (the test turns replay off now); "Prove it"'s replay check required exactly one message to
+  the AI (now one or none); practice mode's next card is the AI's planned click instead of the same step again
+  (the test accepts either). test_52 now expects no AI message on an exact replay.
+- Final, on the last commit: browser + helper suites 122/122 in 1023 s with tkinter (Python 3.12, Xvfb 1366x768):
+  32 helper, 90 browser (new: 87 plans and a plan that stops, 88 a replay that finishes without the AI and one
+  that must not); node: test_js_units 12/12, test_semantic_controls 12/12, test_settings 20/20 (4 new). Lab
+  evidence 4.2.0 recorded by that run (see PROJECT-LEDGER.md). Nothing has run on Windows.

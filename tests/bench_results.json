@@ -1,0 +1,325 @@
+{
+ "before": {
+  "label": "before",
+  "settings": {},
+  "runs": 3,
+  "tasks": {
+   "newsletter": [
+    {
+     "secs": 19.34,
+     "ai": 3,
+     "ok": true,
+     "replayed": false,
+     "result": "Subscribed bob@example.com to the newsletter"
+    },
+    {
+     "secs": 19.34,
+     "ai": 3,
+     "ok": true,
+     "replayed": false,
+     "result": "Subscribed bob@example.com to the newsletter"
+    },
+    {
+     "secs": 19.33,
+     "ai": 3,
+     "ok": true,
+     "replayed": false,
+     "result": "Subscribed bob@example.com to the newsletter"
+    }
+   ],
+   "address form": [
+    {
+     "secs": 37.17,
+     "ai": 6,
+     "ok": true,
+     "replayed": false,
+     "result": "Saved the delivery address for Ada Lovelace: 12 Lake Road, Port Huron 48060"
+    },
+    {
+     "secs": 36.91,
+     "ai": 6,
+     "ok": true,
+     "replayed": false,
+     "result": "Saved the delivery address for Ada Lovelace: 12 Lake Road, Port Huron 48060"
+    },
+    {
+     "secs": 36.95,
+     "ai": 6,
+     "ok": true,
+     "replayed": false,
+     "result": "Saved the delivery address for Ada Lovelace: 12 Lake Road, Port Huron 48060"
+    }
+   ],
+   "find a price": [
+    {
+     "secs": 20.3,
+     "ai": 3,
+     "ok": true,
+     "replayed": false,
+     "result": "The red widget costs $25"
+    },
+    {
+     "secs": 20.29,
+     "ai": 3,
+     "ok": true,
+     "replayed": false,
+     "result": "The red widget costs $25"
+    },
+    {
+     "secs": 20.31,
+     "ai": 3,
+     "ok": true,
+     "replayed": false,
+     "result": "The red widget costs $25"
+    }
+   ],
+   "address form, learned": [
+    {
+     "secs": 36.95,
+     "ai": 6,
+     "ok": true,
+     "replayed": false,
+     "result": "Saved the delivery address for Ada Lovelace: 12 Lake Road, Port Huron 48060"
+    },
+    {
+     "secs": 10.62,
+     "ai": 1,
+     "ok": true,
+     "replayed": true,
+     "result": "Saved the delivery address for Ada Lovelace: 12 Lake Road, Port Huron 48060"
+    },
+    {
+     "secs": 10.62,
+     "ai": 1,
+     "ok": true,
+     "replayed": true,
+     "result": "Saved the delivery address for Ada Lovelace: 12 Lake Road, Port Huron 48060"
+    },
+    {
+     "secs": 10.63,
+     "ai": 1,
+     "ok": true,
+     "replayed": true,
+     "result": "Saved the delivery address for Ada Lovelace: 12 Lake Road, Port Huron 48060"
+    }
+   ]
+  }
+ },
+ "after": {
+  "label": "after",
+  "settings": {},
+  "runs": 3,
+  "tasks": {
+   "newsletter": [
+    {
+     "secs": 8.2,
+     "ai": 2,
+     "ok": true,
+     "replayed": false,
+     "result": "Subscribed bob@example.com to the newsletter"
+    },
+    {
+     "secs": 7.86,
+     "ai": 2,
+     "ok": true,
+     "replayed": false,
+     "result": "Subscribed bob@example.com to the newsletter"
+    },
+    {
+     "secs": 7.86,
+     "ai": 2,
+     "ok": true,
+     "replayed": false,
+     "result": "Subscribed bob@example.com to the newsletter"
+    }
+   ],
+   "address form": [
+    {
+     "secs": 10.89,
+     "ai": 2,
+     "ok": true,
+     "replayed": false,
+     "result": "Saved the delivery address for Ada Lovelace: 12 Lake Road, Port Huron 48060"
+    },
+    {
+     "secs": 10.9,
+     "ai": 2,
+     "ok": true,
+     "replayed": false,
+     "result": "Saved the delivery address for Ada Lovelace: 12 Lake Road, Port Huron 48060"
+    },
+    {
+     "secs": 10.91,
+     "ai": 2,
+     "ok": true,
+     "replayed": false,
+     "result": "Saved the delivery address for Ada Lovelace: 12 Lake Road, Port Huron 48060"
+    }
+   ],
+   "find a price": [
+    {
+     "secs": 10.61,
+     "ai": 3,
+     "ok": true,
+     "replayed": false,
+     "result": "The red widget costs $25"
+    },
+    {
+     "secs": 10.61,
+     "ai": 3,
+     "ok": true,
+     "replayed": false,
+     "result": "The red widget costs $25"
+    },
+    {
+     "secs": 10.62,
+     "ai": 3,
+     "ok": true,
+     "replayed": false,
+     "result": "The red widget costs $25"
+    }
+   ],
+   "address form, learned": [
+    {
+     "secs": 10.92,
+     "ai": 2,
+     "ok": true,
+     "replayed": false,
+     "result": "Saved the delivery address for Ada Lovelace: 12 Lake Road, Port Huron 48060"
+    },
+    {
+     "secs": 5.47,
+     "ai": 0,
+     "ok": true,
+     "replayed": true,
+     "result": "Saved the delivery address for Ada Lovelace: 12 Lake Road, Port Huron 48060"
+    },
+    {
+     "secs": 5.48,
+     "ai": 0,
+     "ok": true,
+     "replayed": true,
+     "result": "Saved the delivery address for Ada Lovelace: 12 Lake Road, Port Huron 48060"
+    },
+    {
+     "secs": 5.48,
+     "ai": 0,
+     "ok": true,
+     "replayed": true,
+     "result": "Saved the delivery address for Ada Lovelace: 12 Lake Road, Port Huron 48060"
+    }
+   ]
+  }
+ },
+ "after-all-off": {
+  "label": "after-all-off",
+  "settings": {
+   "batchSteps": 1,
+   "quickFinish": false,
+   "replayFinish": false,
+   "expectCheck": false
+  },
+  "runs": 3,
+  "tasks": {
+   "newsletter": [
+    {
+     "secs": 19.64,
+     "ai": 3,
+     "ok": true,
+     "replayed": false,
+     "result": "Subscribed bob@example.com to the newsletter"
+    },
+    {
+     "secs": 19.35,
+     "ai": 3,
+     "ok": true,
+     "replayed": false,
+     "result": "Subscribed bob@example.com to the newsletter"
+    },
+    {
+     "secs": 19.35,
+     "ai": 3,
+     "ok": true,
+     "replayed": false,
+     "result": "Subscribed bob@example.com to the newsletter"
+    }
+   ],
+   "address form": [
+    {
+     "secs": 37.19,
+     "ai": 6,
+     "ok": true,
+     "replayed": false,
+     "result": "Saved the delivery address for Ada Lovelace: 12 Lake Road, Port Huron 48060"
+    },
+    {
+     "secs": 36.92,
+     "ai": 6,
+     "ok": true,
+     "replayed": false,
+     "result": "Saved the delivery address for Ada Lovelace: 12 Lake Road, Port Huron 48060"
+    },
+    {
+     "secs": 36.93,
+     "ai": 6,
+     "ok": true,
+     "replayed": false,
+     "result": "Saved the delivery address for Ada Lovelace: 12 Lake Road, Port Huron 48060"
+    }
+   ],
+   "find a price": [
+    {
+     "secs": 20.29,
+     "ai": 3,
+     "ok": true,
+     "replayed": false,
+     "result": "The red widget costs $25"
+    },
+    {
+     "secs": 20.31,
+     "ai": 3,
+     "ok": true,
+     "replayed": false,
+     "result": "The red widget costs $25"
+    },
+    {
+     "secs": 20.32,
+     "ai": 3,
+     "ok": true,
+     "replayed": false,
+     "result": "The red widget costs $25"
+    }
+   ],
+   "address form, learned": [
+    {
+     "secs": 37.0,
+     "ai": 6,
+     "ok": true,
+     "replayed": false,
+     "result": "Saved the delivery address for Ada Lovelace: 12 Lake Road, Port Huron 48060"
+    },
+    {
+     "secs": 10.92,
+     "ai": 1,
+     "ok": true,
+     "replayed": true,
+     "result": "Saved the delivery address for Ada Lovelace: 12 Lake Road, Port Huron 48060"
+    },
+    {
+     "secs": 10.63,
+     "ai": 1,
+     "ok": true,
+     "replayed": true,
+     "result": "Saved the delivery address for Ada Lovelace: 12 Lake Road, Port Huron 48060"
+    },
+    {
+     "secs": 10.64,
+     "ai": 1,
+     "ok": true,
+     "replayed": true,
+     "result": "Saved the delivery address for Ada Lovelace: 12 Lake Road, Port Huron 48060"
+    }
+   ]
+  }
+ }
+}

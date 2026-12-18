@@ -82,6 +82,9 @@ LAB_BLOCKS = {
     "test_85_with_real_clicks_only_off_a_page_can_press_allow": ["SEC-PAGECLICK", "SEC-SWITCH"],
     "test_86_fully_autonomous_runs_a_risky_task_with_no_cards": ["SET-AUTONOMOUS", "SEC-SWITCH", "SET-POLICY"],
     "test_99zz_with_the_ledger_check_off_nothing_is_checked_until_you_ask": ["SEC-LEDGERCHECK"],
+    # 4.2: faster without guessing
+    "test_87_the_ai_plans_several_steps_and_spider_checks_each": ["FAST-PLAN", "FAST-QUICK", "FAST-EXPECT"],
+    "test_88_a_replay_finishes_without_the_ai_only_when_the_page_agrees": ["FAST-FINISH", "SKL-REPLAY"],
     "test_81_secrets_follow_your_setting_and_stay_masked": ["POL-SECRET", "SET-POLICY"],
     "test_82_debug_page_checks_and_live_trail": ["DBG-PAGE", "DBG-TRAIL"],
     "test_83_the_note_follows_its_settings": ["DK-CONFIG"],
@@ -535,7 +538,8 @@ class Spider2(unittest.TestCase):
         self.assertIn("$19", st["result"]["text"])
 
     def test_07_hung_ai_fails_over_without_resending(self):
-        H.settings(ais=["hang", "planner"], brain="hang", answerTimeout=6)
+        # no replay: a task learned earlier would now finish without asking the hung AI at all
+        H.settings(ais=["hang", "planner"], brain="hang", answerTimeout=6, learn=False, replay=False)
         self.work("/store")
         H.go("do", "Find the price of the blue widget")
         H.wait_card("approve", timeout=60)
@@ -1481,10 +1485,12 @@ class Spider2(unittest.TestCase):
         st = H.state()
         self.assertIn("$19", st["result"]["text"])
         self.assertEqual(n, 2, "replayed clicks still ask you")
-        self.assertEqual(self.ai_messages_in_last_task(), 1, "only one AI message: the one that reads the result")
+        # 4.2: the page shows what it showed last time ($19 and the same lines), so no AI at all
+        self.assertEqual(self.ai_messages_in_last_task(), 0, "the saved steps and the saved result fitted: no AI message")
         logs = "\n".join(e["text"] for e in st["log"])
         self.assertIn('replaying the skill "Find the price of the blue widget"', logs)
         self.assertIn("All 2 saved steps done", logs)
+        self.assertIn("Finished without asking the AI", logs)
         text = "\n".join(H.silk_lines())
         self.assertRegex(text, r"TASK T-\d+ REPLAY skill=learned-find-the-price-of-the-blue-widget steps=2")
         # the site renames a link: Spider guesses the closest one and keeps going without the AI;
@@ -1498,7 +1504,7 @@ class Spider2(unittest.TestCase):
             self.assertIn("$19", st["result"]["text"])
             logs = "\n".join(e["text"] for e in st["log"])
             self.assertIn('Guessing: the saved step\'s "Blue widget" is now "Blue widget (new)"', logs)
-            self.assertEqual(self.ai_messages_in_last_task(), 1, "the guess saved asking the AI")
+            self.assertEqual(self.ai_messages_in_last_task(), 0, "the guess, then the same result as last time: no AI message")
             sk = H.js("window.spider.skills.loadSkills().then(s => s['learned-find-the-price-of-the-blue-widget'])")
             self.assertEqual(sk["recipe"]["steps"][1]["target"]["label"], "Blue widget (new)", "the skill healed itself")
             self.assertGreaterEqual(sk["wins"], 3)
@@ -2191,9 +2197,10 @@ class Spider2(unittest.TestCase):
         n0 = len(H.silk_lines())
         self.assertFalse(H.js("document.querySelector('#practicebadge').classList.contains('hidden')"))
         H.go("do", "Sign me up for the newsletter with bob@example.com")
-        H.wait_card("approve")
+        first = H.wait_card("approve")["waiting"]["cid"]
         H.press("Allow")
-        H.wait(lambda s: s["waiting"] and s["waiting"]["type"] == "approve" and "Type" in s["waiting"]["title"]
+        # the next step (the AI's planned click, or the same step proposed again) still asks
+        H.wait(lambda s: s["waiting"] and s["waiting"]["type"] == "approve" and s["waiting"]["cid"] != first
                and any("Practice mode" in l["text"] for l in s["log"]), 60, "the next step after a practice one")
         self.assertEqual(page.js("document.getElementById('email').value"), "")     # nothing was typed for real
         self.assertEqual(page.js("document.getElementById('msg').textContent"), "")
@@ -2440,6 +2447,74 @@ class Spider2(unittest.TestCase):
             H.reset_settings(learn=False, replay=False)
 
     # ------------------------------------------------------------ fail closed
+    # ------------------------------------------------------------ 4.2: faster without guessing
+    def test_87_the_ai_plans_several_steps_and_spider_checks_each(self):
+        H.reset_settings(learn=False, replay=False, approveOrdinary="auto", approveAgree="auto")    # "Save" counts as agreeing
+        try:
+            page = self.work("/address")
+            n0 = len(H.silk_lines())
+            H.go("do", "Fill in my delivery address: Ada Lovelace, 12 Lake Road, Port Huron, ZIP 48060, and save it")
+            st = H.wait(lambda s: s["result"] is not None, 90, "a result")
+            self.assertIn("Saved the delivery address", st["result"]["text"])
+            self.assertEqual(page.js("document.getElementById('msg').textContent"), "Address saved for Ada Lovelace: 12 Lake Road, Port Huron 48060.")
+            new = H.silk_lines()[n0:]
+            self.assertEqual(sum(1 for l in new if "|SEND fp=" in l), 2, "one reply planned all five steps, one read the result")
+            self.assertTrue(any("PLAN 5 steps from one reply" in l for l in new))
+            self.assertTrue(any('the page shows "Address saved", as expected' in l for l in new))
+            self.assertTrue(any("|GOT fp=" in l and " quick" in l for l in new), "the answers were taken the moment they were complete")
+            # a plan that stops: the second planned button goes away after the first click
+            page = self.work("/shifty")
+            n0 = len(H.silk_lines())
+            H.go("do", "shifty test: show the details, then choose the old option")
+            st = H.wait(lambda s: s["result"] is not None, 90, "a result")
+            self.assertIn("plan was stopped", st["result"]["text"])
+            self.assertEqual(page.js("document.getElementById('msg').textContent"), "Details shown")    # never pressed the old option
+            new = "\n".join(H.silk_lines()[n0:])
+            self.assertRegex(new, r'PLAN STOPPED before step 2 :: "Old option" \(button\) is not on the page the same way any more')
+            # one step per reply when you set it so
+            H.settings(batchSteps=1, approveOrdinary="auto", approveAgree="auto")
+            page = self.work("/address")
+            n0 = len(H.silk_lines())
+            H.go("do", "Fill in my delivery address: Ada Lovelace, 12 Lake Road, Port Huron, ZIP 48060, and save it")
+            H.wait(lambda s: s["result"] is not None, 120, "a result")
+            new = H.silk_lines()[n0:]
+            self.assertEqual(sum(1 for l in new if "|SEND fp=" in l), 6)
+            self.assertFalse(any("PLAN " in l for l in new))
+        finally:
+            H.reset_settings(learn=False, replay=False)
+
+    def test_88_a_replay_finishes_without_the_ai_only_when_the_page_agrees(self):
+        H.reset_settings(approveOrdinary="auto", approveAgree="auto")
+        task = "Fill in my delivery address: Ada Lovelace, 12 Lake Road, Port Huron, ZIP 48060, and save it"
+        try:
+            self.work("/address")
+            H.go("do", task)
+            H.wait(lambda s: s["result"] is not None, 90, "learned")
+            H.wait_idle()
+            sk = H.js("window.spider.skills.loadSkills().then(s => Object.values(s).find(r => r.kind === 'learned' && r.name.startsWith('Fill in my delivery address')))")
+            self.assertEqual(sk["recipe"]["finish"]["marks"], ["Address saved for Ada Lovelace: 12 Lake Road, Port Huron 48060."])
+            page = self.work("/address")
+            H.go("do", task)
+            st = H.wait(lambda s: s["result"] is not None, 90, "replayed")
+            self.assertEqual(page.js("document.getElementById('msg').textContent"), "Address saved for Ada Lovelace: 12 Lake Road, Port Huron 48060.")
+            self.assertEqual(self.ai_messages_in_last_task(), 0, "the saved steps and the saved result fitted: no AI at all")
+            self.assertIn("Saved the delivery address for Ada Lovelace", st["result"]["text"])
+            self.assertIn("Finished without asking the AI", "\n".join(e["text"] for e in st["log"]))
+            H.wait_idle()
+            # the same steps where saving fails: the page differs from last time, so the AI reads it
+            page = self.work("/address?fail=1")
+            H.go("do", task)
+            st = H.wait(lambda s: s["result"] is not None, 90, "replayed, then read by the AI")
+            self.assertEqual(page.js("document.getElementById('msg').textContent"), "Saving failed: please try again later.")
+            self.assertGreaterEqual(self.ai_messages_in_last_task(), 1)
+            self.assertIn("Could not save the address", st["result"]["text"])
+            logs = [e["text"] for e in st["log"]]
+            last = "\n".join(logs[max(i for i, t in enumerate(logs) if t.startswith("Task:")):])
+            self.assertIn("stop fitting here (the page did not show what it showed last time)", last)
+            self.assertNotIn("Finished without asking the AI", last)
+        finally:
+            H.reset_settings()
+
     def test_99_tampered_silk_locks_spider(self):
         H.js("""new Promise((res) => { const r = indexedDB.open('spider', 1); r.onsuccess = () => {
             const tx = r.result.transaction('silk', 'readwrite'); const st = tx.objectStore('silk');

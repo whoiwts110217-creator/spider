@@ -1,6 +1,6 @@
 # Spider: project ledger (read this first)
 
-Updated 2026-12-17 by a Claude session (Spider 4.1). Short on purpose: the history is in WORKLOG.md.
+Updated 2026-12-18 by a Claude session (Spider 4.2). Short on purpose: the history is in WORKLOG.md.
 
 ## Objective and definition of done
 Spider is the owner's AI worker for Caveman Focus (CF-0): a browser extension that works in the owner's
@@ -20,6 +20,11 @@ Owner directive for 4.1 (2026-12-17), after seeing 4.0's seven "always on" check
 switchable ("all of that needs to get switched off"); "I literally want my computer to be fully
 autonomous"; no silent restrictions. The owner also objected to the CAPTCHA line (see Decisions).
 
+Owner request for 4.2 (2026-12-17 22:14): "make spider recognize and perform tasks faster without losing
+accuracy, but rather gaining accuracy". Done as four settings (quick finish, plans, expectations, finishing
+a replay without the AI), measured with tests/bench_speed.py. Accuracy is claimed only as measured: no
+lab run got worse, and Spider now checks more of its own steps; nothing promises "exponential".
+
 ## Where things are
 - Code: github.com/whoiwts110217-creator/spider
   - `main` = Spider 3.0.0 (release). Not touched.
@@ -28,15 +33,16 @@ autonomous"; no silent restrictions. The owner also objected to the CAPTCHA line
     + `repair/silk-storage-lifecycle-2026-11-29`, then the 4.0 settings/debug overhaul. Version 4.0.0,
     helper 3.0.0, Spider Desktop 1.1.0. Stays at the 4.0 delivery (778d291).
   - `spider/4.1-every-switch` = 4.0 + every check made a setting, the Fully autonomous preset, the hidden-limit
-    sweep. Version 4.1.0, helper 3.1.0, Spider Desktop 1.2.0. Local only (in the git bundle on Drive);
-    nothing was pushed to GitHub.
+    sweep. Version 4.1.0, helper 3.1.0, Spider Desktop 1.2.0 (a2e3b8e).
+  - `spider/4.2-faster` = 4.1 + quick finish, plans, expectations, replay finish. Version 4.2.0 (helper and
+    note unchanged). Local only (in the git bundle on Drive); nothing was pushed to GitHub.
 - The owner's private Google Drive: release zips and checkpoint notes (Spider, Auto Clicker, Mission Control).
 - Install guide: INSTRUCTIONS.txt (PART 8 Settings, PART 9 Debug, PART 10 = the 4.1 check on the HP).
-  Architecture: README.md ("What's new in Spider 4.1", then 4.0).
+  Architecture: README.md ("What's new in Spider 4.2", then 4.1 and 4.0). Speed bench: tests/bench_speed.py.
 
 ## Current checkpoint
-Spider 4.1.0 on branch `spider/4.1-every-switch`. Install package Spider4.1.0.zip (git archive of the
-branch head). See "Verification evidence": Linux lab only.
+Spider 4.2.0 on branch `spider/4.2-faster`. Install package Spider4.2.0.zip (git archive of the branch
+head). See "Verification evidence": Linux lab only.
 
 ## Completed (code exists)
 - Everything in 3.1 (browser extension, helper, Spider Desktop, skills, SPHERE, MILLENNIUM, LEGO).
@@ -59,10 +65,15 @@ branch head). See "Verification evidence": Linux lab only.
   failure; every message that said "never" now says "as shipped" or follows the setting; the Boba check-in
   says how this Spider is set up. 140 settings in 20 groups. `HOW_IT_WORKS` (facts, not rules) replaced
   `ALWAYS_ON` (now empty).
+- 4.2: quickFinish, batchSteps (6), expectCheck, replayFinish (see README); aliases apply before named
+  settings; lab pages /address and /shifty; tests/bench_speed.py and tests/bench_results.json. 144 settings.
 
 ## Outstanding requirements
-1. Verify on the owner's HP (nothing 4.x has run on Windows): install 4.1 (U0-U7), PART 5, PART 6,
-   PART 7 D1-D12 (still not done for 3.1 either), PART 10 S1-S9.
+1. Verify on the owner's HP (nothing 4.x has run on Windows): install 4.2 (U0-U7), PART 5, PART 6,
+   PART 7 D1-D12 (still not done for 3.1 either), PART 10 S1-S10.
+1b. Measure 4.2 with the owner's real free AIs (the lab's test AI answers in about 1 s; real ones take
+   longer, and whether they send good plans is untested). The next real speed-up to try: ask two free AIs
+   at once and take the first complete, valid step.
 2. Windows-only parts never tested anywhere: note "keep above other windows" off, note desktop keys
    off, Auto Clicker limits, "stop if the window changes", "any key" and "same program" against the real
    Clicker, and the helper's extension list through the Windows registry (the manifest file it points to is
@@ -91,8 +102,11 @@ branch head). See "Verification evidence": Linux lab only.
   that on (typed YES).
 
 ## Known defects and blockers
+- A task the AI ends with done is learned even when the answer says it failed (for example "Could not save
+  the address"); the saved proof then shows the failure, so the next replay cannot finish on its own and
+  the AI reads the page (safe, but one AI message more than needed). Pre-existing; not fixed in 4.2.
 - Blocker for "verified on the HP": this cloud session cannot reach the HP (no folder linked). The owner's
-  minimum action: install 4.1 and do PART 10, or open this chat in the Claude desktop app on the HP and
+  minimum action: install 4.2 and do PART 10, or open this chat in the Claude desktop app on the HP and
   add the Spider folder (+ menu, Add folder) so a session can run checks there.
 - "Prove it on this PC" tests the shipped settings on purpose (it checks that a page can't press Allow,
   among others), so it asks for a few clicks even when the owner runs Fully autonomous.
@@ -100,7 +114,13 @@ branch head). See "Verification evidence": Linux lab only.
   only be checked on Windows.
 
 ## Verification evidence (Linux lab only; nothing has run on Windows)
-- 4.1.0, final run on the last commit: `python -m unittest tests.test_helper tests.test_spider2` = 120/120 in
+- 4.2.0, final run on the last commit: `python -m unittest tests.test_helper tests.test_spider2` = 122/122 in
+  1023 s (32 helper, 90 browser; new: 87, 88; 07, 52, 77 and Prove it's replay check updated for replays that
+  no longer need the AI). Node: test_js_units 12/12, test_semantic_controls 12/12, test_settings 20/20.
+  `make_lego.py --check` ok. Lab evidence 4.2.0: 88 records, none failed; 9 Windows-only pieces "not testable
+  here"; FAST-QUICK, FAST-PLAN, FAST-EXPECT and FAST-FINISH GREEN. Speed bench: see README (4.2) and
+  tests/bench_results.json.
+- 4.1.0, final run on its last commit: `python -m unittest tests.test_helper tests.test_spider2` = 120/120 in
   1088 s (32 helper, 88 browser; new: helper 22-23, any key, update options, the note's key and messages as you;
   browser 85, 86, 99zz). Node: test_js_units 12/12, test_semantic_controls 12/12, test_settings 16/16.
   `make_lego.py --check` ok. Lab evidence 4.1.0: 84 records, none failed; 9 Windows-only pieces "not testable

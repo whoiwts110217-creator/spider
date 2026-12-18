@@ -235,6 +235,13 @@ export const SETTINGS = [
     label: 'Close the Spider window when a task ends', help: 'Off: Spider keeps one window for the AI and reuses it (faster, less memory).' },
   { key: 'dismissNotices', group: 'brain', kind: 'choice', type: 'toggle', default: true,
     label: 'Close harmless pop-ups on AI websites', help: '"Got it", "Not now", "Dismiss", "No thanks" and similar, when one stops a message from sending. Notices that mean agreeing follow your choice under Protections.' },
+  // 4.2: faster without guessing
+  { key: 'quickFinish', group: 'brain', kind: 'choice', type: 'toggle', default: true,
+    label: 'Take the AI\'s answer the moment it is a complete step', help: 'Spider looks 4 times a second while the AI writes, and stops waiting as soon as the answer holds a whole step and the AI website has finished writing. Off: it waits for the answer to sit still (Advanced: "How long the answer must sit still").' },
+  { key: 'batchSteps', group: 'brain', kind: 'limit', type: 'number', min: 1, max: 20, unit: 'steps', default: 6,
+    label: 'Steps the AI may plan in one reply', help: 'When the next steps are certain from the page (like filling in a form and pressing its button), the AI can send them together. Spider checks each control is still there before using it and stops the plan at the first surprise. 1 = one step per reply.' },
+  { key: 'expectCheck', group: 'brain', kind: 'choice', type: 'toggle', default: true,
+    label: 'Check that a step shows what the AI said it would', help: 'When the AI says what the page should show after a step, Spider looks for it, tells the AI if it is not there, and stops the rest of a plan.' },
 
   // ------------------------------------------------------------ limits and speed
   { key: 'maxSteps', group: 'limits', kind: 'limit', type: 'number', min: 1, max: 100000, unit: 'steps', default: 30,
@@ -347,6 +354,8 @@ export const SETTINGS = [
     offMeans: 'The AI could fill in a wrong amount, account or personal detail by guessing.' },
   { key: 'guessStopWhenWrong', group: 'learning', kind: 'choice', type: 'toggle', default: true,
     label: 'Stop guessing where guesses keep being wrong', help: 'If 2 or more of its last 6 guesses of one kind on a site were wrong (and fewer than half right), Spider stops guessing that kind there.' },
+  { key: 'replayFinish', group: 'learning', kind: 'choice', type: 'toggle', default: true,
+    label: 'Finish a replayed task without the AI when the page shows the same result', help: 'After replaying saved steps, Spider compares the page with last time: the message that appeared, and every number, amount, address or link in the old answer. All the same: it finishes on its own. Anything different, or a guessed replay: the AI reads the page.' },
   { key: 'repoMaxSkills', group: 'learning', kind: 'limit', type: 'number', min: 1, max: 1000, unit: 'skills', default: 40,
     label: 'Most skills added from one GitHub link', help: 'A repo link adds every skill in it, up to this many.' },
 
@@ -669,8 +678,10 @@ export function resolve(stored) {
 export function applyPatch(cur, patch) {
   const next = clone(cur);
   const errors = [];
+  // Older names first, so a setting named in the same change always wins over an older name.
+  for (const [k, v] of Object.entries(patch || {})) if (ALIASES[k]) ALIASES[k](v, next, cur);
   for (const [k, v] of Object.entries(patch || {})) {
-    if (ALIASES[k]) { ALIASES[k](v, next, cur); continue; }
+    if (ALIASES[k]) continue;
     if (META_KEYS.includes(k)) continue;
     const r = validate(k, v);
     if (!r.ok) { errors.push({ key: k, error: r.error }); continue; }

@@ -20,7 +20,8 @@ export function introPrompt(task, page, history, job, source, extras) {
     '[12] button "Compose"',
     '[13] textbox "Search mail" value=""',
     '',
-    'Reply with exactly ONE action as JSON in a ```json code block, and nothing else. The actions:',
+    (x.batch > 1 ? 'Reply with ONE action as JSON in a ```json code block (or a short plan of several, see PLANS below), and nothing else. The actions:'
+      : 'Reply with exactly ONE action as JSON in a ```json code block, and nothing else. The actions:'),
     '{"action":"click","id":12,"why":"open the compose form"}   (also "double_click", "right_click", "hover" to reveal menus/tooltips)',
     '{"action":"type","id":13,"text":"invoice","submit":true,"why":"search for invoices"}',
     '{"action":"select","id":7,"option":"Michigan","why":"pick the state"}',
@@ -45,6 +46,7 @@ export function introPrompt(task, page, history, job, source, extras) {
     ...CONTROL_PRESETS.map(p => p.name + ': ' + p.steps),
     secretRule(x),
     pageRule(x),
+    x.batch > 1 ? planRules(x.batch) : '',
     x.copy === 'click' ? '- Spider cannot read the clipboard, so a Copy button never shows you text: use read, find or scroll to see text.'
       : '- Spider cannot read the clipboard. Never click Copy to get text: use read, find or scroll instead.',
     '- If a link opens a new tab, Spider follows it for you.',
@@ -144,9 +146,28 @@ export function knownFor(task, tools, scripts, stageOf, k = 5) {
   return out;
 }
 
-export function followPrompt(result, page, hint) {
+export function followPrompt(result, page, hint, batch) {
   return ['RESULT OF YOUR LAST ACTION: ' + result, hint ? '\nNOTE: ' + hint : '', '', page, '',
-    'Reply with ONE action as JSON.'].join('\n');
+    batch > 1 ? 'Reply with ONE action as JSON, or a short plan ({"steps":[...]}) when the next steps are certain from this page.' : 'Reply with ONE action as JSON.'].join('\n');
+}
+
+// Settings, AI brain: "Steps the AI may plan in one reply". Spider checks every planned step
+// against the page before doing it and stops the plan at the first surprise (engine.js nextPlanned).
+function planRules(n) {
+  return ['PLANS (they save time when the next steps are certain):',
+    `- When the next steps are certain from THIS page alone (for example typing into several boxes of one form, then pressing its button), you may reply with up to ${n} steps at once:`,
+    '  {"steps":[{"action":"type","id":4,"text":"Ada","why":"name"},{"action":"click","id":9,"why":"save","expect":"Saved"}],"why":"fill in the form and save it"}',
+    '- Spider does them in order, checks that each control is still there before using it, and stops the plan as soon as something is not as you planned. Then you see the page again.',
+    '- Give a step "expect":"words the page will show" when you know what it should show afterwards: Spider checks it.',
+    '- Send one action instead when you are not sure. Never plan past a step that opens another page. done and ask_user always come on their own.'].join('\n');
+}
+
+// Is this reply a finished step? (Settings, AI brain: "Take the AI's answer the moment it is a
+// complete step"): a whole JSON action or plan at the very end of the reply.
+export function isCompleteReply(text) {
+  const t = String(text || '').trim();
+  if (!t || !/(\}|```)$/.test(t)) return false;
+  return !!parseAction(t);
 }
 
 export const BAD_JSON = 'I could not read one action in your reply. Reply with ONLY one JSON action in a ```json code block, like {"action":"scroll","direction":"down","why":"..."}.';
@@ -250,11 +271,53 @@ export function parseAction(text) {
   if (!text) return null;
   const fixed = String(text).replace(/[“”]/g, '"').replace(/[‘’]/g, "'");
   for (const c of candidates(fixed)) {
+    const out = normalizeAction(tryParseJson(c));
+    if (out) return out;
+  }
+  const plan = stepsIn(fixed);                  // a plan where one action was asked for: its first step
+  return plan.length ? plan[0] : null;
+}
+
+// Steps that may follow the first one in a plan: page steps only. A step that opens another
+// page ends the plan; done, ask_user, Python, apps and the desktop always come on their own.
+const IN_PLAN = new Set(['click', 'double_click', 'right_click', 'hover', 'type', 'select', 'key', 'scroll', 'wait', 'find', 'read', 'goto', 'back']);
+const ENDS_PLAN = new Set(['goto', 'back']);
+
+function stepsIn(fixed) {
+  for (const c of candidates(fixed)) {
     const o = tryParseJson(c);
-    if (!o || typeof o !== 'object' || typeof o.action !== 'string') continue;
+    const list = o && typeof o === 'object' && !Array.isArray(o) ? (Array.isArray(o.steps) ? o.steps : (Array.isArray(o.actions) ? o.actions : null)) : null;
+    if (!list) continue;
+    const out = [];
+    for (const s of list) {
+      const a = normalizeAction(s);
+      if (!a) break;                                     // a step Spider can't read ends the plan there
+      if (out.length && !IN_PLAN.has(a.action)) break;
+      if (!a.why && o.why) a.why = String(o.why).slice(0, 200);
+      out.push(a);
+      if (ENDS_PLAN.has(a.action) || !IN_PLAN.has(a.action)) break;
+    }
+    if (out.length) return out;
+  }
+  return [];
+}
+
+// A reply's steps, at most max of them (Settings, AI brain). One action, or [] when there is none.
+export function parseSteps(text, max = 1) {
+  if (!text) return [];
+  const fixed = String(text).replace(/[“”]/g, '"').replace(/[‘’]/g, "'");
+  const plan = max > 1 ? stepsIn(fixed).slice(0, max) : [];
+  if (plan.length) return plan;
+  const one = parseAction(text);
+  return one ? [one] : [];
+}
+
+function normalizeAction(o) {
+  {
+    if (!o || typeof o !== 'object' || typeof o.action !== 'string') return null;
     let a = o.action.toLowerCase().trim().replace(/[\s-]+/g, '_');
     a = ALIASES[a] || a;
-    if (!ACTIONS.includes(a)) continue;
+    if (!ACTIONS.includes(a)) return null;
     const out = Object.assign({}, o, { action: a });
     if (out.id != null) out.id = parseInt(String(out.id).replace(/[^\d]/g, ''), 10);
     if (o.sure != null || o.confidence != null) {                 // how sure the AI is, 0-100
@@ -282,7 +345,7 @@ export function parseAction(text) {
       out.expect = o.expect == null ? '' : String(o.expect);
       out.skill = o.skill ? String(o.skill) : '';
       out.file = o.file ? String(o.file) : '';
-      if (!out.code.trim() && !out.script && !(out.skill && out.file)) continue;
+      if (!out.code.trim() && !out.script && !(out.skill && out.file)) return null;
     }
     if (a === 'clicker_preset') { out.name = String(o.name || ''); out.window = String(o.window || ''); out.steps = Array.isArray(o.steps) ? o.steps.slice(0, 1000) : []; /* the helper applies your Settings limit (Auto Clicker) */ }
     if (a === 'clicker_run') { out.name = String(o.name || ''); out.live = o.live === true; }
@@ -297,9 +360,10 @@ export function parseAction(text) {
       const p = String(o.part == null ? (o.from === 'end' ? 'last' : 'next') : o.part).toLowerCase();
       out.part = p === 'last' || p === 'end' ? 'last' : (p === 'first' ? 1 : (Number(p) > 0 ? Math.floor(Number(p)) : 'next'));
     }
+    if (a !== 'python') out.expect = o.expect == null ? '' : String(o.expect).slice(0, 200);   // what the page should show afterwards
+    if (!out.expect) delete out.expect;
     return out;
   }
-  return null;
 }
 
 export function describe(action, el) {

@@ -8,7 +8,7 @@
 // Silk stays the authoritative ledger; these are the working records it
 // points to. All in chrome.storage.local (this PC only).
 
-export const VERSION = (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.getManifest) ? chrome.runtime.getManifest().version : '4.1.0';
+export const VERSION = (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.getManifest) ? chrome.runtime.getManifest().version : '4.2.0';
 
 // ---------------------------------------------------------------- live events
 let bus = null;

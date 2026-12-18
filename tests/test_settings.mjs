@@ -315,3 +315,62 @@ test('4.1: the AI is told only what is true under your settings', () => {
   // Boba hears how this Spider is set up
   assert.match(B.bobaMessage({ project: 'P', n: 1, runs: 3, rules: 'The user set me to work without asking them first.' }), /without asking them first/);
 });
+
+// ------------------------------------------------------------------ 4.2: faster without guessing
+test('4.2: a reply can hold a short plan; Spider cuts it where planning ahead stops being safe', () => {
+  const J = (o) => '```json\n' + JSON.stringify(o) + '\n```';
+  const steps = (o, n = 6) => B.parseSteps(J(o), n).map((a) => a.action);
+  assert.deepEqual(steps({ steps: [{ action: 'type', id: 1, text: 'a' }, { action: 'type', id: 2, text: 'b' }, { action: 'click', id: 3 }] }), ['type', 'type', 'click']);
+  assert.deepEqual(steps({ steps: [{ action: 'type', id: 1, text: 'a' }, { action: 'click', id: 3 }, { action: 'done', summary: 'x' }] }), ['type', 'click'], 'done never comes in a plan');
+  assert.deepEqual(steps({ steps: [{ action: 'click', id: 1 }, { action: 'goto', url: 'https://a.b' }, { action: 'click', id: 2 }] }), ['click', 'goto'], 'a step that opens another page ends the plan');
+  assert.deepEqual(steps({ steps: [{ action: 'done', summary: 'x' }, { action: 'click', id: 2 }] }), ['done'], 'done first stands alone');
+  assert.deepEqual(steps({ steps: [{ action: 'click', id: 1 }, { action: 'python', code: 'print(1)' }] }), ['click'], 'Python never rides along');
+  assert.deepEqual(steps({ steps: [{ action: 'click', id: 1 }, { action: 'click', id: 2 }, { action: 'click', id: 3 }] }, 2), ['click', 'click'], 'never more than the setting');
+  assert.deepEqual(steps({ steps: [{ action: 'click', id: 1 }, { action: 'click', id: 2 }] }, 1), ['click'], '1 = one step per reply');
+  assert.equal(B.parseAction(J({ steps: [{ action: 'click', id: 7 }] })).id, 7, 'a plan where one action was asked for: its first step');
+  assert.equal(B.parseSteps(J({ steps: [{ action: 'click', id: 1, expect: 'Saved' }] }), 3)[0].expect, 'Saved');
+  // the AI is told about plans only when they are allowed
+  assert.match(B.introPrompt('t', 'P', [], '', '', { batch: 6 }), /up to 6 steps at once/);
+  assert.doesNotMatch(B.introPrompt('t', 'P', [], '', '', { batch: 1 }), /steps at once/);
+  assert.match(B.followPrompt('ok', 'P', '', 6), /short plan/);
+  assert.match(B.followPrompt('ok', 'P', '', 1), /Reply with ONE action as JSON\.$/);
+});
+
+test('4.2: an answer counts as finished only when a whole step is at its very end', () => {
+  const whole = '```json\n{"action":"click","id":3,"why":"open it"}\n```';
+  assert.equal(B.isCompleteReply(whole), true);
+  assert.equal(B.isCompleteReply('{"action":"click","id":3}'), true);
+  assert.equal(B.isCompleteReply(whole.slice(0, -8)), false, 'cut off in the middle');
+  assert.equal(B.isCompleteReply(whole + '\nLet me know if you want more.'), false, 'still talking after the step');
+  assert.equal(B.isCompleteReply('I think I will click the button'), false);
+  assert.equal(B.isCompleteReply('```json\n{"steps":[{"action":"click","id":1},{"action":"click","id":2}]}\n```'), true);
+});
+
+test('4.2: the new settings are listed, and a setting named in a change beats the old quick switch', () => {
+  for (const [k, d] of [['quickFinish', true], ['batchSteps', 6], ['expectCheck', true], ['replayFinish', true]]) {
+    assert.ok(S.def(k), k + ' is a setting');
+    assert.equal(S.def(k).default, d);
+  }
+  assert.equal(S.validate('batchSteps', 1).ok, true);
+  assert.equal(S.validate('batchSteps', 0).ok, false);
+  const r = S.applyPatch(S.defaults(), { approveOrdinary: 'auto', autoAllow: false });
+  assert.equal(r.settings.approveOrdinary, 'auto');
+  const r2 = S.applyPatch(Object.assign(S.defaults(), { approveOrdinary: 'auto' }), { autoAllow: false });
+  assert.equal(r2.settings.approveOrdinary, 'ask', 'the quick switch alone still works as before');
+});
+
+test('4.2: a replay finishes on its own only with proof from the page', async () => {
+  const R = await import('../extension/lib/engine-replay.js');
+  assert.deepEqual(R.dataTokens('Subscribed bob@example.com to the newsletter'), ['bob@example.com']);
+  assert.deepEqual(R.dataTokens('The red widget costs $25.'), ['$25']);
+  assert.deepEqual(R.dataTokens('Saved: 12 Lake Road, Port Huron 48060'), ['12', '48060']);
+  assert.deepEqual(R.dataTokens('Opened https://example.com/a?b=1.'), ['https://example.com/a?b=1']);
+  // the proof is what appeared after the last step
+  const before = 'Delivery details\nName\nStreet\nSave address';
+  const after = before + '\nAddress saved for Ada Lovelace: 12 Lake Road, Port Huron 48060.';
+  assert.deepEqual(R.Replay.finishMarksFrom(before, after, 'Saved it'), ['Address saved for Ada Lovelace: 12 Lake Road, Port Huron 48060.']);
+  assert.deepEqual(R.Replay.finishMarksFrom(before, before, 'Saved it'), [], 'nothing new: no proof');
+  // a whole new page: only lines that back the answer up
+  const page = Array.from({ length: 12 }, (_, i) => `Menu item number ${i}`).concat(['Red widget price: $25']).join('\n');
+  assert.deepEqual(R.Replay.finishMarksFrom('Products', page, 'The red widget costs $25'), ['Red widget price: $25']);
+});

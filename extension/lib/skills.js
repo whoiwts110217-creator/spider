@@ -263,7 +263,10 @@ export function stepWords(st) {
 }
 
 // After a task that worked: write (or refresh) the skill it taught Spider.
-export async function learn({ tid, task, trace, startUrl, summary, selftest }, helper) {
+// finish: { marks, url } = what the page showed when the task was done (the text that appeared after
+// the last step, and the page it ended on), so a replay can finish without asking the AI when the
+// page shows the same again (Settings, Skills and learning: "Finish a replayed task without the AI").
+export async function learn({ tid, task, trace, startUrl, summary, selftest, finish }, helper) {
   return lock(async () => {
     if (!trace || !trace.length) return null;
     const all = await loadSkills();
@@ -274,7 +277,8 @@ export async function learn({ tid, task, trace, startUrl, summary, selftest }, h
     rec.description = `Learned by doing it${host ? ' on ' + host : ''}: ${String(task).replace(/\s+/g, ' ').slice(0, 200)}`;
     rec.instructions = [`How Spider did this (${tid}), step by step:`, ...trace.map((st, i) => `${i + 1}. ${st.url ? `On ${st.url}: ` : ''}${stepWords(st)}`),
       '', `Then read the page and finish. Last time the result was: ${String(summary || '').slice(0, 300)}`].join('\n');
-    rec.recipe = { task: normTask(task), host, startUrl: pageOf(startUrl), steps: trace, learnedFrom: rec.recipe ? rec.recipe.learnedFrom : tid, updatedFrom: tid, at: new Date().toISOString() };
+    rec.recipe = { task: normTask(task), host, startUrl: pageOf(startUrl), steps: trace, learnedFrom: rec.recipe ? rec.recipe.learnedFrom : tid, updatedFrom: tid, at: new Date().toISOString(),
+      finish: finish && summary ? { summary: String(summary).slice(0, 500), marks: (finish.marks || []).slice(0, 3).map((m) => String(m).slice(0, 200)), url: pageOf(finish.url || '') } : null };
     rec.source = 'learned:' + tid;
     rec.kind = 'learned';
     rec.enabled = rec.enabled !== false;

@@ -1,6 +1,39 @@
-# Spider 4.1: the browser extension, the helper, Spider Desktop, skills, SPHERE, MILLENNIUM, LEGO, Settings and Debug
+# Spider 4.2: the browser extension, the helper, Spider Desktop, skills, SPHERE, MILLENNIUM, LEGO, Settings and Debug
 
 **To install it, read INSTRUCTIONS.txt.** This file is for anyone looking under the hood.
+
+## What's new in Spider 4.2: faster, and it checks its own work
+
+Owner's ask (2026-12-17): recognize and perform tasks faster without losing accuracy. Four changes, each a
+setting, on as shipped:
+
+- **Quick finish** (`quickFinish`; `lib/ai.js send`, `brain.isCompleteReply`): the AI's answer is taken as
+  soon as it ends with a whole JSON step and the site's "still writing" sign is gone (300 ms of no change;
+  1.5 s where the site has no trustworthy busy sign), polling every 250 ms once the answer starts. Before:
+  the answer had to sit still for `stableMs` (3 s as shipped, 8 s without a busy sign). Silk marks such
+  answers `GOT ... quick`.
+- **Plans** (`batchSteps`, default 6; `brain.parseSteps/planRules`, `engine.planItem/nextPlanned`): the AI may
+  reply `{"steps":[...]}`. Steps after the first must be page steps; `goto`/`back` end a plan; `done`,
+  `ask_user`, Python, apps and the desktop always come alone. Each planned step's control is recorded by
+  role+label(+stable ids) from the page the AI saw and found again with `resolveControl` before it runs
+  (never by number); the plan stops on a failed step, an unmet expectation, a URL change or a control that
+  is gone or ambiguous, and the AI hears what happened to each step. Every step still goes through the
+  normal approval rules.
+- **Expectations** (`expectCheck`; `engine.pageShows`, `dom.hasText`): a step's `"expect"` text is looked for
+  in the page text and form values for up to ~2 s; `EXPECTED NOT SEEN` goes to the AI, stops a plan, and
+  stops a replay (the page no longer matches last time).
+- **Finishing a replay without the AI** (`replayFinish`; `engine-replay.finishMarksFrom/localFinish`,
+  `skills.learn finish`): when a task is learned, the lines that appeared after its last step are saved as
+  proof. An exact replay (never a guessed one) finishes with last time's answer only if it ends on the same
+  page, every proof line is on the page, and every number, amount, address and link in the old answer is on
+  the page or in the task; otherwise the AI reads the page as before.
+- Also: `applyPatch` applies old aliases (`autoAllow`) before named settings, so a setting named in the same
+  change wins; the lab has a four-box form (`/address`, `?fail=1` breaks saving) and a page whose second
+  button disappears (`/shifty`); `tests/bench_speed.py` measures time, AI waits and real success.
+- Lab bench (shipped timings, 3 runs each, the lab's test AI answers in about 1 s; `tests/bench_results.json`):
+  newsletter 19.3 s / 3 AI waits -> 8.0 s / 2; four-box form 37.0 s / 6 -> 10.9 s / 2; three-page price
+  lookup 20.3 s / 3 -> 10.6 s / 3; the same form again (learned) 10.6 s / 1 -> 5.5 s / 0. Every run worked,
+  checked on the page. With the four settings off the times match 4.1 again (19.4 / 36.9 / 20.3 / 10.6 s).
 
 ## What's new in Spider 4.1: every check has a switch too
 

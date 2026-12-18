@@ -7,6 +7,13 @@ import { resolveControl } from './semantic-controls.js';
 import * as G from './guess.js';
 import { norm, clean } from './util.js';
 
+// Numbers, amounts, dates, email addresses and links in a text: the parts of an answer that must
+// still be true for an old answer to be given again.
+export function dataTokens(s) {
+  const m = String(s || '').match(/[\w.+-]+@[\w-]+\.[\w.-]+|https?:\/\/[^\s"')]+|[$€£]\s?\d[\d,.]*|\d[\d,.:/-]*\d|\d/g) || [];
+  return [...new Set(m.map((t) => t.replace(/[.,:;/-]+$/, '')))].filter(Boolean);
+}
+
 export const Replay = {
   // ---------------------------------------------------------------- recipes (skills that replay)
   startRecipe(ctx, sk, why) {
@@ -81,6 +88,47 @@ export const Replay = {
     if (ctx.recipeGuess && ctx.recipeDone) { await this.settleGuess(ctx, ctx.recipeGuess, 'right', 'its saved steps all fitted and the task finished'); ctx.recipeGuess = null; }
   },
 
+  // ---------------------------------------------------------------- finishing a replay without the AI
+  // At done: the lines that appeared after the last step (a "Thanks for subscribing" message, the
+  // product page that opened). Saved with the recipe as its proof of success.
+  finishMarksFrom(before, after, summary) {
+    const lines = (t) => String(t || '').split('\n').map((l) => norm(l)).filter((l) => l.length >= 3 && l.length <= 200);
+    const had = new Set(lines(before).map((l) => l.toLowerCase()));
+    let fresh = [...new Set(lines(after))].filter((l) => !had.has(l.toLowerCase()));
+    if (fresh.length > 8) {                          // a whole new page: keep the lines that back up the answer
+      const common = new Set(['the', 'and', 'for', 'you', 'your', 'with', 'this', 'that', 'are', 'was', 'from', 'has', 'have']);
+      const wordsOf = (t) => (String(t || '').toLowerCase().match(/[a-z0-9$@.]{3,}/g) || []).filter((w) => !common.has(w));
+      const words = new Set(wordsOf(summary));
+      const toks = new Set(dataTokens(summary).map((t) => t.toLowerCase()));
+      fresh = fresh.filter((l) => dataTokens(l).some((t) => toks.has(t.toLowerCase())) || wordsOf(l).filter((w) => words.has(w)).length >= 2);
+    }
+    return fresh.slice(0, 3);
+  },
+
+  // All saved steps fitted: if the page shows what it showed last time (every saved line, and every
+  // number, amount, address or link in the old answer is on the page or in the task), finish with
+  // last time's answer. Anything different, or a guessed replay: the AI reads the page instead.
+  async localFinish(ctx, task, info) {
+    if (ctx.recipeGuess || !ctx.recipeKey) return null;
+    const sk = await S.getSkill(ctx.recipeKey).catch(() => null);
+    const f = sk && sk.recipe && sk.recipe.finish;
+    if (!f || !f.summary) return null;
+    if (f.url && S.pageOf(info.url) !== f.url) return null;
+    const body = norm(String((await this.work.dom('body').catch(() => '')) || '')).toLowerCase();
+    const has = (t) => body.includes(norm(t).toLowerCase());
+    const marks = (f.marks || []).filter(Boolean);
+    if (marks.some((m) => !has(m))) return null;
+    const toks = dataTokens(f.summary);
+    const inTask = (t) => norm(task).toLowerCase().includes(t.toLowerCase());
+    if (toks.some((t) => !inTask(t) && !has(t))) return null;
+    if (!marks.length && !toks.some((t) => has(t))) return null;      // nothing on the page backs it up
+    const why = marks.length ? `the page shows the same result as last time ("${clean(marks[0], 80)}")`
+      : `the page shows ${toks.filter(has).slice(0, 2).join(', ')} again`;
+    this.ui.log('📚', `Finished without asking the AI: ${why}.`);
+    await this.silk.append('SPIDER', 'NOTE', `TASK ${this.tid} REPLAY FINISH without the AI :: ${clean(why, 160)}`);
+    return { summary: f.summary, why: 'all saved steps fitted and ' + why };
+  },
+
   // Map the next saved step onto the page as it is now (same page, same control).
   recipeNext(ctx, obs, info) {
     const r = ctx.recipe;
@@ -141,6 +189,7 @@ export const Replay = {
     ctx.recipe.i++;
     ctx.replayedLines.push(`${ctx.replayedLines.length + 1}. ${desc} -> ${result.split('\n')[0].slice(0, 100)}`);
     if (!ok) { await this.stopRecipe(ctx, 'a saved step did not work: ' + result.slice(0, 80)); return; }
+    if (/EXPECTED NOT SEEN/.test(result)) { await this.stopRecipe(ctx, 'the page did not show what it showed last time'); return; }
     if (st && st.urlAfter && st.urlAfter !== st.url) {
       const now = after || (await this.work.info().catch(() => info));
       if (S.pageOf(now.url) !== st.urlAfter) { await this.stopRecipe(ctx, `it went to ${S.pageOf(now.url)} instead of ${st.urlAfter}`); return; }
@@ -161,7 +210,8 @@ export const Replay = {
         await S.recordUse(k, status === 'DONE' ? true : (status === 'FAILED' ? false : null), this.tid, `${status}: ${note.slice(0, 80)}`);
       }
       if (status !== 'DONE' || this.settings.learn === false || opts.noLearn || !ctx.trace.length) return;
-      const rec = await S.learn({ tid: this.tid, task, trace: ctx.trace, startUrl: ctx.startUrl || '', summary: note, selftest: !!opts.selftest }, this.helper);
+      const rec = await S.learn({ tid: this.tid, task, trace: ctx.trace, startUrl: ctx.startUrl || '', summary: note, selftest: !!opts.selftest,
+        finish: ctx.finishMarks }, this.helper);
       if (rec) {
         this.ui.log('📚', `Learned: "${rec.name}" (${ctx.trace.length} steps). Next time the same task replays them without asking the AI at every step.`);
         await this.silk.append('SPIDER', 'NOTE', `SKILL learned ${rec.key} steps=${ctx.trace.length} from=${this.tid}`);

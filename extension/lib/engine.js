@@ -24,7 +24,7 @@ import { Replay } from './engine-replay.js';
 import { Actions } from './engine-actions.js';
 import { Loop } from './engine-loop.js';
 import { Research } from './engine-research.js';
-import { resolveControl } from './semantic-controls.js';
+import { resolveControl, targetFrom } from './semantic-controls.js';
 import * as P from './policy.js';
 import { debug } from './debug.js';
 
@@ -169,7 +169,7 @@ export class Engine {
     return { python, desktop, clicker: desktop && st.useClicker !== false, useSkills: st.useSkills !== false, useTools: st.useTools !== false,
       useLook: st.useLook !== false, secrets: st.secretsTyping || 'never', secretsWhere: st.secretsWhere || 'task-site', copy: st.copyButtons || 'skip',
       pageRule: st.pageInstructions || 'never', trustedPages: (st.trustedPages || []).slice(), guessSensitive: st.guessSensitive === true,
-      pyInstall: st.pyInstall || 'task', historySteps: Number(st.historySteps) || 12, known, skills, skillIndex, resumed: resumed || null };
+      pyInstall: st.pyInstall || 'task', historySteps: Number(st.historySteps) || 12, batch: this.batchMax(), known, skills, skillIndex, resumed: resumed || null };
   }
 
   label(name) { return (this.adapters[name] && this.adapters[name].label) || name; }
@@ -187,6 +187,7 @@ export class Engine {
       agree: this.settings.agreeNotices || 'ask',
       resend: this.settings.resendUnanswered || 'never',
       dismiss: this.settings.dismissNotices !== false,                 // Settings, AI brain: close harmless pop-ups
+      quick: this.settings.quickFinish !== false,                      // Settings, AI brain: take a complete answer at once
       stuck: (Number(this.settings.stuckSecs) || 45) * 1000,          // Settings, Advanced
     };
   }
@@ -313,7 +314,7 @@ export class Engine {
       this.check();
       await this.holdIfPaused();                  // Pause: before asking the AI
       const image = ctx.image || null;
-      const r = await ctx.chat.send(msg, { image });
+      const r = await ctx.chat.send(msg, { image, complete: B.isCompleteReply });     // a whole step at the end = done writing
       ctx.image = null;                       // a picture goes with one message only
       if (r.status === 'OK') {
         const name = ctx.chat.label();
@@ -361,7 +362,8 @@ export class Engine {
     const ctx = { task, order: this.order(this.settings.brain), idx: -1, chat: null, history: [], pageText: '', started: false,
       read: { part: 1, show: false }, obs: null, source: opts.source || '', made: [], silkNote: '',
       trace: [], aiTurns: 0, recipe: null, replayedLines: [], usedSkills: new Set(), desk: null, image: null,
-      site: '', selftest: !!opts.selftest, aiGuess: null, stepGuess: null, openGuesses: [], recipeGuess: null, controlGuess: null, recipeDone: false };
+      site: '', selftest: !!opts.selftest, aiGuess: null, stepGuess: null, openGuesses: [], recipeGuess: null, controlGuess: null, recipeDone: false,
+      queue: [], planFrom: null, planStop: '', finishTried: false, finishMarks: null };
     let status = 'DONE', note = '', question = '', byUser = false;
     const remember = (url) => (opts.selftest ? null : R.saveCurrent({ tid: this.tid, task, source: ctx.source, loop: opts.loop || '',
       url: url || '', steps: (opts.resume ? opts.resume.steps : []).concat(ctx.history).slice(-(Number(this.settings.historySteps) || 12)), at: new Date().toISOString() }));
@@ -450,20 +452,53 @@ export class Engine {
           if (m.action) { action = m.action; replaying = true; if (m.guess) await this.noteControlGuess(ctx, m.guess); }
           else await this.stopRecipe(ctx, m.fail);
         }
+        // The rest of a plan the AI sent: each step is checked against the page as it is now.
+        if (!action && ctx.queue.length) {
+          const q = this.nextPlanned(ctx, obs, info, result);
+          if (q.action) action = q.action;
+          else {
+            ctx.planStop = q.why;
+            ctx.queue = [];
+            this.ui.log('🧩', `Stopped the AI's plan before its step ${q.n}: ${q.why}. Asking it about the page as it is now.`);
+            await this.silk.append('SPIDER', 'NOTE', `TASK ${this.tid} PLAN STOPPED before step ${q.n} :: ${clean(q.why, 150)}`);
+          }
+        }
+        // Saved steps all done: finish without the AI when the page shows the same result as last time.
+        if (!action && ctx.recipeDone && !ctx.finishTried && this.settings.replayFinish !== false) {
+          ctx.finishTried = true;
+          const f = await this.localFinish(ctx, task, info);
+          if (f) { action = { action: 'done', summary: f.summary, why: f.why }; replaying = true; }
+        }
         if (!action) {
+          let said = result;
+          if (ctx.planFrom != null) {                // what happened to the AI's plan, step by step
+            const lines = ctx.history.slice(ctx.planFrom);
+            said = `YOUR PLAN (${lines.length} step${lines.length === 1 ? '' : 's'} done):\n${lines.join('\n')}` +
+              (ctx.planStop ? `\nSpider stopped the rest of the plan: ${ctx.planStop}.` : '') + `\nLAST RESULT: ${result}`;
+            ctx.planFrom = null;
+            ctx.planStop = '';
+          }
+          const batch = this.batchMax();
           const msg = ctx.aiTurns === 0 ? B.introPrompt(task, ctx.pageText, null, this.tid, ctx.source, Object.assign({}, ctx.extras, { replayed: ctx.replayedLines, last: result }))
-            : B.followPrompt(result, ctx.pageText, this.loopHint(sigs));
+            : B.followPrompt(said, ctx.pageText, this.loopHint(sigs), batch);
           ctx.aiTurns++;
           this.ui.status(`Thinking (${ctx.chat.label()})`, 'work');
           this.signal({ state: 'thinking', step, cap: `Thinking (${ctx.chat.label()})`, url: info.url });
           let reply = await this.think(msg, ctx);
-          action = B.parseAction(reply);
-          for (let t = 1; !action && t <= 2; t++) {
+          let plan = B.parseSteps(reply, batch);
+          for (let t = 1; !plan.length && t <= 2; t++) {
             this.ui.log('↻', `${ctx.chat.label()}'s reply had no action in it - asking it once more.`);
             reply = await this.think(`${B.BAD_JSON} (turn ${step}, try ${t})`, ctx);
-            action = B.parseAction(reply);
+            plan = B.parseSteps(reply, batch);
           }
-          if (!action) throw new Error(`${ctx.chat.label()} did not reply with an action Spider understands`);
+          if (!plan.length) throw new Error(`${ctx.chat.label()} did not reply with an action Spider understands`);
+          action = plan[0];
+          if (plan.length > 1) {
+            ctx.queue = plan.slice(1).map((a, i) => this.planItem(a, obs, info, i + 2));
+            ctx.planFrom = ctx.history.length;
+            this.ui.log('🧩', `${ctx.chat.label()} planned ${plan.length} steps at once. Spider checks each one against the page before doing it.`);
+            await this.silk.append('SPIDER', 'NOTE', `TASK ${this.tid} PLAN ${plan.length} steps from one reply`);
+          }
         }
         ctx.aiGuess = !replaying && this.settings.guess !== false && (action.guess || (action.sure != null && action.sure < 80))
           ? { sure: action.sure, what: action.guess || '' } : null;
@@ -520,6 +555,10 @@ export class Engine {
 
         if (action.action === 'done') {
           note = action.summary || 'done';
+          if (this.settings.learn !== false && !opts.noLearn) {       // what the page shows now, saved with what Spider learns
+            const now = await this.work.dom('body').catch(() => '');
+            ctx.finishMarks = { marks: this.finishMarksFrom(ctx.bodyBefore || '', now, note), url: info.url };
+          }
           let guess = null;
           if (ctx.aiGuess) {
             const g = await this.addGuess(ctx, 'ai-answer', ctx.aiGuess.sure, note);
@@ -634,6 +673,7 @@ export class Engine {
         this.ui.status('Working', 'work');
         this.signal({ state: B.capOf(action.action), cap: B.capLabel(action.action) });
         this.spawned = [];
+        if (this.settings.learn !== false && !opts.noLearn && !off) ctx.bodyBefore = await this.work.dom('body').catch(() => '');   // to see what this step makes appear
         const tAct = Date.now();
         if (this.settings.practiceMode && kind !== 'read') {
           // Practice mode (Settings, Debug): everything up to here happened for real
@@ -653,6 +693,13 @@ export class Engine {
         if (action.action !== 'read') ctx.read = { part: 1, show: false };   // anything but read: show the screen again
         const moved = await this.followNewTab();
         if (moved) { result += ' ' + moved; lastUrl = ''; }
+        // The AI said what the page should show afterwards: look (Settings, AI brain).
+        if (action.expect && !off && action.action !== 'python' && this.settings.expectCheck !== false && !this.settings.practiceMode
+          && !/^(FAILED|BLOCKED|NOT |SKIPPED)/.test(result)) {
+          const seen = await this.pageShows(this.work, action.expect);
+          result += seen ? ` (the page shows "${clean(action.expect, 60)}", as expected)` : `\nEXPECTED NOT SEEN: "${clean(action.expect, 80)}" is not on the page.`;
+          if (!seen) this.ui.log('🔎', `The page does not show "${clean(action.expect, 60)}", which the AI expected. Spider tells it.`);
+        }
         // no page text and no program output in silk: just what happened
         const forSilk = ctx.silkNote || (action.action === 'find' ? result.split(' (1)')[0] : (off ? result.split('\n')[0] : result));
         ctx.silkNote = '';
@@ -739,6 +786,46 @@ export class Engine {
 
   // Settings, Advanced: longest wait for a page to load.
   loadMs() { return (Number(this.settings.pageLoadSecs) || 30) * 1000; }
+
+  // Settings, AI brain: "Steps the AI may plan in one reply" (1 = one step per reply).
+  batchMax() { return Math.max(1, Math.min(20, Math.round(Number(this.settings.batchSteps) || 1))); }
+
+  // A planned step, with the control it means (found again by its role and words, never by number).
+  planItem(a, obs, info, n) {
+    const it = { action: a, n, url: info.url, target: null, bad: '' };
+    if (a.id != null && Number.isFinite(a.id) && !B.OFF_PAGE.has(a.action)) {
+      const el = (obs.items || []).find((e) => e.id === a.id);
+      if (el) it.target = targetFrom(el); else it.bad = `there was no [${a.id}] on the page`;
+    }
+    return it;
+  }
+
+  // The next planned step, if it still fits the page as it is now; else why the plan stops here.
+  nextPlanned(ctx, obs, info, result) {
+    const q = ctx.queue.shift();
+    const stop = (why) => ({ why, n: q.n });
+    if (/^(FAILED|NOT DONE|BLOCKED|SKIPPED)/.test(result)) return stop('the step before it did not work');
+    if (/EXPECTED NOT SEEN/.test(result)) return stop('the page did not show what you expected');
+    if (q.bad) return stop(q.bad);
+    if (!sameUrl(info.url, q.url)) return stop(`the page changed (it is now ${clean(info.url, 120)})`);
+    const a = JSON.parse(JSON.stringify(q.action));
+    if (q.target) {
+      const pick = resolveControl(obs.items || [], q.target);
+      if (!pick.ok) return stop(`"${clean(q.target.label, 60)}" (${q.target.role}) is not on the page the same way any more: ${pick.reason}`);
+      a.id = pick.id;
+    }
+    a.why = `${a.why || 'part of the plan'} (planned step ${q.n})`;
+    return { action: a };
+  }
+
+  // Does the page show this text (or a box hold it)? Looks for up to about 2 seconds.
+  async pageShows(tab, text) {
+    for (let i = 0; i < 6; i++) {
+      if (await tab.dom('hasText', { text }).catch(() => false)) return true;
+      if (i < 5) await this.waitChecked(350);
+    }
+    return false;
+  }
 
   // Wait, but stop at once on STOP (checked every 200 ms).
   async waitChecked(ms) {

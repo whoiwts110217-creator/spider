@@ -1,9 +1,26 @@
-SPIDER 4.1 - START HERE
+SPIDER 4.2 - START HERE
 =======================
 
-Spider 4.1 lives inside your web browser (Microsoft Edge or Google Chrome) and uses the logins
+Spider 4.2 lives inside your web browser (Microsoft Edge or Google Chrome) and uses the logins
 you already have. A small helper program on your PC lets it run Python and use the Windows
 desktop. Spider can prove what works on your PC, and it learns skills as it goes.
+
+WHAT'S NEW IN 4.2: FASTER, AND IT CHECKS ITS OWN WORK
+ - Spider takes the AI's answer the moment it is a complete step, instead of waiting for the
+   answer to sit still for a few seconds. That alone saves about 3 seconds every time it asks.
+ - The AI can send a few steps at once when they are obvious (like filling in every box of a form
+   and pressing Save). Spider checks each box and button is still there before using it, and
+   stops the plan at the first surprise.
+ - When the AI says what a step should show ("Address saved"), Spider looks for it and tells the
+   AI if it isn't there.
+ - A task Spider has done before can now finish without the AI at all, but only when the page
+   shows exactly what it showed last time (the same message, the same numbers). Anything
+   different and the AI reads the page, like before.
+ - In my test lab: a 4-box form went from 37 seconds to 11; signing up for a newsletter from 19
+   to 8; a task done before from 11 to under 6 with no AI at all. Every run still did the right
+   thing. A real AI website takes its own time to write, so your times will be longer, but the
+   waiting Spider adds is cut the same way.
+ - All four are settings (AI brain, and Skills and learning), on as Spider ships.
 
 WHAT'S NEW IN 4.1:
  - Every check has a switch now. The seven checks that 4.0 kept "always on" are settings in a
@@ -62,20 +79,20 @@ ALREADY HAVE SPIDER 2.3 TO 4.0? UPDATE IT (5 minutes, keeps your silk, skills an
 ------------------------------------------------------------------------------------------------
 From 2.4 on, Spider offers new versions itself (see "UPDATES FROM NOW ON" below), but only when
 the bottom of Spider says "Helper ready". If it says "set up for another copy", update by hand
-with U1-U5, then do PART 5 again. You don't need any version in between: go straight to 4.1.
+with U1-U5, then do PART 5 again. You don't need any version in between: go straight to 4.2.
 U0. Keep a copy of the Spider you have now (for "GOING BACK" at the end of this file): in File
-    Explorer, right-click C:\Spider2, Copy, then Paste in C:\ and rename the copy  Spider2-before-4.1
-U1. Right-click Spider4.1.0.zip and choose "Extract All...". Type   C:\   and click Extract.
+    Explorer, right-click C:\Spider2, Copy, then Paste in C:\ and rename the copy  Spider2-before-4.2
+U1. Right-click Spider4.2.0.zip and choose "Extract All...". Type   C:\   and click Extract.
 U2. Windows says files already exist: choose "Replace the files in the destination".
 U3. In Edge, go to   edge://extensions , find Spider, and click its round Reload arrow.
     (Edge may say Spider wants new permissions, for notifications and timers. That's expected.)
 U4. Close the Spider panel and open it again (click the orange spider). The log may say
     "Your settings moved to the Spider 4 list": nothing you set was lost.
-U5. Coming from 3.x: do PART 5 again (the helper is 3.1.0 in 4.1). Coming from 4.0: you don't
+U5. Coming from 3.x: do PART 5 again (the helper is 3.1.0 in 4.2). Coming from 4.0 or 4.1: you don't
     need to; the new helper starts by itself when the panel opens. An update never overwrites
     your helper set-up (unless you switch that off in Settings, Updates).
 U6. Click the green "Prove it on this PC" button (PART 6).
-U7. Do the quick checks in PART 10 (5 minutes). They are how we know 4.1 works on YOUR PC.
+U7. Do the quick checks in PART 10 (5 minutes). They are how we know 4.2 works on YOUR PC.
 
 UPDATES FROM NOW ON: when you download a newer Spider zip into your Downloads folder, Spider
 shows a green bar: "Spider 2.x is in your Downloads... Install update". Click it. Spider checks
@@ -205,7 +222,7 @@ HELP AND UPDATES
 
 PART 1 - PUT THE FOLDER IN PLACE (1 minute)
 -------------------------------------------
-1. Right-click the file Spider4.1.0.zip and choose "Extract All...".
+1. Right-click the file Spider4.2.0.zip and choose "Extract All...".
 2. In the box that shows where to extract, delete what's there and type:   C:\
    (that's C, colon, backslash). Click "Extract".
 3. You now have a folder called C:\Spider2 with the folders "extension" and "helper" inside.
@@ -334,7 +351,7 @@ D2. Open the Spider panel (click the orange spider). Within a few seconds:
      - the Spider panel's log says: "Spider is on your desktop: Spider Desktop 1.2.0 answered in ... ms"
 D3. Read the four lines at the top of the note. They only say Connected when it is true:
        Desktop connection   Connected to the Spider helper 3.1.0
-       Browser connection   Connected: Spider 4.1.0 panel, heard 2s ago
+       Browser connection   Connected: Spider 4.2.0 panel, heard 2s ago
        Spider's brain       ChatGPT (chosen in Spider's settings)
        Current task         None
 D4. THE TEST: click in the box at the bottom of the note, type
@@ -461,7 +478,7 @@ Open it: click "Debug" at the bottom of Spider (or the DEBUG link on the Setting
  - The red STOP at the top right stops everything, like the one in the panel.
 
 
-PART 10 - CHECK 4.1 ON YOUR PC (5 minutes; this is how we know it works on the HP)
+PART 10 - CHECK 4.2 ON YOUR PC (5 minutes; this is how we know it works on the HP)
 -----------------------------------------------------------------------------------
 S1. Click "Settings" at the bottom of Spider. The top should say
        "Every protection is at its safest".
@@ -484,8 +501,11 @@ S8. Settings, "Security checks": there are 8 rows, each with a switch. Under Pre
     card is "Fully autonomous". Click "See what it changes": the list shows every change. Click
     Cancel (or apply it, if that's how you want Spider to run: it asks you to type YES once).
 S9. Click "Prove it on this PC" (PART 6) once more. Prove it always tests with Spider's shipped
-    settings, so it works whatever you chose. Then click "Report a problem", type
-    "4.1 checks", and send me the file (or tell me which step did not do what it says).
+    settings, so it works whatever you chose.
+S10. Give Spider a small form to fill in (any site, with your OK). In the panel's list you should
+    see "planned N steps at once", and after a task it has done before, "Finished without asking
+    the AI". Then click "Report a problem", type "4.2 checks", and send me the file (or tell me
+    which step did not do what it says).
 
 
 THE OTHER BUTTONS
@@ -584,13 +604,15 @@ Safety, whoever writes the task (as Spider ships; every rule is a setting, PART 
  - Everything is in silk: the loop, each Boba task, each step, each decision, each Python run.
 
 
-GOING BACK (if 4.1 gives you trouble)
+GOING BACK (if 4.2 gives you trouble)
 -------------------------------------
-Quick fix, keeping 4.1: Settings, "Put every setting back to how Spider ships" (at the bottom).
+Quick fix, keeping 4.2: Settings, "Put every setting back to how Spider ships" (at the bottom).
+If only the new speed parts misbehave: Settings, AI brain, set "Steps the AI may plan in one reply"
+to 1 and switch off "Take the AI's answer the moment it is a complete step".
 
 Back to the version you had (you made the copy in U0):
 G1. Right-click the spider and choose "Quit Spider Desktop". Close the Spider panel.
-G2. In File Explorer, rename C:\Spider2 to  Spider2-4.1  and rename  Spider2-before-4.1  to  Spider2 .
+G2. In File Explorer, rename C:\Spider2 to  Spider2-4.2  and rename  Spider2-before-4.2  to  Spider2 .
 G3. In Edge, go to edge://extensions and click Spider's round Reload arrow.
 G4. Double-click C:\Spider2\helper\install_helper.bat (PART 5 again), then open the Spider panel.
 Your silk ledger, skills and settings live in the browser and in SpiderWorkspace, so they stay.
