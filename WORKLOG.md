@@ -310,3 +310,6 @@ and all five reproduced on 4.3.0. Then: "proceed with construction of the new ma
   the other 32 pass; the two JS tests need saveTrailNow and sameOrigin, which 4.3.0 does not have.
 - Lab (Python 3.13 without tkinter, node 22): JS syntax all files ok; node test_js_units 14/14 (2 restored),
   test_semantic_controls 12/12, test_settings 23/23; helper 35/35 (3 restored); make_lego.py --check ok.
+- Full lab suite on 3589eb5 (Python 3.13 without tkinter, Chrome for Testing 158, headless):
+  `python -W default -m unittest tests.test_helper tests.test_spider2` = 127 run in 599 s, OK, 3 skipped
+  (the Spider Desktop note tests, which need tkinter). 35 helper + 92 browser; no failures, no errors.

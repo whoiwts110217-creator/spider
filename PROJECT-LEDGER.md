@@ -139,6 +139,10 @@ of the branch head). See "Verification evidence": Linux lab only.
   only be checked on Windows.
 
 ## Verification evidence (Linux lab only; nothing has run on Windows)
+- 4.3.1, final run on 3589eb5: `python -W default -m unittest tests.test_helper tests.test_spider2` = 127 run
+  in 599 s, OK, 3 skipped (Spider Desktop note tests: this lab's Python 3.13 has no tkinter). 35 helper (3 restored
+  from 4.0.1) + 92 browser. Node: test_js_units 14/14, test_semantic_controls 12/12, test_settings 23/23.
+  `make_lego.py --check` ok. Still Linux lab only.
 - 4.3.0, final run on the last commit: `python -m unittest tests.test_helper tests.test_spider2` = 124/124 in 650 s
   (32 helper, 92 browser; new: 89 quick page check incl. the same tab twice and the old wait reading too early,
   90 plan finish refused without proof; 87, 88, 46, 06 updated: one AI message for the form, a failed run not
