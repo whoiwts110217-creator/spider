@@ -374,3 +374,45 @@ test('4.2: a replay finishes on its own only with proof from the page', async ()
   const page = Array.from({ length: 12 }, (_, i) => `Menu item number ${i}`).concat(['Red widget price: $25']).join('\n');
   assert.deepEqual(R.Replay.finishMarksFrom('Products', page, 'The red widget costs $25'), ['Red widget price: $25']);
 });
+
+test('4.3: a plan may end with done only when the setting allows it, and the AI is told so', () => {
+  const reply = '```json\n' + JSON.stringify({ steps: [
+    { action: 'type', id: 1, text: 'Ada', why: 'name' },
+    { action: 'click', id: 2, why: 'save', expect: 'Saved' },
+    { action: 'done', summary: 'Saved it for Ada', expect: 'Saved for Ada' }], why: 'fill and save' }) + '\n```';
+  const on = B.parseSteps(reply, 6, { finish: true });
+  assert.deepEqual(on.map((s) => s.action), ['type', 'click', 'done']);
+  assert.equal(on[2].expect, 'Saved for Ada');
+  assert.deepEqual(B.parseSteps(reply, 6, { finish: false }).map((s) => s.action), ['type', 'click'], 'off: the done is not part of the plan');
+  assert.deepEqual(B.parseSteps(reply, 6).map((s) => s.action), ['type', 'click'], 'off unless asked');
+  assert.deepEqual(B.parseSteps(reply, 2, { finish: true }).map((s) => s.action), ['type', 'click'], 'a done past the limit is dropped');
+  // nothing may follow a done
+  const after = '```json\n' + JSON.stringify({ steps: [{ action: 'click', id: 2 }, { action: 'done', summary: 'x', expect: 'y' }, { action: 'click', id: 3 }] }) + '\n```';
+  assert.deepEqual(B.parseSteps(after, 6, { finish: true }).map((s) => s.action), ['click', 'done']);
+  // the prompt
+  const x = { batch: 6, planDone: true, useLook: true };
+  assert.match(B.introPrompt('t', 'page', null, 'T-1', '', x), /you may end it with done/);
+  assert.doesNotMatch(B.introPrompt('t', 'page', null, 'T-1', '', Object.assign({}, x, { planDone: false })), /you may end it with done/);
+});
+
+test('4.3: a done the AI marks as failed is kept apart (and never learned)', () => {
+  const one = (o) => B.parseSteps('```json\n' + JSON.stringify(o) + '\n```', 1)[0];
+  assert.equal(one({ action: 'done', summary: 'Could not save', failed: true }).failed, true);
+  assert.equal(one({ action: 'done', summary: 'Could not save', failed: 'true' }).failed, true);
+  assert.equal(one({ action: 'done', summary: 'Saved' }).failed, undefined);
+  assert.equal(one({ action: 'click', id: 3, failed: true }).failed, undefined, 'only done can say so');
+});
+
+test('4.3: the quick page check and the plan finish are settings, listed and changeable', () => {
+  for (const [k, d] of [['quickSettle', true], ['pageStillMs', 400], ['loadingWaitSecs', 5], ['planDone', true], ['noStartSecs', 30]]) {
+    assert.ok(S.def(k), k + ' is a setting');
+    assert.equal(S.def(k).default, d, k);
+  }
+  assert.equal(S.validate('pageStillMs', 50).ok, true);
+  assert.equal(S.validate('pageStillMs', 10).ok, false);
+  assert.equal(S.validate('loadingWaitSecs', 0).ok, true);
+  const r = S.applyPatch(S.defaults(), { quickSettle: false, planDone: false });
+  assert.equal(r.errors.length, 0);
+  assert.equal(r.settings.quickSettle, false);
+  assert.equal(r.settings.planDone, false);
+});

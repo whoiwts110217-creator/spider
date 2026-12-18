@@ -254,7 +254,7 @@ const ui = {
   result({ title, text, report, file, guess }) {
     state.result = { title, text, report: report || null, file: file ? file.name : null, guess: guess ? { id: guess.id, sure: guess.sure, said: null } : null };
     const r = $('#result');
-    r.className = /problem|stopped/i.test(title) ? 'bad' : '';
+    r.className = /problem|stopped|could not/i.test(title) ? 'bad' : '';
     r.replaceChildren();
     const t = document.createElement('div'); t.className = 'rt'; t.textContent = title;
     const x = document.createElement('div'); x.className = 'rx'; x.textContent = text || '';
@@ -1131,6 +1131,9 @@ async function noteVersion() {
     }
     if (/^([0-3]\.|4\.[01]\.)/.test(meta.lastVersion)) {
       log('⚡', 'New in 4.2: Spider takes the AI\'s answer the moment it is complete, lets the AI plan a few obvious steps at once (each one checked), and can finish a task it has done before without the AI when the page shows the same result. All in Settings, AI brain and Skills and learning.');
+    }
+    if (/^([0-3]\.|4\.[012]\.)/.test(meta.lastVersion)) {
+      log('⚡', 'New in 4.3: no more fixed waits. After each step Spider goes on as soon as the page is still and nothing it asked for is still loading, and it waits for slow pages it can see loading. The AI can also finish a task in the same reply as its plan, but only when the page proves it. Settings: Limits and speed, and AI brain. Your own settings are as you left them.');
     }
     R.addEvidence(R.envFrom(helper.info, settings.labRun), [{ block: 'UPD-APPLY', test: 'real use', pass: true, detail: `updated ${meta.lastVersion} -> ${v} on this PC` }]).catch(() => {});
   }

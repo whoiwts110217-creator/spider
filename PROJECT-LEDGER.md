@@ -1,6 +1,6 @@
 # Spider: project ledger (read this first)
 
-Updated 2026-12-18 by a Claude session (Spider 4.2). Short on purpose: the history is in WORKLOG.md.
+Updated 2026-12-18 by a Claude session (Spider 4.3). Short on purpose: the history is in WORKLOG.md.
 
 ## Objective and definition of done
 Spider is the owner's AI worker for Caveman Focus (CF-0): a browser extension that works in the owner's
@@ -25,6 +25,12 @@ accuracy, but rather gaining accuracy". Done as four settings (quick finish, pla
 a replay without the AI), measured with tests/bench_speed.py. Accuracy is claimed only as measured: no
 lab run got worse, and Spider now checks more of its own steps; nothing promises "exponential".
 
+Owner request for 4.3 (2026-12-18 10:47): "Keep refining, speed, and accuracy", then "Preferably speed".
+Measured where each second went (Debug-trail timings), then removed Spider's fixed waits (quick page check:
+done when the page is still and nothing the step started is loading; it also waits for slow requests it can
+see, which 4.2 did not), let a plan end with a done that the page must prove, open the AI's page only when a
+replayed task needs it, and stopped learning from tasks the AI says could not be done.
+
 ## Where things are
 - Code: github.com/whoiwts110217-creator/spider
   - `main` = Spider 3.0.0 (release). Not touched.
@@ -35,14 +41,19 @@ lab run got worse, and Spider now checks more of its own steps; nothing promises
   - `spider/4.1-every-switch` = 4.0 + every check made a setting, the Fully autonomous preset, the hidden-limit
     sweep. Version 4.1.0, helper 3.1.0, Spider Desktop 1.2.0 (a2e3b8e).
   - `spider/4.2-faster` = 4.1 + quick finish, plans, expectations, replay finish. Version 4.2.0 (helper and
-    note unchanged). Local only (in the git bundle on Drive); nothing was pushed to GitHub.
+    note unchanged) (5ddb5b0).
+  - `spider/4.3-no-fixed-waits` = 4.2 + quick page check, plan finish, AI page only when needed, failed tasks
+    not learned. Version 4.3.0, helper 3.1.0, Spider Desktop 1.2.1. Local only (in the git bundle on Drive);
+    nothing was pushed to GitHub.
 - The owner's private Google Drive: release zips and checkpoint notes (Spider, Auto Clicker, Mission Control).
 - Install guide: INSTRUCTIONS.txt (PART 8 Settings, PART 9 Debug, PART 10 = the 4.1 check on the HP).
-  Architecture: README.md ("What's new in Spider 4.2", then 4.1 and 4.0). Speed bench: tests/bench_speed.py.
+  Architecture: README.md ("What's new in Spider 4.3", then 4.2, 4.1 and 4.0). Speed bench: tests/bench_speed.py
+  (`BENCH_AI=2000,20` makes the test AI behave more like a real AI website; `BENCH_WHERE=1` prints where the
+  seconds went).
 
 ## Current checkpoint
-Spider 4.2.0 on branch `spider/4.2-faster`. Install package Spider4.2.0.zip (git archive of the branch
-head). See "Verification evidence": Linux lab only.
+Spider 4.3.0 on branch `spider/4.3-no-fixed-waits`. Install package Spider4.3.0.zip (git archive of the
+branch head). See "Verification evidence": Linux lab only.
 
 ## Completed (code exists)
 - Everything in 3.1 (browser extension, helper, Spider Desktop, skills, SPHERE, MILLENNIUM, LEGO).
@@ -67,13 +78,19 @@ head). See "Verification evidence": Linux lab only.
   `ALWAYS_ON` (now empty).
 - 4.2: quickFinish, batchSteps (6), expectCheck, replayFinish (see README); aliases apply before named
   settings; lab pages /address and /shifty; tests/bench_speed.py and tests/bench_results.json. 144 settings.
+- 4.3: quickSettle, pageStillMs (400), loadingWaitSecs (5), planDone; noStartSecs default 30 for new set-ups;
+  `dom.js quiet`, `tab.js settle/netState/watchNet`, `engine-replay.plannedFinish`, lazy AI opening for exact
+  replays, `done.failed` (never learned, "Could not be done"), Debug-trail timings, the note shows "waiting"
+  before "stopped"; lab pages /slowsave, /jumpy, /latenav; the lab AI's writing speed is adjustable
+  (/aispeed). 148 settings.
 
 ## Outstanding requirements
 1. Verify on the owner's HP (nothing 4.x has run on Windows): install 4.2 (U0-U7), PART 5, PART 6,
    PART 7 D1-D12 (still not done for 3.1 either), PART 10 S1-S10.
-1b. Measure 4.2 with the owner's real free AIs (the lab's test AI answers in about 1 s; real ones take
-   longer, and whether they send good plans is untested). The next real speed-up to try: ask two free AIs
-   at once and take the first complete, valid step.
+1b. Measure 4.3 with the owner's real free AIs (the lab's test AI is cooperative; whether real ones send good
+   plans and plan-ending dones is untested). Next speed-ups to try: when the first AI is slow, also ask the
+   next one and take the first valid step (costs the second AI's free messages only on slow answers); keep
+   Boba and the brain AI in separate tabs so a loop doesn't reload each page for every task.
 2. Windows-only parts never tested anywhere: note "keep above other windows" off, note desktop keys
    off, Auto Clicker limits, "stop if the window changes", "any key" and "same program" against the real
    Clicker, and the helper's extension list through the Windows registry (the manifest file it points to is
@@ -102,9 +119,12 @@ head). See "Verification evidence": Linux lab only.
   that on (typed YES).
 
 ## Known defects and blockers
-- A task the AI ends with done is learned even when the answer says it failed (for example "Could not save
-  the address"); the saved proof then shows the failure, so the next replay cannot finish on its own and
-  the AI reads the page (safe, but one AI message more than needed). Pre-existing; not fixed in 4.2.
+- Fixed in 4.3: a task the AI ended with done was learned even when it said it failed. Now only when the AI
+  marks the done "failed": an AI that writes "Could not save" without the mark is still learned from (the
+  saved proof then shows the failure, so the next replay cannot finish on its own: safe, one AI message more).
+- The quick page check can read a page too early only when a step's effect comes later than "How long the
+  page must be still" (400 ms) with nothing loading in between (a timer, not the network): the test pages
+  cover the network case. Raise the setting for such a site.
 - Blocker for "verified on the HP": this cloud session cannot reach the HP (no folder linked). The owner's
   minimum action: install 4.2 and do PART 10, or open this chat in the Claude desktop app on the HP and
   add the Spider folder (+ menu, Add folder) so a session can run checks there.
@@ -114,6 +134,13 @@ head). See "Verification evidence": Linux lab only.
   only be checked on Windows.
 
 ## Verification evidence (Linux lab only; nothing has run on Windows)
+- 4.3.0, final run on the last commit: `python -m unittest tests.test_helper tests.test_spider2` = 124/124 in 650 s
+  (32 helper, 92 browser; new: 89 quick page check incl. the same tab twice and the old wait reading too early,
+  90 plan finish refused without proof; 87, 88, 46, 06 updated: one AI message for the form, a failed run not
+  learned, 46 waits for the resumed message instead of 2 s, 06 turns replay off). Node: test_js_units 12/12,
+  test_semantic_controls 12/12, test_settings 23/23. `make_lego.py --check` ok. Lab evidence 4.3.0: 90 records, none failed; 9 Windows-only pieces "not
+  testable here"; FAST-SETTLE and FAST-PLANDONE GREEN.
+  Speed: README (4.3) and tests/bench_results.json.
 - 4.2.0, final run on the last commit: `python -m unittest tests.test_helper tests.test_spider2` = 122/122 in
   1023 s (32 helper, 90 browser; new: 87, 88; 07, 52, 77 and Prove it's replay check updated for replays that
   no longer need the AI). Node: test_js_units 12/12, test_semantic_controls 12/12, test_settings 20/20.

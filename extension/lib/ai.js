@@ -12,6 +12,7 @@
 
 import { Tab } from './tab.js';
 import { sleep, norm, sha256hex, clean } from './util.js';
+import { debug } from './debug.js';
 
 export async function loadAdapters(override) {
   const base = await (await fetch(chrome.runtime.getURL('adapters.json'))).json();
@@ -26,7 +27,7 @@ export async function loadAdapters(override) {
 export const HARMLESS_NOTICES = ['Got it', 'OK, got it', 'Okay, got it', 'Dismiss', 'Not now', 'Maybe later', 'No thanks', 'No, thanks', 'Skip for now'];
 export const AGREEING_NOTICES = ['I acknowledge', 'Acknowledge', 'I agree', 'Agree', 'Accept', 'Accept all', 'I understand'];
 // No sign of an answer at all (no text, no "still writing") after this long: give up early.
-export const NO_START_MS = 90000;
+export const NO_START_MS = 30000;
 
 // Why a message did not go, in plain words, from the page's sendState.
 export function whyUnsent(st, label) {
@@ -103,14 +104,41 @@ export class AIChat {
   }
 
   // Is the chat box there? (If not, you probably need to log in.)
+  // A chat page that has just opened may draw its chat box a moment before the box works.
+  // Without the quick check: always wait 0.8 s once the box shows. With it (Settings, Limits and speed:
+  // "Quick page check"): go on once the page has been still for 0.3 s, at most 0.8 s, and not at
+  // all on a page Spider has already been using for a while.
   async ready(wait) {
     const end = Date.now() + (wait == null ? this.env.loginWait : wait);
+    let seen = 0;
     while (Date.now() < end) {
       this.env.check();
-      try { if (await this.tab.dom('has', { sels: this.ad.input })) { await sleep(800); return true; } } catch (e) { /* loading */ }
-      await sleep(500);
+      let has = false;
+      try { has = !!(await this.tab.dom('has', { sels: this.ad.input })); } catch (e) { /* loading */ }
+      if (has) {
+        if (this.env.quickPage === false) { await sleep(800); return true; }
+        if (!seen) seen = Date.now();
+        const q = await this.tab.dom('quiet', {}, { retry: false }).catch(() => null);
+        const shown = Date.now() - seen;
+        if (shown >= 800 || (q && q.rs === 'complete' && (q.watched >= 1500 || (q.still >= 300 && shown >= 150)))) return true;
+        await sleep(80);
+        continue;
+      }
+      seen = 0;
+      await sleep(this.env.quickPage === false ? 500 : 200);
     }
     return false;
+  }
+
+  // Has the message gone into the chat box? Both its start and its end must be there (a long
+  // message can take a moment), or `ms` has passed; returns what the box holds.
+  async typedIn(sIn, head, tail, ms) {
+    const end = Date.now() + ms;
+    for (;;) {
+      const typed = norm(await this.tab.dom('inputText', { sels: sIn }));
+      if ((typed.includes(head) && typed.includes(tail)) || Date.now() >= end) return typed;
+      await sleep(this.env.quickPage === false ? ms : 40);
+    }
   }
 
   async reload() {
@@ -156,6 +184,7 @@ export class AIChat {
   async send(prompt, opts = {}) {
     const { silk, check } = this.env;
     const ad = this.ad, tab = this.tab;
+    const T = { start: Date.now() };                    // timings for the Debug page (Detailed log level)
     const original = prompt;
     let pic = '';
     if (opts.image) {
@@ -184,33 +213,33 @@ export class AIChat {
     const chromeLines = [...new Set(body0.split('\n').map(norm).filter((l) => l.length >= 2))]
       .sort((x, y) => y.length - x.length);
     const chromeSet = new Set(chromeLines);
+    T.looked = Date.now();
     // 1. type (nothing has left the PC yet)
     await tab.dom('focusInput', { sels: sIn });
     let typed = '';
+    const head = norm(prompt).slice(0, 30), tail = norm(prompt).slice(-30);
     try {
       await tab.insertText(prompt);
-      await sleep(400);
-      typed = norm(await tab.dom('inputText', { sels: sIn }));
+      typed = await this.typedIn(sIn, head, tail, 400);
     } catch (e) { typed = ''; }
-    const head = norm(prompt).slice(0, 30);
     if (!typed.includes(head)) {
       await tab.dom('focusInput', { sels: sIn });
       await tab.dom('setField', { sels: sIn, text: prompt });
-      await sleep(400);
-      typed = norm(await tab.dom('inputText', { sels: sIn }));
+      typed = await this.typedIn(sIn, head, tail, 400);
       if (!typed.includes(head)) return { status: 'FAIL', fp, error: `could not type into ${this.label()} (nothing was sent)` };
     }
     // 2. record intent, then send. Modern React/ProseMirror boxes sometimes need a
     //    moment to enable Send after typing, so wait briefly before falling back to Enter.
     await silk.append('SPIDER', 'INTENT', `SEND fp=${fp} ai=${this.name} chars=${prompt.length}${pic ? ' picture=' + pic : ''}`);
     const t0 = Date.now();
+    T.typed = t0;
     let sentBy = 'enter';
     if (ad.send_with !== 'enter') {
       let clicked = await tab.dom('clickSend', { sels: sSend });
       if (!clicked && sSend.length) {
         for (const end = Date.now() + 2500; Date.now() < end && !clicked;) {
           check();
-          await sleep(250);
+          await sleep(this.env.quickPage === false ? 250 : 100);
           clicked = await tab.dom('clickSend', { sels: sSend });
         }
       }
@@ -228,12 +257,13 @@ export class AIChat {
         check();
         if (((await tab.dom('count', { sels: sAns })) || 0) > n0 || (await isBusy()) ||
             !norm((await tab.dom('inputText', { sels: sIn })) || '').includes(head)) return true;
-        await sleep(500);
+        await sleep(this.env.quickPage === false ? 500 : 150);
       }
       return false;
     };
     const tries = [sentBy], notes = [];
     let confirmed = await sentYet(8000);
+    T.sent = Date.now();
     if (!confirmed) {
       const closed = this.env.dismiss === false ? null                       // Settings, AI brain: close harmless pop-ups (off)
         : await tab.dom('notices', { texts: HARMLESS_NOTICES.concat(ad.dismiss || []), click: true }).catch(() => null);
@@ -281,7 +311,7 @@ export class AIChat {
       return { status: 'FAIL', fp, why, error: `${this.label()} did not accept the message (${why}; nothing was sent)` };
     }
     // 4. wait for a NEW, finished answer
-    let last = '', since = Date.now(), method = 'selector', started = false, stuckBusy = false, quickHit = false;
+    let last = '', since = Date.now(), method = 'selector', started = false, stuckBusy = false, quickHit = false, sawBusy = false;
     // Settings, AI brain: "Take the AI's answer the moment it is a complete step". The caller
     // says what complete means (a whole JSON action at the end); the site must be done writing.
     const quick = this.env.quick !== false && typeof opts.complete === 'function';
@@ -290,11 +320,14 @@ export class AIChat {
     // changed for this long is finished.
     const stuckMs = this.env.stuck || 45000;                                  // Settings, Advanced
     const stableNeed = busy0 ? Math.max(stableMs, 8000) : stableMs;   // no busy signal to trust: wait a little longer
-    const quickNeed = busy0 ? 1500 : 300;                               // a complete step that has stopped changing
+    // a complete step that has stopped changing; less when the site's own "still writing" sign
+    // came and went (it has said it is done)
+    const quickNeed = () => (busy0 ? 1500 : (sawBusy ? 120 : 300));
     const tail0 = tailAfter((await tab.dom('body')) || '', prompt, chromeLines);
     for (;;) {
       check();
       const busy = await isBusy();
+      if (busy) sawBusy = true;
       let text;
       if (tag) {
         const tails = tailsAfterTag(String((await tab.dom('body')) || ''), tag).map((t) => trimTail(t, chromeSet));
@@ -309,7 +342,7 @@ export class AIChat {
         if (text === tail0) text = '';
       }
       if (text !== last) { last = text; since = Date.now(); }
-      else if (quick && text && !busy && Date.now() - since >= quickNeed && opts.complete(text)) { quickHit = true; break; }
+      else if (quick && text && !busy && Date.now() - since >= quickNeed() && opts.complete(text)) { quickHit = true; break; }
       else if (text && !busy && Date.now() - since >= stableNeed) break;
       else if (text && busy && Date.now() - since >= stuckMs) { stuckBusy = true; break; }
       if (busy || text) started = true;
@@ -322,8 +355,12 @@ export class AIChat {
         await silk.append('SPIDER', 'RESULT', `AMBIGUOUS fp=${fp} ai=${this.name} timeout after ${Math.round(timeoutMs / 1000)}s, partial ${last.length} chars; not resent`);
         return { status: 'AMBIGUOUS', fp, text: last, method, error: `${this.label()} took too long` };
       }
-      await sleep(quick && started ? Math.min(this.env.poll, 250) : this.env.poll);   // look more often once the answer is coming
+      // look more often once the answer is coming, or all along with the quick check on
+      await sleep(quick && (started || this.env.quickPage !== false) ? Math.min(this.env.poll, quick && started && sawBusy ? 150 : 250) : this.env.poll);
     }
+    T.answered = Date.now();
+    debug('ai', 'timing', { ai: this.name, look: T.looked - T.start, type: T.typed - T.looked, send: T.sent - T.typed,
+      answer: T.answered - T.sent, total: T.answered - T.start, quick: quickHit, chars: prompt.length });
     const sha = (await sha256hex(last)).slice(0, 16);
     const secs = Math.round((Date.now() - t0) / 1000);
     await silk.append('SPIDER', 'RESULT', `GOT fp=${fp} ai=${this.name} chars=${last.length} sha=${sha} secs=${secs} via=${method}${quickHit ? ' quick' : ''}` +

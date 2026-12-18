@@ -15,6 +15,14 @@ export function spiderDom(op, a) {
   a = a || {};
   const S = globalThis.__spider || (globalThis.__spider = { els: [], clicked: false, token: '', resolve: null });
   const HOST_ID = 'spider-approval-host';
+  // When did this page last change? One watcher per page, in Spider's own private copy of the
+  // page's scripts; it only notes the time. Used to go on as soon as a page is still
+  // (Settings, Limits and speed: "Quick page check after each step").
+  if (!S.quiet && typeof MutationObserver === 'function' && typeof document !== 'undefined') {
+    const q = S.quiet = { at: Date.now(), last: 0 };
+    try { new MutationObserver(() => { q.last = Date.now(); }).observe(document, { subtree: true, childList: true, characterData: true, attributes: true }); }
+    catch (e) { S.quiet = null; }
+  }
 
   // Walk document AND open Shadow DOM roots (so Web Components like YouTube,
   // GitHub, Reddit and Gemini are fully visible to Spider).
@@ -118,6 +126,12 @@ export function spiderDom(op, a) {
   switch (op) {
     case 'sig':
       return location.href + '|' + document.readyState + '|' + (document.body ? document.body.innerText.length : 0);
+
+    case 'quiet': {                          // how long the page has been still, plus the old signature
+      const now = Date.now(), q = S.quiet;
+      return { href: location.href, rs: document.readyState, len: document.body ? document.body.innerText.length : 0,
+        still: q ? now - (q.last || q.at) : 0, watched: q ? now - q.at : 0, now };
+    }
 
     case 'observe': {
       const SEL = 'a[href],button,input,textarea,select,summary,[role=button],[role=link],[role=checkbox],' +

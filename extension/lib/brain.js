@@ -34,7 +34,7 @@ export function introPrompt(task, page, history, job, source, extras) {
     '{"action":"find","text":"order number","why":"search the whole page for words"}',
     x.useLook !== false ? '{"action":"look","why":"see a screenshot of the page, with yellow numbers matching the [n] list (when the text is not enough: pictures, charts, odd layouts)"}' : '',
     '{"action":"ask_user","question":"...","why":"..."}',
-    '{"action":"done","summary":"the result, with the actual answer the user asked for"}',
+    '{"action":"done","summary":"the result, with the actual answer the user asked for"}   (if the task could not be done: say why in summary and add "failed":true)',
     ...extraActions(x),
     '',
     'Rules:',
@@ -46,7 +46,7 @@ export function introPrompt(task, page, history, job, source, extras) {
     ...CONTROL_PRESETS.map(p => p.name + ': ' + p.steps),
     secretRule(x),
     pageRule(x),
-    x.batch > 1 ? planRules(x.batch) : '',
+    x.batch > 1 ? planRules(x.batch, x.planDone !== false) : '',
     x.copy === 'click' ? '- Spider cannot read the clipboard, so a Copy button never shows you text: use read, find or scroll to see text.'
       : '- Spider cannot read the clipboard. Never click Copy to get text: use read, find or scroll instead.',
     '- If a link opens a new tab, Spider follows it for you.',
@@ -153,13 +153,17 @@ export function followPrompt(result, page, hint, batch) {
 
 // Settings, AI brain: "Steps the AI may plan in one reply". Spider checks every planned step
 // against the page before doing it and stops the plan at the first surprise (engine.js nextPlanned).
-function planRules(n) {
+// finish (Settings, AI brain: "Let the AI finish in the same reply as its plan"): a plan may end
+// with done, which Spider only accepts with proof on the page (engine.js plannedFinish).
+function planRules(n, finish) {
   return ['PLANS (they save time when the next steps are certain):',
     `- When the next steps are certain from THIS page alone (for example typing into several boxes of one form, then pressing its button), you may reply with up to ${n} steps at once:`,
     '  {"steps":[{"action":"type","id":4,"text":"Ada","why":"name"},{"action":"click","id":9,"why":"save","expect":"Saved"}],"why":"fill in the form and save it"}',
     '- Spider does them in order, checks that each control is still there before using it, and stops the plan as soon as something is not as you planned. Then you see the page again.',
     '- Give a step "expect":"words the page will show" when you know what it should show afterwards: Spider checks it.',
-    '- Send one action instead when you are not sure. Never plan past a step that opens another page. done and ask_user always come on their own.'].join('\n');
+    finish ? '- When the plan finishes the task, you may end it with done: give the done "expect" (the exact words the page will show when the task is finished) and write its summary as it will be true then, using only facts from the task and this page. Spider finishes only if every step worked and the page then shows those words; otherwise you see the page again. Never do this when the answer depends on something you have not seen yet.' : '',
+    '- Send one action instead when you are not sure. Never plan past a step that opens another page' + (finish ? ', except a final done. ' : '. ') +
+      (finish ? 'ask_user always comes on its own, and done only on its own or at the end of a plan.' : 'done and ask_user always come on their own.')].filter(Boolean).join('\n');
 }
 
 // Is this reply a finished step? (Settings, AI brain: "Take the AI's answer the moment it is a
@@ -283,7 +287,7 @@ export function parseAction(text) {
 const IN_PLAN = new Set(['click', 'double_click', 'right_click', 'hover', 'type', 'select', 'key', 'scroll', 'wait', 'find', 'read', 'goto', 'back']);
 const ENDS_PLAN = new Set(['goto', 'back']);
 
-function stepsIn(fixed) {
+function stepsIn(fixed, finish) {
   for (const c of candidates(fixed)) {
     const o = tryParseJson(c);
     const list = o && typeof o === 'object' && !Array.isArray(o) ? (Array.isArray(o.steps) ? o.steps : (Array.isArray(o.actions) ? o.actions : null)) : null;
@@ -292,6 +296,7 @@ function stepsIn(fixed) {
     for (const s of list) {
       const a = normalizeAction(s);
       if (!a) break;                                     // a step Spider can't read ends the plan there
+      if (out.length && a.action === 'done' && finish) { out.push(a); break; }   // done ends a plan (checked before Spider accepts it)
       if (out.length && !IN_PLAN.has(a.action)) break;
       if (!a.why && o.why) a.why = String(o.why).slice(0, 200);
       out.push(a);
@@ -303,10 +308,11 @@ function stepsIn(fixed) {
 }
 
 // A reply's steps, at most max of them (Settings, AI brain). One action, or [] when there is none.
-export function parseSteps(text, max = 1) {
+// o.finish: a plan may end with done (Settings, AI brain); a done past the limit is dropped.
+export function parseSteps(text, max = 1, o = {}) {
   if (!text) return [];
   const fixed = String(text).replace(/[“”]/g, '"').replace(/[‘’]/g, "'");
-  const plan = max > 1 ? stepsIn(fixed).slice(0, max) : [];
+  const plan = max > 1 ? stepsIn(fixed, !!o.finish).slice(0, max) : [];
   if (plan.length) return plan;
   const one = parseAction(text);
   return one ? [one] : [];
@@ -327,6 +333,8 @@ function normalizeAction(o) {
     }
     if (o.guess != null && o.guess !== false && o.guess !== '') out.guess = (o.guess === true ? String(o.why || 'a guess') : String(o.guess)).slice(0, 300);
     else delete out.guess;
+    if (a === 'done' && (o.failed === true || String(o.failed).toLowerCase() === 'true')) out.failed = true;   // the AI says it could not be done
+    else delete out.failed;
     if (a === 'scroll') out.direction = /up/i.test(String(o.direction || '')) ? 'up' : 'down';
     if (a === 'drag') {
       const px = (v) => { const n = Math.round(Number(v)); return isFinite(n) ? Math.max(-3000, Math.min(3000, n)) : 0; };

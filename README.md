@@ -1,6 +1,59 @@
-# Spider 4.2: the browser extension, the helper, Spider Desktop, skills, SPHERE, MILLENNIUM, LEGO, Settings and Debug
+# Spider 4.3: the browser extension, the helper, Spider Desktop, skills, SPHERE, MILLENNIUM, LEGO, Settings and Debug
 
 **To install it, read INSTRUCTIONS.txt.** This file is for anyone looking under the hood.
+
+## What's new in Spider 4.3: no fixed waits
+
+Owner's ask (2026-12-18): keep refining speed and accuracy, "preferably speed". First the time of each task
+was measured piece by piece (new Debug-trail timings: `ai timing` with look/type/send/answer, and engine
+`ready`, `think`, `settle`, `newtab`, `expect`; `BENCH_WHERE=1 python -m tests.bench_speed` prints them).
+In 4.2 most of a lab task was Spider's own fixed waits, not the AI. Each change below is a setting or follows
+one, on as shipped:
+
+- **Quick page check** (`quickSettle`, `pageStillMs` 400, `loadingWaitSecs` 5; `lib/tab.js settle/netState/
+  watchNet`, `lib/dom.js quiet`, `engine.settleOpts`). Each page gets one MutationObserver (in Spider's
+  isolated world) that only notes the time of the last change. Before a step that can change the page,
+  Spider enables the debugger's Network domain on the work tab and notes Document/XHR/Fetch requests (start
+  and end times only). After the step it is done when the tab is not loading, no request the step started
+  (began after the step and within 1.5 s of it, of a new document starting, or of that document finishing
+  loading) is still running (up to `loadingWaitSecs`), and nothing has changed for `pageStillMs` counted from
+  the step, the last change and the last such request. If the step changed nothing yet, or the network
+  can't be watched, it waits at least 700 ms. The 4.2 rule (text length unchanged for 700 ms) still ends the
+  wait, except while something is loading. 4.2 always waited at least ~1 s and never waited for a slow
+  request: `tests` show a 3-second save read too early with the setting off and correctly with it on.
+  The same switch replaces the other fixed sleeps with "check until true, at most the old time": the AI
+  page's 0.8 s after the chat box appears (now: page still 0.3 s, or the page has been used for 1.5 s),
+  0.4 s after typing a prompt (now: the box holds its start and its end), 0.5 s between send checks (now
+  0.15 s), 0.25 s for a new tab after every step (now only after steps that can open one and did not
+  already wait), 0.15/0.2 s around typing and clicks. A task's start page loads while the AI page opens.
+- **Finish in the same reply as the plan** (`planDone`; `brain.planRules/parseSteps({finish})`,
+  `engine-replay.plannedFinish`): a plan may end with `done` plus `expect`. Spider accepts it only if every
+  planned step worked (`nextPlanned`), the page shows `expect` (looked for up to ~2 s), and every data token
+  (`dataTokens`: emails, links, amounts, numbers) of the summary is on the page or in the task; otherwise the
+  plan stops (`PLAN STOPPED before step N :: why`) and the AI reads the page. Silk: `PLAN FINISH page shows
+  "..."`. Saves one AI round trip on most tasks.
+- **The AI's page only when needed**: with `replay` and `replayFinish` on, a task that has an exact learned
+  recipe starts without opening the AI; the AI opens the first time the replay needs it.
+- **Accuracy**: a `done` the AI marks `"failed":true` shows "Could not be done", counts as a failed use of
+  any skill it replayed, and is never learned (the 4.2 known defect: a failed run overwrote the good recipe).
+  The desktop note shows "waiting" when a card is up even within 6 s of a STOP (Spider Desktop 1.2.1).
+- `noStartSecs` default 90 -> 30 for new set-ups ("started" includes the site's busy sign); existing
+  settings keep their value.
+- Lab bench (3 runs each, all runs worked, checked on the page; `tests/bench_results.json`). The lab's test
+  AI starts at once and writes a word every 40 ms; "real-like" makes it wait 2 s before the first word and
+  write a word every 20 ms (`BENCH_AI=2000,20`), closer to a free AI website:
+
+  | Task | 4.2 lab | 4.3 lab | 4.2 real-like | 4.3 real-like |
+  |---|---|---|---|---|
+  | Newsletter sign-up | 7.9 s, 2 AI | 2.7 s, 1 AI | 11.8 s, 2 AI | 4.2 s, 1 AI |
+  | Four-box address form | 10.9 s, 2 AI | 3.6 s, 1 AI | 13.9 s, 2 AI | 4.8 s, 1 AI |
+  | Price on a third page | 10.6 s, 3 AI | 3.3 s, 3 AI | 16.7 s, 3 AI | 9.1 s, 3 AI |
+  | The form again (learned) | 5.5 s, 0 AI | 0.9 s, 0 AI | 5.5 s, 0 AI | 0.9 s, 0 AI |
+
+  Medians of 3 runs (the learned row: of the replays). One 4.3 real-like price run took 19.4 s: 10 s passed before
+  its first look at the page (not seen again in 9 more runs; cause not found). With `quickSettle`, `planDone` and
+  `replayFinish` off, 4.3 real-like takes 10.0, 12.1 and 13.9 s for the first three tasks (one AI wait more for
+  the first two) and 8.5 s with one AI wait for the learned form; 4.2's quick-finish part stays on.
 
 ## What's new in Spider 4.2: faster, and it checks its own work
 

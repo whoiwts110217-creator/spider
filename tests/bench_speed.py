@@ -10,12 +10,16 @@ second), so the numbers show Spider's own waiting; a real AI website also takes 
 
 key=value pairs are Spider settings for the run (numbers and true/false are understood), for example
     python3 -m tests.bench_speed before batchSteps=1 quickFinish=false replayFinish=false
+BENCH_AI=2000,20 makes the test AI behave more like a real AI website: it starts writing after 2 s
+and writes a word every 20 ms (the lab default is at once, a word every 40 ms).
+BENCH_WHERE=1 also prints where the seconds went (from Spider's Debug page timings).
 Results are printed and saved to tests/bench_results.json (one entry per label).
 """
 import json
 import os
 import sys
 import time
+import urllib.request
 
 from tests import test_spider2 as T
 
@@ -44,10 +48,31 @@ def ai_waits(lines):
     return sum(1 for l in lines if "|SPIDER|RESULT|GOT fp=" in l)
 
 
+def trail_after(h, n):
+    return [e for e in (h.js("window.spider.debugTrail()") or []) if e.get("n", 0) > n]
+
+
+def breakdown(events):
+    """Where the seconds went, from the Debug page's timing events (needs logLevel=verbose)."""
+    b = {}
+    def add(k, ms):
+        b[k] = b.get(k, 0) + (ms or 0)
+    for e in events:
+        d = e.get("data") or {}
+        w = (e.get("source"), e.get("what"))
+        if w == ("ai", "timing"):
+            for k in ("look", "type", "send", "answer"):
+                add("ai " + k, d.get(k))
+        elif w[0] == "engine" and w[1] in ("observe", "act", "settle", "newtab", "expect", "ready"):
+            add(w[1], d.get("ms"))
+    return {k: round(v / 1000.0, 2) for k, v in b.items()}
+
+
 def run_one(h, path, task, check, learn):
     t = h.open(path)
     try:
         n0 = len(h.silk_lines())
+        e0 = max([e.get("n", 0) for e in (h.js("window.spider.debugTrail()") or [])] or [0])
         t0 = time.time()
         h.go("do", task)
         st = h.wait(lambda s: s["result"] is not None or bool(s["waiting"]), 180, "a result")
@@ -59,7 +84,8 @@ def run_one(h, path, task, check, learn):
         new = h.silk_lines()[n0:]
         replay = any("REPLAY skill=" in l for l in new)
         h.wait_idle(60)
-        return {"secs": round(secs, 2), "ai": ai_waits(new), "ok": ok, "replayed": replay, "result": text[:120]}
+        return {"secs": round(secs, 2), "ai": ai_waits(new), "ok": ok, "replayed": replay, "result": text[:120],
+                "where": breakdown(trail_after(h, e0))}
     finally:
         t.close()
 
@@ -71,9 +97,13 @@ def main():
     h = T.Harness()
     T.H = h
     h.defaults.pop("autoAllow", None)          # the old quick switch would put ordinary steps back to "ask"
-    out = {"label": label, "settings": extra, "runs": RUNS, "tasks": {}}
+    ai = os.environ.get("BENCH_AI", "")
+    if ai:
+        first, word = ai.split(",")
+        urllib.request.urlopen("%s/aispeed?first=%d&word=%d" % (h.base, int(first), int(word))).read()
+    out = {"label": label, "settings": extra, "runs": RUNS, "ai": ai or "lab", "tasks": {}}
     try:
-        base = dict(stableMs=3000, pollMs=1000, learn=False, replay=False)        # the timings Spider ships with
+        base = dict(stableMs=3000, pollMs=1000, learn=False, replay=False, logLevel="verbose")   # the timings Spider ships with
         base.update({k: v for k, v in [("approve" + k, "auto") for k in (
             "Ordinary", "Send", "Money", "Delete", "Agree", "Keys", "Python", "Apps", "Desktop")]})
         for name, path, task, check in TASKS:
@@ -96,6 +126,9 @@ def main():
     for name, rows in out["tasks"].items():
         ok = sum(1 for r in rows if r["ok"])
         print("%-24s %s   worked %d/%d" % (name, "  ".join("%5.1fs %dAI%s" % (r["secs"], r["ai"], " R" if r["replayed"] else "") for r in rows), ok, len(rows)))
+        if os.environ.get("BENCH_WHERE"):
+            for r in rows:
+                print("    " + "  ".join("%s %.2f" % kv for kv in sorted(r["where"].items(), key=lambda kv: -kv[1])))
     path = os.path.join(os.path.dirname(__file__), "bench_results.json")
     try:
         allr = json.load(open(path))

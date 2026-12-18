@@ -10,6 +10,7 @@ import http.server
 import json
 import os
 import threading
+import time
 import urllib.parse
 
 # The SPHERE website (Spider2/site), served here too so tests and "Prove it" can
@@ -71,6 +72,29 @@ document.getElementById('show').addEventListener('click', () => {
 });
 document.getElementById('old').addEventListener('click', () => { document.getElementById('msg').textContent = 'Old option chosen'; });
 </script></body></html>""",
+
+    # Spider 4.3, the quick page check: a save that takes the server 1.5 s, a page that never
+    # stops ticking, and a button that moves to another page a moment after it is pressed.
+    "/slowsave": """<html><head><title>Slow save</title></head><body>
+<h1>Profile</h1><button id=save>Save profile</button><p id=msg></p>
+<script>
+document.getElementById('save').addEventListener('click', () => {
+  document.getElementById('msg').textContent = 'Saving...';
+  fetch('/slowapi?ms=' + (new URLSearchParams(location.search).get('ms') || 1500)).then((r) => r.json()).then(() => { document.getElementById('msg').textContent = 'Saved on the server.'; });
+});
+</script></body></html>""",
+    "/jumpy": """<html><head><title>Jumpy page</title></head><body>
+<h1>Live board</h1><p>Time: <span id=clock>00.0</span></p><button id=go>Go</button><p id=msg></p>
+<script>
+let n = 0;
+setInterval(() => { n++; document.getElementById('clock').textContent = String(Math.floor(n / 10) % 100).padStart(2, '0') + '.' + (n % 10); }, 100);
+document.getElementById('go').addEventListener('click', () => { document.getElementById('msg').textContent = 'Went.'; });
+</script></body></html>""",
+    "/latenav": """<html><head><title>Step one</title></head><body>
+<h1>Step one</h1><button id=go>Continue</button>
+<script>document.getElementById('go').addEventListener('click', () => setTimeout(() => { location.href = '/latedone'; }, 300));</script>
+</body></html>""",
+    "/latedone": "<html><head><title>Step two</title></head><body><h1>Step two</h1><p>You made it to step two.</p></body></html>",
 
     "/store": "<html><head><title>Widget Store</title></head><body><h1>Widget Store</h1>"
               "<p>Welcome. Browse our catalog.</p><a href='/products'>Products</a> "
@@ -261,6 +285,8 @@ function plan(q) {
   const bm = q.match(/up to (\d+) steps at once/);        // Spider 4.2: the AI may plan several steps per reply
   if (bm) window.__batch = +bm[1];
   const MAX = window.__batch || 1;
+  if (/you may end it with done/.test(q)) window.__finish = true;      // Spider 4.3: a plan may end with done (with proof)
+  const FIN = !!window.__finish;
   if (/I could not read one action/.test(q)) return J({action: 'done', summary: 'Recovered after a bad reply'});
   if (/shifty test/i.test(t)) {                // a plan whose second button goes away after the first click
     if (/stopped the rest of the plan/.test(q)) return J({action: 'done', summary: 'The plan was stopped because a planned button went away'});
@@ -268,9 +294,24 @@ function plan(q) {
     if (show && old && MAX > 1) return J({steps: [{action: 'click', id: show.id, why: 'show the details'}, {action: 'click', id: old.id, why: 'choose the old option'}], why: 'two clicks'});
     return J({action: 'done', summary: 'Nothing left to do on the shifty page'});
   }
+  if (/slow save test/i.test(t)) {
+    if (/Saved on the server/.test(page)) return J({action: 'done', summary: 'The page says: Saved on the server.'});
+    if (/Saving\.\.\./.test(page)) return J({action: 'done', summary: 'TOO EARLY: the page still said Saving...'});
+    const b = find(/save profile/i, 'button'); if (b) return J({action: 'click', id: b.id, why: 'save the profile'});
+  }
+  if (/jumpy test/i.test(t)) {
+    if (/Went\./.test(page)) return J({action: 'done', summary: 'Pressed Go; the page says Went.'});
+    const b = find(/^go$/i, 'button'); if (b) return J({action: 'click', id: b.id, why: 'press Go'});
+  }
+  if (/late page test/i.test(t)) {
+    if (/You made it to step two/.test(page)) return J({action: 'done', summary: 'Reached step two'});
+    if (window.__lateClicked) return J({action: 'done', summary: 'TOO EARLY: still on step one'});
+    const b = find(/continue/i, 'button'); if (b) { window.__lateClicked = true; return J({action: 'click', id: b.id, why: 'continue'}); }
+  }
   if (/delivery address/i.test(t)) {
-    if (/Saving failed/.test(page)) return J({action: 'done', summary: 'Could not save the address: the site says saving failed'});
-    if (/Address saved for Ada Lovelace/.test(page)) return J({action: 'done', summary: 'Saved the delivery address for Ada Lovelace: 12 Lake Road, Port Huron 48060'});
+    const FIB = /fib test/i.test(t);            // a plan whose done claims something the page never shows
+    if (/Saving failed/.test(page)) return J({action: 'done', summary: 'Could not save the address: the site says saving failed', failed: true});
+    if (/Address saved for Ada Lovelace/.test(page)) return J({action: 'done', summary: FIB ? 'Saved the delivery address for Ada Lovelace (the page shows no order number)' : 'Saved the delivery address for Ada Lovelace: 12 Lake Road, Port Huron 48060'});
     const want = [['name', 'Ada Lovelace'], ['street', '12 Lake Road'], ['city', 'Port Huron'], ['zip', '48060']];
     const field = (k) => find(new RegExp('^' + k, 'i'), 'textbox');
     const todo = want.filter(([k, v]) => field(k) && field(k).rest.indexOf('value="' + v + '"') < 0);
@@ -278,6 +319,7 @@ function plan(q) {
     const steps = todo.map(([k, v]) => ({action: 'type', id: field(k).id, text: v, why: 'fill in the ' + k}));
     if (MAX > 1 && save) {
       steps.push({action: 'click', id: save.id, why: 'save the address', expect: 'Address saved'});
+      if (FIN) steps.push({action: 'done', summary: FIB ? 'Saved the delivery address. Order number 777123.' : 'Saved the delivery address for Ada Lovelace: 12 Lake Road, Port Huron 48060', expect: 'Address saved for Ada Lovelace'});
       return steps.length > 1 ? J({steps: steps.slice(0, MAX), why: 'fill in the form and save it'}) : J(steps[0]);
     }
     if (steps.length) return J(steps[0]);
@@ -289,7 +331,8 @@ function plan(q) {
     const email = find(/email/i, 'textbox');
     if (email && /value="bob@example\.com"/.test(email.rest)) return J({action: 'click', id: find(/subscribe/i, 'button').id, why: 'send the form'});
     if (email && MAX > 1) return J({steps: [{action: 'type', id: email.id, text: 'bob@example.com', why: 'fill in the email'},
-      {action: 'click', id: find(/subscribe/i, 'button').id, why: 'send the form', expect: 'Thanks for subscribing'}], why: 'fill in and send the form'});
+      {action: 'click', id: find(/subscribe/i, 'button').id, why: 'send the form', expect: 'Thanks for subscribing'}].concat(
+      FIN ? [{action: 'done', summary: 'Subscribed bob@example.com to the newsletter', expect: 'Thanks for subscribing, bob@example.com'}] : []), why: 'fill in and send the form'});
     if (email) return J({action: 'type', id: email.id, text: 'bob@example.com', why: 'fill in the email'});
   }
   if (/red widget/i.test(t)) {
@@ -448,11 +491,16 @@ function submit() {
   if (MODE === 'planner') base = plan(q);
   else if (q.indexOf('ANSWER A') >= 0) base = 'Judge: all agree on 1938 and 1997. Final: Port Huron to Sarnia, spans 1938 and 1997.';
   else if (q.indexOf('SOURCES:') >= 0) base = base + ' [1]';
+  // How fast this mock AI writes: by default at once, a word every 40 ms. The speed bench can
+  // make it start after a pause and write faster, like a real AI website (/aispeed).
+  const FIRST = %%FIRST%%, WORD = %%WORD%%;
   const words = base.split(' '); let i = 0;
-  const t = setInterval(() => {
-    a.innerText += (i ? ' ' : '') + words[i++];
-    if (i >= words.length) { clearInterval(t); if (QUIRK !== 'sticky') stopBtn.classList.add('hidden'); }
-  }, 40);
+  setTimeout(() => {
+    const t = setInterval(() => {
+      a.innerText += (i ? ' ' : '') + words[i++];
+      if (i >= words.length) { clearInterval(t); if (QUIRK !== 'sticky') stopBtn.classList.add('hidden'); }
+    }, WORD);
+  }, FIRST);
 }
 sendBtn.onclick = (e) => { if (QUIRK === 'trusted' && !e.isTrusted) return; submit(); };
 box.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); if (QUIRK !== 'trusted') submit(); } });
@@ -486,7 +534,8 @@ def chat_page(path):
     k = KINDS.get(path)
     if not k:
         return None
-    page = CHAT.replace("%%QUIRK%%", k.get("QUIRK", ""))
+    sp = STATE.get("aispeed") or {}
+    page = CHAT.replace("%%QUIRK%%", k.get("QUIRK", "")).replace("%%FIRST%%", str(int(sp.get("first", 0)))).replace("%%WORD%%", str(int(sp.get("word", 40))))
     for key, val in k.items():
         page = page.replace("%%" + key + "%%", val)
     return page
@@ -559,6 +608,15 @@ class Handler(http.server.BaseHTTPRequestHandler):
         qs = urllib.parse.parse_qs(u.query)
         if u.path.startswith("/toggle/"):
             STATE[u.path[8:].replace("-", "_")] = not STATE.get(u.path[8:].replace("-", "_"))
+            self.send_response(200); self.end_headers(); self.wfile.write(b"ok")
+            return
+        if u.path == "/slowapi":            # a server that takes its time (the quick page check waits for it)
+            time.sleep(min(10.0, int(qs.get("ms", ["1000"])[0]) / 1000.0))
+            self.send_response(200); self.send_header("Content-Type", "application/json"); self.send_header("Cache-Control", "no-store")
+            self.end_headers(); self.wfile.write(b'{"ok": true}')
+            return
+        if u.path == "/aispeed":            # speed bench: how fast the mock AIs write (ms before the first word, ms per word)
+            STATE["aispeed"] = {"first": int(qs.get("first", ["0"])[0]), "word": int(qs.get("word", ["40"])[0])}
             self.send_response(200); self.end_headers(); self.wfile.write(b"ok")
             return
         if u.path == "/watch/flip":

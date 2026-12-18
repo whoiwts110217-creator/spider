@@ -222,3 +222,40 @@ accuracy, but rather gaining accuracy exponentially".
   32 helper, 90 browser (new: 87 plans and a plan that stops, 88 a replay that finishes without the AI and one
   that must not); node: test_js_units 12/12, test_semantic_controls 12/12, test_settings 20/20 (4 new). Lab
   evidence 4.2.0 recorded by that run (see PROJECT-LEDGER.md). Nothing has run on Windows.
+
+# Spider 4.3 (2026-12-18, branch spider/4.3-no-fixed-waits on top of spider/4.2-faster = 4.2.0)
+
+Owner (2026-12-18 10:47): "Keep refining, speed, and accuracy", then "Preferably speed".
+- Measured first: timing events on the Debug trail (`ai timing`: look/type/send/answer; engine `ready`, `think`,
+  `observe`, `act`, `settle`, `newtab`, `expect`) and `BENCH_WHERE=1` in tests/bench_speed.py. 4.2's four-box
+  form (10.9 s) was: AI writing 2.8 s, acts 2.9 s (of which the page settle 1.1 s), 0.8 s fixed wait before every
+  message to the AI (`ready()` slept 800 ms each time), 0.25 s after every step looking for a new tab (1.3 s),
+  opening the AI 1.1 s, 0.4 s after typing each message. Most of it was Spider's own fixed waits.
+- Built: the quick page check (a MutationObserver that only notes the time of the last change; the Network
+  domain on the work tab noting Document/XHR/Fetch start and end times; done when the tab isn't loading, no
+  request the step started is running, and the page has been still for 400 ms; at least 700 ms if the step
+  changed nothing yet or the network can't be watched; the 4.2 text-length rule still ends the wait unless
+  something is loading); the same switch turns the other fixed sleeps into "check until true, at most the old
+  time"; the start page loads while the AI page opens; a plan may end with a done the page must prove
+  (`plannedFinish`: every step worked, the expect text shows, every data token of the summary is on the page
+  or in the task); an exact replay doesn't open the AI's page unless it needs it; `done.failed` is never
+  learned and shows "Could not be done"; noStartSecs 90 -> 30 for new set-ups.
+- Found on the way: (1) after Spider detached and re-attached the debugger (the next task on the same tab), the
+  Network domain was not enabled again, so the quick check could not see a slow save; `attach()`/`detach()` now
+  forget the watcher and test_89 runs the slow save twice on one tab. (2) Requests the page starts long after
+  the step (polling, chat apps) could have held the old rule for up to 5 s; only requests that start within
+  1.5 s of the step, of a new page starting, or of that page finishing loading count. (3) The note showed
+  "stopped" for 6 s after a STOP even when a new card was waiting (4.3 is fast enough to show one within 6 s):
+  a waiting card comes first now (Spider Desktop 1.2.1). (4) test_46 waited a fixed 2 s for the resumed task to
+  message the AI; it waits for the message now. (5) test_06 needs the AI's login page, but since 4.3 a task
+  learned earlier no longer opens the AI: replay off in that test.
+- Accuracy, measured: with the quick check off, a 3-second save is read too early ("Saving..."); with it on,
+  Spider waits and reads "Saved on the server." (test_89). A page that never stops ticking still ends its wait
+  in under a second (the old rule), and a button that moves to another page 0.3 s later is followed.
+- Bench, final code (medians of 3; tests/bench_results.json), 4.2 -> 4.3 with the lab AI: newsletter 7.9 -> 2.7 s
+  (2 -> 1 AI waits), form 10.9 -> 3.6 s (2 -> 1), price on a third page 10.6 -> 3.3 s (3), the form again 5.5 ->
+  0.9 s (0); with the test AI made real-like (2 s before its first word, 20 ms a word): 11.8 -> 4.2, 13.9 -> 4.8,
+  16.7 -> 9.1, 5.5 -> 0.9 s. Every run worked, checked on the page. One real-like price run took 19.4 s (10 s
+  before its first look at the page); 9 more runs with every helper message traced did not show it again.
+- Final, on the last commit: 124/124 in 650 s (32 helper, 92 browser); node 12/12, 12/12, 23/23; LEGO ok. The
+  whole suite itself went from 1023 s (4.2) to 650 s.

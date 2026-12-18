@@ -34,7 +34,7 @@ import time
 from multiprocessing.connection import Client, Listener
 from pathlib import Path
 
-VERSION = "1.2.0"
+VERSION = "1.2.1"
 WIN = os.name == "nt"
 GENESIS = "0" * 64
 LOCAL_REPLY = "Yes. I received your message through the desktop interface."
@@ -761,11 +761,11 @@ class App:
     def current_state(self):
         if self.error:
             return "error"
-        if time.time() - self.stop_at < 6:
-            return "stopped"
         b = self.browser if self.browser_ok() else None
         if b and (b.get("waiting") or self.card):
-            return "waiting"                      # Spider needs you: that comes first
+            return "waiting"                      # Spider needs you: that comes first, even just after a STOP
+        if time.time() - self.stop_at < 6:
+            return "stopped"
         if b and b.get("paused"):
             return "paused"
         if self.pending:

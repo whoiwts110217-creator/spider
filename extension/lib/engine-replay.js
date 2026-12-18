@@ -129,6 +129,23 @@ export const Replay = {
     return { summary: f.summary, why: 'all saved steps fitted and ' + why };
   },
 
+  // The AI ended its plan with done (Settings, AI brain: "Let the AI finish in the same reply as
+  // its plan"). Accepted only when every planned step worked (nextPlanned checked that), the page
+  // now shows the words the AI gave as proof, and every number, email, amount and web address in
+  // its summary is on the page or in the task. Returns '' when accepted, else why not.
+  async plannedFinish(ctx, task, a) {
+    const proof = norm(a.expect || '');
+    if (proof.length < 3) return 'the plan ended with done but did not say what the page would show';
+    if (!(await this.pageShows(this.work, proof))) return `the page does not show "${clean(proof, 80)}"`;
+    const body = norm(String((await this.work.dom('body').catch(() => '')) || '')).toLowerCase();
+    const inTask = (t) => norm(task).toLowerCase().includes(t.toLowerCase());
+    const missing = dataTokens(a.summary || '').filter((t) => !inTask(t) && !body.includes(t.toLowerCase()));
+    if (missing.length) return `the summary says ${missing.slice(0, 3).join(', ')}, which is not on the page or in the task`;
+    this.ui.log('🏁', `Finished in the same reply as the plan: the page shows "${clean(proof, 80)}".`);
+    await this.silk.append('SPIDER', 'NOTE', `TASK ${this.tid} PLAN FINISH page shows "${clean(proof, 120)}"`);
+    return '';
+  },
+
   // Map the next saved step onto the page as it is now (same page, same control).
   recipeNext(ctx, obs, info) {
     const r = ctx.recipe;
@@ -207,7 +224,12 @@ export const Replay = {
     try {
       for (const k of ctx.usedSkills) {
         if (k === 'learned-' + S.slug(task)) continue;              // that one is refreshed by learn() below
-        await S.recordUse(k, status === 'DONE' ? true : (status === 'FAILED' ? false : null), this.tid, `${status}: ${note.slice(0, 80)}`);
+        await S.recordUse(k, status === 'DONE' && !ctx.doneFailed ? true : (status === 'FAILED' || ctx.doneFailed ? false : null), this.tid, `${status}: ${note.slice(0, 80)}`);
+      }
+      if (status === 'DONE' && ctx.doneFailed && this.settings.learn !== false && !opts.noLearn && ctx.trace.length) {
+        this.ui.log('📚', 'Not learned: the AI said this task could not be done, so its steps are not saved as a skill.');
+        await this.silk.append('SPIDER', 'NOTE', `SKILL not learned from=${this.tid} (the AI said the task could not be done)`);
+        return;
       }
       if (status !== 'DONE' || this.settings.learn === false || opts.noLearn || !ctx.trace.length) return;
       const rec = await S.learn({ tid: this.tid, task, trace: ctx.trace, startUrl: ctx.startUrl || '', summary: note, selftest: !!opts.selftest,

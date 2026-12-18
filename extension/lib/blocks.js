@@ -156,6 +156,11 @@ export const BLOCKS = [
     ['lib/debug.js', 'lib/engine.js debug()'], []),
   b('DK-CONFIG', 'desktop', 'The note follows its settings', 'Corner, how solid it is, on top or not, the greeting and the desktop keys, from the Settings page; kept for the next start.',
     ['helper/spider_desktop.py apply_config', 'lib/desktop.js config'], ['DK-NOTE']),
+  // ---- 4.3: no fixed waits
+  b('FAST-SETTLE', 'agent', 'Quick page check after each step', 'Spider notes when the page last changed and what a step made it load, and goes on as soon as the page is still and nothing the step started is still loading, instead of always waiting about a second. It waits for slow data it can see coming.',
+    ['lib/tab.js settle, netState, watchNet', 'lib/dom.js quiet', 'lib/engine.js settleOpts'], ['FAST-QUICK']),
+  b('FAST-PLANDONE', 'agent', 'Finish in the same reply as the plan', 'The AI may end a plan with done and the words the page will show; Spider only finishes that way when every step worked, the page shows those words and every fact in the summary is on the page or in the task.',
+    ['lib/brain.js planRules, parseSteps (finish)', 'lib/engine-replay.js plannedFinish'], ['FAST-PLAN', 'FAST-EXPECT']),
   // ---- 4.2: faster without guessing
   b('FAST-QUICK', 'agent', 'Take the answer the moment it is complete', 'Spider looks 4 times a second while the AI writes and takes the answer as soon as it holds a whole step and the AI website is done, instead of waiting for it to sit still.',
     ['lib/ai.js send (quick)', 'lib/brain.js isCompleteReply'], ['AG-PLAN']),
@@ -163,7 +168,7 @@ export const BLOCKS = [
     ['lib/brain.js parseSteps, planRules', 'lib/engine.js planItem, nextPlanned'], ['AG-PLAN', 'BR-CLICK']),
   b('FAST-EXPECT', 'agent', 'Check what a step should show', 'When the AI says what the page will show after a step, Spider looks for it and tells the AI (and stops a plan) when it is not there.',
     ['lib/engine.js pageShows', 'lib/dom.js hasText'], ['AG-PLAN']),
-  b('FAST-FINISH', 'skills', 'Finish a replay without the AI', 'A replay ends on its own only when the page shows what it showed last time: the message that appeared, and every number, amount, address or link in the old answer.',
+  b('FAST-FINISH', 'skills', 'Finish a replay without the AI', 'A replay ends on its own only when the page shows what it showed last time: the message that appeared, and every number, amount, address or link in the old answer. The AI\'s page is only opened if the replay needs it, and a task the AI says could not be done is not learned.',
     ['lib/engine-replay.js finishMarksFrom, localFinish, dataTokens', 'lib/skills.js learn (finish)'], ['SKL-REPLAY']),
   // ---- 4.1: no check without a switch
   b('SEC-SWITCH', 'settings', 'Every security check has a switch', 'The seven checks that had no switch in 4.0 are settings, on as shipped: real clicks only, other extensions on the helper, the note\'s key, messages as you, saved script versions, updates inside the folder and the ledger check, plus asking before loosening.',

@@ -13,10 +13,33 @@ import { spiderDom } from './dom.js';
 const attached = new Set();
 let cancelHandler = null;
 
+// What a page is still loading, for the quick page check after a step (Settings, Limits and speed).
+// Only page loads and the page's own data requests count; pictures, fonts and the like don't,
+// and nothing about a request is kept except when it started and whether it finished.
+const nets = new Map();                     // tab id -> { live: Map(request id -> started), done: [[started, ended]], docAt }
+const NET_KINDS = new Set(['Document', 'XHR', 'Fetch']);
+
 if (typeof chrome !== 'undefined' && chrome.debugger && chrome.debugger.onDetach) {
   chrome.debugger.onDetach.addListener((src, reason) => {
     attached.delete(src.tabId);
+    nets.delete(src.tabId);
     if (reason === 'canceled_by_user' && cancelHandler) cancelHandler(src.tabId);
+  });
+}
+if (typeof chrome !== 'undefined' && chrome.debugger && chrome.debugger.onEvent) {
+  chrome.debugger.onEvent.addListener((src, method, p) => {
+    const w = src && nets.get(src.tabId);
+    if (!w || !p) return;
+    if (method === 'Network.requestWillBeSent') {
+      if (NET_KINDS.has(p.type) && !w.live.has(p.requestId)) w.live.set(p.requestId, Date.now());
+      if (p.type === 'Document') w.docAt = Date.now();               // a page (or a frame) started loading
+    } else if (method === 'Network.loadingFinished' || method === 'Network.loadingFailed') {
+      if (w.live.has(p.requestId)) {
+        w.done.push([w.live.get(p.requestId), Date.now()]);
+        if (w.done.length > 60) w.done.splice(0, w.done.length - 60);
+        w.live.delete(p.requestId);
+      }
+    }
   });
 }
 
@@ -80,6 +103,7 @@ export class Tab {
 
   async attach() {
     if (attached.has(this.id)) return false;
+    nets.delete(this.id);                       // a new debugger session: load watching starts again (watchNet)
     try {
       await chrome.debugger.attach({ tabId: this.id }, '1.3');
     } catch (e) {
@@ -93,6 +117,41 @@ export class Tab {
   async send(method, params) {
     await this.attach();
     return chrome.debugger.sendCommand({ tabId: this.id }, method, params || {});
+  }
+
+  // Start noting what this page loads (for the quick page check). Needs the debugger, which
+  // Spider attaches for clicks and typing anyway. Returns false if the browser said no.
+  async watchNet() {
+    if (nets.has(this.id) && attached.has(this.id)) return true;
+    try {
+      await this.send('Network.enable', { maxTotalBufferSize: 100000, maxResourceBufferSize: 50000, maxPostDataSize: 0 });
+      nets.set(this.id, { live: new Map(), done: [], docAt: 0 });
+      return true;
+    } catch (e) { nets.delete(this.id); return false; }
+  }
+
+  // Is the tab loading a page, or a request the step started? Counted: requests that began
+  // after the step and within winMs of it, of the page it opened starting, or of that page
+  // finishing loading (pages often fetch their content just after). capMs: a request older
+  // than this is left out (some pages keep a line open for news all the time).
+  async netState(from, capMs = 5000, winMs = 1500) {
+    const out = { loading: false, busy: false, sinceEnd: Infinity, watching: nets.has(this.id) && attached.has(this.id) };
+    try {
+      const t = await chrome.tabs.get(this.id);
+      out.loading = t.status !== 'complete' || !!(t.pendingUrl && t.pendingUrl !== t.url);
+    } catch (e) { return out; }
+    if (out.loading) this.wasLoading = true;
+    else if (this.wasLoading) { this.wasLoading = false; this.loadedAt = Date.now(); }
+    const w = nets.get(this.id);
+    if (!out.watching || !w) return out;
+    const now = Date.now();
+    let anchor = from;
+    if (w.docAt >= from - 20) anchor = Math.max(anchor, w.docAt);
+    if (this.loadedAt >= from - 20) anchor = Math.max(anchor, this.loadedAt);
+    const counts = (at) => at >= from - 20 && at <= anchor + winMs;
+    for (const at of w.live.values()) if (counts(at) && now - at < capMs) { out.busy = true; break; }
+    for (const [at, end] of w.done) if (counts(at)) out.sinceEnd = Math.min(out.sinceEnd, now - end);
+    return out;
   }
 
   async dom(op, a, opts) {
@@ -128,28 +187,50 @@ export class Tab {
 
   info() { return chrome.tabs.get(this.id); }
 
-  async waitLoad(ms = 20000) {
+  async waitLoad(ms = 20000, first = 250) {
     const end = Date.now() + ms;
-    await sleep(250);
+    await sleep(first);
     while (Date.now() < end) {
-      try { const t = await chrome.tabs.get(this.id); if (t.status === 'complete') return true; } catch (e) { return false; }
-      await sleep(250);
+      try {
+        const t = await chrome.tabs.get(this.id);
+        if (t.status === 'complete' && !(t.pendingUrl && t.pendingUrl !== t.url)) return true;
+      } catch (e) { return false; }
+      await sleep(first < 250 ? 80 : 250);
     }
     return false;
   }
 
   // Wait until the page stops changing (navigation finished, content drawn).
-  async settle(ms = 9000, check) {
+  // o (all optional): quick: use the quick page check (Settings, Limits and speed); from: when the step
+  // happened; still: how long the page must be still (ms); cap: longest wait for a request (ms).
+  // Quick: done when the tab isn't loading, no request the step started is still on its way,
+  // and nothing on the page has changed for `still` ms since the step, its last change and its
+  // last request. If the step changed nothing at all yet, or Spider can't see what the page
+  // loads, it waits at least 700 ms in case something is coming. The old rule (the page's text
+  // has not changed for 700 ms of looking) still counts, except while something is loading.
+  async settle(ms = 9000, check, o = {}) {
     const end = Date.now() + ms;
+    const quick = !!o.quick, from = o.from || Date.now();
+    const still = Math.max(50, Number(o.still) || 400), cap = Math.max(0, o.cap == null ? 5000 : Number(o.cap));
     let last = '', since = Date.now();
-    await sleep(300);
+    await sleep(quick ? 40 : 300);
     while (Date.now() < end) {
       if (check) check();
-      let s;
-      try { s = await this.dom('sig', {}, { retry: false }); } catch (e) { s = 'loading'; }
-      if (s !== last) { last = s; since = Date.now(); } else if (s.includes('|complete|') && Date.now() - since > 700) return;
-      await sleep(250);
+      let q = null;
+      try { q = await this.dom('quiet', {}, { retry: false }); } catch (e) { q = null; }
+      const net = quick ? await this.netState(from, cap) : { loading: false, busy: false, sinceEnd: Infinity, watching: false };
+      const held = net.loading || net.busy;
+      if (quick && q && q.rs === 'complete' && !held) {
+        const sinceStep = Date.now() - from;
+        const changed = q.still < sinceStep - 5;                 // the page changed after the step
+        const need = changed && net.watching ? still : Math.max(still, 700);
+        if (Math.min(q.still, sinceStep, net.sinceEnd) >= need) return 'still';
+      }
+      const s = q ? `${q.href}|${q.rs}|${q.len}` : 'loading';
+      if (s !== last) { last = s; since = Date.now(); } else if (s.includes('|complete|') && !held && Date.now() - since > 700) return 'steady';
+      await sleep(quick ? 80 : 250);
     }
+    return 'timeout';
   }
 
   // Load a page in THIS tab, and wait until the navigation has really started
@@ -163,9 +244,9 @@ export class Tab {
       let t;
       try { t = await chrome.tabs.get(this.id); } catch (e) { return false; }
       if (t.status === 'loading' || t.url !== before.url || (t.pendingUrl && t.pendingUrl !== before.url)) { started = true; break; }
-      await sleep(100);
+      await sleep(50);
     }
-    await this.waitLoad(ms);
+    await this.waitLoad(ms, started ? 30 : 250);       // it has started: no need to give it time to start
     return started;
   }
 
@@ -235,6 +316,7 @@ export class Tab {
   async detach() {
     if (!attached.has(this.id)) return;
     attached.delete(this.id);
+    nets.delete(this.id);
     try { await chrome.debugger.detach({ tabId: this.id }); } catch (e) { /* already gone */ }
   }
 
