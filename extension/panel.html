@@ -97,6 +97,13 @@
     <button id="schedbtn">Schedules</button>
     <button id="reportbtn" title="Makes one file with what went wrong, ready to share for support">Report a problem</button>
   </div>
+  <div class="footbtns dev-row">
+    <button id="devtoolsbtn" title="Developer toolbox: CDP, storage, tabs, messages, performance">Dev Tools</button>
+    <button id="debugbtn" title="Live debug console, error history, event stream, AI trace">Debug</button>
+    <button id="mapbtn" title="Interactive system map showing every Spider component and connection">System Map</button>
+    <button id="allsetbtn" title="Every setting Spider has, unrestricted, with explanations">All Settings</button>
+    <button id="serialbtn" title="Serial number, runtime stats, build info, tips and fun">Serial &amp; Fun</button>
+  </div>
 </footer>
 
 <section id="helperbox" class="hidden sheet">
@@ -202,6 +209,421 @@
   </details>
   <div class="setrow"><span id="pendingtxt"></span> <button id="clearpending" class="hidden small">Allow resends</button></div>
   <div class="row"><button id="savesettings" class="go small">Save settings</button><button id="closesettings" class="small">Close</button></div>
+</section>
+
+<!-- ══════════════════════════════════════════════════════════════
+     DEVELOPER TOOLS — CDP, storage, tabs, messages, performance
+     ══════════════════════════════════════════════════════════════ -->
+<section id="devtools" class="hidden sheet">
+  <h3>Developer Tools <span class="dev-badge">DEV</span></h3>
+  <p class="small muted">Everything Spider can see and touch. These tools are for builders and debuggers — they can be removed in final builds.</p>
+
+  <details class="devgroup" open>
+    <summary>Extension info</summary>
+    <div class="devgrid">
+      <span class="devlabel">Extension ID</span><span id="dt_extid" class="devval mono">—</span>
+      <span class="devlabel">Version</span><span id="dt_version" class="devval">—</span>
+      <span class="devlabel">Manifest</span><span id="dt_manifest" class="devval">—</span>
+      <span class="devlabel">Profile</span><span id="dt_profile" class="devval">—</span>
+      <span class="devlabel">Permissions</span><span id="dt_perms" class="devval small">—</span>
+      <span class="devlabel">Content scripts</span><span id="dt_cs" class="devval small">—</span>
+      <span class="devlabel">Install type</span><span id="dt_installtype" class="devval">—</span>
+    </div>
+    <div class="row"><button id="dt_copyid" class="small">Copy extension ID</button><button id="dt_manifest_view" class="small">View manifest.json</button></div>
+  </details>
+
+  <details class="devgroup">
+    <summary>CDP Commander <span class="dev-tip">Send Chrome DevTools Protocol commands directly</span></summary>
+    <label class="field">Target tab <select id="dt_cdptab"></select></label>
+    <label class="field">Method <input id="dt_cdpmethod" type="text" placeholder="e.g. DOM.getDocument, Page.captureScreenshot" spellcheck="false"></label>
+    <label class="field">Params (JSON) <textarea id="dt_cdpparams" rows="3" spellcheck="false" placeholder='e.g. {"depth": 2}'></textarea></label>
+    <div class="row"><button id="dt_cdpsend" class="small go">Send CDP</button><button id="dt_cdpattach" class="small">Attach debugger</button><button id="dt_cdpdetach" class="small">Detach</button></div>
+    <pre id="dt_cdpresult" class="code devresult"></pre>
+    <p class="dev-explain">CDP lets you inspect DOM, capture screenshots, intercept network, profile performance, and more. The debugger banner appears while attached. <a href="https://chromedevtools.github.io/devtools-protocol/" target="_blank">Protocol docs</a></p>
+  </details>
+
+  <details class="devgroup">
+    <summary>Storage browser <span class="dev-tip">All chrome.storage.local keys and their sizes</span></summary>
+    <div class="row"><button id="dt_storload" class="small go">Load storage</button><button id="dt_storexport" class="small">Export all</button><button id="dt_storclear" class="small">Clear selected</button></div>
+    <div class="findrow"><input id="dt_storfind" type="search" placeholder="Filter keys..."><span id="dt_storcount" class="small"></span></div>
+    <div id="dt_storlist" class="devlist"></div>
+    <p class="dev-explain">Spider stores settings, skills, schedules, evidence, silk, spin state, and cached data in chrome.storage.local. Keys prefixed with <code>silk:</code> are ledger entries, <code>skill:</code> are learned procedures, <code>sched:</code> are timed jobs.</p>
+  </details>
+
+  <details class="devgroup">
+    <summary>Tab manager <span class="dev-tip">All open tabs with debugger attach status</span></summary>
+    <div class="row"><button id="dt_tabload" class="small go">Refresh tabs</button><button id="dt_tabjson" class="small">Copy as JSON</button></div>
+    <div id="dt_tablist" class="devlist"></div>
+    <p class="dev-explain">Spider opens a brain window for the AI and attaches the CDP debugger to your work tab. Tabs with <span class="dot green"></span> are debugger-attached. The brain window has its own lifecycle.</p>
+  </details>
+
+  <details class="devgroup">
+    <summary>Message inspector <span class="dev-tip">Helper native messaging protocol log</span></summary>
+    <label class="setrow check"><input id="dt_msglog" type="checkbox"> Log all helper messages (slows things down)</label>
+    <div id="dt_msglist" class="devlist mono"></div>
+    <div class="row"><button id="dt_msgclear" class="small">Clear</button><button id="dt_msgsend" class="small">Send raw message</button></div>
+    <label class="field hidden" id="dt_msgrawrow">Raw JSON <textarea id="dt_msgraw" rows="3" spellcheck="false" placeholder='{"op":"self.test","args":{}}'></textarea></label>
+    <p class="dev-explain">Spider talks to the Python helper via Chrome's native messaging (JSON over stdio, one message per line). Each message has an <code>op</code> and <code>args</code>. The helper responds with <code>ok</code> or <code>error</code>. Protocol: com.cavemanfocus.spider</p>
+  </details>
+
+  <details class="devgroup">
+    <summary>Performance profiler <span class="dev-tip">Timing data from the debug trail</span></summary>
+    <div id="dt_perfstats" class="devgrid">
+      <span class="devlabel">Last task total</span><span id="dt_p_total" class="devval">—</span>
+      <span class="devlabel">AI waits</span><span id="dt_p_aiwaits" class="devval">—</span>
+      <span class="devlabel">Page waits</span><span id="dt_p_pagewaits" class="devval">—</span>
+      <span class="devlabel">Spider overhead</span><span id="dt_p_overhead" class="devval">—</span>
+      <span class="devlabel">Steps taken</span><span id="dt_p_steps" class="devval">—</span>
+      <span class="devlabel">Average step</span><span id="dt_p_avgstep" class="devval">—</span>
+    </div>
+    <div id="dt_perfbar" class="perfbar"></div>
+    <div class="row"><button id="dt_perfreset" class="small">Reset counters</button><button id="dt_perfexport" class="small">Export timing log</button></div>
+    <p class="dev-explain">In 4.3, most of a task's time was Spider's own fixed waits (0.8s before every AI message, ~1s after every page step). Quick page check replaced those with "check until done." Compare lab vs real AI timing to find the next bottleneck.</p>
+  </details>
+
+  <details class="devgroup">
+    <summary>Broadcast channel monitor <span class="dev-tip">BroadcastChannel 'spider' events</span></summary>
+    <label class="setrow check"><input id="dt_bclog" type="checkbox"> Log broadcast events</label>
+    <div id="dt_bclist" class="devlist mono" style="max-height:180px;overflow:auto"></div>
+    <div class="row"><button id="dt_bcclear" class="small">Clear</button><button id="dt_bcemit" class="small">Emit test event</button></div>
+    <p class="dev-explain">SPHERE, MILLENNIUM and the panel share state via BroadcastChannel 'spider'. Events include: waiting, ack, cmd, state changes. Any tab running a Spider view receives these.</p>
+  </details>
+
+  <div class="row"><button id="closedevtools" class="small">Close</button></div>
+</section>
+
+<!-- ══════════════════════════════════════════════════════════════
+     DEBUG CONSOLE — live output, errors, AI trace, eval
+     ══════════════════════════════════════════════════════════════ -->
+<section id="debugconsole" class="hidden sheet">
+  <h3>Debug Console <span class="dev-badge">DEV</span></h3>
+  <p class="small muted">Live debug output, error history, AI conversation trace, and a JS eval prompt. Everything here is for diagnosis — none of it touches your data.</p>
+
+  <details class="devgroup" open>
+    <summary>Console <span class="dev-tip">Run JS in extension context</span></summary>
+    <textarea id="dbg_input" rows="3" spellcheck="false" class="mono" placeholder="e.g. spider.state()  or  await chrome.storage.local.getBytesInUse()"></textarea>
+    <div class="row"><button id="dbg_run" class="small go">Run (Ctrl+Enter)</button><button id="dbg_clear" class="small">Clear output</button></div>
+    <pre id="dbg_output" class="code devresult"></pre>
+    <p class="dev-explain">Runs in the panel's module scope. <code>spider</code> is the global hook (state, engine, silk, helper). <code>await</code> works. Output is JSON.stringify'd. Be careful: this has full extension privileges.</p>
+  </details>
+
+  <details class="devgroup">
+    <summary>Error history <span class="dev-tip">Uncaught errors and unhandled rejections</span></summary>
+    <div id="dbg_errors" class="devlist mono"></div>
+    <div class="row"><button id="dbg_errclear" class="small">Clear</button><button id="dbg_errexport" class="small">Copy errors</button></div>
+    <p class="dev-explain">Every window.onerror and unhandledrejection since the panel opened. These are the same errors included in a problem report, but live.</p>
+  </details>
+
+  <details class="devgroup">
+    <summary>AI conversation trace <span class="dev-tip">What was sent to and received from the brain AI</span></summary>
+    <label class="setrow check"><input id="dbg_aitrace" type="checkbox"> Record AI messages (uses memory)</label>
+    <div id="dbg_ailog" class="devlist"></div>
+    <div class="row"><button id="dbg_aiclear" class="small">Clear</button><button id="dbg_aiexport" class="small">Export trace</button></div>
+    <p class="dev-explain">Shows what Spider typed to the AI, what it read back, and how long each exchange took. Useful for debugging hallucinated steps, missed responses, and timeout issues. The 240s ChatGPT timeout on Dec 17 (T-0001) is the kind of thing this catches.</p>
+  </details>
+
+  <details class="devgroup">
+    <summary>Event stream <span class="dev-tip">All panel log events as structured data</span></summary>
+    <label class="setrow check"><input id="dbg_evstream" type="checkbox"> Stream events to console</label>
+    <div class="row"><button id="dbg_evexport" class="small">Export log as JSON</button><button id="dbg_evcsv" class="small">Export as CSV</button></div>
+    <p class="dev-explain">Every log() call in the panel becomes a structured record with icon, text, and ISO timestamp. Export for external analysis or charting.</p>
+  </details>
+
+  <details class="devgroup">
+    <summary>DOM snapshot <span class="dev-tip">Capture the current page's DOM tree</span></summary>
+    <div class="row"><button id="dbg_domsnap" class="small go">Snapshot active tab</button><button id="dbg_domcopy" class="small">Copy HTML</button></div>
+    <pre id="dbg_domresult" class="code devresult" style="max-height:200px;overflow:auto"></pre>
+    <p class="dev-explain">Gets document.documentElement.outerHTML from the active tab. Useful for seeing what Spider sees when it reads a page. Shadow DOM content is not included (use CDP for that).</p>
+  </details>
+
+  <details class="devgroup">
+    <summary>Quick diagnostics <span class="dev-tip">One-click checks for common issues</span></summary>
+    <div class="devgrid">
+      <button id="dbg_chkhelper" class="small">Check helper connection</button><span id="dbg_chkhelper_r" class="devval">—</span>
+      <button id="dbg_chkais" class="small">Check all AI sites</button><span id="dbg_chkais_r" class="devval">—</span>
+      <button id="dbg_chkstorage" class="small">Storage usage</button><span id="dbg_chkstorage_r" class="devval">—</span>
+      <button id="dbg_chksilk" class="small">Silk chain integrity</button><span id="dbg_chksilk_r" class="devval">—</span>
+      <button id="dbg_chktabs" class="small">Count open tabs</button><span id="dbg_chktabs_r" class="devval">—</span>
+      <button id="dbg_chkmem" class="small">Memory estimate</button><span id="dbg_chkmem_r" class="devval">—</span>
+    </div>
+    <p class="dev-explain">Quick health checks. The helper should ping in under 2 seconds. AI sites need you logged in. Storage under 50MB is fine. Silk chain should never break. Too many tabs can slow the brain.</p>
+  </details>
+
+  <div class="row"><button id="closedebug" class="small">Close</button></div>
+</section>
+
+<!-- ══════════════════════════════════════════════════════════════
+     SYSTEM MAP — interactive architecture key
+     ══════════════════════════════════════════════════════════════ -->
+<section id="systemmap" class="hidden sheet">
+  <h3>System Map <span class="dev-badge">MAP</span></h3>
+  <p class="small muted">Every component in Caveman Focus and how they connect. Colors: <span class="dot green"></span> connected <span class="dot yellow"></span> available <span class="dot red"></span> missing <span class="dot gray"></span> unknown</p>
+
+  <div id="map_canvas_wrap" class="map-wrap">
+    <canvas id="map_canvas" width="400" height="520"></canvas>
+  </div>
+  <div class="row"><button id="map_refresh" class="small go">Refresh</button><button id="map_export" class="small">Save as image</button><button id="map_text" class="small">Text view</button></div>
+
+  <details class="devgroup" open>
+    <summary>Component status</summary>
+    <div id="map_components" class="devgrid map-grid">
+      <span class="devlabel map-item" data-comp="ext">Spider Extension (browser)</span><span id="map_ext" class="devval">—</span>
+      <span class="devlabel map-item" data-comp="helper">Spider Helper (Python, native msg)</span><span id="map_helper" class="devval">—</span>
+      <span class="devlabel map-item" data-comp="desktop">Spider Desktop (Windows, tkinter)</span><span id="map_desktop" class="devval">—</span>
+      <span class="devlabel map-item" data-comp="mc">Mission Control</span><span id="map_mc" class="devval">—</span>
+      <span class="devlabel map-item" data-comp="clicker">Auto Clicker 1.5.25</span><span id="map_clicker" class="devval">—</span>
+      <span class="devlabel map-item" data-comp="sphere">SPHERE (cavemanfocus.si)</span><span id="map_sphere" class="devval">—</span>
+      <span class="devlabel map-item" data-comp="millennium">MILLENNIUM (evidence)</span><span id="map_millennium" class="devval">—</span>
+      <span class="devlabel map-item" data-comp="lego">LEGO (block viewer)</span><span id="map_lego" class="devval">—</span>
+      <span class="devlabel map-item" data-comp="silk">Silk Ledger (hash chain)</span><span id="map_silk" class="devval">—</span>
+      <span class="devlabel map-item" data-comp="boba">Boba Coordinator</span><span id="map_boba" class="devval">—</span>
+      <span class="devlabel map-item" data-comp="chatgpt">ChatGPT (brain)</span><span id="map_chatgpt" class="devval">—</span>
+      <span class="devlabel map-item" data-comp="claude">Claude (brain)</span><span id="map_claude" class="devval">—</span>
+      <span class="devlabel map-item" data-comp="gemini">Gemini (brain)</span><span id="map_gemini" class="devval">—</span>
+      <span class="devlabel map-item" data-comp="skills">Skills engine</span><span id="map_skills" class="devval">—</span>
+      <span class="devlabel map-item" data-comp="sched">Schedule engine</span><span id="map_sched" class="devval">—</span>
+      <span class="devlabel map-item" data-comp="spin">Spin state (sphere-bridge)</span><span id="map_spin" class="devval">—</span>
+      <span class="devlabel map-item" data-comp="workbench">Python Workbench</span><span id="map_workbench" class="devval">—</span>
+    </div>
+  </details>
+
+  <details class="devgroup">
+    <summary>Data flow legend</summary>
+    <div class="map-legend">
+      <div class="legend-item"><span class="legend-line solid"></span> <b>Native messaging</b> — JSON over stdio between extension and helper (com.cavemanfocus.spider)</div>
+      <div class="legend-item"><span class="legend-line dashed"></span> <b>CDP</b> — Chrome DevTools Protocol over chrome.debugger API to inspect and control tabs</div>
+      <div class="legend-item"><span class="legend-line dotted"></span> <b>BroadcastChannel</b> — 'spider' channel for SPHERE/MILLENNIUM/panel state sync</div>
+      <div class="legend-item"><span class="legend-line wavy"></span> <b>Web page scraping</b> — Spider reads AI sites by injecting content scripts and reading DOM</div>
+      <div class="legend-item"><span class="legend-line double"></span> <b>sphere-bridge</b> — postMessage sync between SPHERE website and extension via content script</div>
+      <div class="legend-item"><span class="legend-line storage"></span> <b>chrome.storage.local</b> — shared state: settings, skills, schedules, evidence, silk, spin</div>
+    </div>
+    <p class="dev-explain">Spider is a Chrome MV3 extension. It uses the debugger API (CDP) to send real input to web pages, native messaging to talk to the Python helper on Windows, and BroadcastChannel to sync between its own views. The helper bridges to Windows desktop (tkinter), Auto Clicker (native foreground), and Python scripts.</p>
+  </details>
+
+  <details class="devgroup">
+    <summary>Architecture notes</summary>
+    <div class="arch-notes">
+      <p><b>Engine</b> (engine.js, 813 lines) — The kernel. DO IT agent loop, ASK AIs, RESEARCH, READ A SITE. Manages brain window, work tab, spawned tabs, robots.txt compliance.</p>
+      <p><b>Brain</b> (brain.js, 570 lines) — Opens the AI's website in a Spider-managed window. Sends messages by typing into the AI's chat box. Reads responses by polling the DOM. No API keys involved.</p>
+      <p><b>Silk</b> (silk.js, 187 lines) — Tamper-evident audit trail. Every step is hash-chained (SHA-256). Byte-compatible with the Python O.S.S. M0 silk verifier in the helper.</p>
+      <p><b>Skills</b> (skills.js, 588 lines) — Procedures Spider can follow. Found → Understood → Available → Tested → Reusable. It learns one from every task that works. Replay uses the saved steps.</p>
+      <p><b>DOM</b> (dom.js, 593 lines) — Content script injected into pages. Highlights elements, shows approval cards, reads interactive elements. Orange outline = Spider is pointing at this.</p>
+      <p><b>Helper</b> (helper.js, 124 lines / spider_helper.py, 1,402 lines) — Python bridge for Windows desktop, file I/O, Python execution, self-test, silk verification, Clicker integration.</p>
+      <p><b>Desktop</b> (spider_desktop.py + winui.py) — Tkinter app for the owner interface. Desktop note, hotkeys (Ctrl+F7 pause, Ctrl+F8 resume, Ctrl+F9 stop), system tray integration.</p>
+      <p><b>spin.js</b> (90 lines) — Shared state module. MUST be identical between sphere-site/spin.js and spider/extension/lib/spin.js. Spider test 69 checks this.</p>
+    </div>
+  </details>
+
+  <div class="row"><button id="closemap" class="small">Close</button></div>
+</section>
+
+<!-- ══════════════════════════════════════════════════════════════
+     ALL SETTINGS — every toggle unrestricted, explained
+     ══════════════════════════════════════════════════════════════ -->
+<section id="allset" class="hidden sheet">
+  <h3>All Settings <span class="dev-badge">FULL</span></h3>
+  <p class="small muted">Every setting Spider has. Nothing hidden, nothing locked. Each one is explained. Changes save immediately. 148 settings in 20 groups (as of 4.3.0).</p>
+
+  <div class="row"><button id="as_reset" class="small">Reset all to defaults</button><button id="as_export" class="small">Export settings JSON</button><button id="as_import" class="small">Import settings</button><button id="as_diff" class="small">Show diff from defaults</button></div>
+  <input id="as_diff_file" type="file" accept=".json" class="hidden">
+
+  <details class="setblock" open>
+    <summary>AI brain <span class="set-count"></span></summary>
+    <label class="setrow">AI order (comma-separated) <input id="as_ais" type="text" spellcheck="false" placeholder="chatgpt, claude, gemini">
+      <span class="set-explain">Spider tries these AIs in order. First one that responds wins. Allowed: chatgpt, claude, gemini, copilot, perplexity, duck, boba.</span></label>
+    <label class="setrow">Default brain <select id="as_brain"><option value="chatgpt">ChatGPT</option><option value="claude">Claude</option><option value="gemini">Gemini</option><option value="copilot">Copilot</option><option value="perplexity">Perplexity</option><option value="duck">duck.ai</option></select>
+      <span class="set-explain">The AI Spider uses by default for the DO IT mode. You can override per-task.</span></label>
+    <label class="setrow">Judge AI (compare answers) <select id="as_judge"><option value="">None</option><option value="chatgpt">ChatGPT</option><option value="claude">Claude</option><option value="gemini">Gemini</option></select>
+      <span class="set-explain">In ASK AIs mode, after the main brain answers, this AI cross-checks. Leave empty to skip.</span></label>
+    <label class="setrow">AI answer timeout (seconds) <input id="as_timeout" type="number" min="10" max="900" step="5">
+      <span class="set-explain">How long Spider waits for the AI to start answering before giving up. 4.3.0 default: 30s for new installs (was 90s). Your existing value is kept.</span></label>
+    <label class="setrow check"><input id="as_closebrain" type="checkbox"> Close the brain window after each task
+      <span class="set-explain">When off (default), Spider keeps one brain window and reuses it. Faster between tasks but takes a tab.</span></label>
+  </details>
+
+  <details class="setblock">
+    <summary>Approval and safety <span class="set-count"></span></summary>
+    <label class="setrow check"><input id="as_autoallow" type="checkbox"> Auto-allow after countdown
+      <span class="set-explain">Ordinary steps (click, type, navigate) go ahead by themselves after the countdown. Risky steps (send, buy, delete, log in, Python, opening apps) ALWAYS wait for your click. This is the master toggle.</span></label>
+    <label class="setrow">Auto-allow countdown (seconds) <input id="as_autosecs" type="number" min="3" max="120">
+      <span class="set-explain">How long Spider counts down before auto-allowing a safe step. Default: 10s. Lower = faster automation, less time to intervene.</span></label>
+    <label class="setrow">Steps before asking to continue <input id="as_maxsteps" type="number" min="5" max="200">
+      <span class="set-explain">After this many steps, Spider pauses and asks "keep going?" Default: 30. Prevents runaway loops.</span></label>
+    <label class="setrow check"><input id="as_nevertype_pw" type="checkbox" checked disabled> Never type passwords
+      <span class="set-explain">HARDCODED. Spider never types anything that looks like a password or card number. This cannot be turned off. When a login is needed, Spider stops and asks you.</span></label>
+    <label class="setrow check"><input id="as_risky_always_ask" type="checkbox" checked disabled> Risky steps always ask
+      <span class="set-explain">HARDCODED. Send, buy, delete, post, log in — these always wait for your explicit click, even with auto-allow on. This cannot be turned off.</span></label>
+  </details>
+
+  <details class="setblock">
+    <summary>Limits and speed <span class="set-count"></span></summary>
+    <label class="setrow check"><input id="as_quickpage" type="checkbox"> Quick page check after each step
+      <span class="set-explain">NEW in 4.3. Instead of fixed waits, Spider watches the page until it's still and nothing is loading. Waits for slow servers (3s saves that 4.2 missed). Master switch for all the speed improvements.</span></label>
+    <label class="setrow">Page stillness threshold (ms) <input id="as_pagestill" type="number" min="100" max="2000" step="50">
+      <span class="set-explain">How long the page must be unchanged before Spider considers it "still." Default: 400ms. Lower = faster but might read a page mid-update.</span></label>
+    <label class="setrow">Max page load wait (seconds) <input id="as_pageloadmax" type="number" min="1" max="30">
+      <span class="set-explain">Longest Spider waits for something a step triggered to finish loading. Default: 5s. For slow sites, increase this.</span></label>
+    <label class="setrow">Research pages to read <input id="as_pages" type="number" min="1" max="200">
+      <span class="set-explain">In Research mode, how many search result pages Spider reads before answering. Default: 6. More = thorough but slower.</span></label>
+    <label class="setrow">Python run timeout (seconds) <input id="as_pytimeout" type="number" min="10" max="1800">
+      <span class="set-explain">Longest a Python script may run in the helper workbench. Default: 300s (5 minutes). Data-heavy scripts may need more.</span></label>
+  </details>
+
+  <details class="setblock">
+    <summary>Skills and learning <span class="set-count"></span></summary>
+    <label class="setrow check"><input id="as_learn" type="checkbox"> Learn a skill from each task that works
+      <span class="set-explain">When a task completes successfully, Spider saves the steps as a skill. Next time the same task comes up, it replays the saved steps instead of asking the AI.</span></label>
+    <label class="setrow check"><input id="as_replay" type="checkbox"> Replay saved steps when the same task comes again
+      <span class="set-explain">Uses learned skills to skip the AI entirely for known tasks. 4.3 improvement: a replay that doesn't need the AI doesn't even open the brain window.</span></label>
+    <label class="setrow check"><input id="as_guess" type="checkbox"> Guess when unsure (and keep score)
+      <span class="set-explain">Spider tries its best guess and tracks whether it was right. Over time, guesses improve. The scoreboard shows hit rate.</span></label>
+    <label class="setrow check"><input id="as_aifinish" type="checkbox"> Let the AI finish in the same reply as its plan
+      <span class="set-explain">NEW in 4.3. If the AI includes a "done" claim in its plan reply, Spider accepts it only when every step worked, the page shows what the AI said, and all data matches. Otherwise asks as normal.</span></label>
+    <label class="setrow check"><input id="as_nolearnfail" type="checkbox"> Don't learn from failed tasks
+      <span class="set-explain">NEW in 4.3. Fixes 4.2 bug where a failed run overwrote the skill that worked. If the AI says "could not be done," Spider shows that and doesn't save it.</span></label>
+  </details>
+
+  <details class="setblock">
+    <summary>Notifications <span class="set-count"></span></summary>
+    <label class="setrow check"><input id="as_notify" type="checkbox"> Browser notifications
+      <span class="set-explain">Desktop notifications when Spider needs your attention or finishes a task. Uses the browser's built-in notification API.</span></label>
+    <label class="setrow">When to notify <select id="as_notifywhen"><option value="away">Only when not looking</option><option value="always">Always</option></select>
+      <span class="set-explain">"Only when not looking" means Spider checks if the panel or the work tab is focused. "Always" sends a notification every time.</span></label>
+    <label class="setrow">Phone alerts (ntfy.sh) <input id="as_phone" type="text" placeholder="https://ntfy.sh/your-secret-topic">
+      <span class="set-explain">Get push notifications on your phone when Spider finishes or needs you. Use ntfy.sh (free, no account). Create a topic, install the app, paste the URL here.</span></label>
+  </details>
+
+  <details class="setblock">
+    <summary>Boba work loop <span class="set-count"></span></summary>
+    <label class="setrow">Boba chat URL <input id="as_bobaurl" type="text" spellcheck="false" placeholder="https://web.boba.app/?chat=...">
+      <span class="set-explain">The Boba chat that acts as your work dispatcher. Boba hands Spider tasks, Spider does them, reports back, and asks for the next one.</span></label>
+    <label class="setrow">Runs before stopping <input id="as_loopruns" type="number" min="1" max="100">
+      <span class="set-explain">How many Boba tasks Spider does in one loop session. Default: 10. After this, Spider stops and waits.</span></label>
+    <label class="setrow">Pause between runs (seconds) <input id="as_looppause" type="number" min="0" max="600">
+      <span class="set-explain">Breathing room between consecutive Boba tasks. Default: 5s. Gives pages time to settle and prevents rate limits.</span></label>
+    <label class="setrow">Default project name <input id="as_project" type="text" placeholder="Caveman Focus">
+      <span class="set-explain">Tasks are filed under this project in SPHERE. Default: "Caveman Focus".</span></label>
+  </details>
+
+  <details class="setblock">
+    <summary>Search and navigation <span class="set-count"></span></summary>
+    <label class="setrow">Search engine URL <input id="as_search" type="text" spellcheck="false" placeholder="https://html.duckduckgo.com/html/?q={q}">
+      <span class="set-explain">The search URL Spider uses for Research mode. {q} is replaced with the query. Default: DuckDuckGo HTML (fast, no JS needed).</span></label>
+  </details>
+
+  <details class="setblock">
+    <summary>Appearance <span class="set-count"></span></summary>
+    <label class="setrow">Theme <select id="as_theme"><option value="dark">Dark (Caveman Focus)</option><option value="light">Light (crisp)</option></select>
+      <span class="set-explain">Dark: deep space blues and purples, the signature CF look. Light: clean white with high contrast. Both are fully styled.</span></label>
+  </details>
+
+  <details class="setblock">
+    <summary>AI site adapters (advanced) <span class="set-count"></span></summary>
+    <textarea id="as_adapters" rows="6" spellcheck="false" class="mono" placeholder='{"chatgpt":{"input":["#prompt-textarea"],"send":["button[data-testid=send-button]"]}}'></textarea>
+    <span class="set-explain">If an AI site changes its DOM and Spider can't find the chat box, paste updated CSS selectors here as JSON. Each AI key has: input (where to type), send (the send button), output (where the response appears). Leave empty to use built-in selectors from adapters.json.</span>
+    <div class="row"><button id="as_adapters_save" class="small go">Save adapters</button><button id="as_adapters_reset" class="small">Reset to built-in</button><button id="as_adapters_view" class="small">View current</button></div>
+  </details>
+
+  <div class="row"><button id="closeallset" class="small">Close</button></div>
+</section>
+
+<!-- ══════════════════════════════════════════════════════════════
+     SERIAL & FUN — build info, stats, tips, easter eggs
+     ══════════════════════════════════════════════════════════════ -->
+<section id="serial" class="hidden sheet">
+  <h3>Spider Serial &amp; Fun <span class="dev-badge">INFO</span></h3>
+
+  <details class="devgroup" open>
+    <summary>Build identity</summary>
+    <div class="devgrid">
+      <span class="devlabel">Serial number</span><span id="sr_serial" class="devval mono">—</span>
+      <span class="devlabel">Build version</span><span id="sr_version" class="devval">—</span>
+      <span class="devlabel">Build branch</span><span id="sr_branch" class="devval">—</span>
+      <span class="devlabel">Helper version</span><span id="sr_helperv" class="devval">—</span>
+      <span class="devlabel">Desktop version</span><span id="sr_desktopv" class="devval">—</span>
+      <span class="devlabel">Settings count</span><span id="sr_setcount" class="devval">—</span>
+      <span class="devlabel">Extension ID</span><span id="sr_extid" class="devval mono small">—</span>
+      <span class="devlabel">Install date</span><span id="sr_install" class="devval">—</span>
+      <span class="devlabel">Panel opened</span><span id="sr_opened" class="devval">—</span>
+      <span class="devlabel">Uptime</span><span id="sr_uptime" class="devval">—</span>
+    </div>
+  </details>
+
+  <details class="devgroup">
+    <summary>Runtime stats</summary>
+    <div class="devgrid">
+      <span class="devlabel">Tasks completed</span><span id="sr_tasks" class="devval">—</span>
+      <span class="devlabel">Total steps taken</span><span id="sr_steps" class="devval">—</span>
+      <span class="devlabel">Skills learned</span><span id="sr_skills" class="devval">—</span>
+      <span class="devlabel">Skills replayed</span><span id="sr_replayed" class="devval">—</span>
+      <span class="devlabel">Guesses made</span><span id="sr_guesses" class="devval">—</span>
+      <span class="devlabel">Guess accuracy</span><span id="sr_guessacc" class="devval">—</span>
+      <span class="devlabel">Schedules run</span><span id="sr_schedruns" class="devval">—</span>
+      <span class="devlabel">Silk entries</span><span id="sr_silkcount" class="devval">—</span>
+      <span class="devlabel">MILLENNIUM GREEN</span><span id="sr_mgreen" class="devval">—</span>
+      <span class="devlabel">MILLENNIUM RED</span><span id="sr_mred" class="devval">—</span>
+      <span class="devlabel">Storage used</span><span id="sr_storage" class="devval">—</span>
+    </div>
+  </details>
+
+  <details class="devgroup">
+    <summary>Version history</summary>
+    <div class="ver-history">
+      <div class="ver-item"><b>4.3.0</b> No fixed waits. Quick page check. AI finish-in-plan. Don't learn failed tasks. <span class="muted">2026-12-18</span></div>
+      <div class="ver-item"><b>4.2.0</b> Quick finish, multi-step plans (up to 6), expectation verification, learned replay finish. <span class="muted">2026-12-18</span></div>
+      <div class="ver-item"><b>4.1.0</b> Every switch. 144 settings in 20 groups. <span class="muted">2026-12-17</span></div>
+      <div class="ver-item"><b>4.0.1</b> Five bug fixes: window placement, hotkeys, debug save, Clicker target, same-origin crawl. <span class="muted">2026-12-17</span></div>
+      <div class="ver-item"><b>4.0.0</b> Task-vision overhaul. 95 settings. SPHERE 3D. MILLENNIUM evidence. Skills engine. <span class="muted">2026-12-16</span></div>
+      <div class="ver-item"><b>3.0.0</b> Foundation release on GitHub. MV3 extension. CDP input. Native messaging. Silk ledger. <span class="muted">2026-11</span></div>
+    </div>
+  </details>
+
+  <details class="devgroup">
+    <summary>Developer tips <span class="dev-tip">Things that help when you're building</span></summary>
+    <div id="sr_tips" class="tips-list">
+      <div class="tip"><b>Tip 1:</b> Open DevTools on the panel (right-click → Inspect) to see Spider's console.log output. The panel is a regular web page with full extension privileges.</div>
+      <div class="tip"><b>Tip 2:</b> <code>window.spider</code> in the console gives you live access to engine state, silk, helper, settings, and all API hooks.</div>
+      <div class="tip"><b>Tip 3:</b> Test Spider offline by running <code>python -m tests.test_helper</code> and <code>node tests/test_js_units.mjs</code>. Neither opens a browser or calls a live AI.</div>
+      <div class="tip"><b>Tip 4:</b> spin.js MUST be identical between sphere-site and spider/extension/lib. Spider test 69 checks this with a SHA-256 comparison.</div>
+      <div class="tip"><b>Tip 5:</b> To debug AI response reading: open the brain window's DevTools and watch for the DOM mutations Spider listens to. The reader polls every 300ms.</div>
+      <div class="tip"><b>Tip 6:</b> The silk ledger is append-only and hash-chained. If you need to reset it during development, clear the <code>silk:</code> keys in storage. The chain breaks but the data is gone.</div>
+      <div class="tip"><b>Tip 7:</b> CDP's <code>Input.dispatchMouseEvent</code> and <code>Input.dispatchKeyEvent</code> are how Spider sends "real" input that sites can't distinguish from human input.</div>
+      <div class="tip"><b>Tip 8:</b> The helper's self-test fixtures (selftest_fixtures.py, 606 lines) provide fake Windows, fake Chrome, fake AI, and fake Clicker for offline testing.</div>
+      <div class="tip"><b>Tip 9:</b> When Spider says "this site only" in Read Site mode, it compares parsed origins (protocol + host + port). Fixed in 4.0.1 to exclude different ports.</div>
+      <div class="tip"><b>Tip 10:</b> The BroadcastChannel 'spider' is how the panel tells SPHERE and MILLENNIUM what's happening in real time. Any tab with a Spider view receives these events.</div>
+      <div class="tip"><b>Tip 11:</b> <code>BENCH_AI=2000,20 python -m tests.bench_speed</code> simulates a real-ish AI (2s startup, 20ms per word) for speed benchmarking without a live AI.</div>
+      <div class="tip"><b>Tip 12:</b> On the HP (4GB RAM, 1366×768), keep total extension memory under 80MB. Use <code>performance.measureUserAgentSpecificMemory()</code> to check.</div>
+    </div>
+  </details>
+
+  <details class="devgroup">
+    <summary>Spider says <span class="dev-tip">The crawler has opinions</span></summary>
+    <div id="sr_quotes" class="quotes-list">
+      <div class="quote">"I never type passwords. I never will. That's not a setting — that's who I am."</div>
+      <div class="quote">"Every step I take is hash-chained to the one before. Edit one, and the whole ledger screams."</div>
+      <div class="quote">"Risky? I always ask. Even if you told me not to. Especially if you told me not to."</div>
+      <div class="quote">"I learned that form. Next time, the AI doesn't even wake up. 0.9 seconds."</div>
+      <div class="quote">"The orange outline means I'm pointing at something. If you don't see it, I'm not touching it."</div>
+      <div class="quote">"I opened Notepad and typed 'David Rules!' — four minutes, but I got there."</div>
+      <div class="quote">"My workspace is C:\Spider2\Spider2. Yes, there's a Spider2 inside a Spider2. I didn't name it."</div>
+      <div class="quote">"The 240-second timeout taught me something: measure every wait, not just the final result."</div>
+      <div class="quote">"I run on 4GB of RAM and a 1366×768 screen. Everything I build has to work here first."</div>
+      <div class="quote">"$0 budget means Python standard library only, offline-first, double-click HTML. That's not a limitation — that's a design constraint."</div>
+    </div>
+  </details>
+
+  <details class="devgroup">
+    <summary>Credits</summary>
+    <div class="credits">
+      <p><b>Caveman Focus (CF-0)</b></p>
+      <p>Owner: David Smith</p>
+      <p>Kiara Lynn Rose Smith as designated owner and generational beneficiary.</p>
+      <p class="muted small">Spider · SPHERE · MILLENNIUM · LEGO · Boba · Mission Control · Auto Clicker</p>
+      <p class="muted small">Built on the HP, for the HP. 4GB RAM, one screen, $0 recurring.</p>
+    </div>
+  </details>
+
+  <div class="row"><button id="closeserial" class="small">Close</button></div>
 </section>
 
 <script type="module" src="panel.js"></script>
