@@ -144,3 +144,49 @@ unchangeable; we need all the debug tools ... grab whatever you need out of the 
   three files are made on each PC by install (PART 5), are no longer in the repo or the zip (.gitignore), and
   update.apply never overwrites them (MACHINE_FILES; test_update_from_downloads checks it). After this fix:
   helper 27/27, browser tests 01, 47, 57, 58, 62, 71, 72 re-run and pass; LEGO map regenerated.
+
+# Spider 4.1 (2026-12-17, branch spider/4.1-every-switch on top of spider/4.0-overhaul = 4.0.0)
+
+Owner (2026-12-17), about 4.0's seven "always on" checks and the CAPTCHA line: "all of that needs to get
+switched off"; "Quit putting safety features on my ... shit"; "I literally want my computer to be fully
+autonomous"; "You don't get to decide if I can or not and if you keep putting silent restrictions on my
+shit, I'm bringing that to the people."
+- Told the owner first, in plain words: all seven become switches, a "Fully autonomous" preset turns them and
+  every asking rule off, no silent limits; the heads-up (a page could then steer Spider into spending,
+  sending, deleting or running code); the CAPTCHA line stays, as Claude's own decision, said as such, with
+  the thumbs-down button as the way to tell Anthropic.
+- The seven checks -> group "Security checks" (on as shipped, typed YES to switch off): realClicksOnly
+  (dom.js card: open shadow root + script clicks count; silk "PAGE DECISION ... pressed by a script on the
+  page"), helperExtraIds (helper op helper.allow -> set_extra_ids rewrites allowed_origins in the manifest and
+  the copies install recorded; Spider's own ID always kept; Edge/Chrome have no wildcard), noteNeedsKey
+  (handshake_server/handshake_client need_key; keyless links logged), noteOwnerOnly (helper passes "owner"
+  messages, the note decides in App.owner_from_link), scriptFingerprint (engine sends no sha when off),
+  updatesInFolder (apply_update inside_only), ledgerCheck (Silk.setCheckRule, verify({force}),
+  _loadUnchecked; Re-verify and the Debug page always really check); plus confirmLoosening.
+- Fully autonomous preset (PRESETS[0], featured): all approve* auto, secrets typed, agree notices clicked,
+  unanswered messages resent, tamper off, own pages on, the seven checks off, confirmLoosening off, 500
+  steps, 10,000 loop tasks. Leaves page instructions, secret hiding, site lists, robots.txt, the Clicker's
+  window checks and the helper list alone, and its blurb says so.
+- Sweep of everything else that limited Spider without a setting: 27 numbers (new groups "Sizes and amounts"
+  and "Updates", plus waitMaxSecs, stuckSecs, pageLoadSecs, fetchSecs) and 10 rules (guessSensitive,
+  guessStopWhenWrong, pyInstall, secretsWhere, dismissNotices, loopHumanQuestions, clickerAnyKey,
+  clickerSameProgram, updateKeepSetup, updateAnyVersion). Found and fixed: the panel capped loop runs at 100
+  and crawl pages at 200 whatever Settings said (every clamp now reads the registry's maximum); the
+  crawlPages setting was never wired to the panel box; "wait" slept without checking STOP; messages and
+  prompts said "never" where a setting decides (now "as shipped" or follows the setting); the Boba check-in
+  claimed rules the owner may have changed (rulesForBoba). Maximums raised (loop 1,000,000 tasks, crawl
+  100,000 pages, depth 100, Python runs up to a week, Clicker 10,000 rows / 24 h). "Keep working" now also
+  covers ledger storage failure (steps counted as not written down, status says so). The welcome page joins
+  Spider's own pages when that is switched on; the panel stays out (a second Spider), said in the refusal.
+- HOW_IT_WORKS replaces ALWAYS_ON on the Settings page: facts about browsers/Windows/the build, each with
+  what to do instead. 140 settings in 20 groups. Versions 4.1.0 / helper 3.1.0 / Spider Desktop 1.2.0.
+- Found by tests: a test's two top-level `const` declarations clashed in one page (wrapped); test_53 read a
+  skill's use count the instant the result showed, before the task finished counting it (now waits briefly;
+  the product was right).
+- Final, on the last commit: browser + helper suites 120/120 with tkinter (Python 3.12, Xvfb 1366x768): 32 helper
+  tests (5 new or rewritten: helper list, Python sizes, any key, update options, the note's key and messages as you)
+  and 88 browser tests (3 new: 85 page presses Allow with the check off, 86 Fully autonomous end to end, 99zz ledger
+  check off); node: test_js_units 12/12, test_semantic_controls 12/12, test_settings 16/16 (3 new: every check is a
+  switch, the autonomous preset runs every kind without asking and Careful undoes it, the AI's instructions follow
+  the settings). Lab evidence 4.1.0: 84 records, none failed; 9 Windows-only pieces "not testable here"; the 4 new
+  pieces GREEN. Not run: the no-tkinter variant; nothing on Windows.

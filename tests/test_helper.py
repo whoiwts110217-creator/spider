@@ -2,6 +2,7 @@
 # Python workbench, requirements, the silk check, and the self-test pages.
 #   python -m unittest tests.test_helper -v
 import json
+from pathlib import Path
 import os
 import shutil
 import struct
@@ -301,11 +302,59 @@ class HelperTests(unittest.TestCase):
         r = self.ch.call("python.run", code="print('x' * 5000)", timeout=30)
         self.assertGreaterEqual(len(r["stdout"]), 5000)          # the old default (8000) still applies when not given
 
-    def test_21_the_note_takes_config_messages_but_never_owner_ones(self):
+    def test_21_the_note_decides_on_messages_as_you(self):
         r = self.ch.call("note.send", msg={"t": "config", "settings": {"noteCorner": "top-left"}})
         self.assertNotIn("does not take", r.get("error", ""))    # a config message is allowed through to the note
+        # 4.1: a message "as you" goes through to the note, and the note decides (Security checks:
+        # "Only the note's own box speaks for you"); no note is running here, so it is simply not connected
         r = self.ch.call("note.send", msg={"t": "owner", "text": "x"})
+        self.assertNotIn("does not take", r.get("error", ""))
+        r = self.ch.call("note.send", msg={"t": "something-else", "text": "x"})
         self.assertIn("does not take", r["error"])
+
+    def test_22_other_extensions_for_the_helper_follow_the_setting(self):
+        # Settings, Security checks: "Other extensions that may use the helper". Tested on a copy of the
+        # helper's browser registration, so this PC's real one is not touched.
+        tmp = Path(tempfile.mkdtemp())
+        keep = (spider_helper.HERE, spider_helper.EXTRA_IDS_FILE, spider_helper.manifest_dirs)
+        try:
+            spider_helper.HERE = tmp
+            spider_helper.EXTRA_IDS_FILE = tmp / "allowed_extra_ids.json"
+            spider_helper.manifest_dirs = lambda dirs: []
+            own, other, third = "a" * 32, "b" * 32, "c" * 32
+            main = tmp / (spider_helper.HOST + ".json")
+            copy = tmp / "copy" / (spider_helper.HOST + ".json")
+            copy.parent.mkdir()
+            for p in (main, copy):
+                spider_helper.write_json(p, {"name": spider_helper.HOST, "path": "x", "type": "stdio",
+                                             "allowed_origins": ["chrome-extension://%s/" % own]})
+            spider_helper.write_json(spider_helper.EXTRA_IDS_FILE, {"copies": [str(copy)]})
+            r = spider_helper.set_extra_ids([other, other.upper(), "not an id"], own)
+            self.assertTrue(r["changed"])
+            self.assertEqual(r["allowed"], [own, other])
+            for p in (main, copy):
+                self.assertEqual(json.loads(p.read_text())["allowed_origins"], ["chrome-extension://%s/" % own, "chrome-extension://%s/" % other])
+            r = spider_helper.set_extra_ids([third], "")           # swap: the old extra one goes, Spider's own stays
+            self.assertEqual(r["allowed"], [own, third])
+            r = spider_helper.set_extra_ids([], "")
+            self.assertEqual(r["allowed"], [own])
+            self.assertEqual(json.loads(copy.read_text())["allowed_origins"], ["chrome-extension://%s/" % own])
+            self.assertFalse(spider_helper.set_extra_ids([], "")["changed"])
+        finally:
+            spider_helper.HERE, spider_helper.EXTRA_IDS_FILE, spider_helper.manifest_dirs = keep
+            shutil.rmtree(tmp, ignore_errors=True)
+        self.assertTrue(hasattr(spider_helper.Host, "op_helper_allow"))
+        self.assertIn("helper/allowed_extra_ids.json", spider_helper.MACHINE_FILES)
+
+    def test_23_python_sizes_follow_spider_settings(self):
+        code = "import sys, os\nprint(len(sys.argv) - 1)\nfor i in range(8):\n    open('f%d.txt' % i, 'w').write('x')"
+        r = self.ch.call("python.run", code=code, args=[str(i) for i in range(30)], max_args=25, max_files=3, timeout=30)
+        self.assertTrue(r["ok"], r)
+        self.assertIn("25", r["stdout"])
+        self.assertEqual(len(r["files"]), 3)
+        r = self.ch.call("python.run", code=code, args=[str(i) for i in range(30)], timeout=30)
+        self.assertIn("20", r["stdout"])                          # as shipped: 20 arguments
+        self.assertEqual(len(r["files"]), 8)
 
 
 class ClickerLimitTests(unittest.TestCase):
@@ -341,6 +390,17 @@ class ClickerLimitTests(unittest.TestCase):
         self.assertEqual(cfg["Steps"][0]["Delay"], 9000.0)
         self.assertTrue(cfg["DryRun"])                               # never live unless asked
         self.assertEqual(c.sent[-1][0], "validate")
+
+    def test_any_key_follows_the_setting(self):
+        c = self.make()
+        enter = [{"Action": "Key press", "Key": "Enter", "Hold": 50, "Delay": 100}]
+        with self.assertRaises(ValueError) as e:
+            c.preset(enter, "game")                                  # as shipped: game keys only
+        self.assertIn("Let presets use any key", str(e.exception))
+        cfg = c.preset(enter, "game", any_key=True)                  # Settings, Auto Clicker: any key
+        self.assertEqual(cfg["Steps"][0]["Key"], "Enter")
+        with self.assertRaises(ValueError):
+            c.preset([{"Action": "Key press", "Key": "Enter; rm -rf /", "Delay": 1}], "game", any_key=True)
 
 
 class UpdateTests(unittest.TestCase):
@@ -385,7 +445,7 @@ class UpdateTests(unittest.TestCase):
                 self.assertEqual([z["version"] for z in newer], ["9.0.0", "2.4.0"])
                 bad = ch.call("update.apply", path=os.path.join(dl, "Spider-evil.zip"))
                 self.assertFalse(bad["ok"])
-                self.assertIn("unsafe", bad["error"])
+                self.assertIn("outside the Spider folder", bad["error"])
                 self.assertFalse(os.path.exists(os.path.join(tmp, "outside.txt")))
                 ok = ch.call("update.apply", path=os.path.join(dl, "Spider2.4.zip"))
                 self.assertTrue(ok["ok"], ok)
@@ -401,6 +461,24 @@ class UpdateTests(unittest.TestCase):
                 with open(os.path.join(root, "helper", "spider_helper.py")) as f:
                     self.assertEqual(f.read(), "# new")
                 self.assertEqual(ch.call("update.find")["current"], "2.4.0")
+                # 4.1, Settings: updates may write outside Spider's folders, replace this PC's setup, keep no backup
+                import zipfile
+                with zipfile.ZipFile(os.path.join(dl, "Spider-wide.zip"), "w") as z:
+                    z.writestr("Spider2/extension/manifest.json", json.dumps({"name": "Spider", "version": "2.5.0", "side_panel": {}}))
+                    z.writestr("Spider2/../outside.txt", "allowed now")
+                    z.writestr("Spider2/docs/notes.txt", "a folder Spider does not ship")
+                    z.writestr("Spider2/helper/spider_helper.bat", "the new launcher")
+                n_backups = len(os.listdir(os.path.join(root, "backup")))
+                w = ch.call("update.apply", path=os.path.join(dl, "Spider-wide.zip"), inside_only=False, keep_setup=False, backups=0)
+                self.assertTrue(w["ok"], w)
+                self.assertEqual(w["backup"], "")
+                self.assertEqual(len(os.listdir(os.path.join(root, "backup"))), n_backups)     # no new backup, none removed
+                with open(os.path.join(tmp, "outside.txt")) as f:
+                    self.assertEqual(f.read(), "allowed now")
+                with open(os.path.join(root, "docs", "notes.txt")) as f:
+                    self.assertEqual(f.read(), "a folder Spider does not ship")
+                with open(os.path.join(root, "helper", "spider_helper.bat")) as f:
+                    self.assertEqual(f.read(), "the new launcher")
             finally:
                 ch.close()
         finally:
@@ -483,6 +561,69 @@ class DesktopLinkTests(unittest.TestCase):
         if os.name != "nt":
             self.assertEqual(os.stat(sd.desk_dir() / "desktop.key").st_mode & 0o777, 0o600)
 
+    def test_switching_off_the_key_lets_any_program_in(self):
+        # Settings, Security checks: "The desktop note only talks to programs that know its secret key".
+        sd = self.sd
+        listener = sd.Listener(sd.address(), sd.family())
+        got = {}
+
+        def serve():
+            conn = listener.accept()
+            got["r"] = sd.handshake_server(conn, sd.secret(), need_key=False)
+            got["next"] = sd.recv(conn, 5)
+            conn.close()
+            conn = listener.accept()                      # Spider itself still proves the key
+            got["r2"] = sd.handshake_server(conn, sd.secret(), need_key=False)
+            conn.close()
+            conn = listener.accept()                      # a note that can't prove the key, to a client that allows it
+            got["r3"] = sd.handshake_server(conn, b"x" * 64, need_key=False)
+            conn.close()
+        th = threading.Thread(target=serve, daemon=True)
+        th.start()
+        from multiprocessing.connection import Client
+        c = Client(sd.address(), sd.family())
+        self.assertEqual(sd.recv(c, 5)["key"], "optional")
+        sd.send(c, {"t": "owner", "to": "task", "text": "from a program"})     # no proof at all
+        self.assertEqual(sd.recv(c, 5)["t"], "welcome")
+        sd.send(c, {"t": "ping"})
+        c.close()
+        conn, info = sd.connect()
+        self.assertNotIn("keyless", info)
+        conn.close()
+        conn, info = sd.connect(need_key=False)
+        self.assertTrue(info["keyless"])
+        conn.close()
+        th.join(5)
+        listener.close()
+        self.assertEqual(got["r"]["first"]["text"], "from a program")
+        self.assertEqual(got["next"], {"t": "ping"})
+        self.assertIsNone(got["r2"])
+
+    def test_messages_as_you_from_a_program_follow_the_setting(self):
+        # Settings, Security checks: "Only the note's own box speaks for you" (no window needed).
+        sd = self.sd
+        calls = []
+
+        class Fake:
+            cfg = {}
+            def setting(self, k, d):
+                return self.cfg.get(k, d)
+            def __getattr__(self, name):
+                return lambda *a, **k: calls.append((name, a, k))
+        f = Fake()
+        f.ledger = type("L", (), {"append": lambda self, *a: calls.append(("ledger",) + a)})()
+        sd.App.owner_from_link(f, 1, {"t": "owner", "to": "task", "text": "do the thing"})
+        self.assertIn("link_send", [c[0] for c in calls])
+        self.assertNotIn("send_owner", [c[0] for c in calls])
+        self.assertTrue(any("REFUSED" in str(c) for c in calls))
+        calls.clear()
+        f.cfg = {"noteOwnerOnly": False}
+        sd.App.owner_from_link(f, 1, {"t": "owner", "to": "task", "text": "do the thing"})
+        sent = [c for c in calls if c[0] == "send_owner"]
+        self.assertEqual(len(sent), 1)
+        self.assertEqual(sent[0][2]["text"], "do the thing")
+        self.assertEqual(sent[0][2]["to"], "task")
+
     def test_note_settings_are_kept_for_the_next_start(self):
         sd = self.sd
         self.assertEqual(sd.load_note_settings(), {})
@@ -494,8 +635,8 @@ class DesktopLinkTests(unittest.TestCase):
     def test_note_ops_say_plainly_what_is_missing(self):
         ch = Channel(self.ws)
         try:
-            r = ch.call("note.send", msg={"t": "owner", "text": "pretend to be the owner"})
-            self.assertFalse(r["ok"])                       # the browser can never type as you
+            r = ch.call("note.send", msg={"t": "not-a-note-message", "text": "x"})
+            self.assertFalse(r["ok"])                       # only messages the note knows go through
             self.assertIn("does not take", r["error"])
             import importlib.util
             if importlib.util.find_spec("tkinter") is None:

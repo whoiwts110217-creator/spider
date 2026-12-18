@@ -60,6 +60,9 @@ export class Silk {
     this.db = null;
     this.broken = null;      // message when the chain is broken
     this.tamper = 'lock';    // Settings, Protections: 'lock' | 'warn' | 'off' when the chain is broken
+    this.checkChain = true;  // Settings, Security checks: "Check the ledger's hash chain"
+    this.unchecked = false;  // the last load skipped the check (your setting)
+    this.missed = 0;         // steps not written down because the storage failed and you chose "Keep working"
     this.count = 0;
     this.last = GENESIS;
     this.pending = new Map(); // fingerprints sent with no answer recorded
@@ -122,12 +125,15 @@ export class Silk {
     return out;
   }
 
-  async verify() {
+  // force: check the chain even when the setting says not to (you clicked
+  // Re-verify, or the Debug page asked).
+  async verify({ force = false } = {}) {
     return lock(async () => {
       try {
         if (!this.db) await this._connect();
         const db = this.db;
         const all = await this.entries();
+        if (!this.checkChain && !force) return this._loadUnchecked(all, db);
         // In this session, a reopened database must retain the last known head.
         if (this.count && all[this.count - 1]?.hash !== this.last) {
           return this._broke('previously verified ledger head is missing or changed');
@@ -156,10 +162,25 @@ export class Silk {
     this.pending = new Map();
     for (const e of all) this._track(e.summary);
     this.broken = null;
+    this.unchecked = false;
     this.count = all.length;
     this.last = prev;
     this._emit();
     return { ok: true, msg: `OK: ${all.length} entries, chain intact`, count: all.length };
+  }
+
+  // Settings, Security checks, "Check the ledger's hash chain" switched off:
+  // load the ledger without checking it, and say so.
+  _loadUnchecked(all, db) {
+    if (db !== this.db) throw new SilkBroken('connection closed while loading');
+    this.pending = new Map();
+    for (const e of all) this._track(e.summary);
+    this.broken = null;
+    this.unchecked = true;
+    this.count = all.length;
+    this.last = all.length ? all[all.length - 1].hash : GENESIS;
+    this._emit();
+    return { ok: true, unchecked: true, msg: `NOT CHECKED: ${all.length} entries (checking is switched off in Settings, Security checks)`, count: all.length };
   }
 
   _broke(msg) {
@@ -182,10 +203,23 @@ export class Silk {
   // carry on after the last stored one and verify() still reports the break.
   // Storage that is not available always stops Spider.
   setTamperRule(v) { this.tamper = ['lock', 'warn', 'off'].includes(v) ? v : 'lock'; }
+  setCheckRule(on) { this.checkChain = on !== false; }
   writable() { return !this.broken || (this.broken.startsWith('BROKEN:') && this.tamper !== 'lock'); }
   lockedByTamper() { return !!this.broken && this.broken.startsWith('BROKEN:') && this.tamper === 'lock'; }
 
+  // "Keep working" (Settings, Protections) also covers storage the browser can't
+  // write any more: the step goes ahead, is not written down, and the status says so.
+  _unrecorded(actor, kind, summary) {
+    this.missed++;
+    this._emit();
+    return { seq: 0, timestamp: nowIso(), actor: clean(actor, 20), kind, summary: clean(summary), prev: '', hash: '', unrecorded: true };
+  }
+
   async append(actor, kind, summary) {
+    if (!this.writable() && this.tamper === 'off' && String(this.broken || '').startsWith('UNAVAILABLE:')) {
+      await this.verify().catch(() => {});             // try to reach the storage again first
+      if (!this.writable()) return this._unrecorded(actor, kind, summary);
+    }
     if (!this.writable()) throw new SilkBroken(this.broken);
     if (!KINDS.includes(kind)) throw new Error('bad silk kind ' + kind);
     actor = clean(actor, 20);
@@ -221,8 +255,10 @@ export class Silk {
       }
       throw new Error('silk is busy; try again');
       } catch (e) {
-        // Unknown storage outcome: stop, preserve data, require explicit verification.
+        // Unknown storage outcome: stop, preserve data, require explicit verification
+        // (unless you chose "Keep working" for a broken ledger).
         this._unavailable(e, db);
+        if (this.tamper === 'off') return this._unrecorded(actor, kind, summary);
         throw new SilkBroken(this.broken || 'Silk database unavailable');
       }
     });

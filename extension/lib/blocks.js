@@ -38,7 +38,7 @@ export const BLOCKS = [
   b('BR-SCROLL', 'browser', 'Scrolling', 'Scrolls so the brain sees more of the page.', ['lib/dom.js scroll'], ['BR-TAB']),
   b('BR-NAV', 'browser', 'Open a page (verified)', 'Opens an address and checks the page really changed; says so when it did not.', ['lib/tab.js navigate', 'lib/engine.js act/goto'], ['BR-TAB']),
   b('BR-NEWTAB', 'browser', 'Follow new tabs', 'When a link opens a new tab, Spider follows it there.', ['lib/engine.js followNewTab'], ['BR-CLICK']),
-  b('BR-CARD', 'browser', 'Approval card on the page', 'Shows each step on the page itself; page scripts cannot press it.', ['lib/dom.js highlight (closed shadow root, isTrusted)'], ['BR-TAB']),
+  b('BR-CARD', 'browser', 'Approval card on the page', 'Shows each step on the page itself; page scripts cannot press it (as shipped: Security checks can switch that off).', ['lib/dom.js highlight (closed shadow root, isTrusted)'], ['BR-TAB']),
   b('BR-OPERATE', 'browser', 'Browser interaction, end to end', 'A real task on a page: read, click with your OK, verify the result.', ['lib/engine.js runAgent'],
     ['BR-READ', 'BR-CLICK', 'BR-NAV', 'BR-CARD', 'POL-APPROVE', 'AG-PLAN'], { composite: true }),
   // ---- the controls you already had: in 4.0 each one is a setting you can see and change (these are the shipped values)
@@ -156,6 +156,15 @@ export const BLOCKS = [
     ['lib/debug.js', 'lib/engine.js debug()'], []),
   b('DK-CONFIG', 'desktop', 'The note follows its settings', 'Corner, how solid it is, on top or not, the greeting and the desktop keys, from the Settings page; kept for the next start.',
     ['helper/spider_desktop.py apply_config', 'lib/desktop.js config'], ['DK-NOTE']),
+  // ---- 4.1: no check without a switch
+  b('SEC-SWITCH', 'settings', 'Every security check has a switch', 'The seven checks that had no switch in 4.0 are settings, on as shipped: real clicks only, other extensions on the helper, the note\'s key, messages as you, saved script versions, updates inside the folder and the ledger check, plus asking before loosening.',
+    ['lib/settings.js security group', 'lib/dom.js highlight anyClicks', 'helper/spider_helper.py set_extra_ids, apply_update', 'helper/spider_desktop.py handshake_server, owner_from_link', 'lib/silk.js setCheckRule'], ['SET-CENTER']),
+  b('SEC-PAGECLICK', 'settings', 'A page can press Allow only if you let it', 'With "Only real clicks count" switched off, the card opens to the page and a script\'s click counts; the ledger says a script pressed it.',
+    ['lib/dom.js highlight anyClicks', 'lib/engine.js approve approvedBy'], ['BR-CARD', 'SEC-SWITCH']),
+  b('SET-AUTONOMOUS', 'settings', 'Fully autonomous preset', 'One preset turns every asking rule and every security check off after one typed YES; a task then runs with no cards at all.',
+    ['lib/settings.js PRESETS autonomous', 'settings.js applyPreset'], ['SET-PRESET', 'SEC-SWITCH']),
+  b('SEC-LEDGERCHECK', 'settings', 'The ledger check can be switched off', 'Off: Spider loads the ledger without checking it and says "not checked"; Re-verify still checks it when you click it.',
+    ['lib/silk.js verify, _loadUnchecked', 'panel.js showSilk'], ['SK-TAMPER', 'SEC-SWITCH']),
 ];
 
 export const byId = Object.fromEntries(BLOCKS.map((x) => [x.id, x]));

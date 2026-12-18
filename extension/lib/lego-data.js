@@ -38,8 +38,8 @@ export const LAYERS = [
  },
  {
   "id": "controls",
-  "name": "Your controls (4.0)",
-  "about": "Every setting and limit in one list, the rules that decide what may happen by itself, and the pages where you see and change them."
+  "name": "Your controls (4.0, 4.1)",
+  "about": "Every setting, limit and security check in one list, each with a switch; the rules that decide what may happen by itself; and the pages where you see and change them."
  },
  {
   "id": "proof",
@@ -58,7 +58,7 @@ export const FILES = [
   "path": "extension/lib/util.js",
   "name": "util.js",
   "layer": "foundation",
-  "lines": 135,
+  "lines": 136,
   "role": "Small shared helpers.",
   "snaps": [],
   "holds": [
@@ -92,7 +92,7 @@ export const FILES = [
   "path": "extension/lib/silk.js",
   "name": "silk.js",
   "layer": "foundation",
-  "lines": 260,
+  "lines": 296,
   "role": "The ledger, inside the browser.",
   "snaps": [
    "extension/lib/util.js"
@@ -106,7 +106,9 @@ export const FILES = [
   "bricks": [
    "SK-CHAIN",
    "SK-TAMPER",
-   "UI-SILK"
+   "UI-SILK",
+   "SEC-SWITCH",
+   "SEC-LEDGERCHECK"
   ]
  },
  {
@@ -169,7 +171,7 @@ export const FILES = [
   "path": "extension/lib/dom.js",
   "name": "dom.js",
   "layer": "hands",
-  "lines": 598,
+  "lines": 600,
   "role": "Spider's eyes and fingers inside a page, including open Shadow DOMs.",
   "snaps": [],
   "holds": [
@@ -184,7 +186,9 @@ export const FILES = [
    "BR-CARD",
    "POL-SECRET",
    "VIS-LOOK",
-   "TL-SKILLMD"
+   "TL-SKILLMD",
+   "SEC-SWITCH",
+   "SEC-PAGECLICK"
   ]
  },
  {
@@ -206,7 +210,7 @@ export const FILES = [
   "path": "extension/lib/ai.js",
   "name": "ai.js",
   "layer": "brains",
-  "lines": 335,
+  "lines": 336,
   "role": "Talking to web AIs (ChatGPT, Claude, Gemini, Copilot, Perplexity, DeepSeek, Grok, Mistral, or any site described in adapters.json) in YOUR browser, with YOUR logins.",
   "snaps": [
    "extension/lib/tab.js",
@@ -230,7 +234,7 @@ export const FILES = [
   "path": "extension/lib/brain.js",
   "name": "brain.js",
   "layer": "brains",
-  "lines": 608,
+  "lines": 616,
   "role": "How Spider thinks, cheaply.",
   "snaps": [
    "extension/lib/semantic-controls.js",
@@ -273,7 +277,7 @@ export const FILES = [
   "path": "extension/lib/engine.js",
   "name": "engine.js",
   "layer": "engine",
-  "lines": 959,
+  "lines": 980,
   "role": "The Web: Spider's kernel, inside your browser.",
   "snaps": [
    "extension/lib/ai.js",
@@ -314,7 +318,8 @@ export const FILES = [
    "SET-POLICY",
    "SET-SITES",
    "SET-PRACTICE",
-   "DBG-TRAIL"
+   "DBG-TRAIL",
+   "SEC-PAGECLICK"
   ]
  },
  {
@@ -342,10 +347,11 @@ export const FILES = [
   "path": "extension/lib/engine-actions.js",
   "name": "engine-actions.js",
   "layer": "engine",
-  "lines": 267,
+  "lines": 273,
   "role": "A brick of the Engine: Steps that happen off the page: Python (shown to you first, always), tool and skill records, using and learning skills, and the Windows desktop through the helper.",
   "snaps": [
    "extension/lib/records.js",
+   "extension/lib/settings.js",
    "extension/lib/skills.js",
    "extension/lib/util.js"
   ],
@@ -365,12 +371,13 @@ export const FILES = [
   "path": "extension/lib/engine-loop.js",
   "name": "engine-loop.js",
   "layer": "engine",
-  "lines": 194,
+  "lines": 206,
   "role": "A brick of the Engine: The Boba work loop: check in with Boba for the next task, run it with the chosen brain, report back, and keep going.",
   "snaps": [
    "extension/lib/ai.js",
    "extension/lib/brain.js",
    "extension/lib/records.js",
+   "extension/lib/settings.js",
    "extension/lib/util.js"
   ],
   "holds": [
@@ -385,13 +392,14 @@ export const FILES = [
   "path": "extension/lib/engine-research.js",
   "name": "engine-research.js",
   "layer": "engine",
-  "lines": 436,
+  "lines": 441,
   "role": "A brick of the Engine: Ask AIs, Research and Read a site: the same question to several AIs, web research with sources, reading one site politely (robots.txt), and checking which AIs are ready.",
   "snaps": [
    "extension/lib/ai.js",
    "extension/lib/brain.js",
    "extension/lib/policy.js",
    "extension/lib/records.js",
+   "extension/lib/settings.js",
    "extension/lib/tab.js",
    "extension/lib/util.js"
   ],
@@ -408,7 +416,7 @@ export const FILES = [
   "path": "extension/lib/skills.js",
   "name": "skills.js",
   "layer": "learning",
-  "lines": 590,
+  "lines": 592,
   "role": "Spider's skills: procedures it can follow, and learn.",
   "snaps": [
    "extension/lib/brain.js",
@@ -438,7 +446,7 @@ export const FILES = [
   "path": "extension/lib/guess.js",
   "name": "guess.js",
   "layer": "learning",
-  "lines": 124,
+  "lines": 127,
   "role": "Spider's guesses, and how often they were right.",
   "snaps": [
    "extension/lib/records.js"
@@ -533,7 +541,7 @@ export const FILES = [
   "path": "helper/spider_helper.py",
   "name": "spider_helper.py",
   "layer": "helper",
-  "lines": 1669,
+  "lines": 1750,
   "role": "Spider helper -- the part of Spider that runs on your PC.",
   "snaps": [
    "helper/selftest_fixtures.py",
@@ -559,7 +567,8 @@ export const FILES = [
    "DK-OPEN",
    "DK-READ",
    "DK-NOTE",
-   "SK-PYCOMPAT"
+   "SK-PYCOMPAT",
+   "SEC-SWITCH"
   ]
  },
  {
@@ -603,7 +612,7 @@ export const FILES = [
   "path": "helper/spider_desktop.py",
   "name": "spider_desktop.py",
   "layer": "helper",
-  "lines": 990,
+  "lines": 1035,
   "role": "Spider Desktop -- Spider on your desktop: a small spider you can click, a note Spider writes to you, and a box where you write back.",
   "snaps": [],
   "holds": [
@@ -611,14 +620,15 @@ export const FILES = [
   ],
   "bricks": [
    "DK-NOTE",
-   "DK-CONFIG"
+   "DK-CONFIG",
+   "SEC-SWITCH"
   ]
  },
  {
   "path": "extension/lib/desktop.js",
   "name": "desktop.js",
   "layer": "helper",
-  "lines": 223,
+  "lines": 225,
   "role": "Spider in the browser, talking with Spider Desktop: the note on your screen (helper/spider_desktop.py).",
   "snaps": [
    "extension/lib/records.js",
@@ -636,11 +646,14 @@ export const FILES = [
   "path": "extension/lib/settings.js",
   "name": "settings.js",
   "layer": "controls",
-  "lines": 643,
+  "lines": 786,
   "role": "Every setting Spider has, in one place.",
   "snaps": [],
   "holds": [
    "extension/debug.js",
+   "extension/lib/engine-actions.js",
+   "extension/lib/engine-loop.js",
+   "extension/lib/engine-research.js",
    "extension/lib/selftest.js",
    "extension/lib/settings-store.js",
    "extension/panel.js",
@@ -649,7 +662,9 @@ export const FILES = [
   "bricks": [
    "SET-CENTER",
    "SET-CONFIRM",
-   "SET-PRESET"
+   "SET-PRESET",
+   "SEC-SWITCH",
+   "SET-AUTONOMOUS"
   ]
  },
  {
@@ -680,7 +695,7 @@ export const FILES = [
   "path": "extension/lib/settings-store.js",
   "name": "settings-store.js",
   "layer": "controls",
-  "lines": 61,
+  "lines": 64,
   "role": "Reading and changing settings from a Spider page that is not the panel (the Settings page, the Debug page).",
   "snaps": [
    "extension/lib/debug.js",
@@ -730,7 +745,7 @@ export const FILES = [
   "path": "extension/settings.js",
   "name": "settings.js",
   "layer": "controls",
-  "lines": 500,
+  "lines": 502,
   "role": "Settings.js (the page) -- every Spider setting and limit, each with a switch.",
   "snaps": [
    "extension/lib/ai.js",
@@ -744,7 +759,8 @@ export const FILES = [
   "bricks": [
    "SET-CENTER",
    "SET-CONFIRM",
-   "SET-PRESET"
+   "SET-PRESET",
+   "SET-AUTONOMOUS"
   ]
  },
  {
@@ -763,7 +779,7 @@ export const FILES = [
   "path": "extension/debug.js",
   "name": "debug.js",
   "layer": "controls",
-  "lines": 420,
+  "lines": 421,
   "role": "Debug.js (the page) -- health checks, the live debug trail, what Spider is doing right now, quick modes, page tools, the ledger and storage.",
   "snaps": [
    "extension/lib/brain.js",
@@ -810,7 +826,7 @@ export const FILES = [
   "path": "extension/lib/blocks.js",
   "name": "blocks.js",
   "layer": "proof",
-  "lines": 162,
+  "lines": 171,
   "role": "MILLENNIUM: Spider's capabilities as pieces you can inspect.",
   "snaps": [],
   "holds": [
@@ -881,7 +897,7 @@ export const FILES = [
   "path": "extension/panel.js",
   "name": "panel.js",
   "layer": "views",
-  "lines": 1435,
+  "lines": 1482,
   "role": "The Spider panel: where you give jobs, say yes or no, and see everything Spider does.",
   "snaps": [
    "extension/lib/ai.js",
@@ -917,7 +933,8 @@ export const FILES = [
    "UPD-APPLY",
    "UI-SILK",
    "SET-LEDGER",
-   "DBG-PAGE"
+   "DBG-PAGE",
+   "SEC-LEDGERCHECK"
   ]
  },
  {
@@ -1109,7 +1126,7 @@ export const FILES = [
   "path": "extension/lib/lego-data.js",
   "name": "lego-data.js",
   "layer": "views",
-  "lines": 1306,
+  "lines": 1323,
   "role": "Made by tools/make_lego.py from the real code.",
   "snaps": [],
   "holds": [
@@ -1122,8 +1139,8 @@ export const FILES = [
   "path": "extension/welcome.html",
   "name": "welcome.html",
   "layer": "views",
-  "lines": 66,
-  "role": "The page: Spider 4.0 is installed",
+  "lines": 68,
+  "role": "The page: Spider 4.1 is installed",
   "snaps": [
    "extension/welcome.js"
   ],

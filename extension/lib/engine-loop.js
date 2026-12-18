@@ -6,6 +6,7 @@ import { AIChat } from './ai.js';
 import * as B from './brain.js';
 import * as R from './records.js';
 import { sleep, clean, StopError, isWebUrl, host } from './util.js';
+import { def } from './settings.js';
 
 export const Loop = {
   // ---------------------------------------------------------------- WORK LOOP (Boba dispatches)
@@ -44,6 +45,17 @@ export const Loop = {
     } catch (e) { /* best effort */ }
   },
 
+  // How this Spider is set up, in one sentence for the dispatcher (it plans better knowing).
+  rulesForBoba() {
+    const s = this.settings;
+    const kinds = ['approveOrdinary', 'approveSend', 'approveMoney', 'approveDelete', 'approveAgree', 'approveKeys', 'approvePython', 'approveApps'];
+    const asks = kinds.filter((k) => s[k] !== 'auto');
+    const secrets = (s.secretsTyping || 'never') === 'never' ? 'I never type passwords' : 'I may type passwords or codes the task gives me';
+    if (!asks.length) return `The user set me to work without asking them first, so every step just happens; ${secrets}.`;
+    const risky = ['approveSend', 'approveMoney', 'approveDelete', 'approveAgree'].filter((k) => s[k] !== 'auto');
+    return risky.length ? `The user approves risky steps (send, buy, delete, post, log in) and ${secrets}.` : `Most steps happen without asking the user; ${secrets}.`;
+  },
+
   async pause(ms) {
     for (const end = Date.now() + ms; Date.now() < end;) { this.check(); await sleep(250); }
   },
@@ -57,7 +69,7 @@ export const Loop = {
       await chat.show();
       const pick = await this.ui.choice('Log in to Boba',
         'Spider opened your Boba chat in its window but cannot find the message box. If you see a login page, log in there ' +
-        'yourself (Spider never types passwords). Then click "I\'m logged in". If the chat address is wrong, Stop and fix it.',
+        'yourself (Spider has no password for it). Then click "I\'m logged in". If the chat address is wrong, Stop and fix it.',
         [{ id: 'retry', label: "I'm logged in", kind: 'go' }, { id: 'stop', label: 'Stop', kind: 'stop' }]);
       if (pick !== 'retry') { await chat.release(); throw new StopError(); }
       ok = await chat.reload();
@@ -90,7 +102,7 @@ export const Loop = {
     this.looping = true;
     this.stopped = false;
     project = project || 'my project';
-    runs = Math.max(1, Math.min(10000, Number(runs) || 10));
+    runs = Math.max(1, Math.min(def('loopRuns').max, Number(runs) || 10));               // the most Settings allows
     const maxFails = Math.max(1, Math.min(1000, Number(this.settings.loopMaxFails) || 3));
     pause = Number.isFinite(Number(pause)) && pause !== '' && pause != null ? Math.max(0, Number(pause)) : 5;
     const lid = await this.nextLoopId();
@@ -111,7 +123,7 @@ export const Loop = {
         this.ui.status(`Loop ${n}/${runs}: asking Boba`, 'work');
         this.ui.log('📮', n === 1 ? `Checking in with Boba about ${project}...` : `Reporting run ${n - 1} to Boba and asking what's next...`);
         const page = await chrome.tabs.get(workTabId).then((x) => ({ url: x.url, title: x.title })).catch(() => null);
-        const reply = await this.checkInWithBoba(boba, { project, note, prev: n === 1 ? prev : null, last, n, runs, page });
+        const reply = await this.checkInWithBoba(boba, { project, note, prev: n === 1 ? prev : null, last, n, runs, page, rules: this.rulesForBoba() });
         if (reply.none) {
           endReason = 'Boba says there is nothing to do' + (reply.reason ? ': ' + reply.reason : '');
           await this.silk.append('SPIDER', 'RESULT', `LOOP ${lid} RUN ${n} NO TASK :: ${clean(reply.reason || '-', 200)}`);

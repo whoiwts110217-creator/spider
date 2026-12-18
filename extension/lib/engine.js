@@ -167,8 +167,9 @@ export class Engine {
       try { skills = await S.promptLines(task); skillIndex = await S.indexLine(); } catch (e) { /* no skills yet */ }
     }
     return { python, desktop, clicker: desktop && st.useClicker !== false, useSkills: st.useSkills !== false, useTools: st.useTools !== false,
-      useLook: st.useLook !== false, secrets: st.secretsTyping || 'never', copy: st.copyButtons || 'skip', pageRule: st.pageInstructions || 'never',
-      trustedPages: (st.trustedPages || []).slice(0, 20), known, skills, skillIndex, resumed: resumed || null };
+      useLook: st.useLook !== false, secrets: st.secretsTyping || 'never', secretsWhere: st.secretsWhere || 'task-site', copy: st.copyButtons || 'skip',
+      pageRule: st.pageInstructions || 'never', trustedPages: (st.trustedPages || []).slice(), guessSensitive: st.guessSensitive === true,
+      pyInstall: st.pyInstall || 'task', historySteps: Number(st.historySteps) || 12, known, skills, skillIndex, resumed: resumed || null };
   }
 
   label(name) { return (this.adapters[name] && this.adapters[name].label) || name; }
@@ -185,6 +186,8 @@ export class Engine {
       noStart: (this.settings.noStartSecs || 90) * 1000,
       agree: this.settings.agreeNotices || 'ask',
       resend: this.settings.resendUnanswered || 'never',
+      dismiss: this.settings.dismissNotices !== false,                 // Settings, AI brain: close harmless pop-ups
+      stuck: (Number(this.settings.stuckSecs) || 45) * 1000,          // Settings, Advanced
     };
   }
 
@@ -361,7 +364,7 @@ export class Engine {
       site: '', selftest: !!opts.selftest, aiGuess: null, stepGuess: null, openGuesses: [], recipeGuess: null, controlGuess: null, recipeDone: false };
     let status = 'DONE', note = '', question = '', byUser = false;
     const remember = (url) => (opts.selftest ? null : R.saveCurrent({ tid: this.tid, task, source: ctx.source, loop: opts.loop || '',
-      url: url || '', steps: (opts.resume ? opts.resume.steps : []).concat(ctx.history).slice(-12), at: new Date().toISOString() }));
+      url: url || '', steps: (opts.resume ? opts.resume.steps : []).concat(ctx.history).slice(-(Number(this.settings.historySteps) || 12)), at: new Date().toISOString() }));
     this.signal({ state: 'thinking', tid: this.tid, task, step: 0, cap: 'Starting', next: '', last: '', made: [], source: ctx.source, selftest: !!opts.selftest });
     try {
       this.ui.status('Starting', 'work');
@@ -372,7 +375,7 @@ export class Engine {
       if (startUrl) {
         const cur = await this.work.info().catch(() => ({ url: '' }));
         if (!sameUrl(cur.url, startUrl)) {
-          await this.work.navigate(startUrl, 30000);
+          await this.work.navigate(startUrl, this.loadMs());
           await this.work.settle(9000, () => this.check());
           this.ui.log('🧭', `Opened the start page: ${startUrl}`);
           await this.silk.append('SPIDER', 'RESULT', `TASK ${this.tid} START PAGE ${clean(startUrl, 200)}`);
@@ -526,9 +529,11 @@ export class Engine {
           this.ui.result({ title: 'Done', text: note, guess });
           break;
         }
-        if (action.action === 'ask_user' && opts.loop && this.settings.loopQuestions !== 'me' && !B.HUMAN_ONLY.test(action.question || '')) {
+        if (action.action === 'ask_user' && opts.loop && this.settings.loopQuestions !== 'me'
+          && (this.settings.loopHumanQuestions === 'dispatcher' || !B.HUMAN_ONLY.test(action.question || ''))) {
           // In a work loop, project questions go back to the dispatcher (it knows the
-          // project); only things a person must do (logins, checks) come to you.
+          // project); things a person must do (logins, checks) come to you unless
+          // you chose otherwise (Settings, Boba work loop).
           status = 'ASK';
           question = action.question || '';
           note = 'Spider needs an answer: ' + question;
@@ -592,7 +597,7 @@ export class Engine {
         if (pol.mode === 'refuse') {
           result = 'BLOCKED: Spider never types passwords, card numbers or other secrets (the user\'s setting). Use ask_user so the user does it themselves.';
           await this.silk.append('SPIDER', 'RESULT', `STEP ${sid} BLOCKED secret field, nothing typed`);
-          this.ui.log('⛔', 'Blocked: Spider never types passwords or card numbers (Settings, Protections).');
+          this.ui.log('⛔', 'Blocked: your setting says Spider does not type passwords or card numbers (Settings, Protections).');
           await notDone(`${desc} -> BLOCKED (secret field, nothing typed)`, 'a saved step would type into a secret field');
           ctx.history.push(`${step}. ${desc} -> blocked (secret)`);
           sigs.push(desc + '|blocked');
@@ -609,6 +614,9 @@ export class Engine {
             const secs = pol.secs;
             await this.silk.append('AUTO', 'DECISION', `STEP ${sid} ALLOW auto-allowed after ${secs}s (Keeper's setting ${pol.setting})`);
             this.ui.log('⏱', `Auto-allowed after ${secs}s.`);
+          } else if (this.approvedBy === 'page') {
+            await this.silk.append('PAGE', 'DECISION', `STEP ${sid} ${d.toUpperCase()} pressed by a script on the page ("Only real clicks count" is off in Settings)`);
+            this.ui.log('⚠', `A script on the page pressed ${d === 'trust' ? 'Trust task' : d[0].toUpperCase() + d.slice(1)} on Spider's card (your setting allows it).`);
           } else {
             await this.silk.append('KEEPER', 'DECISION', `STEP ${sid} ${d.toUpperCase()}`);
           }
@@ -676,7 +684,7 @@ export class Engine {
       if (!opts.selftest) await R.clearCurrent(this.tid);
     }
     const info = await this.work.info().catch(() => ({ url: '', title: '' }));
-    return { status, note, question, byUser, tabId: this.work.id, url: info.url, title: info.title, history: ctx.history.slice(-10) };
+    return { status, note, question, byUser, tabId: this.work.id, url: info.url, title: info.title, history: ctx.history.slice(-(Number(this.settings.historySteps) || 12)) };
   }
 
   loopHint(sigs) {
@@ -693,7 +701,7 @@ export class Engine {
       const o = await tab.dom('observe', { part: read && read.show ? read.part : 1, chars: Number(st.pageChars) || 2500, max: Number(st.pageItems) || 120,
         screen: !(read && read.show), screenChars: Number(st.pageChars) || 2500, showSecrets: st.secretsHideFromAI === false,
         secretsOk: (st.secretsTyping || 'never') !== 'never' });
-      if (o && o.lines) return o;
+      if (o && o.lines) { o.secrets = st.secretsTyping || 'never'; return o; }
     } catch (e) { /* not scriptable */ }
     const info = await tab.info().catch(() => ({ url: '?' }));
     return { unreadable: true, url: info.url, items: [], lines: [], parts: 1 };
@@ -729,6 +737,9 @@ export class Engine {
     return { skip: d.mode === 'run', auto: d.mode === 'ask' ? d.secs : null };
   }
 
+  // Settings, Advanced: longest wait for a page to load.
+  loadMs() { return (Number(this.settings.pageLoadSecs) || 30) * 1000; }
+
   // Wait, but stop at once on STOP (checked every 200 ms).
   async waitChecked(ms) {
     const end = Date.now() + ms;
@@ -747,14 +758,18 @@ export class Engine {
     const auto = pol.secs || null;
     const code = action.action === 'python' ? (action.shownCode || action.code || '') : '';
     const pageWhy = (action.why || '') + (code ? (action.why ? ' - ' : '') + 'the code is shown in the Spider panel' : '');
-    const onPageCard = (secs, autoNote) => tab.dom('highlight', { id: B.OFF_PAGE.has(action.action) ? 0 : (action.id || 0), title: desc, why: pageWhy, risky, auto: secs, autoNote },
+    const onPageCard = (secs, autoNote) => tab.dom('highlight', { id: B.OFF_PAGE.has(action.action) ? 0 : (action.id || 0), title: desc, why: pageWhy, risky, auto: secs, autoNote,
+      anyClicks: this.settings.realClicksOnly === false },
       { retry: false }).catch(() => 'gone');
     let pageRaw = onPageCard(auto);
     const inPanel = this.ui.approve({ title: desc, why: action.why || '', risky, canTrust: !!pol.canTrust, auto, code, rule: pol.setting,
       onPause: () => { tab.dom('autopause', {}, { retry: false }).catch(() => {}); } });
+    this.approvedBy = 'you';
     for (;;) {
-      const onPage = pageRaw.then((v) => (['allow', 'trust', 'skip', 'stop', 'wait'].includes(v) ? v : new Promise(() => {})));
-      const d = await Promise.race([inPanel, onPage]);
+      // 'allow:script': a script on the page pressed it (only possible with "Only real clicks count" switched off)
+      const onPage = pageRaw.then((v) => (['allow', 'trust', 'skip', 'stop', 'wait'].includes(String(v).split(':')[0]) ? v : new Promise(() => {})));
+      let d = await Promise.race([inPanel, onPage]);
+      if (typeof d === 'string' && d.endsWith(':script')) { d = d.split(':')[0]; this.approvedBy = 'page'; } else this.approvedBy = 'you';
       if (d === 'wait') {                 // "Wait" on the page card: stop the countdown, keep asking
         this.ui.pauseAuto();
         pageRaw = onPageCard(null, 'Countdown stopped. Click Allow when you are ready.');
@@ -839,7 +854,7 @@ export class Engine {
         // A secret only gets this far when your settings allow typing secrets (policy.decide).
         const secret = P.categorize(action, el) === 'secret';
         const f = await tab.dom('focus', { id: action.id, allowSecret: secret && (this.settings.secretsTyping || 'never') !== 'never' });
-        if (!f || !f.ok) return 'FAILED: ' + (f && f.why === 'password' ? 'that is a password field; Spider never types there (Settings, Protections)' : (f ? f.why : 'could not focus it'));
+        if (!f || !f.ok) return 'FAILED: ' + (f && f.why === 'password' ? 'that is a password field, and your setting says Spider does not type there (Settings, Protections)' : (f ? f.why : 'could not focus it'));
         await tab.insertText(action.text);
         await sleep(200);
         const want = norm(action.text).slice(0, 20);
@@ -888,16 +903,17 @@ export class Engine {
         const own = spiderPage(url);
         if (own) url = own;
         else if (/^chrome-extension:/i.test(url)) {
-          return 'FAILED: Spider can open its own SPHERE and LEGO pages ({"action":"goto","url":"sphere.html"} or "lego.html"), ' +
-            'but not other extension pages or its other pages. Use ask_user if the user must do something there.';
+          return 'FAILED: Spider can open its own SPHERE and LEGO pages ({"action":"goto","url":"sphere.html"} or "lego.html")' +
+            (this.settings.ownPages === true ? ', and (the user allows it) settings.html, debug.html, millennium.html, workbench.html and welcome.html' : '') +
+            '. Browsers keep extensions off other extensions\' pages, and Spider never works on its own panel. Use ask_user if the user must do something there.';
         } else if (!isWebUrl(url)) url = /^[\w-]+(\.[\w-]+)+/.test(url) ? 'https://' + url : '';
         if (!url) return 'FAILED: that is not a web address. Use a full address like https://example.com';
         if (sameUrl(url, before)) {
           await chrome.tabs.reload(tab.id);
-          await tab.waitLoad(30000);
+          await tab.waitLoad(this.loadMs());
           return after(`That page was already open, so Spider reloaded it`);
         }
-        await tab.navigate(url, 30000);
+        await tab.navigate(url, this.loadMs());
         await tab.settle(9000, () => this.check());
         const now = (await tab.info().catch(() => ({ url: before }))).url;
         if (sameUrl(now, before)) {
@@ -926,12 +942,17 @@ export class Engine {
       case 'find': {
         const q = String(action.text || '').trim();
         if (!q) return 'FAILED: find needs some words to look for, like {"action":"find","text":"order number"}';
-        const r = await tab.dom('find', { text: q, max: 6 });
+        const r = await tab.dom('find', { text: q, max: Number(this.settings.findResults) || 6 });
         if (!r || !r.count) return `No "${q}" on this page.`;
         await sleep(300);
         return `Found "${q}" ${r.count} time(s); the first one is now on the screen. ` + r.snippets.map((x, i) => `(${i + 1}) ...${x}...`).join(' ');
       }
-      case 'wait': { await sleep(Math.min(10, Number(action.seconds) || 3) * 1000); return 'Waited.'; }
+      case 'wait': {                                   // Settings, Limits: longest wait in one step (STOP still stops it)
+        const most = Number(this.settings.waitMaxSecs) || 10;
+        const secs = Math.max(0, Math.min(most, Number(action.seconds) || 3));
+        await this.waitChecked(secs * 1000);
+        return Number(action.seconds) > most ? `Waited ${most}s (the most for one step in Settings).` : 'Waited.';
+      }
       default: return `FAILED: Spider doesn't know the action "${action.action}"`;
     }
   }
@@ -939,7 +960,7 @@ export class Engine {
   // A screenshot of the page with numbered boxes, sent with the next message to the AI.
   async look(ctx) {
     const tab = this.work;
-    const n = await tab.dom('marks', { max: 80 }).catch(() => 0);
+    const n = await tab.dom('marks', { max: Number(this.settings.lookMarks) || 80 }).catch(() => 0);
     await sleep(150);
     let shot;
     try { shot = await tab.send('Page.captureScreenshot', { format: 'jpeg', quality: 70 }); } finally { await tab.dom('unmarks', {}).catch(() => {}); }

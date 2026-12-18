@@ -21,7 +21,10 @@ export class SettingsStore {
     const got = await chrome.storage.local.get(['settings', 'spiderMeta']);
     const mig = SET.migrate(got.settings || {}, got.spiderMeta || {});
     this.cur = SET.resolve(mig.stored).settings;
-    try { this.silk = new Silk(); this.silk.setTamperRule(this.cur.tamperLock); await this.silk.init(); } catch (e) { this.silk = null; }
+    try {
+      this.silk = new Silk(); this.silk.setTamperRule(this.cur.tamperLock); this.silk.setCheckRule(this.cur.ledgerCheck !== false);
+      await this.silk.init();
+    } catch (e) { this.silk = null; }
     chrome.storage.onChanged.addListener((ch, area) => {
       if (area !== 'local' || !ch.settings || !ch.settings.newValue) return;
       if (JSON.stringify(ch.settings.newValue) === this.lastWritten) return;

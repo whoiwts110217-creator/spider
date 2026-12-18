@@ -34,7 +34,7 @@ import time
 from multiprocessing.connection import Client, Listener
 from pathlib import Path
 
-VERSION = "1.1.0"
+VERSION = "1.2.0"
 WIN = os.name == "nt"
 GENESIS = "0" * 64
 LOCAL_REPLY = "Yes. I received your message through the desktop interface."
@@ -129,37 +129,57 @@ def _mac(key, nonce, side):
     return hmac.new(key, nonce + side, hashlib.sha256).hexdigest()
 
 
-def handshake_server(conn, key, timeout=5):
-    """Each side proves it knows the key, without sending it."""
+def _hex32(v):
+    try:
+        b = bytes.fromhex(str(v or ""))
+    except ValueError:
+        return b""
+    return b if len(b) == 32 else b""
+
+
+def handshake_server(conn, key, timeout=5, need_key=True):
+    """Each side proves it knows the key, without sending it. Returns None when the other side proved it.
+
+    need_key=False (Spider's Settings, Security checks: "The desktop note only talks to programs that know
+    its secret key" switched off): a program that can't prove it is let in as well. Then this returns
+    {"keyless": True, "first": its first message, if that was not a proof}."""
     mine = os.urandom(32)
-    send(conn, {"t": "challenge", "nonce": mine.hex(), "app": "spider-desktop", "version": VERSION})
+    send(conn, {"t": "challenge", "nonce": mine.hex(), "app": "spider-desktop", "version": VERSION,
+                "key": "needed" if need_key else "optional"})
     m = recv(conn, timeout)
-    if m.get("t") != "proof" or not hmac.compare_digest(str(m.get("mac", "")), _mac(key, mine, b"client")):
+    if m.get("t") == "proof" and hmac.compare_digest(str(m.get("mac", "")), _mac(key, mine, b"client")):
+        theirs = _hex32(m.get("nonce"))
+        if not theirs:
+            raise PermissionError("bad challenge")
+        send(conn, {"t": "proof", "mac": _mac(key, theirs, b"server")})
+        return None
+    if need_key:
         send(conn, {"t": "refused"})
         raise PermissionError("the other side does not know Spider's desktop key")
-    theirs = bytes.fromhex(str(m.get("nonce", "")))
-    if len(theirs) != 32:
-        raise PermissionError("bad challenge")
-    send(conn, {"t": "proof", "mac": _mac(key, theirs, b"server")})
+    send(conn, {"t": "welcome", "keyless": True, "app": "spider-desktop", "version": VERSION})
+    return {"keyless": True, "first": None if m.get("t") == "proof" else m}
 
 
-def handshake_client(conn, key, timeout=5):
+def handshake_client(conn, key, timeout=5, need_key=True):
+    """need_key=False (the same setting): also accept a note that cannot prove it knows the key."""
     m = recv(conn, timeout)
-    if m.get("t") != "challenge" or m.get("app") != "spider-desktop":
+    if m.get("t") != "challenge" or (need_key and m.get("app") != "spider-desktop"):
         raise PermissionError("that is not Spider Desktop")
     mine = os.urandom(32)
-    send(conn, {"t": "proof", "mac": _mac(key, bytes.fromhex(m["nonce"]), b"client"), "nonce": mine.hex()})
+    send(conn, {"t": "proof", "mac": _mac(key, _hex32(m.get("nonce")), b"client"), "nonce": mine.hex()})
     a = recv(conn, timeout)
-    if a.get("t") != "proof" or not hmac.compare_digest(str(a.get("mac", "")), _mac(key, mine, b"server")):
+    if a.get("t") == "proof" and hmac.compare_digest(str(a.get("mac", "")), _mac(key, mine, b"server")):
+        return m
+    if need_key:
         raise PermissionError("Spider Desktop could not prove it knows the key")
-    return m
+    return dict(m, keyless=True)
 
 
-def connect(timeout=5):
+def connect(timeout=5, need_key=True):
     """Open an authenticated link to the Spider Desktop that runs now (raises if none)."""
     conn = Client(address(), family())
     try:
-        info = handshake_client(conn, secret(), timeout)
+        info = handshake_client(conn, secret(), timeout, need_key)
     except Exception:
         conn.close()
         raise
@@ -460,7 +480,8 @@ class App:
         for k, ok in (("noteCorner", lambda v: v in ("bottom-right", "bottom-left", "top-right", "top-left")),
                       ("noteOpacity", lambda v: isinstance(v, (int, float)) and 40 <= v <= 100),
                       ("noteOnTop", lambda v: isinstance(v, bool)), ("noteGreeting", lambda v: isinstance(v, bool)),
-                      ("noteHotkeys", lambda v: isinstance(v, bool))):
+                      ("noteHotkeys", lambda v: isinstance(v, bool)),
+                      ("noteNeedsKey", lambda v: isinstance(v, bool)), ("noteOwnerOnly", lambda v: isinstance(v, bool))):
             if k in (cfg or {}) and ok(cfg[k]):
                 clean[k] = cfg[k]
         changed = {k: v for k, v in clean.items() if self.cfg.get(k) != v}
@@ -540,16 +561,33 @@ class App:
     def browser_ok(self):
         return bool(self.browser) and time.time() - self.browser_at < FRESH_S and self.live_link() is not None
 
-    def send_owner(self):
-        text = self.entry.get().strip()
+    def owner_from_link(self, n, m):
+        """A message or task "from you" sent by a program instead of typed in the box. Spider's Settings,
+        Security checks: "Only the note's own box speaks for you" decides whether it is taken."""
+        text = str(m.get("text") or "").strip()[:4000]
+        to = m.get("to") if m.get("to") in ("desktop", "brain", "task") else "brain"
         if not text:
             return
-        self.entry.delete(0, "end")
-        to = self.to.get()
+        if self.setting("noteOwnerOnly", True) is not False:
+            self.ledger.append("DESKTOP", "SYSTEM", "REFUSED a message as the owner from a program (only the note's box speaks for you)")
+            self.add("sys", "", "A program tried to send a message as you. It was not sent: only this box speaks for you "
+                                "(Spider's Settings, Security checks).")
+            self.link_send(n, {"t": "not-taken", "why": "only the note's own box speaks for the owner (Spider's Settings, Security checks)"})
+            return
+        self.send_owner(text=text, to=to, via="a program connected to the note")
+
+    def send_owner(self, text=None, to=None, via=None):
+        if text is None:
+            text = self.entry.get().strip()
+            if not text:
+                return
+            self.entry.delete(0, "end")
+            to = self.to.get()
         self.mid += 1
         mid = "d%d-%d" % (os.getpid() % 10000, self.mid)
-        self.ledger.append("KEEPER", "NOTE", "MESSAGE %s to=%s typed in the desktop note :: %s" % (mid, to, text))
-        self.add("owner", "You \u2192 %s" % {"desktop": "Spider Desktop", "brain": "Spider's brain", "task": "Spider (a task)"}[to], text)
+        self.ledger.append("KEEPER", "NOTE", "MESSAGE %s to=%s %s :: %s" % (mid, to, "sent by " + via if via else "typed in the desktop note", text))
+        self.add("owner", "You \u2192 %s%s" % ({"desktop": "Spider Desktop", "brain": "Spider's brain", "task": "Spider (a task)"}[to],
+                                             " (sent by %s)" % via if via else ""), text)
         if to == "desktop":
             reply = LOCAL_REPLY
             if text.lower().strip(" ?!.") in ("status", "help"):
@@ -812,7 +850,7 @@ class App:
 
     def read_loop(self, conn):
         try:
-            handshake_server(conn, self.key)
+            got = handshake_server(conn, self.key, need_key=self.setting("noteNeedsKey", True) is not False)
         except Exception as e:
             self.q.put(("refused", str(e)))
             try:
@@ -822,7 +860,9 @@ class App:
             return
         self.n += 1
         n = self.n
-        self.q.put(("open", n, conn))
+        self.q.put(("open", n, conn, bool(got)))
+        if got and got.get("first"):
+            self.q.put(("msg", n, got["first"]))
         while True:
             try:
                 m = recv(conn)
@@ -839,7 +879,10 @@ class App:
                 changed = True
                 kind = item[0]
                 if kind == "open":
-                    self.links[item[1]] = {"conn": item[2], "lock": threading.Lock(), "hello": None, "heard": time.time()}
+                    keyless = len(item) > 3 and bool(item[3])
+                    self.links[item[1]] = {"conn": item[2], "lock": threading.Lock(), "hello": None, "heard": time.time(), "keyless": keyless}
+                    if keyless:
+                        self.ledger.append("DESKTOP", "SYSTEM", "LINK open WITHOUT the key (Spider's Settings, Security checks: the note's key check is off)")
                 elif kind == "closed":
                     if self.links.pop(item[1], None) is not None:
                         self.ledger.append("DESKTOP", "SYSTEM", "LINK closed (%s)" % item[2])
@@ -916,6 +959,8 @@ class App:
             self.hide_card(m.get("cid"))
         elif t == "config":
             self.apply_config(m.get("settings") or {})
+        elif t == "owner":
+            self.owner_from_link(n, m)
         elif t == "stopped":
             busy = m.get("busy")
             self.add("browser", "Spider in the browser \u00b7 STOP", "Stopped. Spider in the browser confirms it is not working on anything." if not busy

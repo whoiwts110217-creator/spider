@@ -468,8 +468,10 @@ export async function repoSkills(url, { maxSkills = 40, maxFiles = 12, maxBytes 
 
 // Add every skill in a repo. The scripts are saved next to each skill (needs the
 // helper); they still only run through the Python card, like any Python.
-export async function addRepo(url, helper, { kind = 'added', task = '', maxSkills = 40 } = {}) {
-  const found = await repoSkills(url, { maxSkills: Math.max(1, Math.min(1000, Number(maxSkills) || 40)) });
+// maxSkills, maxFiles, maxBytes: Settings (Skills and learning; Sizes and amounts).
+export async function addRepo(url, helper, { kind = 'added', task = '', maxSkills = 40, maxFiles = 12, maxBytes = 200000 } = {}) {
+  const found = await repoSkills(url, { maxSkills: Math.max(1, Math.min(1000, Number(maxSkills) || 40)),
+    maxFiles: Math.max(0, Math.min(1000, maxFiles == null ? 12 : Number(maxFiles))), maxBytes: Math.max(1000, Number(maxBytes) || 200000) });
   if (!found || !found.skills.length) return null;
   const recs = [];
   for (const sk of found.skills) {

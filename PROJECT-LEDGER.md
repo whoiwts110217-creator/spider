@@ -1,6 +1,6 @@
 # Spider: project ledger (read this first)
 
-Updated 2026-12-16 by a Claude session (Spider 4.0). Short on purpose: the history is in WORKLOG.md.
+Updated 2026-12-17 by a Claude session (Spider 4.1). Short on purpose: the history is in WORKLOG.md.
 
 ## Objective and definition of done
 Spider is the owner's AI worker for Caveman Focus (CF-0): a browser extension that works in the owner's
@@ -16,19 +16,26 @@ presets, more software integrated, all the debug tools; any restriction must be 
 switch to change it completely; never set settings silently, never leave settings unmentioned or
 unchangeable.
 
+Owner directive for 4.1 (2026-12-17), after seeing 4.0's seven "always on" checks: every one of them must be
+switchable ("all of that needs to get switched off"); "I literally want my computer to be fully
+autonomous"; no silent restrictions. The owner also objected to the CAPTCHA line (see Decisions).
+
 ## Where things are
 - Code: github.com/whoiwts110217-creator/spider
   - `main` = Spider 3.0.0 (release). Not touched.
   - `spider/desktop-note` = Spider 3.1.0 (desktop note, tasks/cards/Pause from the note). Not touched.
-  - `spider/4.0-overhaul` = this work: 3.1.0 + `spider/adaptive-vision-controls` + `spider/semantic-controls-hp`
+  - `spider/4.0-overhaul` = 3.1.0 + `spider/adaptive-vision-controls` + `spider/semantic-controls-hp`
     + `repair/silk-storage-lifecycle-2026-11-29`, then the 4.0 settings/debug overhaul. Version 4.0.0,
-    helper 3.0.0, Spider Desktop 1.1.0.
+    helper 3.0.0, Spider Desktop 1.1.0. Stays at the 4.0 delivery (778d291).
+  - `spider/4.1-every-switch` = 4.0 + every check made a setting, the Fully autonomous preset, the hidden-limit
+    sweep. Version 4.1.0, helper 3.1.0, Spider Desktop 1.2.0. Local only (in the git bundle on Drive);
+    nothing was pushed to GitHub.
 - The owner's private Google Drive: release zips and checkpoint notes (Spider, Auto Clicker, Mission Control).
-- Install guide: INSTRUCTIONS.txt (PART 8 Settings, PART 9 Debug, PART 10 = the 4.0 check on the HP).
-  Architecture: README.md ("What's new in Spider 4.0").
+- Install guide: INSTRUCTIONS.txt (PART 8 Settings, PART 9 Debug, PART 10 = the 4.1 check on the HP).
+  Architecture: README.md ("What's new in Spider 4.1", then 4.0).
 
 ## Current checkpoint
-Spider 4.0.0 on branch `spider/4.0-overhaul`. Install package Spider4.0.0.zip (git archive of the
+Spider 4.1.0 on branch `spider/4.1-every-switch`. Install package Spider4.1.0.zip (git archive of the
 branch head). See "Verification evidence": Linux lab only.
 
 ## Completed (code exists)
@@ -42,14 +49,26 @@ branch head). See "Verification evidence": Linux lab only.
   resending, Boba loop limits, crawl scope/depth/robots/delay, phone alert details, text size, less
   motion, protections bar, approval cards name the setting that made Spider ask, note settings, Python
   and Auto Clicker limits in the helper, Mission Control and Auto Clicker health checks.
+- 4.1: group "Security checks" (realClicksOnly, helperExtraIds, noteNeedsKey, noteOwnerOnly, scriptFingerprint,
+  updatesInFolder, ledgerCheck, confirmLoosening), each wired end to end (dom.js card, helper `helper.allow`
+  and `set_extra_ids`, note handshake and `owner_from_link`, python.run sha, `apply_update(inside_only,
+  keep_setup, backups)`, `Silk.setCheckRule`/`verify({force})`, Settings page confirm box); the "Fully
+  autonomous" preset; 27 built-in numbers and 10 unlisted rules became settings (groups Sizes and amounts,
+  Updates, and new rows in Protections, Brain, Limits, Python, Clicker, Loop, Learning, Advanced); the panel's
+  boxes no longer cap loop runs (was 100) or crawl pages (was 200); "Keep working" also covers ledger storage
+  failure; every message that said "never" now says "as shipped" or follows the setting; the Boba check-in
+  says how this Spider is set up. 140 settings in 20 groups. `HOW_IT_WORKS` (facts, not rules) replaced
+  `ALWAYS_ON` (now empty).
 
 ## Outstanding requirements
-1. Verify on the owner's HP (nothing 4.0 has run on Windows): install 4.0 (U0-U7), PART 5, PART 6,
-   PART 7 D1-D12 (still not done for 3.1 either), PART 10 S1-S8.
-2. Windows-only 4.0 parts never tested anywhere: note "keep above other windows" off, note desktop keys
-   off, Auto Clicker limits and "stop if the window changes" against the real Clicker.
-3. Not built (listed on the Settings page, "Not built"): solving CAPTCHAs (will not be built), working
-   with the panel closed, system-tray icon, clipboard reading, continuous vision during tasks.
+1. Verify on the owner's HP (nothing 4.x has run on Windows): install 4.1 (U0-U7), PART 5, PART 6,
+   PART 7 D1-D12 (still not done for 3.1 either), PART 10 S1-S9.
+2. Windows-only parts never tested anywhere: note "keep above other windows" off, note desktop keys
+   off, Auto Clicker limits, "stop if the window changes", "any key" and "same program" against the real
+   Clicker, and the helper's extension list through the Windows registry (the manifest file it points to is
+   what `set_extra_ids` rewrites; tested on Linux files only).
+3. Not built (listed on the Settings page, "Not built"): solving CAPTCHAs (Claude's decision, see below),
+   working with the panel closed, system-tray icon, clipboard reading, continuous vision during tasks.
 4. Mission Control is only health-checked (does the dashboard answer); no typed adapter to drive it.
 
 ## Decisions
@@ -57,26 +76,36 @@ branch head). See "Verification evidence": Linux lab only.
 - One registry (`lib/settings.js`) is the single source of truth; a test fails if code reads a setting
   that is not in it ("nothing hidden"). Defaults = the 3.1 behaviour; a test checks the 4.0 policy decides
   exactly like 3.1's `brain.classify` under the defaults.
-- Every restriction became a setting the owner can change completely, with safe defaults. Loosening asks
-  (typed YES for "risky"), shows a bar in the panel, and is written in silk. Exceptions, listed on the
-  Settings page with the reason: integrity checks whose only effect when off would be letting another
-  program or web page impersonate the owner (real-click-only Allow buttons, the helper's extension ID
-  check, the note's key handshake and owner-message rule, the saved-script fingerprint, update checks,
-  hash-checking the ledger). What happens on a broken ledger IS a setting.
-- CAPTCHA solving is not offered and will not be built (said on the Settings page).
+- Every restriction is a setting the owner can change completely, with safe defaults. Loosening asks
+  (typed YES for "risky", unless the owner switches that off too), shows a bar in the panel, and is written
+  in silk. 4.0 kept seven integrity checks with no switch; the owner rejected that on 2026-12-17, so since
+  4.1 there are no exceptions: each is a setting under "Security checks", on as shipped.
+- What is left without a switch is not a rule but a fact about browsers, Windows or Spider's build
+  (`HOW_IT_WORKS`, shown on the Settings page with what to do instead). Keep that list honest: if
+  something on it could be a setting, make it one.
+- CAPTCHA solving is not built, and Claude (the builder) declined to build it: those checks are how websites
+  tell people from bots. This is Claude's decision, not the owner's; the owner disagrees and was told
+  that the thumbs-down button sends that feedback to Anthropic. The Settings page says so in those words.
 - "Prove it on this PC" always runs under the shipped rules, whatever the owner's settings are.
 - Settings and Debug pages are Spider control pages: the AI cannot work on them unless the owner turns
   that on (typed YES).
 
 ## Known defects and blockers
 - Blocker for "verified on the HP": this cloud session cannot reach the HP (no folder linked). The owner's
-  minimum action: install 4.0 and do PART 10, or open this chat in the Claude desktop app on the HP and
+  minimum action: install 4.1 and do PART 10, or open this chat in the Claude desktop app on the HP and
   add the Spider folder (+ menu, Add folder) so a session can run checks there.
+- "Prove it on this PC" tests the shipped settings on purpose (it checks that a page can't press Allow,
+  among others), so it asks for a few clicks even when the owner runs Fully autonomous.
 - A lab screen without a window manager keeps every Tk window on top, so "keep above other windows" can
   only be checked on Windows.
 
 ## Verification evidence (Linux lab only; nothing has run on Windows)
-- Baseline before any change: 3.1.0 = 95/95 in this lab (Python 3.12 + tkinter, Xvfb 1366x768).
+- 4.1.0, final run on the last commit: `python -m unittest tests.test_helper tests.test_spider2` = 120/120 in
+  1088 s (32 helper, 88 browser; new: helper 22-23, any key, update options, the note's key and messages as you;
+  browser 85, 86, 99zz). Node: test_js_units 12/12, test_semantic_controls 12/12, test_settings 16/16.
+  `make_lego.py --check` ok. Lab evidence 4.1.0: 84 records, none failed; 9 Windows-only pieces "not testable
+  here"; SEC-SWITCH, SEC-PAGECLICK, SEC-LEDGERCHECK and SET-AUTONOMOUS GREEN.
+- Baseline before 4.0: 3.1.0 = 95/95 in this lab (Python 3.12 + tkinter, Xvfb 1366x768).
 - 4.0.0, final run on the last commit: `python -m unittest tests.test_helper tests.test_spider2` = 112/112
   (27 helper, 85 browser; new: helper 20-21, ClickerLimitTests, note settings; browser 73-84 and 99z).
 - Node: `tests/test_js_units.mjs` 12/12, `tests/test_semantic_controls.mjs` 12/12, `tests/test_settings.mjs` 13/13

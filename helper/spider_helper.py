@@ -46,7 +46,7 @@ import uuid
 import zipfile
 from pathlib import Path
 
-VERSION = "3.0.0"
+VERSION = "3.1.0"
 HOST = "com.cavemanfocus.spider"
 HERE = Path(__file__).resolve().parent
 WIN = os.name == "nt"
@@ -250,9 +250,11 @@ class Workbench:
             raise ValueError("the saved script changed after you approved it, so nothing was run")
         name = clean_name(name or "script")
         purpose = str(a.get("purpose") or "")[:300]
-        timeout = max(1, min(86400, int(a.get("timeout") or 120)))      # Spider's Settings: Python, longest run
+        timeout = max(1, min(604800, int(a.get("timeout") or 120)))     # Spider's Settings: Python, longest run (up to a week)
         out_chars = max(500, min(500000, int(a.get("out_chars") or 8000)))
-        args = [str(x) for x in (a.get("args") or [])][:20]
+        most = a.get("max_args")                                         # Spider's Settings: Sizes and amounts
+        args = [str(x) for x in (a.get("args") or [])][:20 if most is None else max(0, int(most))]
+        max_files = max(1, int(a.get("max_files") or 50))
         expect = str(a.get("expect") or "")
         with self.lock:
             rid = self.next_run_id()
@@ -290,7 +292,7 @@ class Workbench:
         (rdir / "stderr.txt").write_text(err_s, encoding="utf-8")
         files = []
         for f in sorted(rdir.rglob("*")):
-            if f.is_file() and f.name not in self.OWN and len(files) < 50:
+            if f.is_file() and f.name not in self.OWN and len(files) < max_files:
                 files.append({"name": str(f.relative_to(rdir)).replace("\\", "/"), "size": f.stat().st_size})
         rc = p.returncode
         ok_exit = rc == 0 and not timed_out and not stopped
@@ -677,7 +679,9 @@ class Desktop:
 
 # ---------------------------------------------------------------------- Spider Desktop (the note on your screen)
 # What Spider in the browser may send to the note. Nothing else goes through.
-DESK_TO_NOTE = ("status", "reply", "ack", "note", "stopped", "show", "hide", "card", "card-done", "config")
+# "owner": a message or task as if typed in the note's box. The note itself decides whether to take it
+# (Spider's Settings, Security checks: "Only the note's own box speaks for you").
+DESK_TO_NOTE = ("status", "reply", "ack", "note", "stopped", "show", "hide", "card", "card-done", "config", "owner")
 
 
 class DesktopLink:
@@ -738,7 +742,7 @@ class DesktopLink:
             end = time.time() + wait
             while time.time() < end:
                 try:
-                    conn, info = sd.connect(timeout=5)
+                    conn, info = sd.connect(timeout=5, need_key=getattr(self.host, "note_need_key", True))
                     break
                 except Exception as e:
                     last = e
@@ -774,7 +778,7 @@ class DesktopLink:
             if t == "stop":                                     # STOP on the desktop: Python runs end now, here
                 self.host.bench.stop_all()
                 self.host.log("STOP from Spider Desktop (%s)" % m.get("how", ""))
-            if t in ("owner", "stop", "closed", "answer", "pause", "resume"):   # what you did on the note
+            if t in ("owner", "stop", "closed", "answer", "pause", "resume", "not-taken"):   # what you did on the note (or it refused)
                 self.host.send({"event": "desktop", "data": m})
         if self.conn is conn:
             self.conn = None
@@ -822,6 +826,7 @@ class Host:
         self._winui = None
         self.controls_cache = {}
         self.dlink = None
+        self.note_need_key = True      # Spider's Settings, Security checks: the note's secret key
         self.log_path = self.ws / "helper.log"
 
     def log(self, text):
@@ -894,6 +899,8 @@ class Host:
 
     def op_note_open(self, a):
         """Connect to Spider Desktop (starting it if needed) and check it really answers."""
+        if "need_key" in a:
+            self.note_need_key = a.get("need_key") is not False
         link = self.notelink()
         started = link.ensure(start=a.get("start", True) is not False)
         t0 = time.time()
@@ -911,6 +918,8 @@ class Host:
         m = a.get("msg") or {}
         if m.get("t") not in DESK_TO_NOTE:
             raise ValueError("Spider Desktop does not take \"%s\" messages" % m.get("t"))
+        if m.get("t") == "config":
+            self.note_need_key = (m.get("settings") or {}).get("noteNeedsKey") is not False
         self.notelink().send(m)
         return {"sent": True}
 
@@ -953,7 +962,8 @@ class Host:
 
     @staticmethod
     def _clicker_limits(a):
-        return dict(max_rows=a.get("max_rows") or 40, max_timing_ms=a.get("max_timing_ms") or 5000, max_secs=a.get("max_secs") or 30)
+        return dict(max_rows=a.get("max_rows") or 40, max_timing_ms=a.get("max_timing_ms") or 5000, max_secs=a.get("max_secs") or 30,
+                    any_key=a.get("any_key") is True)          # Spider's Settings, Auto Clicker: let presets use any key
 
     def op_clicker_preset(self, a):
         name, title = a.get("name"), a.get("window")
@@ -974,8 +984,9 @@ class Host:
         path = self._clicker_preset_path(a.get("name"))
         record = json.loads(path.read_text(encoding="utf-8"))
         d, w, proc = self._clicker_target(record["window"])
-        if proc.lower() != record["process"].lower():
-            raise RuntimeError("Target process changed")
+        if a.get("same_program") is not False and proc.lower() != record["process"].lower():
+            raise RuntimeError("the window now belongs to another program (%s, not %s), so the preset did not run "
+                               "(Settings, Auto Clicker: only play a preset in the program it was made for)" % (proc, record["process"]))
         live = a.get("live") is True
         c = self._clicker()
         limits = self._clicker_limits(a)
@@ -985,7 +996,7 @@ class Host:
         watch = a.get("watch_window") is not False      # Settings: Auto Clicker, stop if the target window changes
         result = c.command("spider_once", config, w["hwnd"] if watch else 0, w["title"] if watch else "")
         run = result.get("runId")
-        deadline = time.monotonic() + max(1, min(3600, int(limits["max_secs"]))) + 8
+        deadline = time.monotonic() + max(1, min(86400, int(limits["max_secs"]))) + 8
         # Wait locally so the AI conversation does not steal focus mid-run.
         while time.monotonic() < deadline:
             s = c.status()
@@ -1026,8 +1037,9 @@ class Host:
     def op_files_list(self, a):
         base = self.ws / "files"
         out = []
+        most = max(1, int(a.get("max") or 200))                    # Spider's Settings: Sizes and amounts
         for f in sorted(base.rglob("*")):
-            if f.is_file() and len(out) < 200:
+            if f.is_file() and len(out) < most:
                 st = f.stat()
                 out.append({"name": str(f.relative_to(base)).replace("\\", "/"), "size": st.st_size,
                             "modified": datetime.datetime.fromtimestamp(st.st_mtime).astimezone().isoformat(timespec="seconds")})
@@ -1073,7 +1085,7 @@ class Host:
 
     def op_desktop_text(self, a):
         d = self.desktop()
-        return d.window_text(d.find(a.get("window") if a.get("window") is not None else a.get("hwnd")))
+        return d.window_text(d.find(a.get("window") if a.get("window") is not None else a.get("hwnd")), max(200, int(a.get("limit") or 4000)))
 
     def op_desktop_focus(self, a):
         d = self.desktop()
@@ -1169,7 +1181,7 @@ class Host:
     def op_desktop_controls(self, a):
         d, w = self.winui()
         h = self._hwnd(a)
-        title, items = w.controls(h)
+        title, items = w.controls(h, max(10, int(a.get("limit") or 300)))
         for i, c in enumerate(items, 1):
             c["n"] = i
         self.controls_cache[int(h)] = items
@@ -1187,7 +1199,7 @@ class Host:
             raise ValueError("there is no control [%s] in the list" % n)
         item, do, text = items[n - 1], str(a.get("do") or "click"), str(a.get("text") or "")
         if item.get("pw") and a.get("allow_secret") is not True:
-            raise RuntimeError("that is a password box: Spider never fills those (Settings, Protections)")
+            raise RuntimeError("that is a password box, and your Spider settings say not to fill those (Settings, Protections)")
         if do not in ("click", "set", "focus"):
             raise ValueError('"do" must be click, set or focus')
         r = w.act(h, item, do, text)
@@ -1324,7 +1336,15 @@ class Host:
         return {"current": cur, "folder": str(downloads_dir()), "zips": found[:10]}
 
     def op_update_apply(self, a):
-        return apply_update(Path(str(a.get("path") or "")))
+        # Spider's Settings: Security checks (inside_only) and Updates (keep_setup, backups).
+        return apply_update(Path(str(a.get("path") or "")), inside_only=a.get("inside_only") is not False,
+                            keep_setup=a.get("keep_setup") is not False, backups=3 if a.get("backups") is None else int(a.get("backups")))
+
+    # ---- which extensions may start this helper (Spider's Settings, Security checks)
+    def op_helper_allow(self, a):
+        origin = next((x for x in sys.argv[1:] if x.startswith("chrome-extension://")), "")
+        caller = origin.split("/")[2] if origin.count("/") >= 3 else ""
+        return set_extra_ids(a.get("extra") or [], caller)
 
     # ---- problem reports
     def op_log_tail(self, a):
@@ -1417,11 +1437,61 @@ def zip_version(path):
 
 # Made on this PC by "install" (PART 5): your Python's path and your Spider's ID. An update never
 # overwrites them, or the helper would point at someone else's Python and say "set up for another copy".
-MACHINE_FILES = ("helper/" + HOST + ".json", "helper/spider_helper.bat", "helper/spider_helper.sh")
+MACHINE_FILES = ("helper/" + HOST + ".json", "helper/spider_helper.bat", "helper/spider_helper.sh", "helper/allowed_extra_ids.json")
+EXTRA_IDS_FILE = HERE / "allowed_extra_ids.json"
 
 
-def apply_update(zpath):
-    """Install a Spider zip over this installation: checked, with a backup, never outside the folder."""
+def load_extra():
+    """Spider's Settings, Security checks: other extensions you let use the helper, and where install registered it."""
+    try:
+        v = json.loads(EXTRA_IDS_FILE.read_text(encoding="utf-8"))
+        return v if isinstance(v, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def set_extra_ids(extra, caller=""):
+    """Write the extensions allowed to start the helper into its browser registration: Spider's own (from
+    install, and the copy that is asking) plus the ones you added in Settings. The browser reads the list
+    when it next starts the helper. Edge and Chrome need each extension named: there is no "any"."""
+    extra = sorted({str(x).strip().lower() for x in (extra or []) if re.fullmatch(r"[a-p]{32}", str(x).strip().lower())})
+    side = load_extra()
+    before = set(side.get("extra") or [])
+    main = HERE / (HOST + ".json")
+    try:
+        m = json.loads(main.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        raise RuntimeError("the helper is not set up on this PC yet (run install first)")
+    have = [o.split("/")[2] for o in m.get("allowed_origins", []) if o.startswith("chrome-extension://") and o.count("/") >= 3]
+    base = {i for i in have if i not in before}
+    if caller:
+        base.add(caller)
+    allowed = sorted(base | set(extra))
+    origins = ["chrome-extension://%s/" % i for i in allowed]
+    changed = origins != m.get("allowed_origins")
+    paths = [main] + [Path(p) for p in side.get("copies") or [] if Path(p) != main]
+    if not WIN:
+        paths += [d / (HOST + ".json") for d in manifest_dirs([]) if d / (HOST + ".json") not in paths]
+    wrote = []
+    for p in paths:
+        try:
+            mm = json.loads(p.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if mm.get("name") != HOST:
+            continue
+        if mm.get("allowed_origins") != origins:
+            mm["allowed_origins"] = origins
+            write_json(p, mm)
+        wrote.append(str(p))
+    write_json(EXTRA_IDS_FILE, dict(side, extra=extra, at=now()))
+    return {"allowed": allowed, "extra": extra, "changed": changed, "files": wrote}
+
+
+def apply_update(zpath, inside_only=True, keep_setup=True, backups=3):
+    """Install a Spider zip over this installation. As Spider ships: checked, with a backup, never outside
+    the folder, and this PC's own setup kept. Spider's Settings can change each of those:
+    inside_only (Security checks), keep_setup and backups (Updates)."""
     if not zpath.is_file() or zpath.suffix.lower() != ".zip":
         raise ValueError("that is not a zip file")
     new = zip_version(zpath)
@@ -1439,26 +1509,33 @@ def apply_update(zpath):
                 continue
             rel = n[len(prefix):]
             parts = Path(rel).parts
-            if not rel or rel.startswith(("/", "\\")) or ".." in parts or ":" in rel:
-                raise ValueError("the zip has an unsafe file name: %s" % n)
-            if parts[0] not in ("extension", "helper", "tests", "tools", "site") and len(parts) > 1:
+            if not rel:
                 continue
-            if rel.replace("\\", "/") in MACHINE_FILES and (root / rel).exists():
-                continue                                              # this PC's own: kept
+            outside = rel.startswith(("/", "\\")) or ".." in parts or ":" in rel
+            if outside and inside_only:
+                raise ValueError("the zip has a file that would go outside the Spider folder: %s "
+                                 "(Settings, Security checks: updates only write inside Spider's own folders)" % n)
+            if inside_only and parts[0] not in ("extension", "helper", "tests", "tools", "site") and len(parts) > 1:
+                continue
+            if keep_setup and rel.replace("\\", "/") in MACHINE_FILES and (root / rel).exists():
+                continue                                              # this PC's own: kept (Settings, Updates)
             members.append((n, rel))
-        backup = root / "backup" / ("%s-%s" % (old, time.strftime("%Y%m%d-%H%M%S")))
-        for sub in ("extension", "helper"):
-            if (root / sub).is_dir():
-                shutil.copytree(root / sub, backup / sub, ignore=shutil.ignore_patterns("__pycache__"))
+        backup = None
+        if backups > 0:
+            backup = root / "backup" / ("%s-%s" % (old, time.strftime("%Y%m%d-%H%M%S")))
+            for sub in ("extension", "helper"):
+                if (root / sub).is_dir():
+                    shutil.copytree(root / sub, backup / sub, ignore=shutil.ignore_patterns("__pycache__"))
         for n, rel in members:
-            dest = root / rel
+            dest = Path(rel) if Path(rel).is_absolute() else root / rel
             dest.parent.mkdir(parents=True, exist_ok=True)
             with z.open(n) as src, open(dest, "wb") as out:
                 shutil.copyfileobj(src, out)
     olds = sorted((root / "backup").iterdir()) if (root / "backup").is_dir() else []
-    for d in olds[:-3]:                                           # keep the last three backups
-        shutil.rmtree(d, ignore_errors=True)
-    return {"from": old, "to": new, "files": len(members), "backup": str(backup), "root": str(root)}
+    if backups > 0:
+        for d in olds[:-backups]:                                 # keep the newest ones (Settings, Updates)
+            shutil.rmtree(d, ignore_errors=True)
+    return {"from": old, "to": new, "files": len(members), "backup": str(backup) if backup else "", "root": str(root)}
 
 
 # ---------------------------------------------------------------------- install
@@ -1532,6 +1609,8 @@ REG_KEYS = [r"Software\Microsoft\Edge\NativeMessagingHosts", r"Software\Google\C
 
 def install(args):
     ids = set(args.id or [])
+    side = load_extra()
+    ids |= set(side.get("extra") or [])          # extensions you allowed in Spider's Settings (Security checks)
     ext = HERE.parent / "extension"
     if is_spider(ext):
         ids.add(ext_id_for_path(ext))
@@ -1571,6 +1650,8 @@ def install(args):
                 where.append(str(d))
             except Exception:
                 pass
+    copies = [str(Path(w) / (HOST + ".json")) for w in where if not w.startswith("HKCU")]
+    write_json(EXTRA_IDS_FILE, dict(side, copies=copies, at=now()))
     ws = workspace()
     print("Spider helper is set up.")
     print("  Python:      %s (%s)" % (py, sys.version.split()[0]))

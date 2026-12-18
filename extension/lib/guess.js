@@ -9,14 +9,16 @@
 //   * ai-step  the AI said it was guessing on a step ("guess", "sure" under 80)
 //   * ai-answer the AI's final answer is a guess; you say Right or Wrong on the card
 // Every guess is settled right or wrong by what happened next (or by you). Spider
-// stops guessing one kind on a site where its recent guesses were mostly wrong,
-// and tells the AI how its guesses have gone so it can judge how sure to be.
+// stops guessing one kind on a site where its recent guesses were mostly wrong
+// (Settings, Skills and learning: "Stop guessing where guesses keep being
+// wrong"), and tells the AI how its guesses have gone so it can judge how sure to be.
 
 import { emit } from './records.js';
 
 const KEY = 'guesses';
 const lock = (fn) => (globalThis.navigator && navigator.locks ? navigator.locks.request('spider-guesses', fn) : fn());
-const MAX = 400;
+let MAX = 400;                                   // Settings, Sizes and amounts: guesses remembered
+export function setKeep(n) { const v = Math.round(Number(n)); if (Number.isFinite(v) && v >= 10) MAX = v; }
 const DAY = 86400000;
 
 export const KINDS = { recipe: 'similar task', control: 'renamed button or link', 'ai-step': 'AI step', 'ai-answer': 'AI answer' };
@@ -74,6 +76,7 @@ const recent = (g, days) => Date.now() - Date.parse(g.settled || g.at) < days * 
 // wrong. After 30 days the old misses no longer count, so it tries again.
 export async function mayGuess(kind, site, settings) {
   if (settings && settings.guess === false) return { ok: false, why: 'guessing is turned off (Skills)' };
+  if (settings && settings.guessStopWhenWrong === false) return { ok: true };
   const mine = (await loadGuesses()).filter((g) => g.kind === kind && g.site === (site || '') && g.outcome && recent(g, 30)).slice(-6);
   const t = tally(mine);
   if (t.wrong >= 2 && t.rate < 0.5) {

@@ -3,7 +3,8 @@
 // Built from lib/settings.js, so nothing can be on Spider's list and missing
 // here. Every change is checked, saved, and written in silk ("SETTING ...").
 // Loosening a protection asks first: one click for "take care", typing YES for
-// "risky". Going back to safe never asks. The Spider panel follows the changes
+// "risky" (Security checks: "Ask me to confirm before a change loosens a
+// protection" switches that off). Going back to safe never asks. The Spider panel follows the changes
 // within a moment (it listens to storage).
 
 import * as SET from './lib/settings.js';
@@ -72,6 +73,7 @@ async function commit(patch, where) {
 function confirmChanges(changes, title) {
   const ups = changes.map((c) => ({ c, need: SET.confirmFor(c.key, c.from, c.to) })).filter((x) => x.need);
   if (!ups.length) return Promise.resolve(true);
+  if (cur.confirmLoosening === false) return Promise.resolve(true);     // your setting (Security checks): no second question
   const typed = ups.some((x) => x.need === 'type');
   return new Promise((resolve) => {
     $('#modaltitle').textContent = title || (typed ? 'This loosens a protection' : 'Take care with this change');
@@ -97,7 +99,7 @@ function confirmChanges(changes, title) {
       resolve(ok);
     };
     const yes = (trusted) => {
-      if (!trusted) return;                               // only your own click or key, never a page script
+      if (!trusted && cur.realClicksOnly !== false) return;   // only your own click or key (Security checks: real clicks only)
       if (typed && $('#modalword').value.trim().toUpperCase() !== 'YES') { $('#modalword').focus(); toast('Type YES to confirm, or Cancel.', true); return; }
       done(true);
     };
@@ -167,7 +169,7 @@ function renderSummary() {
 function renderPresets() {
   const list = $('#presetlist');
   list.replaceChildren(...SET.PRESETS.map((p) => {
-    const c = el('div', 'preset');
+    const c = el('div', 'preset' + (p.featured ? ' featured' : ''));
     c.append(el('b', '', p.name), el('p', '', p.blurb));
     const b = el('button', 'small', 'See what it changes');
     b.dataset.preset = p.id;
@@ -410,7 +412,7 @@ function renderEvery() {
 }
 
 function renderFixed() {
-  $('#alwayslist').replaceChildren(...SET.ALWAYS_ON.map((x) => { const li = el('li'); li.append(el('b', '', x.what + '. '), document.createTextNode(x.why)); return li; }));
+  $('#alwayslist').replaceChildren(...SET.HOW_IT_WORKS.map((x) => { const li = el('li'); li.append(el('b', '', x.what + '. '), document.createTextNode(x.why)); return li; }));
   $('#notbuiltlist').replaceChildren(...SET.NOT_BUILT.map((x) => { const li = el('li'); li.append(el('b', '', x.what + '. '), document.createTextNode(x.why)); return li; }));
 }
 

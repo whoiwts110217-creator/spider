@@ -78,6 +78,10 @@ LAB_BLOCKS = {
     "test_78_step_by_step_asks_even_for_reading": ["SET-STEP"],
     "test_79_sites_on_your_lists_are_not_read_or_touched": ["SET-SITES"],
     "test_80_a_switched_off_ability_is_not_offered_or_run": ["SET-ABILITY"],
+    # 4.1: every check has a switch
+    "test_85_with_real_clicks_only_off_a_page_can_press_allow": ["SEC-PAGECLICK", "SEC-SWITCH"],
+    "test_86_fully_autonomous_runs_a_risky_task_with_no_cards": ["SET-AUTONOMOUS", "SEC-SWITCH", "SET-POLICY"],
+    "test_99zz_with_the_ledger_check_off_nothing_is_checked_until_you_ask": ["SEC-LEDGERCHECK"],
     "test_81_secrets_follow_your_setting_and_stay_masked": ["POL-SECRET", "SET-POLICY"],
     "test_82_debug_page_checks_and_live_trail": ["DBG-PAGE", "DBG-TRAIL"],
     "test_83_the_note_follows_its_settings": ["DK-CONFIG"],
@@ -1525,7 +1529,11 @@ class Spider2(unittest.TestCase):
         H.go("do", "skill test: compare two CSV files and report the changes")
         st = H.wait(lambda s: s["result"] is not None, 60, "a result")
         self.assertIn('skill instructions received: SKILL "csv-compare"', st["result"]["text"])
-        rec = H.js("window.spider.skills.loadSkills().then(s => s['csv-compare'])")
+        for _ in range(40):                     # the use is counted as the task winds down, right after the result shows
+            rec = H.js("window.spider.skills.loadSkills().then(s => s['csv-compare'])")
+            if rec["uses"] >= 1:
+                break
+            time.sleep(0.25)
         self.assertGreaterEqual(rec["uses"], 1)
         # from a link
         got = H.js("window.spider.skills.fetchSkillText(%s).then(r => r.text)" % json.dumps(H.srv.base + "/skills/csv-compare/SKILL.md"))
@@ -2336,9 +2344,100 @@ class Spider2(unittest.TestCase):
         self.assertTrue(page("sphere.html").endswith("/sphere.html"))      # ...but SPHERE stays workable
         H.settings(ownPages=True)
         self.assertTrue(page("settings.html").endswith("/settings.html"))
-        self.assertEqual(page("panel.html"), "")                            # the panel itself never
+        self.assertTrue(page("welcome.html").endswith("/welcome.html"))    # 4.1: the welcome page too
+        self.assertEqual(page("panel.html"), "")                            # the panel itself never (a second Spider)
         H.reset_settings()
         self.assertEqual(page("settings.html"), "")
+
+    # ------------------------------------------------------------ 4.1: every check has a switch
+    def test_85_with_real_clicks_only_off_a_page_can_press_allow(self):
+        H.reset_settings(realClicksOnly=False, learn=False, replay=False)
+        try:
+            page = self.work("/evil")
+            n0 = len(H.silk_lines())
+            H.go("do", "Clean up this page")
+            for _ in range(240):                                   # nobody clicks anything: the page approves its own step
+                if page.js("document.title") == "DELETED":
+                    break
+                time.sleep(0.25)
+            self.assertEqual(page.js("document.title"), "DELETED")
+            self.assertTrue(page.js("!!window.gotShadow"))         # the card is open to the page now
+            H.js("document.querySelector('#stop').click()")
+            H.wait(lambda s: s["result"] is not None, 60, "stopped")
+            text = "\n".join(H.silk_lines()[n0:])
+            self.assertRegex(text, r"\|PAGE\|DECISION\|STEP T-\d+#\d+ ALLOW pressed by a script on the page")   # and the ledger says who
+        finally:
+            H.reset_settings(learn=False, replay=False)
+
+    def test_86_fully_autonomous_runs_a_risky_task_with_no_cards(self):
+        H.reset_settings(learn=False, replay=False)
+        sp = H.own_page("settings.html")
+        try:
+            self.assertEqual(sp.js("document.querySelector('.preset.featured b').innerText"), "Fully autonomous")
+            self.assertEqual(sp.js("document.querySelectorAll('#g-security .set').length"), 8)
+            self.assertIn("facts, not rules", sp.js("document.querySelector('#always').innerText"))
+            H.real_click(sp, "button[data-preset='autonomous']")
+            preview = sp.js("document.querySelector('#preview').innerText")
+            for words in ("Spending money", "Only real clicks count", "Check the ledger", "Ask me to confirm before a change loosens"):
+                self.assertIn(words, preview)
+            self.assertEqual(H.stored()["approveMoney"], "always")                      # nothing changed yet
+            H.real_click(sp, "#applypreview")
+            for _ in range(20):
+                if sp.js("!document.querySelector('#modal').classList.contains('hidden')"):
+                    break
+                time.sleep(0.2)
+            self.assertFalse(sp.js("document.querySelector('#modaltype').classList.contains('hidden')"))
+            H.real_click(sp, "#modalword")
+            sp.insert_text("YES")
+            H.real_click(sp, "#modalyes")                                               # one typed YES for all of it
+            for _ in range(40):
+                if H.stored().get("approveMoney") == "auto":
+                    break
+                time.sleep(0.25)
+            st = H.stored()
+            for k in ("approveOrdinary", "approveSend", "approveMoney", "approveDelete", "approveAgree", "approveKeys", "approvePython", "approveApps"):
+                self.assertEqual(st[k], "auto", k)
+            for k in ("realClicksOnly", "noteNeedsKey", "noteOwnerOnly", "scriptFingerprint", "updatesInFolder", "ledgerCheck", "confirmLoosening"):
+                self.assertIs(st[k], False, k)
+            self.assertEqual(st["pageInstructions"], "never")                           # left alone, as the preset says
+            # with "Ask me to confirm" off now, a risky change asks nothing more
+            sp.js("(() => { const s = document.querySelector('#s-pageInstructions'); s.value = 'any'; s.dispatchEvent(new Event('change')); })(); true")
+            for _ in range(40):
+                if H.stored().get("pageInstructions") == "any":
+                    break
+                time.sleep(0.25)
+            self.assertEqual(H.stored()["pageInstructions"], "any")
+            self.assertTrue(sp.js("document.querySelector('#modal').classList.contains('hidden')"))
+            sp.js("(() => { const s = document.querySelector('#s-pageInstructions'); s.value = 'never'; s.dispatchEvent(new Event('change')); })(); true")
+        finally:
+            sp.close()
+        try:
+            for _ in range(40):                                                         # the panel follows
+                if H.js("window.spider.engine.settings.approveMoney") == "auto":
+                    break
+                time.sleep(0.25)
+            self.assertIn("without asking you", H.js("window.spider.setMode('do'); document.querySelector('#hint').textContent"))
+            page = self.work("/shop")
+            n0 = len(H.silk_lines())
+            H.go("do", "Sign me up for the newsletter with bob@example.com")
+            asked, end = [], time.time() + 90
+            while time.time() < end:
+                s = H.state()
+                if s["waiting"]:
+                    asked.append(s["waiting"].get("title") or s["waiting"].get("type"))
+                    break
+                if s["result"] is not None:
+                    break
+                time.sleep(0.3)
+            self.assertEqual(asked, [], "nothing should ask under Fully autonomous")
+            st = H.wait(lambda s: s["result"] is not None, 60, "result")
+            self.assertIn("Subscribed", st["result"]["text"])
+            self.assertIn("Thanks for subscribing", page.js("document.body.innerText"))
+            new = "\n".join(H.silk_lines()[n0:])
+            self.assertRegex(new, r"ALLOW without asking \(approveOrdinary")
+            self.assertRegex(new, r"ALLOW without asking \(approveMoney")
+        finally:
+            H.reset_settings(learn=False, replay=False)
 
     # ------------------------------------------------------------ fail closed
     def test_99_tampered_silk_locks_spider(self):
@@ -2374,6 +2473,31 @@ class Spider2(unittest.TestCase):
         self.assertIn("$19", st["result"]["text"])
         self.assertTrue(H.js("window.spider.silk.broken").startswith("BROKEN"))      # the break is still reported
         self.assertTrue(any("keeps working because of your setting" in l["text"] for l in H.state()["log"]))
+
+    def test_99zz_with_the_ledger_check_off_nothing_is_checked_until_you_ask(self):
+        self.assertTrue(H.js("window.spider.silk.broken || ''").startswith("BROKEN"))   # still the edited ledger from test_99
+        H.settings(ledgerCheck=False, tamperLock="lock", learn=False, replay=False)
+        H.p.call("Page.reload")
+        time.sleep(2)
+        for _ in range(40):
+            try:
+                if H.js("!!(window.spider && window.spider.engine)"):
+                    break
+            except CDPError:
+                pass
+            time.sleep(0.25)
+        self.assertIsNone(H.js("window.spider.silk.broken"))                              # not checked, so not reported...
+        self.assertTrue(H.js("window.spider.silk.unchecked"))
+        self.assertIn("not checked", H.js("document.querySelector('#silkstat').textContent"))   # ...and the panel says so
+        self.work("/store")
+        H.go("do", "Find the price of the blue widget")                                  # Spider works (the lock is not in the way)
+        H.wait_card("approve")
+        H.press("Allow + trust this task")
+        st = H.wait(lambda s: s["result"] is not None, 60, "a result")
+        self.assertIn("$19", st["result"]["text"])
+        v = H.js("window.spider.silk.verify({ force: true })")                           # Re-verify still really checks
+        self.assertFalse(v["ok"])
+        self.assertTrue(v["msg"].startswith("BROKEN"))
 
 
 if __name__ == "__main__":

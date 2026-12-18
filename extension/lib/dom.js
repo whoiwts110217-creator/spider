@@ -4,7 +4,9 @@
 // extension's ISOLATED world: the page's own scripts cannot see or change
 // Spider's variables, and cannot fake a click on Spider's approval card
 // (every button checks event.isTrusted, and the card lives in a CLOSED
-// shadow root the page cannot reach).
+// shadow root the page cannot reach). Settings, Security checks: with "Only
+// real clicks count" switched off (a.anyClicks), the card's shadow root is
+// open and script clicks count too.
 //
 // This function must stay self-contained: it is serialized and sent into the
 // page, so it may not use anything from outside its own body.
@@ -152,7 +154,7 @@ export function spiderDom(op, a) {
         let line = `[${id}] ${role} "${label.replace(/"/g, "'")}"`;
         const secretish = /pass|card|cvv|cvc|ssn|social sec|routing|account n|\bpin\b|otp|one.?time|security code/i
           .test(label + ' ' + (el.getAttribute('autocomplete') || '') + ' ' + (el.getAttribute('name') || ''));
-        if (role === 'password') line += a.showSecrets ? ` (password field) value="${norm(el.value).slice(0, 40).replace(/"/g, "'")}"` : (a.secretsOk ? ' (password field)' : ' (password field - Spider never types here)');
+        if (role === 'password') line += a.showSecrets ? ` (password field) value="${norm(el.value).slice(0, 40).replace(/"/g, "'")}"` : (a.secretsOk ? ' (password field)' : ' (password field - Spider does not type here: the user\'s setting)');
         else if (role === 'slider') {
           const val = el.value != null ? el.value : (el.getAttribute('aria-valuenow') || '');
           const mn = el.min || el.getAttribute('aria-valuemin') || '', mx = el.max || el.getAttribute('aria-valuemax') || '';
@@ -397,7 +399,7 @@ export function spiderDom(op, a) {
       const host = document.createElement('div');
       host.id = HOST_ID;
       host.style.cssText = 'all:initial;position:fixed;inset:0;z-index:2147483647;pointer-events:none;';
-      const root = host.attachShadow({ mode: 'closed' });
+      const root = host.attachShadow({ mode: a.anyClicks ? 'open' : 'closed' });
       root.innerHTML =
         '<style>' +
         '.box{position:fixed;border:3px solid #f76707;border-radius:8px;box-shadow:0 0 0 4000px rgba(4,8,20,.28),0 0 18px rgba(247,103,7,.65);pointer-events:none;transition:all .12s ease}' +
@@ -457,8 +459,8 @@ export function spiderDom(op, a) {
         const bar = root.querySelector('.bar'); if (bar) bar.remove();
       };
       const onKey = (ev) => {
-        if (ev.isTrusted && ev.key === 'Escape' && S.resolve) {
-          const r = S.resolve; S.resolve = null; r('stop');
+        if ((ev.isTrusted || a.anyClicks) && ev.key === 'Escape' && S.resolve) {
+          const r = S.resolve; S.resolve = null; r(ev.isTrusted ? 'stop' : 'stop:script');
         }
       };
       addEventListener('scroll', place, true);
@@ -480,8 +482,8 @@ export function spiderDom(op, a) {
           const btn = root.querySelector('.' + k);
           if (!btn) continue;
           btn.addEventListener('click', (ev) => {
-            if (!ev.isTrusted) return;        // a page script can never approve for you
-            const r = S.resolve; S.resolve = null; if (r) r(k);
+            if (!ev.isTrusted && !a.anyClicks) return;   // a page script can't approve for you (unless you switched that check off)
+            const r = S.resolve; S.resolve = null; if (r) r(ev.isTrusted ? k : k + ':script');   // the ledger says who pressed it
           });
         }
       });

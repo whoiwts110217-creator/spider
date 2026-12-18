@@ -8,6 +8,7 @@ import * as B from './brain.js';
 import * as R from './records.js';
 import { sleep, norm, clean, StopError, isWebUrl, host } from './util.js';
 import * as P from './policy.js';
+import { def } from './settings.js';
 
 const SKIP_EXT = /\.(png|jpe?g|gif|webp|svg|ico|pdf|zip|exe|msi|mp[34]|mov|avi|css|js|woff2?)(\?|$)/i;
 
@@ -104,7 +105,7 @@ export const Research = {
 
   async judgeAnswers(judge, question, answers) {
     if (!judge || Object.keys(answers).length < 2) return null;
-    const parts = Object.values(answers).map((t, i) => `ANSWER ${String.fromCharCode(65 + i)}:\n${t.slice(0, 6000)}`);
+    const parts = Object.values(answers).map((t, i) => `ANSWER ${String.fromCharCode(65 + i)}:\n${t.slice(0, Number(this.settings.compareChars) || 6000)}`);
     const r = await this.askOne(judge, B.JUDGE(question, parts.join('\n\n')));
     return r.text ? { ai: judge, label: r.label, text: r.text } : null;
   },
@@ -201,17 +202,18 @@ export const Research = {
     await this.polite(url);
     let page;
     try {
-      const r = await fetchT(url, 20000);
+      const r = await fetchT(url, (Number(this.settings.fetchSecs) || 20) * 1000);
       const ct = r.headers.get('content-type') || '';
       if (!r.ok) return { url, ok: false, error: 'HTTP ' + r.status };
       if (ct && !/html|text|xml/.test(ct)) return { url, ok: false, error: 'not a web page' };
       let body = await r.text();
-      if (body.length > 2000000) body = body.slice(0, 2000000);
+      const most = Number(this.settings.pageMaxChars) || 2000000;        // Settings, Sizes and amounts
+      if (body.length > most) body = body.slice(0, most);
       page = Object.assign({ url: r.url || url, ok: true, via: 'light' }, extractHtml(body, r.url || url));
     } catch (e) {
       page = { url, ok: false, error: String(e.message || e), text: '', links: [] };
     }
-    if ((!page.ok || page.text.length < 400) && this.settings.renderThin !== false) {
+    if ((!page.ok || page.text.length < (this.settings.thinChars == null ? 400 : Number(this.settings.thinChars))) && this.settings.renderThin !== false) {
       const full = await this.renderPage(url);
       if (full.ok && full.text.length > (page.text || '').length) page = full;
     }
@@ -222,7 +224,7 @@ export const Research = {
   async brainPage(url) {
     const host = await this.brainHost();
     const t = new Tab(host.tab);
-    await t.navigate(url, 30000);
+    await t.navigate(url, this.loadMs());
     await sleep(1200);
     return t;
   },
@@ -232,7 +234,7 @@ export const Research = {
       const t = await this.brainPage(url);
       const info = await t.info();
       const text = String((await t.dom('body')) || '').split('\n').map(norm).filter(Boolean).join('\n');
-      const links = ((await t.dom('links', { max: 500 })) || []).map((x) => x.url);
+      const links = ((await t.dom('links', { max: Number(this.settings.crawlLinksPerPage) || 500 })) || []).map((x) => x.url);
       return { url: info.url, ok: true, via: 'browser', title: info.title || '', text, links };
     } catch (e) {
       return { url, ok: false, error: String(e.message || e), text: '', links: [] };
@@ -243,24 +245,25 @@ export const Research = {
     const url = (this.settings.searchUrl || 'https://html.duckduckgo.com/html/?q={q}').replace('{q}', encodeURIComponent(q));
     let res = [];
     try {
-      const r = await fetchT(url, 15000, { credentials: 'include' });
+      const r = await fetchT(url, (Number(this.settings.fetchSecs) || 20) * 1000, { credentials: 'include' });
       const doc = new DOMParser().parseFromString(await r.text(), 'text/html');
       res = [...doc.querySelectorAll('a.result__a')].map((a) => ({ url: unwrap(a.getAttribute('href') || ''), title: norm(a.textContent) }));
     } catch (e) { /* fall back below */ }
     if (!res.length) {
       try {
         const t = await this.brainPage('https://www.bing.com/search?q=' + encodeURIComponent(q));
-        res = (await t.dom('links', { sel: 'li.b_algo h2 a', max: 15 })) || [];
+        res = (await t.dom('links', { sel: 'li.b_algo h2 a', max: Number(this.settings.searchResults) || 15 })) || [];
       } catch (e) { /* no results */ }
     }
     const seen = new Set();
-    return res.filter((r) => isWebUrl(r.url) && !/duckduckgo\.com|bing\.com\/(aclk|ck)/.test(r.url) && !seen.has(r.url) && seen.add(r.url));
+    return res.filter((r) => isWebUrl(r.url) && !/duckduckgo\.com|bing\.com\/(aclk|ck)/.test(r.url) && !seen.has(r.url) && seen.add(r.url))
+      .slice(0, Number(this.settings.searchResults) || 15);                // Settings, Sizes and amounts
   },
 
   async research(question, ais, judge) {
     const n = this.settings.pages || 6;
     const plan = [`Search the web for: "${question}"`, `Read up to ${n} public pages from the results (${this.settings.crawlRobots !== false ? 'robots.txt honoured' : 'robots.txt not checked: your setting'})`,
-      `Send your question plus up to 6 short excerpts to: ${ais.map((x) => this.label(x)).join(', ')}`,
+      `Send your question plus up to ${Number(this.settings.researchPassages) || 6} short excerpts to: ${ais.map((x) => this.label(x)).join(', ')}`,
       judge ? `Then ${this.label(judge)} compares the answers` : '', 'Cross-check the answers here, on this PC'].filter(Boolean);
     const go = await this.askPlan('Research', plan);
     if (!go) return { status: 'CANCELLED' };
@@ -280,12 +283,13 @@ export const Research = {
         if (!where.ok) { this.ui.log('⛔', `Skipped ${host(r.url)}: ${where.why}`); continue; }
         this.ui.status(`Reading ${host(r.url)}`, 'work');
         const p = await this.fetchPage(r.url);
-        this.ui.log(p.ok && p.text.length > 200 ? '📄' : '–', `${p.ok ? p.title || r.url : r.url}${p.ok ? '' : ' (' + p.error + ')'}`);
-        if (p.ok && p.text.length > 200) docs.push(p);
+        const empty = this.settings.emptyChars == null ? 200 : Number(this.settings.emptyChars);
+        this.ui.log(p.ok && p.text.length > empty ? '📄' : '–', `${p.ok ? p.title || r.url : r.url}${p.ok ? '' : ' (' + p.error + ')'}`);
+        if (p.ok && p.text.length > empty) docs.push(p);
       }
       await this.silk.append('SPIDER', 'RESULT', `TASK ${this.tid} READ ${docs.length} pages`);
       if (!docs.length) throw new Error('no readable pages in the results');
-      const passages = B.bm25Top(question, docs, 6);
+      const passages = B.bm25Top(question, docs, Number(this.settings.researchPassages) || 6);
       const src = passages.map((p, i) => `[${i + 1}] ${p.title || 'untitled'} (${p.url})\n${p.text}`).join('\n\n') || '(no sources were found)';
       const prompt = B.SYNTH(question, src);
       const rows = [], answers = {};
@@ -329,7 +333,8 @@ export const Research = {
     const where = P.siteAllowed(start, st);
     if (!where.ok) { this.ui.result({ title: 'Blocked by your settings', text: where.why + '.' }); return { status: 'CANCELLED' }; }
     const same = st.crawlSameSite !== false, robots = st.crawlRobots !== false, skipFiles = st.skipFiles !== false;
-    const depthMax = Math.max(1, Math.min(20, Number(st.crawlDepth) || 3));
+    const depthMax = Math.max(1, Math.min(def('crawlDepth').max, Number(st.crawlDepth) || 3));
+    const perPage = Number(st.crawlLinksPerPage) || 500, triesEach = Number(st.crawlTriesPerPage) || 4;   // Settings, Sizes and amounts
     const delay = st.crawlDelayMs == null ? 1000 : Number(st.crawlDelayMs);
     const plan = [`Read up to ${maxPages} pages ${same ? `on ${host(start)} (this site only)` : `starting at ${host(start)} (links to other sites too)`}, up to ${depthMax} links deep`,
       `${robots ? 'robots.txt honoured' : 'robots.txt NOT checked (your setting)'}, ${delay > 0 ? `${Math.round(delay / 100) / 10} s between pages of a site` : 'no pause between pages (your setting)'}`,
@@ -341,7 +346,7 @@ export const Research = {
     try {
       const seen = new Set(), queue = [[start, 0]], pages = [];
       let good = 0, tries = 0;
-      while (queue.length && good < maxPages && tries < maxPages * 4) {
+      while (queue.length && good < maxPages && tries < maxPages * triesEach) {
         this.check();
         const [url, depth] = queue.shift();
         if (seen.has(url) || (skipFiles && SKIP_EXT.test(url))) continue;
@@ -353,7 +358,7 @@ export const Research = {
         pages.push(p);
         if (p.ok) good++;
         this.ui.log(p.ok ? '📄' : '–', `${p.ok ? (p.title || url) : url}${p.ok ? '' : ' (' + p.error + ')'}`);
-        if (p.ok && depth < depthMax) for (const l of p.links || []) if ((!same || l.startsWith(origin)) && /^https?:/i.test(l) && !seen.has(l)) queue.push([l, depth + 1]);
+        if (p.ok && depth < depthMax) for (const l of (p.links || []).slice(0, perPage)) if ((!same || l.startsWith(origin)) && /^https?:/i.test(l) && !seen.has(l)) queue.push([l, depth + 1]);
       }
       const ok = pages.filter((p) => p.ok);
       note = `${ok.length} pages read from ${host(start)}`;

@@ -33,7 +33,7 @@ LAYERS = [
     ("helper", "Helper on your PC", "A small Python program the browser starts: Python runs, files, and the Windows desktop. Spider Desktop, the note on your screen, links to it.",
      ["extension/lib/helper.js", "helper/spider_helper.py", "helper/winui.py", "helper/desktop_testwin.py", "helper/install_helper.bat",
       "helper/spider_desktop.py", "extension/lib/desktop.js"]),
-    ("controls", "Your controls (4.0)", "Every setting and limit in one list, the rules that decide what may happen by itself, and the pages where you see and change them.",
+    ("controls", "Your controls (4.0, 4.1)", "Every setting, limit and security check in one list, each with a switch; the rules that decide what may happen by itself; and the pages where you see and change them.",
      ["extension/lib/settings.js", "extension/lib/policy.js", "extension/lib/settings-store.js", "extension/lib/debug.js",
       "extension/settings.html", "extension/settings.js", "extension/debug.html", "extension/debug.js"]),
     ("proof", "Proof", "The tests that prove each piece works, and the rules that turn results into colours.",

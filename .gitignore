@@ -4,3 +4,4 @@ __pycache__/
 helper/com.cavemanfocus.spider.json
 helper/spider_helper.bat
 helper/spider_helper.sh
+helper/allowed_extra_ids.json

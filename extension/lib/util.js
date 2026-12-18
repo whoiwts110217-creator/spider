@@ -56,13 +56,14 @@ export function isWebUrl(u) {
   return /^https?:\/\//i.test(u || '');
 }
 
-// Spider's own pages that a task may work in. Only views: the panel, MILLENNIUM
-// (your own accept boxes and Prove it), the Python workbench (runs code) and the
-// welcome page stay off limits, so an AI can never press their buttons for you.
+// Spider's own pages that a task may work in. As shipped only the two views;
+// Settings, Protections ("Let Spider's AI work on Spider's own control pages")
+// adds Settings, Debug, MILLENNIUM, the Python workbench and the welcome page.
 export const SPIDER_PAGES = ['sphere.html', 'lego.html'];
+// The panel is never one of them: opening it in a tab would start a second Spider.
 // Settings, Protections: "Let Spider's AI work on Spider's own control pages".
 // On: also Settings, Debug, MILLENNIUM and the Workbench (never the panel itself).
-export const CONTROL_PAGES = ['settings.html', 'debug.html', 'millennium.html', 'workbench.html'];
+export const CONTROL_PAGES = ['settings.html', 'debug.html', 'millennium.html', 'workbench.html', 'welcome.html'];
 let controlPagesOk = false;
 export function setOwnPagesAllowed(on) { controlPagesOk = on === true; }
 function ownPagesNow() { return controlPagesOk ? SPIDER_PAGES.concat(CONTROL_PAGES) : SPIDER_PAGES; }
@@ -81,7 +82,7 @@ export function spiderPage(u) {
   let page = '', rest = '';
   const m = /^chrome-extension:\/\/[a-p]{32}\/([^?#\s]*)([?#][^\s]*)?$/i.exec(s);
   if (m) { page = m[1].toLowerCase(); rest = m[2] || ''; } else {
-    const w = /^(sphere|lego|settings|debug|millennium|workbench)(\.html)?$/i.exec(s);
+    const w = /^(sphere|lego|settings|debug|millennium|workbench|welcome)(\.html)?$/i.exec(s);
     if (w) page = w[1].toLowerCase() + '.html';
   }
   return ownPagesNow().includes(page) ? base + page + rest : '';

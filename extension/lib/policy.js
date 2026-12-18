@@ -100,7 +100,7 @@ export function decide(kind, s, { trusted = false } = {}) {
     const v = s.secretsTyping || 'never';
     if (v === 'auto') return { mode: 'run', secs: null, canTrust: false, risky, setting, why: 'your setting: type secrets without asking' };
     if (v === 'ask') return ask(null, false, 'your setting: ask me each time for secrets');
-    return { mode: 'refuse', secs: null, canTrust: false, risky, setting, why: 'Spider never types passwords, card numbers or codes (Settings, Protections)' };
+    return { mode: 'refuse', secs: null, canTrust: false, risky, setting, why: 'your setting: Spider does not type passwords, card numbers or codes (Settings, Protections)' };
   }
   const v = s[setting] || (kind === 'read' ? 'auto' : (risky ? 'always' : 'ask'));
   if (v === 'auto') return { mode: 'run', secs: null, canTrust: false, risky, setting, why: 'your setting: just do it' };

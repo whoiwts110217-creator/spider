@@ -5,6 +5,7 @@
 import * as R from './records.js';
 import * as S from './skills.js';
 import { clean, sha256hex } from './util.js';
+import { def } from './settings.js';
 
 export const Actions = {
   // ---------------------------------------------------------------- off the page: Python, tools, desktop
@@ -42,13 +43,15 @@ export const Actions = {
 
   async runPython(ctx, action) {
     const token = 'py-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
-    const timeout = Math.max(1, Math.min(86400, Number(this.settings.pyTimeout) || 300));       // Settings, Python
+    const timeout = Math.max(1, Math.min(def('pyTimeout').max, Number(this.settings.pyTimeout) || 300));       // Settings, Python
     const outChars = Math.max(500, Math.min(500000, Number(this.settings.pyOutputChars) || 8000));
     this.pyToken = token;
     let r;
     try {
       r = await this.helper.call('python.run', {
-        code: action.shownCode ? '' : action.code, script: action.shownCode ? action.script : '', version: action.version, sha: action.sha,
+        code: action.shownCode ? '' : action.code, script: action.shownCode ? action.script : '', version: action.version,
+        sha: this.settings.scriptFingerprint === false ? '' : action.sha,       // Settings, Security checks: saved script must be the approved version
+        max_args: this.settings.pyMaxArgs == null ? 20 : Number(this.settings.pyMaxArgs), max_files: Number(this.settings.pyFilesListed) || 50,
         name: action.name, purpose: action.purpose || action.why || '', args: action.args || [], expect: action.expect || '',
         keep: !!action.keep, tool: action.tool || '', task: this.tid, token, timeout, out_chars: outChars,
       }, (timeout + 30) * 1000);
@@ -93,14 +96,14 @@ export const Actions = {
     if (a === 'tools') {
       const tools = Object.values(await R.loadTools());
       if (!tools.length) return 'Spider has no tool records yet. Use remember_tool when you find one.';
-      return 'Tools Spider knows:\n' + tools.slice(0, 30).map((t, i) => `${i + 1}. ${t.name} [${R.toolStage(t)}] ${t.type || ''} - ${t.purpose || '?'}${t.invocation ? ' | how: ' + t.invocation : ''}${t.source ? ' | ' + t.source : ''}`).join('\n');
+      return 'Tools Spider knows:\n' + tools.slice(0, Number(this.settings.listItems) || 30).map((t, i) => `${i + 1}. ${t.name} [${R.toolStage(t)}] ${t.type || ''} - ${t.purpose || '?'}${t.invocation ? ' | how: ' + t.invocation : ''}${t.source ? ' | ' + t.source : ''}`).join('\n');
     }
     if (a === 'use_skill') {
       const sk = await S.getSkill(action.name);
       if (!sk) return `FAILED: Spider has no skill called "${action.name}". The skills that may fit are listed in my first message.`;
       ctx.usedSkills.add(sk.key);
       ctx.silkNote = `SKILL used ${sk.key}`;
-      return `SKILL "${sk.name}" (${S.stageOf(sk)}, worked ${sk.wins || 0} time(s)): ${sk.description}\nINSTRUCTIONS:\n${String(sk.instructions || '').slice(0, 6000)}` +
+      return `SKILL "${sk.name}" (${S.stageOf(sk)}, worked ${sk.wins || 0} time(s)): ${sk.description}\nINSTRUCTIONS:\n${String(sk.instructions || '').slice(0, Number(this.settings.skillChars) || 6000)}` +
         (sk.files && sk.files.length ? `\nFILES IN THE SKILL: ${sk.files.join(', ')} (run a .py one with {"action":"python","skill":"${sk.key}","file":"name.py"})` : '') +
         (sk.recipe ? `\nIt has ${sk.recipe.steps.length} saved steps: {"action":"replay","skill":"${sk.key}"} repeats them from ${sk.recipe.startUrl || 'its start page'}.` : '') +
         await this.snapsOf(sk);
@@ -123,7 +126,8 @@ export const Actions = {
         if (S.repoOf(here.url)) action.url = here.url;
       }
       if (action.url && S.repoOf(action.url)) {          // a GitHub repo or folder: every skill in it
-        const got = await S.addRepo(action.url, this.helper, { kind: 'found', task: this.tid, maxSkills: this.settings.repoMaxSkills }).catch(() => null);
+        const got = await S.addRepo(action.url, this.helper, { kind: 'found', task: this.tid, maxSkills: this.settings.repoMaxSkills,
+          maxFiles: this.settings.repoFilesPerSkill, maxBytes: this.settings.repoFileBytes }).catch(() => null);
         if (got && got.recs.length) {
           ctx.silkNote = `SKILL repo ${got.repo} skills=${got.recs.length}`;
           const py = got.recs.reduce((n, r) => n + r.scripts.length, 0);
@@ -153,10 +157,10 @@ export const Actions = {
       case 'scripts': {
         const list = (await H.call('scripts.list', {}, 10000)).scripts || [];
         if (!list.length) return 'No saved scripts yet. A python run with "keep":true that works is saved.';
-        return 'Saved Python scripts:\n' + list.slice(0, 30).map((x, i) => `${i + 1}. ${x.name} v${x.versions.length} - ${x.purpose || '?'} (${x.passes || 0} good runs, ${x.fails || 0} failed)`).join('\n');
+        return 'Saved Python scripts:\n' + list.slice(0, Number(this.settings.listItems) || 30).map((x, i) => `${i + 1}. ${x.name} v${x.versions.length} - ${x.purpose || '?'} (${x.passes || 0} good runs, ${x.fails || 0} failed)`).join('\n');
       }
       case 'files': {
-        const r = await H.call('files.list', {}, 10000);
+        const r = await H.call('files.list', { max: Number(this.settings.filesListed) || 200 }, 10000);
         if (!r.files.length) return `There are no files in Spider's folder yet (${r.folder}). If the task needs files, use ask_user to ask the user to put them there.`;
         return `Files the user gave Spider (folder ${r.folder}):\n` + r.files.slice(0, 60).map((f) => `- ${f.name} (${f.size} bytes, changed ${f.modified})`).join('\n');
       }
@@ -181,16 +185,18 @@ export const Actions = {
       case 'clicker_preset': {
         const st = this.settings;
         const r = await H.call('clicker.preset', { name: action.name, window: action.window, steps: action.steps,
-          max_rows: st.clickerMaxRows, max_timing_ms: st.clickerMaxTimingMs, max_secs: st.clickerMaxSecs, replace: st.clickerReplacePresets === true }, 45000);
+          max_rows: st.clickerMaxRows, max_timing_ms: st.clickerMaxTimingMs, max_secs: st.clickerMaxSecs, replace: st.clickerReplacePresets === true,
+          any_key: st.clickerAnyKey === true }, 45000);
         return 'Validated preset (not started): ' + JSON.stringify(r);
       }
       case 'clicker_run': {
         this.clickerRunning = true;
         try {
           const st = this.settings;
-          const secs = Math.max(1, Math.min(3600, Number(st.clickerMaxSecs) || 30));
+          const secs = Math.max(1, Math.min(def('clickerMaxSecs').max, Number(st.clickerMaxSecs) || 30));
           const r = await H.call('clicker.run', { name: action.name, live: action.live, max_rows: st.clickerMaxRows, max_timing_ms: st.clickerMaxTimingMs,
-            max_secs: secs, watch_window: st.clickerWatchWindow !== false }, (secs + 45) * 1000);
+            max_secs: secs, watch_window: st.clickerWatchWindow !== false, same_program: st.clickerSameProgram !== false,
+            any_key: st.clickerAnyKey === true }, (secs + 45) * 1000);
           return (r.error ? 'FAILED: ' : 'Clicker run returned; verify game state: ') + JSON.stringify(r);
         } finally { this.clickerRunning = false; }
       }
@@ -201,11 +207,11 @@ export const Actions = {
       case 'windows': {
         const w = (await H.call('desktop.windows', {}, 15000)).windows || [];
         if (!w.length) return 'Windows on this PC: none with a title are open.';
-        return 'Windows on this PC (front first):\n' + w.slice(0, 25).map((x, i) => `${i + 1}. "${x.title}" (${x.program || x.class})${x.front ? ' [in front]' : ''}` +
+        return 'Windows on this PC (front first):\n' + w.slice(0, Number(this.settings.listItems) || 30).map((x, i) => `${i + 1}. "${x.title}" (${x.program || x.class})${x.front ? ' [in front]' : ''}` +
           `${x.minimized ? ' [minimized]' : ''} at ${x.rect.x},${x.rect.y} size ${x.rect.w}x${x.rect.h}`).join('\n');
       }
       case 'window_text': {
-        const r = await H.call('desktop.text', { window: action.window }, 15000);
+        const r = await H.call('desktop.text', { window: action.window, limit: Number(this.settings.windowTextChars) || 4000 }, 15000);
         if (r.controls > 0) this.realUse('DK-READ', `read ${r.controls} part(s) of "${r.title}" in ${this.tid}`);
         return `Window "${r.title}" shows (${r.controls} parts):\n${r.text || '(no readable text: many modern apps do not share it)'}`;
       }
@@ -231,11 +237,11 @@ export const Actions = {
       }
       case 'desktop_controls': {
         if (!action.window) return 'FAILED: say which window ("window":"part of its title").';
-        const r = await H.call('desktop.controls', { window: action.window }, 150000);
+        const r = await H.call('desktop.controls', { window: action.window, limit: Number(this.settings.windowControls) || 300 }, 150000);
         ctx.desk = { window: action.window, hwnd: r.hwnd, controls: r.controls };
         if (!r.controls.length) return `"${r.title}" shares no controls with Windows (some apps don't). Use desktop_look or desktop_read instead.`;
         return `Controls of "${r.title}" (${r.controls.length}):\n` + r.controls.map((c) => `[${c.n}] ${c.type} "${String(c.name || '').slice(0, 60)}"` +
-          (c.pw ? ' (password box - Spider never fills these)' : (c.value ? ` value="${String(c.value).slice(0, 40)}"` : '')) + (c.enabled ? '' : ' (disabled)')).join('\n');
+          (c.pw ? ((this.settings.secretsTyping || 'never') === 'never' ? ' (password box - Spider does not fill these: your setting)' : ' (password box)') : (c.value ? ` value="${String(c.value).slice(0, 40)}"` : '')) + (c.enabled ? '' : ' (disabled)')).join('\n');
       }
       case 'desktop_use': {
         if (!action.window || !Number.isFinite(action.n)) return 'FAILED: desktop_use needs "window" and the control number "n" from desktop_controls.';
@@ -253,7 +259,7 @@ export const Actions = {
       case 'desktop_read': {
         const r = await H.call('desktop.ocr', { window: action.window || '' }, 150000);
         return `Text Windows recognised in ${action.window ? '"' + action.window + '"' : 'the screen'} (screen position, then text):\n` +
-          (r.lines.length ? r.lines.slice(0, 120).map((l) => `(${l.x},${l.y}) ${l.text}`).join('\n') : '(no text found)');
+          (r.lines.length ? r.lines.slice(0, Number(this.settings.ocrLines) || 120).map((l) => `(${l.x},${l.y}) ${l.text}`).join('\n') : '(no text found)');
       }
       case 'desktop_click': {
         if (!Number.isFinite(action.x) || !Number.isFinite(action.y)) return 'FAILED: desktop_click needs numbers "x" and "y" (screen pixels; windows lists where each window is).';

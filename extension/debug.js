@@ -101,7 +101,7 @@ async function runChecks() {
     add('Helper (Python and desktop)', 'off', 'Checked through the panel: open the Spider panel first.');
   }
   if (store.silk) {
-    const v = await store.silk.verify();
+    const v = await store.silk.verify({ force: true });               // the Debug page always really checks
     add('Silk ledger', v.ok ? 'good' : 'bad', v.ok ? v.msg : `${v.msg} · Settings: "${SET.show('tamperLock', cur.tamperLock)}"`);
   } else add('Silk ledger', 'bad', 'Could not be opened in this browser.');
   const loose = SET.loosened(cur).filter((x) => x.risk !== 'info');
@@ -191,7 +191,8 @@ async function renderNow() {
     ['Waiting for you', s.waiting ? `${s.waiting.type}: ${s.waiting.title}${s.waiting.auto ? ` (countdown ${s.waiting.auto}s)` : ''}` : 'no'],
     ['Brain order', (s.brain || []).join(' → ') || '?'], ['Helper', `${s.helper.state}${s.helper.version ? ' ' + s.helper.version : ''}`],
     ['Desktop note', s.desktop.wanted ? (s.desktop.connected ? 'connected' : 'not connected') : 'switched off'],
-    ['Silk', `${s.silk.count} entries${s.silk.broken ? ' · ' + s.silk.broken : ' · chain intact'}${s.silk.pending ? ` · ${s.silk.pending} unanswered AI message(s)` : ''}`],
+    ['Silk', `${s.silk.count} entries${s.silk.broken ? ' · ' + s.silk.broken : (s.silk.unchecked ? ' · not checked when the panel opened (your setting)' : ' · chain intact')}` +
+      `${s.silk.missed ? ` · ${s.silk.missed} step(s) not written down` : ''}${s.silk.pending ? ` · ${s.silk.pending} unanswered AI message(s)` : ''}`],
     ['Protections loosened', s.loosened.filter((x) => x.risk !== 'info').length || 'none'],
   ];
   dl.replaceChildren(...facts.flatMap(([k, v]) => [el('dt', '', k), el('dd', '', String(v))]));
@@ -340,7 +341,7 @@ async function localReport() {
   const loose = SET.loosened(cur);
   L.push('== Protections loosened ==', ...(loose.length ? loose.map((x) => `${x.label}: ${x.value} (${x.risk})`) : ['none']), '');
   if (store.silk) {
-    const v = await store.silk.verify();
+    const v = await store.silk.verify({ force: true });
     L.push('== Silk ==', v.msg, ...(await store.silk.entries()).slice(-150).map((e) => `${e.seq} ${e.timestamp} ${e.actor} ${e.kind} ${e.summary}`), '');
   }
   L.push('== Debug trail ==', ...events.slice(-800).map((e) => `${new Date(e.at).toISOString()} L${e.lvl} ${e.source} ${e.what} ${details(e.data)}`));
@@ -382,7 +383,7 @@ async function main() {
   $('#seltest').addEventListener('click', testSelector);
   $('#verify').addEventListener('click', async () => {
     const r = await ask({ t: 'cmd', cmd: 'verifySilk' }, 30000);
-    const v = r || (store.silk ? await store.silk.verify() : { ok: false, msg: 'the ledger could not be opened' });
+    const v = r || (store.silk ? await store.silk.verify({ force: true }) : { ok: false, msg: 'the ledger could not be opened' });
     $('#verifyinfo').className = 'st ' + (v.ok ? 'good' : 'bad');
     $('#verifyinfo').textContent = v.ok ? 'Chain intact' + (v.msg ? ': ' + v.msg : '') : (v.msg || 'Broken');
     renderLedger();

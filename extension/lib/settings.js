@@ -1,8 +1,10 @@
 // settings.js -- every setting Spider has, in one place.
 //
-// The rule for 4.0: nothing is set silently and nothing is hidden or locked.
-// Every setting and every limit Spider follows is listed here, with plain
-// words, its safe default, and what changing it means. The Settings page is
+// The rule since 4.0: nothing is set silently and nothing is hidden or locked.
+// Every setting, every limit and (since 4.1) every security check Spider
+// follows is listed here with a switch, plain words, the value it ships with,
+// and what changing it means. HOW_IT_WORKS below lists the few things that
+// are facts about browsers and Windows rather than rules Spider chose. The Settings page is
 // built from this list, the engine reads its values from it, and a test
 // (tests/test_settings.mjs) fails if code anywhere reads a setting that is not
 // listed here.
@@ -22,6 +24,7 @@ export const SCHEMA = 4;
 export const GROUPS = [
   { id: 'approvals', title: 'Asking you first', blurb: 'When Spider must wait for your click, and when it may go ahead by itself.' },
   { id: 'protections', title: 'Protections', blurb: 'Secrets, instructions written on web pages, Spider\'s own pages, and the ledger.' },
+  { id: 'security', title: 'Security checks', blurb: 'Checks that stop web pages and other programs from acting as you. All on as Spider ships; every one can be switched off.' },
   { id: 'abilities', title: 'What Spider may use', blurb: 'Switch whole abilities on or off. A switched-off ability is not offered to the AI, and Spider refuses it if asked.' },
   { id: 'sites', title: 'Websites', blurb: 'Your own lists of sites Spider must never touch, or the only sites it may use.' },
   { id: 'brain', title: 'AI brain', blurb: 'Which AIs Spider uses, and how long it waits for them.' },
@@ -34,8 +37,10 @@ export const GROUPS = [
   { id: 'learning', title: 'Skills and learning', blurb: 'Learning from tasks that worked, replaying them, and guessing.' },
   { id: 'notify', title: 'Notifications', blurb: 'Telling you when Spider needs you or finishes.' },
   { id: 'connections', title: 'Connected apps', blurb: 'Other Caveman Focus programs Spider can check on.' },
+  { id: 'updates', title: 'Updates', blurb: 'Installing another Spider zip from your Downloads folder.' },
   { id: 'look', title: 'Look and feel', blurb: 'Theme, text size and motion.' },
   { id: 'debug', title: 'Debug and testing', blurb: 'Practice mode, step-by-step, logging and test switches.' },
+  { id: 'sizes', title: 'Sizes and amounts', blurb: 'How much Spider reads, lists and keeps. Bigger numbers give the AI more to work with, but each step gets slower.' },
   { id: 'advanced', title: 'Advanced', blurb: 'Fine timing and fixes for AI websites.' },
 ];
 
@@ -114,6 +119,14 @@ export const SETTINGS = [
     ],
     label: 'Passwords, card numbers and codes', help: 'Password boxes, card numbers, PINs, one-time codes.',
     offMeans: 'Secrets you put in a task would pass through the AI website and could be typed into the wrong page.' },
+  { key: 'secretsWhere', group: 'protections', kind: 'protection', type: 'choice', default: 'task-site',
+    options: [
+      { value: 'task-site', label: 'Only ones my task gives, only on the site they are for', risk: 'safe' },
+      { value: 'task', label: 'Only ones my task gives, on any page the task needs', risk: 'caution' },
+      { value: 'found', label: 'Also ones it finds, like a sign-in code in my email', risk: 'danger' },
+    ],
+    label: 'Which secrets the AI may type, and where', help: 'Only counts when the row above lets Spider type secrets.',
+    offMeans: 'A secret could be typed on a page it was not meant for, or a code read on one page typed on another.' },
   { key: 'secretsHideFromAI', group: 'protections', kind: 'protection', type: 'toggle', default: true, off: 'danger',
     label: 'Hide what is in password and card boxes from the AI', help: 'The AI sees "(hidden)" instead of the text.',
     offMeans: 'Whatever is typed in password or card boxes would be sent to the AI website.' },
@@ -131,7 +144,7 @@ export const SETTINGS = [
   { key: 'trustedPages', group: 'protections', kind: 'choice', type: 'list', item: 'site', default: [],
     label: 'Trusted instruction pages', help: 'Sites whose written instructions Spider may follow (for example docs.google.com for your own task documents). One per line.' },
   { key: 'ownPages', group: 'protections', kind: 'protection', type: 'toggle', default: false, on: 'danger',
-    label: 'Let Spider\'s AI work on Spider\'s own control pages', help: 'Off: only SPHERE and LEGO. On: also Settings, Debug, MILLENNIUM and the Python workbench (never the panel itself).',
+    label: 'Let Spider\'s AI work on Spider\'s own control pages', help: 'Off: only SPHERE and LEGO. On: also Settings, Debug, MILLENNIUM, the Python workbench and the welcome page. (Not the panel: opening the panel in a tab would start a second Spider.)',
     offMeans: 'The AI could change Spider\'s settings, run its tests, or run saved Python scripts by itself (each click still follows your asking-first rules).' },
   { key: 'tamperLock', group: 'protections', kind: 'protection', type: 'choice', default: 'lock',
     options: [
@@ -139,7 +152,7 @@ export const SETTINGS = [
       { value: 'warn', label: 'Warn me, keep working', risk: 'caution' },
       { value: 'off', label: 'Keep working (the status line still says it)', risk: 'danger' },
     ],
-    label: 'If the ledger has been tampered with', help: 'Every step is written in a hash-chained ledger (silk). An edit breaks the chain.',
+    label: 'If the ledger has been tampered with', help: 'Every step is written in a hash-chained ledger (silk). An edit breaks the chain. "Keep working" also keeps Spider going if the browser\'s storage for the ledger stops working (those steps are not written down).',
     offMeans: 'Spider would keep working on top of a ledger that someone changed.' },
   { key: 'copyButtons', group: 'protections', kind: 'choice', type: 'choice', default: 'skip',
     options: [
@@ -160,6 +173,32 @@ export const SETTINGS = [
       { value: 'auto', label: 'Send it again', risk: 'caution' },
     ],
     label: 'A message to an AI that never got an answer', help: 'Spider writes every message down before sending it, so it knows when one went unanswered.' },
+
+  // ------------------------------------------------------------ security checks (no switch in 4.0; every one has one now)
+  { key: 'realClicksOnly', group: 'security', kind: 'protection', type: 'toggle', default: true, off: 'danger',
+    label: 'Only real clicks count on Spider\'s Allow buttons', help: 'Allow, Trust, Skip and Stop on the card Spider shows on a web page, and the confirm box on the Settings page, only answer to your own mouse and keys.',
+    offMeans: 'A web page\'s own scripts could press Allow on Spider\'s card, so a page could approve its own steps.' },
+  { key: 'helperExtraIds', group: 'security', kind: 'protection', type: 'list', item: 'extid', default: [], nonEmpty: 'danger',
+    label: 'Other extensions that may use the helper', help: 'Empty: only Spider can start the helper. Add another extension\'s ID (the 32 letters under its name on edge://extensions) to let it use the helper too. Edge and Chrome need each one named: there is no "any extension". Takes effect the next time the helper starts.',
+    offMeans: 'Those extensions could run Python, click and type on your PC through the helper.' },
+  { key: 'noteNeedsKey', group: 'security', kind: 'protection', type: 'toggle', default: true, off: 'danger',
+    label: 'The desktop note only talks to programs that know its secret key', help: 'The note and the helper prove to each other that they know the key, so no other program can pretend to be Spider or the note.',
+    offMeans: 'Any program on your PC could connect to the note and talk to it as Spider.' },
+  { key: 'noteOwnerOnly', group: 'security', kind: 'protection', type: 'toggle', default: true, off: 'danger',
+    label: 'Only the note\'s own box speaks for you', help: 'Messages and tasks "from you" can only be typed in the note. Off: programs connected to the note can send them too, and Spider treats them as yours.',
+    offMeans: 'Programs connected to the note could give Spider tasks as if you typed them.' },
+  { key: 'scriptFingerprint', group: 'security', kind: 'protection', type: 'toggle', default: true, off: 'danger',
+    label: 'A saved script must be the version you approved', help: 'When you approve a saved Python script, Spider remembers exactly that version. If it changed since, it does not run.',
+    offMeans: 'A saved script could be changed after you approved it and still run.' },
+  { key: 'updatesInFolder', group: 'security', kind: 'protection', type: 'toggle', default: true, off: 'danger',
+    label: 'Updates only write inside Spider\'s own folders', help: 'An update zip may only write to extension, helper, tests, tools and site in your Spider folder; other files in it are left out.',
+    offMeans: 'An update zip could write files anywhere on your PC.' },
+  { key: 'ledgerCheck', group: 'security', kind: 'protection', type: 'toggle', default: true, off: 'danger',
+    label: 'Check the ledger\'s hash chain', help: 'When Spider starts, every ledger entry is checked against the one before it. Off: it is not checked by itself ("Re-verify" in the ledger still checks it when you click it).',
+    offMeans: 'An edited ledger would not be noticed (the status line says "not checked").' },
+  { key: 'confirmLoosening', group: 'security', kind: 'protection', type: 'toggle', default: true, off: 'danger',
+    label: 'Ask me to confirm before a change loosens a protection', help: 'One click for "take care" changes, typing YES for risky ones. Going back to safe never asks.',
+    offMeans: 'Any setting, preset or settings file could loosen protections with a single click, without a second question.' },
 
   // ------------------------------------------------------------ abilities
   { key: 'usePython', group: 'abilities', kind: 'protection', type: 'toggle', default: true,
@@ -194,9 +233,11 @@ export const SETTINGS = [
     label: 'Give up if the AI has not started answering after', help: 'Some AI sites never start when they are overloaded.' },
   { key: 'closeBrain', group: 'brain', kind: 'choice', type: 'toggle', default: false,
     label: 'Close the Spider window when a task ends', help: 'Off: Spider keeps one window for the AI and reuses it (faster, less memory).' },
+  { key: 'dismissNotices', group: 'brain', kind: 'choice', type: 'toggle', default: true,
+    label: 'Close harmless pop-ups on AI websites', help: '"Got it", "Not now", "Dismiss", "No thanks" and similar, when one stops a message from sending. Notices that mean agreeing follow your choice under Protections.' },
 
   // ------------------------------------------------------------ limits and speed
-  { key: 'maxSteps', group: 'limits', kind: 'limit', type: 'number', min: 1, max: 10000, unit: 'steps', default: 30,
+  { key: 'maxSteps', group: 'limits', kind: 'limit', type: 'number', min: 1, max: 100000, unit: 'steps', default: 30,
     label: 'Steps per task', help: 'After this many steps the task stops and says so (LIMIT).' },
   { key: 'stepDelayMs', group: 'limits', kind: 'limit', type: 'number', min: 0, max: 600000, unit: 'ms', default: 0,
     label: 'Pause between steps', help: 'Slow Spider down so you can watch, or to be gentle with a site. 1000 ms = 1 second.' },
@@ -204,12 +245,17 @@ export const SETTINGS = [
     label: 'Page text the AI sees at once', help: 'Longer pages are read part by part.' },
   { key: 'pageItems', group: 'limits', kind: 'limit', type: 'number', min: 10, max: 1000, unit: 'items', default: 120,
     label: 'Buttons and links listed per page', help: 'The ones on screen come first.' },
+  { key: 'waitMaxSecs', group: 'limits', kind: 'limit', type: 'number', min: 1, max: 3600, unit: 'seconds', default: 10,
+    label: 'Longest the AI may wait in one step', help: 'When a page needs time (a download, a slow site), the AI can ask Spider to wait, up to this long per step.' },
 
   // ------------------------------------------------------------ python
-  { key: 'pyTimeout', group: 'python', kind: 'limit', type: 'number', min: 1, max: 86400, unit: 'seconds', default: 300,
+  { key: 'pyTimeout', group: 'python', kind: 'limit', type: 'number', min: 1, max: 604800, unit: 'seconds', default: 300,
     label: 'Longest a Python run may take', help: 'The run is stopped after this. STOP always stops it at once.' },
   { key: 'pyOutputChars', group: 'python', kind: 'limit', type: 'number', min: 500, max: 500000, unit: 'letters', default: 8000,
     label: 'Python output shown to the AI', help: 'The end of the output is kept. The full output is always saved in the run folder.' },
+  { key: 'pyInstall', group: 'python', kind: 'choice', type: 'choice', default: 'task',
+    options: [{ value: 'task', label: 'Only when my task asks for it', risk: 'safe' }, { value: 'needed', label: 'Whenever its code needs one', risk: 'caution' }],
+    label: 'Installing Python packages', help: 'Whether the AI may install packages (pip) for its code. Installing needs the internet. Running the code still follows "Running Python code".' },
 
   // ------------------------------------------------------------ desktop note
   { key: 'desktop', group: 'desktop', kind: 'choice', type: 'toggle', default: true,
@@ -230,9 +276,9 @@ export const SETTINGS = [
     label: 'Desktop keys', help: 'Ctrl+Alt+Home brings the note back; Ctrl+Alt+End stops Spider. Windows only.' },
 
   // ------------------------------------------------------------ auto clicker
-  { key: 'clickerMaxRows', group: 'clicker', kind: 'limit', type: 'number', min: 1, max: 1000, unit: 'rows', default: 40,
+  { key: 'clickerMaxRows', group: 'clicker', kind: 'limit', type: 'number', min: 1, max: 10000, unit: 'rows', default: 40,
     label: 'Most rows in one preset', help: 'A preset is the list of keys and clicks the Clicker plays.' },
-  { key: 'clickerMaxSecs', group: 'clicker', kind: 'limit', type: 'number', min: 1, max: 3600, unit: 'seconds', default: 30,
+  { key: 'clickerMaxSecs', group: 'clicker', kind: 'limit', type: 'number', min: 1, max: 86400, unit: 'seconds', default: 30,
     label: 'Longest one Clicker run may take', help: 'Spider stops the run after this.' },
   { key: 'clickerMaxTimingMs', group: 'clicker', kind: 'limit', type: 'number', min: 100, max: 600000, unit: 'ms', default: 5000,
     label: 'Longest hold or delay in one row', help: 'How long one key may be held, or one wait may last.' },
@@ -241,13 +287,19 @@ export const SETTINGS = [
     offMeans: 'A macro could keep pressing keys in whatever window comes to the front.' },
   { key: 'clickerReplacePresets', group: 'clicker', kind: 'protection', type: 'toggle', default: false, on: 'caution',
     label: 'Let Spider replace a saved preset', help: 'Off: a preset you approved can never change under the same name.' },
+  { key: 'clickerAnyKey', group: 'clicker', kind: 'protection', type: 'toggle', default: false, on: 'caution',
+    label: 'Let presets use any key', help: 'Off: letters, numbers, arrows, Space, Shift, Ctrl, Tab and Escape (game keys). On: any key the Clicker knows, like Enter, Delete, Alt or F1-F12.',
+    offMeans: 'A preset could press keys like Enter or Delete in the window it runs in.' },
+  { key: 'clickerSameProgram', group: 'clicker', kind: 'protection', type: 'toggle', default: true, off: 'danger',
+    label: 'Only play a preset in the program it was made for', help: 'A preset remembers its program. If the window you name now belongs to another program, the preset does not run.',
+    offMeans: 'A preset could press keys in a different program from the one you approved it for.' },
 
   // ------------------------------------------------------------ boba loop
   { key: 'bobaUrl', group: 'loop', kind: 'choice', type: 'text', format: 'url-or-empty', default: '',
     label: 'Your Boba chat address', help: 'The Boba chat that hands Spider its tasks.' },
   { key: 'project', group: 'loop', kind: 'choice', type: 'text', default: 'Caveman Focus',
     label: 'Project name', help: 'Spider tells Boba which project the work is for.' },
-  { key: 'loopRuns', group: 'loop', kind: 'limit', type: 'number', min: 1, max: 10000, unit: 'tasks', default: 10,
+  { key: 'loopRuns', group: 'loop', kind: 'limit', type: 'number', min: 1, max: 1000000, unit: 'tasks', default: 10,
     label: 'Most tasks in one loop', help: 'The loop ends after this many tasks.' },
   { key: 'loopPause', group: 'loop', kind: 'limit', type: 'number', min: 0, max: 86400, unit: 'seconds', default: 5,
     label: 'Pause between tasks', help: 'Time between one task and checking in with Boba again.' },
@@ -257,16 +309,19 @@ export const SETTINGS = [
     label: 'Ask me before each task Boba hands over', help: 'Off: a Boba task starts by itself (its steps still follow your rules above).' },
   { key: 'loopQuestions', group: 'loop', kind: 'choice', type: 'choice', default: 'dispatcher',
     options: [{ value: 'dispatcher', label: 'Boba (it knows the project)', risk: 'safe' }, { value: 'me', label: 'Me', risk: 'safe' }],
-    label: 'Questions about the project go to', help: 'Logins, codes and "are you human" checks always come to you.' },
+    label: 'Questions about the project go to', help: 'Logins, codes and "are you human" checks follow the next setting.' },
+  { key: 'loopHumanQuestions', group: 'loop', kind: 'choice', type: 'choice', default: 'me',
+    options: [{ value: 'me', label: 'Me', risk: 'safe' }, { value: 'dispatcher', label: 'Boba too (it usually cannot answer them)', risk: 'safe' }],
+    label: 'Questions about logins, codes and "are you human" checks go to', help: 'Only in a Boba work loop.' },
 
   // ------------------------------------------------------------ research
   { key: 'searchUrl', group: 'research', kind: 'choice', type: 'text', format: 'search', default: 'https://html.duckduckgo.com/html/?q={q}',
     label: 'Search address', help: 'Spider puts your words where {q} is.' },
-  { key: 'pages', group: 'research', kind: 'limit', type: 'number', min: 1, max: 100, unit: 'pages', default: 6,
+  { key: 'pages', group: 'research', kind: 'limit', type: 'number', min: 1, max: 500, unit: 'pages', default: 6,
     label: 'Pages to read in Research', help: 'More pages: better answers, slower.' },
-  { key: 'crawlPages', group: 'research', kind: 'limit', type: 'number', min: 1, max: 5000, unit: 'pages', default: 20,
+  { key: 'crawlPages', group: 'research', kind: 'limit', type: 'number', min: 1, max: 100000, unit: 'pages', default: 20,
     label: 'Pages to read in Read a site', help: 'The starting number in the panel.' },
-  { key: 'crawlDepth', group: 'research', kind: 'limit', type: 'number', min: 1, max: 20, unit: 'links deep', default: 3,
+  { key: 'crawlDepth', group: 'research', kind: 'limit', type: 'number', min: 1, max: 100, unit: 'links deep', default: 3,
     label: 'How far Read a site follows links', help: '1 = only pages linked from the first page.' },
   { key: 'crawlDelayMs', group: 'research', kind: 'limit', type: 'number', min: 0, max: 600000, unit: 'ms', default: 1000,
     label: 'Pause between pages of the same site', help: 'Being gentle with other people\'s websites. 1000 ms = 1 second.' },
@@ -287,6 +342,11 @@ export const SETTINGS = [
     label: 'Replay saved steps when the same task comes again', help: 'Your asking-first rules still apply to every replayed step.' },
   { key: 'guess', group: 'learning', kind: 'choice', type: 'toggle', default: true,
     label: 'Guess when unsure, and keep score', help: 'Spider marks guesses and learns from your Right / Wrong.' },
+  { key: 'guessSensitive', group: 'learning', kind: 'protection', type: 'toggle', default: false, on: 'danger',
+    label: 'Let the AI guess passwords, account numbers, personal details and money amounts', help: 'Off: for those it asks you instead of guessing.',
+    offMeans: 'The AI could fill in a wrong amount, account or personal detail by guessing.' },
+  { key: 'guessStopWhenWrong', group: 'learning', kind: 'choice', type: 'toggle', default: true,
+    label: 'Stop guessing where guesses keep being wrong', help: 'If 2 or more of its last 6 guesses of one kind on a site were wrong (and fewer than half right), Spider stops guessing that kind there.' },
   { key: 'repoMaxSkills', group: 'learning', kind: 'limit', type: 'number', min: 1, max: 1000, unit: 'skills', default: 40,
     label: 'Most skills added from one GitHub link', help: 'A repo link adds every skill in it, up to this many.' },
 
@@ -307,6 +367,14 @@ export const SETTINGS = [
     label: 'Mission Control address', help: 'Your local Mission Control dashboard. Spider only checks whether it answers, and opens it for you.' },
   { key: 'missionControlCheck', group: 'connections', kind: 'choice', type: 'toggle', default: true,
     label: 'Check Mission Control on the Debug page', help: 'Off: Spider never contacts it.' },
+
+  // ------------------------------------------------------------ updates
+  { key: 'updateBackups', group: 'updates', kind: 'limit', type: 'number', min: 0, max: 100, unit: 'backups', default: 3,
+    label: 'Backups kept from updates', help: 'Before an update, your current Spider is copied to the backup folder. Older backups are removed. 0 = no backup.' },
+  { key: 'updateKeepSetup', group: 'updates', kind: 'choice', type: 'toggle', default: true,
+    label: 'Keep this PC\'s helper setup when updating', help: 'The helper\'s launcher and its list of allowed extensions are made on this PC by install. Off: an update replaces them (run install again after).' },
+  { key: 'updateAnyVersion', group: 'updates', kind: 'choice', type: 'toggle', default: false,
+    label: 'Offer older Spider zips too', help: 'Off: only a newer version is offered. On: any other version in your Downloads folder is offered, so you can go back.' },
 
   // ------------------------------------------------------------ look and feel
   { key: 'theme', group: 'look', kind: 'choice', type: 'choice', default: 'dark',
@@ -337,6 +405,52 @@ export const SETTINGS = [
   { key: 'labRun', group: 'debug', kind: 'choice', type: 'toggle', default: false,
     label: 'This is a test lab, not my PC', help: 'Evidence from a lab is kept apart from evidence from your PC in MILLENNIUM.' },
 
+  // ------------------------------------------------------------ sizes and amounts
+  { key: 'historySteps', group: 'sizes', kind: 'limit', type: 'number', min: 1, max: 500, unit: 'steps', default: 12,
+    label: 'Steps the AI is reminded of', help: 'Each turn, the AI sees this many of the task\'s latest steps.' },
+  { key: 'findResults', group: 'sizes', kind: 'limit', type: 'number', min: 1, max: 200, unit: 'matches', default: 6,
+    label: 'Matches shown when the AI searches a page', help: 'For the find step.' },
+  { key: 'lookMarks', group: 'sizes', kind: 'limit', type: 'number', min: 10, max: 1000, unit: 'marks', default: 80,
+    label: 'Numbered marks on a screenshot', help: 'The yellow numbers that match the list of things on the page.' },
+  { key: 'listItems', group: 'sizes', kind: 'limit', type: 'number', min: 5, max: 1000, unit: 'items', default: 30,
+    label: 'Items in lists the AI asks for', help: 'Tools Spider knows, saved Python scripts and open windows.' },
+  { key: 'skillChars', group: 'sizes', kind: 'limit', type: 'number', min: 500, max: 500000, unit: 'letters', default: 6000,
+    label: 'Skill instructions shown to the AI', help: 'When the AI opens a skill.' },
+  { key: 'compareChars', group: 'sizes', kind: 'limit', type: 'number', min: 500, max: 500000, unit: 'letters', default: 6000,
+    label: 'Length of each answer compared in Ask AIs', help: 'When one AI compares the others\' answers.' },
+  { key: 'researchPassages', group: 'sizes', kind: 'limit', type: 'number', min: 1, max: 100, unit: 'passages', default: 6,
+    label: 'Passages sent to the AIs in Research', help: 'The best-matching bits of the pages Spider read.' },
+  { key: 'searchResults', group: 'sizes', kind: 'limit', type: 'number', min: 1, max: 200, unit: 'results', default: 15,
+    label: 'Search results looked at in Research', help: '' },
+  { key: 'crawlLinksPerPage', group: 'sizes', kind: 'limit', type: 'number', min: 1, max: 100000, unit: 'links', default: 500,
+    label: 'Links followed from each page in Read a site', help: '' },
+  { key: 'crawlTriesPerPage', group: 'sizes', kind: 'limit', type: 'number', min: 1, max: 100, unit: 'tries', default: 4,
+    label: 'Pages Read a site may try for each page it reads', help: 'Pages that fail count as tries, so a broken site does not run forever.' },
+  { key: 'thinChars', group: 'sizes', kind: 'limit', type: 'number', min: 0, max: 100000, unit: 'letters', default: 400,
+    label: 'A page with less text than this is opened in a tab to read it fully', help: 'Only when "Open thin pages in a tab" (Research) is on.' },
+  { key: 'emptyChars', group: 'sizes', kind: 'limit', type: 'number', min: 0, max: 100000, unit: 'letters', default: 200,
+    label: 'A page with less text than this counts as empty in Research', help: 'Empty pages are not used for answers.' },
+  { key: 'pageMaxChars', group: 'sizes', kind: 'limit', type: 'number', min: 10000, max: 100000000, unit: 'letters', default: 2000000,
+    label: 'Biggest page read in Research and Read a site', help: 'Anything after this is cut off.' },
+  { key: 'windowTextChars', group: 'sizes', kind: 'limit', type: 'number', min: 200, max: 1000000, unit: 'letters', default: 4000,
+    label: 'Text read from a Windows app at once', help: '' },
+  { key: 'ocrLines', group: 'sizes', kind: 'limit', type: 'number', min: 10, max: 10000, unit: 'lines', default: 120,
+    label: 'Lines of screen text read from a picture', help: 'When Spider reads a window or the screen from a screenshot (desktop_read).' },
+  { key: 'windowControls', group: 'sizes', kind: 'limit', type: 'number', min: 10, max: 10000, unit: 'controls', default: 300,
+    label: 'Buttons and boxes listed in a Windows app', help: '' },
+  { key: 'pyMaxArgs', group: 'sizes', kind: 'limit', type: 'number', min: 0, max: 1000, unit: 'arguments', default: 20,
+    label: 'Arguments passed to a Python script', help: '' },
+  { key: 'pyFilesListed', group: 'sizes', kind: 'limit', type: 'number', min: 1, max: 100000, unit: 'files', default: 50,
+    label: 'Files listed after a Python run', help: 'All of them stay in the run folder either way.' },
+  { key: 'filesListed', group: 'sizes', kind: 'limit', type: 'number', min: 1, max: 100000, unit: 'files', default: 200,
+    label: 'Files listed from Spider\'s files folder', help: '' },
+  { key: 'repoFilesPerSkill', group: 'sizes', kind: 'limit', type: 'number', min: 0, max: 1000, unit: 'files', default: 12,
+    label: 'Extra files taken with each skill from GitHub', help: 'Scripts and notes next to its SKILL.md.' },
+  { key: 'repoFileBytes', group: 'sizes', kind: 'limit', type: 'number', min: 1000, max: 100000000, unit: 'bytes', default: 200000,
+    label: 'Biggest file taken from GitHub', help: '200000 bytes is about 200 KB.' },
+  { key: 'guessKeep', group: 'sizes', kind: 'limit', type: 'number', min: 10, max: 100000, unit: 'guesses', default: 400,
+    label: 'Guesses remembered for keeping score', help: 'Older ones are dropped.' },
+
   // ------------------------------------------------------------ advanced
   { key: 'stableMs', group: 'advanced', kind: 'limit', type: 'number', min: 200, max: 60000, unit: 'ms', default: 3000,
     label: 'An answer counts as finished after it stops changing for', help: '' },
@@ -344,6 +458,12 @@ export const SETTINGS = [
     label: 'How often Spider checks the AI\'s answer', help: '' },
   { key: 'loginWaitMs', group: 'advanced', kind: 'limit', type: 'number', min: 1000, max: 600000, unit: 'ms', default: 20000,
     label: 'How long Spider waits for you to log in to an AI', help: '' },
+  { key: 'stuckSecs', group: 'advanced', kind: 'limit', type: 'number', min: 5, max: 7200, unit: 'seconds', default: 45,
+    label: 'If an AI\'s "still writing" sign never goes away, take the answer after', help: 'Counted from when the answer stopped changing.' },
+  { key: 'pageLoadSecs', group: 'advanced', kind: 'limit', type: 'number', min: 5, max: 3600, unit: 'seconds', default: 30,
+    label: 'Longest wait for a page to load', help: 'When Spider goes to a page.' },
+  { key: 'fetchSecs', group: 'advanced', kind: 'limit', type: 'number', min: 3, max: 3600, unit: 'seconds', default: 20,
+    label: 'Longest wait for a page in Research and Read a site', help: 'Pages read without opening a tab.' },
   { key: 'adapterOverrides', group: 'advanced', kind: 'choice', type: 'json', default: {},
     label: 'AI website fixes', help: 'If an AI site changes and Spider cannot find its chat box, paste fixed selectors here as JSON, e.g. {"chatgpt":{"input":["#prompt-textarea"]}}.' },
 ];
@@ -367,34 +487,55 @@ export const META_KEYS = ['version', 'lastVersion'];
 
 // Things people expect that Spider does not do, said out loud instead of hidden.
 export const NOT_BUILT = [
-  { what: 'Solving CAPTCHAs or "are you human" checks', why: 'They exist to check for a person. Spider hands them to you, and it will not be built to get around them.' },
+  { what: 'Solving CAPTCHAs or "are you human" checks', why: 'Not built, and Claude (the AI that built this version) won\'t build it: those checks are how websites tell people from bots. Spider hands them to you, then carries on.' },
   { what: 'Working with the Spider panel closed', why: 'The engine lives in the panel, so closing it is a full stop. Planned.' },
   { what: 'An icon in the Windows system tray', why: 'The little spider on your desktop and its right-click menu do this job for now.' },
   { what: 'Reading your clipboard', why: 'Spider reads the page itself instead.' },
   { what: 'Continuous vision while a task runs', why: 'The part that streams small screenshots is in, but tasks do not use it yet.' },
 ];
 
-// Checks with no switch, and why. Switching one off would not let Spider do
-// anything new: it would only let another program or a web page pretend to be you.
-export const ALWAYS_ON = [
-  { what: 'Only real clicks count on Spider\'s Allow buttons', why: 'A web page\'s own scripts can never press Allow for you.' },
-  { what: 'Only your copy of Spider can talk to the helper', why: 'The browser checks Spider\'s ID before it starts the helper.' },
-  { what: 'The desktop note only listens to messages with its secret key', why: 'Other programs on your PC cannot pretend to be Spider.' },
-  { what: 'Only the note\'s own box can write messages from you', why: 'Nothing in the browser can put words in your mouth on the note.' },
-  { what: 'A saved script is checked before it runs', why: 'If it changed after you approved it, it does not run.' },
-  { what: 'Updates are checked and backed up first', why: 'An update can never write outside the Spider folder.' },
-  { what: 'The ledger is always hash-checked', why: 'What happens when it is broken is your choice (Protections).' },
+// Facts about browsers, Windows and how Spider is put together: not rules
+// Spider chose, so there is nothing to switch. Each says what you can do.
+// (Spider 4.0 kept seven security checks here with no switch. Since 4.1 every
+// one of them is a setting: see the "security" group above.)
+export const HOW_IT_WORKS = [
+  { what: 'Edge and Chrome only start the helper for extensions named in its list', why: 'The browsers have no "any extension" choice. Name the ones you want under Security checks.' },
+  { what: 'Browsers keep extensions off their own pages', why: 'edge:// and chrome:// pages, the extension stores, other extensions\' pages and the built-in PDF viewer can\'t be read or clicked by Spider. It can still open them for you.' },
+  { what: 'Spider works from its panel', why: 'Closing the panel stops it. Spider never works on the panel itself: opening the panel in a tab would start a second Spider writing the same ledger.' },
+  { what: 'One message between the browser and the helper can be at most 1 MB', why: 'The browser\'s limit. Bigger results are cut to fit, and the full output stays in the run folder.' },
+  { what: 'Windows does not let programs read password boxes', why: 'Spider can type into one (Protections) but can\'t see what is in it.' },
+  { what: 'Nobody can type into a running Python script', why: 'It has no keyboard. Give it what it needs as arguments or in a file.' },
+  { what: 'Long text is shortened in Spider\'s log, ledger lines, cards and notifications', why: 'So it fits on screen. In lists the AI reads, one very long name (a button, a window title) is cut too, so each line stays short. How much the AI reads and how many things it sees are settings (Sizes and amounts).' },
 ];
+// Older name, kept so code written for 4.0 still loads. Nothing is "always on" any more.
+export const ALWAYS_ON = [];
 
 // ---------------------------------------------------------------- presets
 // Each preset is just a set of values; the Settings page shows exactly what it
 // changes before you apply it. Values not listed stay as they are.
+const ALL_AUTO = {};
+for (const k of ['approveRead', 'approveOrdinary', 'approvePlans', 'approveSend', 'approveMoney', 'approveDelete', 'approveAgree', 'approveKeys',
+  'approvePython', 'approveApps', 'approveDesktop', 'approveClickerLive', 'approveClickerDry']) ALL_AUTO[k] = 'auto';
+
 export const PRESETS = [
-  { id: 'careful', name: 'Careful (recommended)', blurb: 'Every protection on, the way Spider ships. Resets the asking-first rules and protections.',
+  { id: 'autonomous', name: 'Fully autonomous', featured: true,
+    blurb: 'Spider never stops to ask you. Every "Asking you first" rule becomes "Just do it" and every Security check is switched off. ' +
+      'It types the secrets your task gives it, clicks agree notices on AI websites, sends unanswered messages again, keeps working if the ledger ' +
+      'is broken, may work on its own pages, and runs up to 500 steps per task and 10,000 Boba tasks per loop. ' +
+      'Not changed (each has its own switch): whether web pages can give Spider orders, hiding secrets from the AI and the ledger, ' +
+      'your site lists, robots.txt, the Clicker\'s window checks, and which other extensions may use the helper.',
+    values: Object.assign({}, ALL_AUTO, {
+      secretsTyping: 'auto', agreeNotices: 'click', resendUnanswered: 'auto', tamperLock: 'off', ownPages: true, loopAskTask: false,
+      stepMode: false, practiceMode: false, realClicksOnly: false, noteNeedsKey: false, noteOwnerOnly: false, scriptFingerprint: false,
+      updatesInFolder: false, ledgerCheck: false, confirmLoosening: false, maxSteps: 500, loopRuns: 10000,
+    }) },
+  { id: 'careful', name: 'Careful (recommended)', blurb: 'Every protection and security check on, the way Spider ships. Resets the asking-first rules, protections and security checks.',
     values: pick(['approveRead', 'approveOrdinary', 'approvePlans', 'approveSend', 'approveMoney', 'approveDelete', 'approveAgree', 'approveKeys',
-      'approvePython', 'approveApps', 'approveDesktop', 'approveClickerLive', 'approveClickerDry', 'autoSecs', 'secretsTyping', 'secretsHideFromAI',
-      'secretsOutOfRecords', 'pageInstructions', 'ownPages', 'tamperLock', 'agreeNotices', 'resendUnanswered', 'clickerWatchWindow',
-      'clickerReplacePresets', 'crawlRobots', 'crawlSameSite', 'phoneDetails', 'practiceMode', 'stepMode']) },
+      'approvePython', 'approveApps', 'approveDesktop', 'approveClickerLive', 'approveClickerDry', 'autoSecs', 'secretsTyping', 'secretsWhere', 'secretsHideFromAI',
+      'secretsOutOfRecords', 'pageInstructions', 'ownPages', 'tamperLock', 'agreeNotices', 'resendUnanswered', 'realClicksOnly', 'helperExtraIds',
+      'noteNeedsKey', 'noteOwnerOnly', 'scriptFingerprint', 'updatesInFolder', 'ledgerCheck', 'confirmLoosening', 'clickerWatchWindow',
+      'clickerReplacePresets', 'clickerAnyKey', 'clickerSameProgram', 'guessSensitive', 'crawlRobots', 'crawlSameSite', 'phoneDetails',
+      'practiceMode', 'stepMode']) },
   { id: 'balanced', name: 'Balanced', blurb: 'Ordinary steps and plans go ahead after a 10-second countdown. Anything risky still waits for your click.',
     values: { approveOrdinary: 'countdown', approvePlans: 'countdown', approveDesktop: 'countdown', approveClickerDry: 'countdown', autoSecs: 10 } },
   { id: 'handsoff', name: 'Hands-off', blurb: 'Ordinary steps just happen. Sending, deleting, agreeing, risky keys, Python and live Clicker runs get a 30-second countdown you can stop. Spending money and opening programs still always ask.',
@@ -468,9 +609,10 @@ export function validate(key, value) {
       const arr = Array.isArray(value) ? value : String(value == null ? '' : value).split(/[\n,]+/);
       const out = [];
       for (const raw of arr) {
-        const v = d.item === 'site' ? cleanSite(raw) : String(raw).trim();
+        const v = d.item === 'site' ? cleanSite(raw) : (d.item === 'extid' ? String(raw).trim().toLowerCase() : String(raw).trim());
         if (!v) continue;
         if (d.item === 'site' && !SITE_RE.test(v)) return bad(`"${raw}" does not look like a website (try example.com)`);
+        if (d.item === 'extid' && !/^[a-p]{32}$/.test(v)) return bad(`"${raw}" is not an extension ID (32 letters from a to p)`);
         if (!out.includes(v)) out.push(v);
       }
       if (out.length > 500) return bad('has too many entries (500 at most)');
@@ -557,6 +699,7 @@ export function riskOf(key, value) {
   if (!d) return 'safe';
   if (d.type === 'choice') { const o = d.options.find((x) => x.value === value); return (o && o.risk) || 'safe'; }
   if (d.type === 'toggle') return value === false ? (d.off || 'safe') : (value === true ? (d.on || 'safe') : 'safe');
+  if (d.type === 'list' && d.nonEmpty) return Array.isArray(value) && value.length ? d.nonEmpty : 'safe';
   return 'safe';
 }
 

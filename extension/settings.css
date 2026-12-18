@@ -44,6 +44,10 @@ body.light .preset { background: #f7f9fd; }
 .preset b { font-size: 1rem; }
 .preset p { margin: 0; font-size: .86rem; color: var(--muted); flex: 1; }
 .preset.mine { border-style: dashed; }
+.preset.featured { grid-column: 1 / -1; border: 2px solid #f76707; background: rgba(247, 103, 7, .08); }
+.preset.featured b { color: #ffa94d; font-size: 1.08rem; }
+body.light .preset.featured { background: #fff4e6; }
+body.light .preset.featured b { color: #d9480f; }
 #mypresets { margin-top: 10px; }
 .diff { margin: 8px 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; max-height: 340px; overflow: auto; }
 .diff li { padding: 5px 8px; border-radius: 8px; border: 1px solid var(--line); display: flex; gap: 8px; justify-content: space-between; flex-wrap: wrap; }

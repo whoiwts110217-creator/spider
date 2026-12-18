@@ -1,6 +1,38 @@
-# Spider 4.0: the browser extension, the helper, Spider Desktop, skills, SPHERE, MILLENNIUM, LEGO, Settings and Debug
+# Spider 4.1: the browser extension, the helper, Spider Desktop, skills, SPHERE, MILLENNIUM, LEGO, Settings and Debug
 
 **To install it, read INSTRUCTIONS.txt.** This file is for anyone looking under the hood.
+
+## What's new in Spider 4.1: every check has a switch too
+
+The owner's rule, applied all the way: *no restriction without a setting, and no setting set silently.*
+
+- **Security checks** (`lib/settings.js`, group `security`): the seven checks 4.0 kept "always on" are
+  settings, on as shipped, off with a typed YES: `realClicksOnly` (`lib/dom.js` opens the card's shadow
+  root and counts script clicks; silk records `PAGE DECISION ... pressed by a script on the page`),
+  `helperExtraIds` (`spider_helper.py set_extra_ids` / op `helper.allow` rewrites the native-messaging
+  `allowed_origins`, keeping Spider's own ID; Edge and Chrome have no wildcard, so each ID is named),
+  `noteNeedsKey` (`spider_desktop.py handshake_server/handshake_client need_key`), `noteOwnerOnly`
+  (`App.owner_from_link`; the helper now passes `owner` messages and the note decides),
+  `scriptFingerprint` (the engine stops sending the approved script's sha), `updatesInFolder`
+  (`apply_update(inside_only=...)`), `ledgerCheck` (`Silk.setCheckRule`, `verify({force})`,
+  `_loadUnchecked`); plus `confirmLoosening` for the Settings page's own confirm box.
+- **Fully autonomous preset** (`PRESETS[0]`, `featured`): every `approve*` = auto, secrets typed, agree
+  notices clicked, unanswered messages resent, tamper rule off, own pages on, every security check off,
+  500 steps, 10,000 loop tasks. Leaves alone (and says so): page instructions, secret hiding, site lists,
+  robots.txt, the Clicker's window checks, the helper's extension list. `tests/test_settings.mjs` checks
+  that `policy.decide` returns `run` for every kind under it and that Careful undoes it.
+- **Hidden limits swept out**: 27 numbers that were in the code are settings now (group `sizes`, plus
+  `waitMaxSecs`, `stuckSecs`, `pageLoadSecs`, `fetchSecs`, `updateBackups`), and so are the rules the AI was
+  told without a setting: `guessSensitive`, `guessStopWhenWrong`, `pyInstall`, `secretsWhere`,
+  `dismissNotices`, `loopHumanQuestions`, `clickerAnyKey`, `clickerSameProgram`, `updateKeepSetup`,
+  `updateAnyVersion`. The panel's own boxes no longer cap loop runs at 100 or crawl pages at 200; every
+  clamp reads its maximum from the registry. Setting maximums went up (loop tasks 1,000,000; crawl pages
+  100,000; Python runs up to a week).
+- **"Keep working" means it**: with `tamperLock: off`, a ledger the browser can't write any more no longer
+  stops Spider; those steps are counted as not written down, and the status line says so.
+- What is a fact rather than a rule is listed on the Settings page (`HOW_IT_WORKS`); `ALWAYS_ON` is empty.
+  `NOT_BUILT` keeps one line by the builder's choice: solving CAPTCHAs.
+- Versions: Spider 4.1.0, helper 3.1.0, Spider Desktop 1.2.0. 140 settings in 20 groups.
 
 ## What's new in Spider 4.0: every setting and limit, with a switch
 
@@ -34,8 +66,8 @@ Merged into 4.0 (they were separate branches): `spider/adaptive-vision-controls`
 task-vision foundation), `spider/semantic-controls-hp` (semantic targets, HP presets),
 `repair/silk-storage-lifecycle-2026-11-29` (silk fails closed on storage loss).
 
-Checks with no switch (and why) and what is not built are listed on the Settings page itself
-(`ALWAYS_ON`, `NOT_BUILT` in `lib/settings.js`).
+What is not built is listed on the Settings page itself (`NOT_BUILT` in `lib/settings.js`). In 4.0 a
+list of checks with no switch sat next to it; 4.1 turned every one of them into a setting.
 
 ## What's new in Spider 3.0 (rebuilt & perfected from 2.6.1)
 

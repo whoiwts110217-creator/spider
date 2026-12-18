@@ -235,7 +235,8 @@ export class AIChat {
     const tries = [sentBy], notes = [];
     let confirmed = await sentYet(8000);
     if (!confirmed) {
-      const closed = await tab.dom('notices', { texts: HARMLESS_NOTICES.concat(ad.dismiss || []), click: true }).catch(() => null);
+      const closed = this.env.dismiss === false ? null                       // Settings, AI brain: close harmless pop-ups (off)
+        : await tab.dom('notices', { texts: HARMLESS_NOTICES.concat(ad.dismiss || []), click: true }).catch(() => null);
       if (closed && closed.length) { notes.push(`closed a notice ("${closed.map((c) => c.button).join('", "')}")`); tries.push('closed-notice'); await sleep(800); }
       const st = await tab.dom('sendState', { sels: sSend, input: sIn }).catch(() => null);
       if (st && st.send && !st.send.disabled && norm(st.text).includes(head.slice(0, 20))) {
@@ -284,7 +285,7 @@ export class AIChat {
     // A "still writing" signal that never goes away (a Stop button that is not the
     // answer's) must not hold Spider for the whole wait: an answer that has not
     // changed for this long is finished.
-    const stuckMs = Math.max(45000, stableMs * 6);
+    const stuckMs = this.env.stuck || 45000;                                  // Settings, Advanced
     const stableNeed = busy0 ? Math.max(stableMs, 8000) : stableMs;   // no busy signal to trust: wait a little longer
     const tail0 = tailAfter((await tab.dom('body')) || '', prompt, chromeLines);
     for (;;) {

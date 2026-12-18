@@ -44,7 +44,7 @@ export const TESTS = [
   { id: 'goto', kind: 'auto', blocks: ['BR-NAV'], name: 'Open a page and verify it really changed (and report when it did not)' },
   { id: 'newtab', kind: 'auto', blocks: ['BR-NEWTAB'], name: 'Follow a link that opens a new tab' },
   { id: 'skillmd', kind: 'auto', blocks: ['TL-SKILLMD'], name: 'Recognise a SKILL.md instruction package' },
-  { id: 'policy', kind: 'auto', blocks: ['POL-RISKY', 'POL-CODEGATE'], name: 'Risky steps and Python always ask, even with auto-allow on' },
+  { id: 'policy', kind: 'auto', blocks: ['POL-RISKY', 'POL-CODEGATE'], name: 'Risky steps and Python always ask, even with auto-allow on (as shipped)' },
   { id: 'silk', kind: 'auto', blocks: ['SK-CHAIN', 'SK-PYCOMPAT'], name: "Python re-checks every code in Spider's silk ledger" },
   { id: 'tamper', kind: 'auto', blocks: ['SK-TAMPER'], name: 'An edited silk line is caught (by the browser and by Python)' },
   { id: 'aichat', kind: 'auto', blocks: ['AI-CHAT'], name: "Send a message to a test AI in Spider's window and read the reply" },

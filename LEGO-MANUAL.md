@@ -5,7 +5,7 @@ Made by `tools/make_lego.py` from the code itself. Inside Spider, the **LEGO** b
 Three kinds of bricks:
 
 - **Code bricks** are the files. Each has one job and snaps onto the files it uses.
-- **Capability bricks** are the 90 things Spider can do. MILLENNIUM colours them by proof.
+- **Capability bricks** are the 94 things Spider can do. MILLENNIUM colours them by proof.
 - **Skill bricks** are procedures Spider learned or was given. They snap onto each other with `uses:`.
 
 ## One task, start to finish
@@ -43,11 +43,11 @@ Three kinds of bricks:
 
 Small shared pieces everything stands on: waits that stay on time, the silk ledger, and the records Spider keeps.
 
-- `extension/lib/util.js` (135 lines): Small shared helpers.
+- `extension/lib/util.js` (136 lines): Small shared helpers.
 - `extension/lib/timer-worker.js` (3 lines): Keeps Spider's waits on time even when its window is hidden.
-- `extension/lib/silk.js` (260 lines): The ledger, inside the browser.
+- `extension/lib/silk.js` (296 lines): The ledger, inside the browser.
   - snaps onto: `util.js`
-  - capabilities: SK-CHAIN, SK-TAMPER, UI-SILK
+  - capabilities: SK-CHAIN, SK-TAMPER, UI-SILK, SEC-SWITCH, SEC-LEDGERCHECK
 - `extension/lib/records.js` (180 lines): What Spider keeps on this PC besides silk: * tool records: tools and skills Spider found, how to run them, and the proof that they worked (Found -> Understood -> Available -> Tested -> Reusable) * evidence: which capabil
   - capabilities: AG-RECOVER, TL-RECORD, TL-STAGES
 
@@ -58,18 +58,18 @@ How Spider sees and touches a web page the way a person does: reading it, clicki
 - `extension/lib/tab.js` (246 lines): One browser tab, driven the way a person drives it.
   - snaps onto: `dom.js`, `util.js`
   - capabilities: BR-TAB, BR-CLICK, BR-COMBO, BR-TYPE, BR-KEY, BR-NAV
-- `extension/lib/dom.js` (598 lines): Spider's eyes and fingers inside a page, including open Shadow DOMs.
-  - capabilities: BR-READ, BR-SHADOW, BR-FIND, BR-SCROLL, BR-CARD, POL-SECRET, VIS-LOOK, TL-SKILLMD
+- `extension/lib/dom.js` (600 lines): Spider's eyes and fingers inside a page, including open Shadow DOMs.
+  - capabilities: BR-READ, BR-SHADOW, BR-FIND, BR-SCROLL, BR-CARD, POL-SECRET, VIS-LOOK, TL-SKILLMD, SEC-SWITCH, SEC-PAGECLICK
 - `extension/lib/semantic-controls.js` (40 lines): Semantic targeting: exact identity, no positional guessing.
 
 ### Brains
 
 Talking to your web AIs in your own browser, and turning pages and answers into one clear step at a time.
 
-- `extension/lib/ai.js` (335 lines): Talking to web AIs (ChatGPT, Claude, Gemini, Copilot, Perplexity, DeepSeek, Grok, Mistral, or any site described in adapters.json) in YOUR browser, with YOUR logins.
+- `extension/lib/ai.js` (336 lines): Talking to web AIs (ChatGPT, Claude, Gemini, Copilot, Perplexity, DeepSeek, Grok, Mistral, or any site described in adapters.json) in YOUR browser, with YOUR logins.
   - snaps onto: `tab.js`, `util.js`
   - capabilities: AI-CHAT, VIS-LOOK
-- `extension/lib/brain.js` (608 lines): How Spider thinks, cheaply.
+- `extension/lib/brain.js` (616 lines): How Spider thinks, cheaply.
   - snaps onto: `semantic-controls.js`, `util.js`
   - capabilities: BR-READ, AI-CROSSCHECK, AG-PLAN, AG-REPAIR, LOOP-BOBA, TL-REUSE, TL-SKILLMD, SET-ABILITY
 - `extension/adapters.json` (68 lines): How to talk to each AI site: where to type, the send button, where the answer appears.
@@ -79,30 +79,30 @@ Talking to your web AIs in your own browser, and turning pages and answers into 
 
 The worker. It runs a task step by step: look, ask the AI, ask you, act, write it down, repeat.
 
-- `extension/lib/engine.js` (959 lines): The Web: Spider's kernel, inside your browser.
+- `extension/lib/engine.js` (980 lines): The Web: Spider's kernel, inside your browser.
   - snaps onto: `ai.js`, `brain.js`, `debug.js`, `engine-actions.js`, `engine-loop.js`, `engine-replay.js`, `engine-research.js`, `guess.js`, `policy.js`, `records.js`, `semantic-controls.js`, `skills.js`, `tab.js`, `util.js`
-  - capabilities: BR-CLICK, BR-COMBO, BR-TYPE, BR-NAV, BR-NEWTAB, BR-OPERATE, POL-APPROVE, POL-RISKY, POL-CODEGATE, VIS-LOOK, AI-FAILOVER, AG-PLAN, AG-VERIFY, AG-MISSION, TL-REUSE, TL-GITHUB, SET-POLICY, SET-SITES, SET-PRACTICE, DBG-TRAIL
+  - capabilities: BR-CLICK, BR-COMBO, BR-TYPE, BR-NAV, BR-NEWTAB, BR-OPERATE, POL-APPROVE, POL-RISKY, POL-CODEGATE, VIS-LOOK, AI-FAILOVER, AG-PLAN, AG-VERIFY, AG-MISSION, TL-REUSE, TL-GITHUB, SET-POLICY, SET-SITES, SET-PRACTICE, DBG-TRAIL, SEC-PAGECLICK
 - `extension/lib/engine-replay.js` (172 lines): A brick of the Engine: Replay and guessing: same task again replays saved steps, a similar one is guessed from them, a renamed control is matched, and every guess is scored.
   - snaps onto: `guess.js`, `semantic-controls.js`, `skills.js`, `util.js`
   - capabilities: SKL-LEARN, SKL-REPLAY, SKL-GUESS
-- `extension/lib/engine-actions.js` (267 lines): A brick of the Engine: Steps that happen off the page: Python (shown to you first, always), tool and skill records, using and learning skills, and the Windows desktop through the helper.
-  - snaps onto: `records.js`, `skills.js`, `util.js`
+- `extension/lib/engine-actions.js` (273 lines): A brick of the Engine: Steps that happen off the page: Python (shown to you first, always), tool and skill records, using and learning skills, and the Windows desktop through the helper.
+  - snaps onto: `records.js`, `settings.js`, `skills.js`, `util.js`
   - capabilities: PY-ERR, PY-EXEC, TL-OPERATE, SKL-USE, SKL-SCRIPT, SKL-REPO
-- `extension/lib/engine-loop.js` (194 lines): A brick of the Engine: The Boba work loop: check in with Boba for the next task, run it with the chosen brain, report back, and keep going.
-  - snaps onto: `ai.js`, `brain.js`, `records.js`, `util.js`
+- `extension/lib/engine-loop.js` (206 lines): A brick of the Engine: The Boba work loop: check in with Boba for the next task, run it with the chosen brain, report back, and keep going.
+  - snaps onto: `ai.js`, `brain.js`, `records.js`, `settings.js`, `util.js`
   - capabilities: LOOP-BOBA, LOOP-REAL
-- `extension/lib/engine-research.js` (436 lines): A brick of the Engine: Ask AIs, Research and Read a site: the same question to several AIs, web research with sources, reading one site politely (robots.txt), and checking which AIs are ready.
-  - snaps onto: `ai.js`, `brain.js`, `policy.js`, `records.js`, `tab.js`, `util.js`
+- `extension/lib/engine-research.js` (441 lines): A brick of the Engine: Ask AIs, Research and Read a site: the same question to several AIs, web research with sources, reading one site politely (robots.txt), and checking which AIs are ready.
+  - snaps onto: `ai.js`, `brain.js`, `policy.js`, `records.js`, `settings.js`, `tab.js`, `util.js`
   - capabilities: AI-SITES, AI-CROSSCHECK, SET-SITES
 
 ### Learning
 
 Skills it learns by doing or is given, and its guesses with their score.
 
-- `extension/lib/skills.js` (590 lines): Spider's skills: procedures it can follow, and learn.
+- `extension/lib/skills.js` (592 lines): Spider's skills: procedures it can follow, and learn.
   - snaps onto: `brain.js`, `records.js`, `semantic-controls.js`, `util.js`
   - capabilities: SKL-ADD, SKL-USE, SKL-LEARN, SKL-PACK, SKL-REPO, SKL-GUESS
-- `extension/lib/guess.js` (124 lines): Spider's guesses, and how often they were right.
+- `extension/lib/guess.js` (127 lines): Spider's guesses, and how often they were right.
   - snaps onto: `records.js`
   - capabilities: SKL-GUESS
 - `extension/skills/index.json` (52 lines): The list of starter skills, their groups, and skills merged into others.
@@ -127,41 +127,41 @@ A small Python program the browser starts: Python runs, files, and the Windows d
 - `extension/lib/helper.js` (144 lines): Talks to the Spider helper: a small Python program on this PC (helper/spider_helper.py) that the browser starts through its own channel for extensions ("native messaging").
   - snaps onto: `debug.js`
   - capabilities: PY-HELPER
-- `helper/spider_helper.py` (1669 lines): Spider helper -- the part of Spider that runs on your PC.
+- `helper/spider_helper.py` (1750 lines): Spider helper -- the part of Spider that runs on your PC.
   - snaps onto: `selftest_fixtures.py`, `spider_desktop.py`, `winui.py`
-  - capabilities: PY-HELPER, PY-ENV, PY-RUN, PY-OUT, PY-ERR, PY-FILE, PY-TIMEOUT, PY-SAVE, TL-REQ, DK-WINDOWS, DK-FOCUS, DK-CURSOR, DK-MOUSE, DK-KEYS, DK-OPEN, DK-READ, DK-NOTE, SK-PYCOMPAT
+  - capabilities: PY-HELPER, PY-ENV, PY-RUN, PY-OUT, PY-ERR, PY-FILE, PY-TIMEOUT, PY-SAVE, TL-REQ, DK-WINDOWS, DK-FOCUS, DK-CURSOR, DK-MOUSE, DK-KEYS, DK-OPEN, DK-READ, DK-NOTE, SK-PYCOMPAT, SEC-SWITCH
 - `helper/winui.py` (364 lines): Windows desktop, the way Spider sees web pages.
   - capabilities: DK-UIA, DK-UIA-ACT, DK-SHOT, DK-OCR
 - `helper/desktop_testwin.py` (78 lines): The little window "Prove it on this PC" uses to test the mouse and keyboard.
 - `helper/install_helper.bat` (21 lines): Sets up the helper on Windows: one double-click.
-- `helper/spider_desktop.py` (990 lines): Spider Desktop -- Spider on your desktop: a small spider you can click, a note Spider writes to you, and a box where you write back.
-  - capabilities: DK-NOTE, DK-CONFIG
-- `extension/lib/desktop.js` (223 lines): Spider in the browser, talking with Spider Desktop: the note on your screen (helper/spider_desktop.py).
+- `helper/spider_desktop.py` (1035 lines): Spider Desktop -- Spider on your desktop: a small spider you can click, a note Spider writes to you, and a box where you write back.
+  - capabilities: DK-NOTE, DK-CONFIG, SEC-SWITCH
+- `extension/lib/desktop.js` (225 lines): Spider in the browser, talking with Spider Desktop: the note on your screen (helper/spider_desktop.py).
   - snaps onto: `records.js`, `util.js`
   - capabilities: DK-NOTE, DK-CONFIG
 
-### Your controls (4.0)
+### Your controls (4.0, 4.1)
 
-Every setting and limit in one list, the rules that decide what may happen by itself, and the pages where you see and change them.
+Every setting, limit and security check in one list, each with a switch; the rules that decide what may happen by itself; and the pages where you see and change them.
 
-- `extension/lib/settings.js` (643 lines): Every setting Spider has, in one place.
-  - capabilities: SET-CENTER, SET-CONFIRM, SET-PRESET
+- `extension/lib/settings.js` (786 lines): Every setting Spider has, in one place.
+  - capabilities: SET-CENTER, SET-CONFIRM, SET-PRESET, SEC-SWITCH, SET-AUTONOMOUS
 - `extension/lib/policy.js` (169 lines): What Spider may do by itself, decided only by YOUR settings.
   - snaps onto: `brain.js`
   - capabilities: POL-RISKY, POL-SECRET, POL-CODEGATE, SET-POLICY, SET-SITES, SET-ABILITY, SET-STEP
-- `extension/lib/settings-store.js` (61 lines): Reading and changing settings from a Spider page that is not the panel (the Settings page, the Debug page).
+- `extension/lib/settings-store.js` (64 lines): Reading and changing settings from a Spider page that is not the panel (the Settings page, the Debug page).
   - snaps onto: `debug.js`, `settings.js`, `silk.js`
   - capabilities: SET-LEDGER
 - `extension/lib/debug.js` (103 lines): Spider's debug trail, for the Debug page.
   - capabilities: DBG-TRAIL
 - `extension/settings.html` (95 lines): The page: Settings - Spider
   - snaps onto: `settings.js`
-- `extension/settings.js` (500 lines): Settings.js (the page) -- every Spider setting and limit, each with a switch.
+- `extension/settings.js` (502 lines): Settings.js (the page) -- every Spider setting and limit, each with a switch.
   - snaps onto: `ai.js`, `debug.js`, `settings-store.js`, `settings.js`
-  - capabilities: SET-CENTER, SET-CONFIRM, SET-PRESET
+  - capabilities: SET-CENTER, SET-CONFIRM, SET-PRESET, SET-AUTONOMOUS
 - `extension/debug.html` (103 lines): The page: Debug - Spider
   - snaps onto: `debug.js`
-- `extension/debug.js` (420 lines): Debug.js (the page) -- health checks, the live debug trail, what Spider is doing right now, quick modes, page tools, the ledger and storage.
+- `extension/debug.js` (421 lines): Debug.js (the page) -- health checks, the live debug trail, what Spider is doing right now, quick modes, page tools, the ledger and storage.
   - snaps onto: `brain.js`, `debug.js`, `records.js`, `settings-store.js`, `settings.js`, `tab.js`
   - capabilities: DBG-PAGE
 
@@ -171,7 +171,7 @@ The tests that prove each piece works, and the rules that turn results into colo
 
 - `extension/lib/selftest.js` (808 lines): "Prove it on this PC".
   - snaps onto: `ai.js`, `blocks.js`, `brain.js`, `guess.js`, `lego-data.js`, `policy.js`, `records.js`, `schedule.js`, `settings.js`, `silk.js`, `skills.js`, `tab.js`, `util.js`
-- `extension/lib/blocks.js` (162 lines): MILLENNIUM: Spider's capabilities as pieces you can inspect.
+- `extension/lib/blocks.js` (171 lines): MILLENNIUM: Spider's capabilities as pieces you can inspect.
 - `extension/lib/status.js` (74 lines): Turns recorded evidence into MILLENNIUM colours.
   - snaps onto: `blocks.js`, `records.js`
   - capabilities: UI-MILL
@@ -184,9 +184,9 @@ The panel you work in, and the map, the board, the Python workbench and this Leg
 
 - `extension/panel.html` (192 lines): The page: Spider
   - snaps onto: `panel.js`
-- `extension/panel.js` (1435 lines): The Spider panel: where you give jobs, say yes or no, and see everything Spider does.
+- `extension/panel.js` (1482 lines): The Spider panel: where you give jobs, say yes or no, and see everything Spider does.
   - snaps onto: `ai.js`, `debug.js`, `desktop.js`, `dom.js`, `engine.js`, `guess.js`, `helper.js`, `notify.js`, `records.js`, `schedule.js`, `selftest.js`, `settings.js`, `silk.js`, `skills.js`, `status.js`, `util.js`
-  - capabilities: BR-TAB, POL-APPROVE, AG-MISSION, AG-RECOVER, TL-GITHUB, SKL-REPO, SCH-RUN, SCH-WATCH, REP-BUNDLE, UPD-APPLY, UI-SILK, SET-LEDGER, DBG-PAGE
+  - capabilities: BR-TAB, POL-APPROVE, AG-MISSION, AG-RECOVER, TL-GITHUB, SKL-REPO, SCH-RUN, SCH-WATCH, REP-BUNDLE, UPD-APPLY, UI-SILK, SET-LEDGER, DBG-PAGE, SEC-LEDGERCHECK
 - `extension/sphere.html` (70 lines): The page: SPHERE - Caveman Focus
   - snaps onto: `sphere.js`
 - `extension/sphere.js` (734 lines): SPHERE: the navigable map of Caveman Focus, drawn only from Spider's real records.
@@ -213,12 +213,12 @@ The panel you work in, and the map, the board, the Python workbench and this Leg
 - `extension/lego.js` (322 lines): LEGO: Spider, brick by brick.
   - snaps onto: `blocks.js`, `lego-data.js`, `skills.js`, `status.js`
   - capabilities: UI-LEGO
-- `extension/lib/lego-data.js` (1306 lines): Made by tools/make_lego.py from the real code.
-- `extension/welcome.html` (66 lines): The page: Spider 4.0 is installed
+- `extension/lib/lego-data.js` (1323 lines): Made by tools/make_lego.py from the real code.
+- `extension/welcome.html` (68 lines): The page: Spider 4.1 is installed
   - snaps onto: `welcome.js`
 - `extension/welcome.js` (5 lines): The welcome page: opens Spider in its own window.
 
-## What it can do (90 capability bricks)
+## What it can do (94 capability bricks)
 
 ### Browser
 
@@ -233,7 +233,7 @@ The panel you work in, and the map, the board, the Python workbench and this Leg
 - **BR-SCROLL Scrolling**: Scrolls so the brain sees more of the page. *Snaps onto:* BR-TAB.
 - **BR-NAV Open a page (verified)**: Opens an address and checks the page really changed; says so when it did not. *Snaps onto:* BR-TAB. *Holds up:* BR-OPERATE.
 - **BR-NEWTAB Follow new tabs**: When a link opens a new tab, Spider follows it there. *Snaps onto:* BR-CLICK.
-- **BR-CARD Approval card on the page**: Shows each step on the page itself; page scripts cannot press it. *Snaps onto:* BR-TAB. *Holds up:* BR-OPERATE, POL-APPROVE.
+- **BR-CARD Approval card on the page**: Shows each step on the page itself; page scripts cannot press it (as shipped: Security checks can switch that off). *Snaps onto:* BR-TAB. *Holds up:* BR-OPERATE, POL-APPROVE, SEC-PAGECLICK.
 - **BR-OPERATE Browser interaction, end to end**: A real task on a page: read, click with your OK, verify the result. *Snaps onto:* BR-READ, BR-CLICK, BR-NAV, BR-CARD, POL-APPROVE, AG-PLAN. *Holds up:* TL-GITHUB.
 
 ### Your controls
@@ -306,7 +306,7 @@ The panel you work in, and the map, the board, the Python workbench and this Leg
 ### Silk and memory
 
 - **SK-CHAIN Silk ledger**: Every step is written to a hash-chained ledger; Spider stops if it is broken. *Holds up:* AG-RECOVER, SK-TAMPER, SK-PYCOMPAT, UI-SPHERE, UI-SILK, SET-CENTER, SET-LEDGER.
-- **SK-TAMPER Tamper detection**: An edited line is caught, by the browser and by Python. *Snaps onto:* SK-CHAIN.
+- **SK-TAMPER Tamper detection**: An edited line is caught, by the browser and by Python. *Snaps onto:* SK-CHAIN. *Holds up:* SEC-LEDGERCHECK.
 - **SK-PYCOMPAT Same as the Python O.S.S. silk**: The exported ledger checks out byte for byte with Python. *Snaps onto:* SK-CHAIN, PY-HELPER.
 
 ### Skills (self-learning)
@@ -337,17 +337,21 @@ The panel you work in, and the map, the board, the Python workbench and this Leg
 
 ### Settings and debug (4.0)
 
-- **SET-CENTER Settings page: every setting with a switch**: Every setting and every limit Spider follows, in plain words, with its safe default. Nothing hidden: a test fails if code reads a setting that is not listed. *Snaps onto:* SK-CHAIN. *Holds up:* SET-CONFIRM, SET-LEDGER, SET-PRESET, DBG-PAGE.
+- **SET-CENTER Settings page: every setting with a switch**: Every setting and every limit Spider follows, in plain words, with its safe default. Nothing hidden: a test fails if code reads a setting that is not listed. *Snaps onto:* SK-CHAIN. *Holds up:* SET-CONFIRM, SET-LEDGER, SET-PRESET, DBG-PAGE, SEC-SWITCH.
 - **SET-POLICY Asking-first rules follow your settings**: Each kind of step (reading, ordinary, sending, money, deleting, agreeing, keys, Python, programs, desktop, Clicker) is asked about, counted down or done, exactly as you set it. *Snaps onto:* POL-APPROVE. *Holds up:* SET-SITES, SET-ABILITY, SET-PRACTICE, SET-STEP.
 - **SET-CONFIRM Loosening a protection asks first**: Risky changes need you to type YES, "take care" changes one click; going back to safe never asks. Only real clicks count. *Snaps onto:* SET-CENTER.
 - **SET-LEDGER Every settings change is written down**: Each change goes into silk as "SETTING name: old -> new (where)", from the panel, the Settings page and the Debug page. *Snaps onto:* SK-CHAIN, SET-CENTER.
-- **SET-PRESET Presets with a preview**: Careful, Balanced, Hands-off, Lockdown, Low-power, Debug, Practice and your own: you see every change before it is applied. *Snaps onto:* SET-CENTER.
+- **SET-PRESET Presets with a preview**: Careful, Balanced, Hands-off, Lockdown, Low-power, Debug, Practice and your own: you see every change before it is applied. *Snaps onto:* SET-CENTER. *Holds up:* SET-AUTONOMOUS.
 - **SET-SITES Never / Only site lists**: Sites you list are never read, opened or touched, or are the only ones allowed. The AI is told, and Spider refuses. *Snaps onto:* SET-POLICY.
 - **SET-ABILITY Switch whole abilities off**: Python, desktop control, the Clicker, skills, tools and screenshots: off means not offered to the AI and refused if asked. *Snaps onto:* SET-POLICY.
 - **SET-PRACTICE Practice mode**: Spider plans and asks as usual, but no step is carried out; the ledger says PRACTICE. *Snaps onto:* SET-POLICY.
 - **SET-STEP Step by step**: Every single step asks, even reading, until you turn it off. *Snaps onto:* SET-POLICY.
 - **DBG-PAGE Debug page**: Health checks in words (panel, helper, note, ledger, protections, storage, Mission Control, Clicker, AIs), what Spider is doing now, page tools, storage and the report. *Snaps onto:* SET-CENTER.
 - **DBG-TRAIL Debug trail**: Timings and decisions (never page text or secrets) for finding problems, kept and shown live; how much follows your setting.
+- **SEC-SWITCH Every security check has a switch**: The seven checks that had no switch in 4.0 are settings, on as shipped: real clicks only, other extensions on the helper, the note's key, messages as you, saved script versions, updates inside the folder and the ledger check, plus asking before loosening. *Snaps onto:* SET-CENTER. *Holds up:* SEC-PAGECLICK, SET-AUTONOMOUS, SEC-LEDGERCHECK.
+- **SEC-PAGECLICK A page can press Allow only if you let it**: With "Only real clicks count" switched off, the card opens to the page and a script's click counts; the ledger says a script pressed it. *Snaps onto:* BR-CARD, SEC-SWITCH.
+- **SET-AUTONOMOUS Fully autonomous preset**: One preset turns every asking rule and every security check off after one typed YES; a task then runs with no cards at all. *Snaps onto:* SET-PRESET, SEC-SWITCH.
+- **SEC-LEDGERCHECK The ledger check can be switched off**: Off: Spider loads the ledger without checking it and says "not checked"; Re-verify still checks it when you click it. *Snaps onto:* SK-TAMPER, SEC-SWITCH.
 
 ## Skill bricks that ship with Spider
 

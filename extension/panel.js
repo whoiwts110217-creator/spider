@@ -24,12 +24,12 @@ const $ = (s) => document.querySelector(s);
 // Settings page is built from it). Nothing here sets anything silently.
 const DEFAULTS = SET.defaults();
 const HINTS = {
-  do: 'Spider works in the tab you are looking at, using your own logins. It shows that page to the brain AI to pick each step, and asks you before every click or typing. Risky steps (send, buy, delete, log in) always ask. It never types passwords.',
+  do: 'Spider works in the tab you are looking at, using your own logins. It shows that page to the brain AI to pick each step.',
   ask: 'Sends your question to the AIs you tick and cross-checks their answers. Spider shows you the plan first.',
   research: 'Searches the web, reads the best pages, and has your AIs answer from them with sources. Spider shows you the plan first.',
   crawl: 'Reads one website (that site only) into a single text file you can save. No AI is involved.',
   tools: 'Spider looks for a tool, Python package or AI skill that fits what you describe: first in what it already knows, then on GitHub. It reads the README or SKILL.md and records what it learned (Found, Understood, Available). It does not install or run anything. Opening pages asks you like any other step.',
-  loop: 'Boba writes the work, Spider does it, back to back: Spider checks in with Boba, runs the task Boba hands back (with the brain you pick), reports the result, and asks for the next one, until Boba says there is nothing to do or the run limit is reached. Tasks start without asking you. Risky steps (send, buy, delete, post, log in) still wait for your click, and Spider never types passwords. Turn on Auto-allow for hands-free ordinary steps.',
+  loop: 'Boba writes the work, Spider does it, back to back: Spider checks in with Boba, runs the task Boba hands back (with the brain you pick), reports the result, and asks for the next one, until Boba says there is nothing to do or the run limit is reached.',
 };
 const PLACEHOLDERS = {
   do: 'Tell Spider what to do here, e.g. "Find the price of the 3/8 drill bit on this page" or "Open my Google Drive and list my newest files"',
@@ -360,13 +360,16 @@ async function applySettings() {
   if (engine) { engine.settings = settings; engine.adapters = adapters; }
   configureDebug(settings);
   helper.trace = settings.traceHelper === true;
-  if (silk) silk.setTamperRule(settings.tamperLock);
+  if (silk) { silk.setTamperRule(settings.tamperLock); silk.setCheckRule(settings.ledgerCheck !== false); }
   setOwnPagesAllowed(settings.ownPages === true);
+  G.setKeep(settings.guessKeep);
+  syncHelperIds().catch(() => {});
   applyLook();
   if ($('#brain')) fillSelectors();
   if (document.querySelector('#autoallow')) showAuto();
   if ($('#project') && document.activeElement !== $('#project')) $('#project').value = settings.project || '';
   if ($('#loopruns') && document.activeElement !== $('#loopruns')) $('#loopruns').value = settings.loopRuns;
+  if ($('#crawlpages') && document.activeElement !== $('#crawlpages')) $('#crawlpages').value = settings.crawlPages;   // Settings, Research: the starting number
   if ($('#bobaurl') && document.activeElement !== $('#bobaurl')) $('#bobaurl').value = settings.bobaUrl || '';
   showProtections();
   if (desk) {
@@ -463,8 +466,9 @@ function showSilk() {
         : 'Spider\'s silk ledger is damaged. Your setting lets Spider keep working; new entries carry on after the last one, and the break stays visible.');
     $('#silkbad').classList.toggle('hidden', !silk.broken.startsWith('UNAVAILABLE:') && settings.tamperLock === 'off');
   } else {
-    s.className = 'silkstat ok';
-    s.textContent = `Silk: ${silk.count} entries, chain intact`;
+    s.className = 'silkstat ' + (silk.unchecked || silk.missed ? 'warn' : 'ok');
+    s.textContent = `Silk: ${silk.count} entries, ` + (silk.unchecked ? 'not checked (your setting)' : 'chain intact') +
+      (silk.missed ? ` · ${silk.missed} step(s) not written down (storage failed; your setting kept Spider working)` : '');
     $('#silkbad').classList.add('hidden');
   }
 }
@@ -542,7 +546,7 @@ async function renderSilkSheet() {
   const box = $('#silklist');
   const v = $('#silkverifytxt');
   v.className = 'silkverify ' + (silk.broken ? 'bad' : 'ok');
-  v.textContent = silk.broken || `Chain intact · ${silk.count} entries · head ${silk.last.slice(0, 12)}…`;
+  v.textContent = silk.broken || `${silk.unchecked ? 'Not checked (Settings, Security checks)' : 'Chain intact'} · ${silk.count} entries · head ${silk.last.slice(0, 12)}…`;
   const rows = await silk.search({ query: $('#silkfind').value, kind: $('#silkkind').value, limit: 150 });
   if (!rows.length) { box.replaceChildren(el('p', 'small', 'No matching silk entries.')); return; }
   box.replaceChildren(...rows.map((e) => {
@@ -557,10 +561,22 @@ async function renderSilkSheet() {
 
 // The hint under the task box describes the rules as Spider ships; when your
 // settings change them, it says so (nothing pretends).
+// Every step kind set to "Just do it" (the Fully autonomous preset, or your own choice).
+function allAuto(s) {
+  return !!s && ['approveOrdinary', 'approveSend', 'approveMoney', 'approveDelete', 'approveAgree', 'approveKeys', 'approvePython', 'approveApps']
+    .every((k) => s[k] === 'auto');
+}
+
 function hintFor(m) {
   const loose = settings ? SET.loosened(settings).filter((x) => x.risk !== 'info') : [];
   let h = HINTS[m] || '';
-  if ((m === 'do' || m === 'loop') && loose.length) h += ` Your Settings change ${loose.length} of these rules (see the bar above).`;
+  if ((m === 'do' || m === 'loop') && allAuto(settings)) {
+    h += ' Your settings let every step happen without asking you' + (settings.secretsTyping === 'auto' ? ', including typing the secrets your task gives it.' : '.');
+  } else if (m === 'do' || m === 'loop') {
+    h += m === 'do' ? ' As Spider ships, it asks you before every click or typing, risky steps (send, buy, delete, log in) always ask, and it never types passwords.'
+      : ' Tasks start without asking you. As Spider ships, risky steps (send, buy, delete, post, log in) still wait for your click, and Spider never types passwords. Turn on Auto-allow for hands-free ordinary steps.';
+    if (loose.length) h += ` Your Settings change ${loose.length} of these rules (see the bar above).`;
+  }
   if (m === 'loop' && settings && settings.loopAskTask) h += ' You asked to approve each task Boba hands over.';
   if (settings && settings.practiceMode) h += ' Practice mode is on: nothing is done for real.';
   return h;
@@ -608,7 +624,7 @@ async function go() {
     } else if (mode === 'loop') {
       const bobaUrl = $('#bobaurl').value.trim();
       const project = $('#project').value.trim() || 'my project';
-      const runs = Math.max(1, Math.min(100, +$('#loopruns').value || 10));
+      const runs = Math.max(1, Math.min(SET.def('loopRuns').max, +$('#loopruns').value || 10));      // as many as Settings allows
       if (!isWebUrl(bobaUrl)) { log('✎', 'Paste your Boba chat address first, or open it in a tab and click "Use my open Boba tab".'); setStatus('Idle'); return; }
       await saveSettings({ bobaUrl, project, loopRuns: runs, brain: $('#brain').value || settings.brain });
       log('▶', `Work loop on ${project}: Boba dispatches, ${engine.label(settings.brain)} is the brain, up to ${runs} runs.`);
@@ -630,7 +646,7 @@ async function go() {
       let url = text;
       if (!isWebUrl(url)) url = 'https://' + url.replace(/^\/+/, '');
       log('▶', `Read the site: ${url}`);
-      const r = await engine.crawl(url, Math.max(1, Math.min(200, +$('#crawlpages').value || 20)));
+      const r = await engine.crawl(url, Math.max(1, Math.min(SET.def('crawlPages').max, +$('#crawlpages').value || 20)));
       if (r.status === 'CANCELLED') { log('↷', 'Cancelled.'); setStatus('Idle'); }
     }
   } catch (e) {
@@ -651,7 +667,28 @@ Do not install, download or run anything. Finish with done: which one fits best 
 }
 
 // ---------------------------------------------------------------- the helper, the views, the self-test
+// Settings, Security checks: other extensions that may use the helper. The
+// helper writes them into its browser registration (they count from its next start).
+let helperIdsSent = null;
+async function syncHelperIds() {
+  if (!helper || !helper.ready || !settings) return;
+  const want = JSON.stringify(settings.helperExtraIds || []);
+  if (want === helperIdsSent) return;
+  helperIdsSent = want;
+  try {
+    const r = await helper.call('helper.allow', { extra: settings.helperExtraIds || [] }, 10000);
+    if (r && r.changed) {
+      log('🔑', `The helper now lets ${r.allowed.length} extension(s) start it (Settings, Security checks). This counts from the helper's next start.`);
+      await silk.append('KEEPER', 'DECISION', `HELPER ALLOWED ${r.allowed.length} extension(s): ${r.allowed.join(', ')}`).catch(() => {});
+    }
+  } catch (e) {
+    helperIdsSent = null;
+    if ((settings.helperExtraIds || []).length) log('ℹ', 'The helper could not update its list of allowed extensions: ' + String(e.message || e));
+  }
+}
+
 function showHelper() {
+  if (helper.ready) syncHelperIds().catch(() => {});
   const s = $('#helperstat');
   s.textContent = helper.summary();
   s.className = 'silkstat ' + (helper.ready ? 'ok' : (helper.state === 'unknown' ? '' : 'bad'));
@@ -822,7 +859,7 @@ async function addSkillFrom(v) {
   if (/^https?:\/\//.test(v) && !/\n/.test(v)) {
     if (SK.repoOf(v)) {
       let got = null, why = '';
-      try { got = await SK.addRepo(v, helper, { maxSkills: settings.repoMaxSkills }); } catch (e) { why = String(e.message || e); }
+      try { got = await SK.addRepo(v, helper, { maxSkills: settings.repoMaxSkills, maxFiles: settings.repoFilesPerSkill, maxBytes: settings.repoFileBytes }); } catch (e) { why = String(e.message || e); }
       if (got && got.recs.length) {
         const py = got.recs.reduce((n, r) => n + r.scripts.length, 0);
         if (py && !helper.ready) log('ℹ', `${py} Python file(s) came with these skills. They need the helper (Helper button) to be saved and run.`);
@@ -1059,10 +1096,12 @@ async function checkUpdate() {
   if (!helper.ready) return null;
   try {
     const r = await helper.call('update.find', {}, 20000);
-    const z = (r.zips || []).find((x) => x.newer);
+    // Settings, Updates: "Offer older Spider zips too" lets you go back a version.
+    const z = (r.zips || []).find((x) => x.newer || (settings.updateAnyVersion === true && x.version !== r.current));
     state.update = z || null;
     $('#update').classList.toggle('hidden', !z);
-    if (z) $('#updatetxt').textContent = `Spider ${z.version} is in your Downloads (${z.name}). You have ${r.current}. Install it? The current version is kept as a backup.`;
+    const keep = Number(settings.updateBackups) === 0 ? 'No backup is kept (your setting).' : 'The current version is kept as a backup.';
+    if (z) $('#updatetxt').textContent = `Spider ${z.version} is in your Downloads (${z.name}). You have ${r.current}${z.newer ? '' : ' (that one is older)'}. Install it? ${keep}`;
     return z || null;
   } catch (e) { return null; }
 }
@@ -1072,7 +1111,8 @@ async function installUpdate(opts = {}) {
   if (!z) return null;
   if (engine.busy || engine.looping || selftesting) { log('✎', 'Finish or stop the current job first.'); return null; }
   log('⬇', `Installing Spider ${z.version}...`);
-  const r = await helper.call('update.apply', { path: z.path }, 180000);
+  const r = await helper.call('update.apply', { path: z.path, inside_only: settings.updatesInFolder !== false,       // Settings, Security checks
+    keep_setup: settings.updateKeepSetup !== false, backups: settings.updateBackups == null ? 3 : Number(settings.updateBackups) }, 180000);   // Settings, Updates
   await silk.append('KEEPER', 'DECISION', `UPDATE ${r.from} -> ${r.to} (${r.files} files, backup ${clean(r.backup, 120)})`);
   $('#update').classList.add('hidden');
   state.update = null;
@@ -1086,6 +1126,9 @@ async function noteVersion() {
   const v = R.VERSION;
   if (meta.lastVersion && meta.lastVersion !== v) {
     log('✓', `Updated: Spider ${meta.lastVersion} -> ${v}.`);
+    if (/^([0-3]\.|4\.0\.)/.test(meta.lastVersion)) {
+      log('⚙', 'New in 4.1: every security check has a switch now, and a "Fully autonomous" preset turns off all asking at once (Settings, Presets). Nothing changed by itself: your settings are as you left them.');
+    }
     R.addEvidence(R.envFrom(helper.info, settings.labRun), [{ block: 'UPD-APPLY', test: 'real use', pass: true, detail: `updated ${meta.lastVersion} -> ${v} on this PC` }]).catch(() => {});
   }
   if (meta.lastVersion !== v) { meta.lastVersion = v; await chrome.storage.local.set({ spiderMeta: meta }); }
@@ -1101,7 +1144,8 @@ function snapshot() {
     busy: !!(engine && (engine.busy || engine.looping)), paused: !!(engine && engine.paused), trusted: !!(engine && engine.trusted),
     task: live.tid ? { tid: live.tid, step: live.step || 0, cap: live.cap || '', state: live.state || '' } : null,
     waiting: state.waiting ? { type: state.waiting.type, title: String(state.waiting.title || '').slice(0, 160), auto: state.waiting.auto || null } : null,
-    silk: { count: silk ? silk.count : 0, broken: silk ? silk.broken : null, pending: silk ? silk.pending.size : 0, writable: silk ? silk.writable() : false },
+    silk: { count: silk ? silk.count : 0, broken: silk ? silk.broken : null, pending: silk ? silk.pending.size : 0, writable: silk ? silk.writable() : false,
+      unchecked: silk ? silk.unchecked : false, missed: silk ? silk.missed : 0 },
     helper: { state: helper.state, ready: !!helper.ready, version: helper.info && helper.info.version, python: helper.info && helper.info.python,
       desktop: !!(helper.info && helper.info.desktop), trace: !!helper.trace },
     desktop: { wanted: settings.desktop !== false, connected: !!(desk && desk.connected) },
@@ -1124,7 +1168,7 @@ function listenForDebugPage() {
         log('✓', `Spider may resend ${n} unanswered AI message(s) now (you allowed it on the Debug page).`);
         bc.postMessage({ t: 'done', n: m.n, ok: true, cleared: n });
       } else if (m.t === 'cmd' && m.cmd === 'verifySilk') {
-        const v = await silk.verify();
+        const v = await silk.verify({ force: true });
         showSilk();
         bc.postMessage({ t: 'done', n: m.n, ok: v.ok, msg: v.msg || '' });
       } else if (m.t === 'cmd' && m.cmd === 'stop') {
@@ -1220,6 +1264,7 @@ async function main() {
   setOwnPagesAllowed(settings.ownPages === true);
   silk = new Silk();
   silk.setTamperRule(settings.tamperLock);
+  silk.setCheckRule(settings.ledgerCheck !== false);
   silk.onChange(showSilk);
   await silk.init();
   listenForDebugPage();
@@ -1266,7 +1311,7 @@ async function main() {
   $('#silkfind').addEventListener('input', () => renderSilkSheet());
   $('#silkkind').addEventListener('change', () => renderSilkSheet());
   $('#silkreverify').addEventListener('click', async () => {
-    const v = await silk.verify();
+    const v = await silk.verify({ force: true });               // you asked: check it whatever the setting
     if (silk.db) await renderSilkSheet().catch(e => { $('#silkverifytxt').textContent = e.message; });
     toast(v.ok ? `Silk intact (${v.count} entries)` : (v.msg || 'Silk verification failed'), v.ok ? 'good' : 'warn');
   });
@@ -1363,7 +1408,9 @@ async function main() {
   $('#loopruns').value = settings.loopRuns || 10;
   $('#bobaurl').addEventListener('change', () => saveSettings({ bobaUrl: $('#bobaurl').value.trim() }));
   $('#project').addEventListener('change', () => saveSettings({ project: $('#project').value.trim() }));
-  $('#loopruns').addEventListener('change', () => saveSettings({ loopRuns: Math.max(1, Math.min(10000, +$('#loopruns').value || 10)) }));
+  $('#loopruns').max = String(SET.def('loopRuns').max);                 // the panel's boxes allow what Settings allows
+  $('#crawlpages').max = String(SET.def('crawlPages').max);
+  $('#loopruns').addEventListener('change', () => saveSettings({ loopRuns: Math.max(1, Math.min(SET.def('loopRuns').max, +$('#loopruns').value || 10)) }));
   $('#bobahere').addEventListener('click', async () => {
     // Copy the exact address of the Boba chat you have open (no retyping, no I-vs-l mix-ups).
     const [active] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });

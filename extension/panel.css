@@ -249,6 +249,8 @@ footer { margin: 10px 12px 14px; display: flex; flex-direction: column; gap: 6px
 .silkstat { font-size: 12px; color: var(--muted); }
 .silkstat.ok::before { content: '✓ '; color: var(--green); font-weight: 700; }
 .silkstat.bad { color: var(--red); font-weight: 600; }
+.silkstat.warn { color: #ffa94d; }
+.silkstat.warn::before { content: '⚠ '; font-weight: 700; }
 .footbtns { display: flex; gap: 5px; flex-wrap: wrap; }
 .footbtns button { font-size: 12px; padding: 5px 8px; }
 

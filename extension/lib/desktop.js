@@ -42,7 +42,7 @@ export class Desktop {
     if (this.opening) return this.opening;
     this.lastTry = Date.now();
     this.opening = (async () => {
-      const r = await this.helper.call('note.open', { show: false, greet: false }, 30000);
+      const r = await this.helper.call('note.open', { show: false, greet: false, need_key: this.settings().noteNeedsKey !== false }, 30000);
       this.connected = true;
       this.ever = true;
       this.info = r;
@@ -103,12 +103,14 @@ export class Desktop {
     if (!this.connected) return Promise.resolve(null);
     const s = this.settings();
     return this.send({ t: 'config', settings: { noteCorner: s.noteCorner, noteOpacity: s.noteOpacity, noteOnTop: s.noteOnTop !== false,
-      noteGreeting: s.noteGreeting !== false, noteHotkeys: s.noteHotkeys !== false } });
+      noteGreeting: s.noteGreeting !== false, noteHotkeys: s.noteHotkeys !== false,
+      noteNeedsKey: s.noteNeedsKey !== false, noteOwnerOnly: s.noteOwnerOnly !== false } });       // Settings, Security checks
   }
 
   async onEvent(kind, d) {
     if (kind !== 'desktop' || !d) return;
     if (d.t === 'owner') await this.owner(d);
+    else if (d.t === 'not-taken') this.log('ℹ', 'The note did not take a message "from you" sent by a program: ' + (d.why || 'its setting says no') + '.');
     else if (d.t === 'stop') await this.stop(d);
     else if (d.t === 'answer') await this.answer(d);
     else if (d.t === 'pause' || d.t === 'resume') {
