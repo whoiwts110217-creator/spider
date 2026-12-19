@@ -1,9 +1,30 @@
-SPIDER 5.1 - START HERE
+SPIDER 5.2 - START HERE
 =======================
 
-Spider 5.1 lives inside your web browser (Microsoft Edge or Google Chrome) and uses the logins
+Spider 5.2 lives inside your web browser (Microsoft Edge or Google Chrome) and uses the logins
 you already have. A small helper program on your PC lets it run Python and use the Windows
 desktop. Spider can prove what works on your PC, and it learns skills as it goes.
+
+WHAT'S NEW IN 5.2: WATCH THE SPIDER WORK ON THE PAGE
+ - While Spider works in a web page, a small spider walks on that page to each link, box or
+   button before Spider uses it. It taps what Spider clicks, drums its legs while Spider types,
+   sweeps a scan line while Spider reads, waits beside what Spider asks you about, and climbs away
+   on its thread when the task ends. Its glow is the colour of the work: blue in the browser,
+   violet while thinking, yellow while it waits for you, green when done, red on a problem.
+ - It only follows real steps. It never wanders: every walk is to the thing Spider is about to use.
+ - It is only a picture. Clicks go straight through it, the page cannot see it, it stands beside
+   the thing (never on it or on the button next to it), and it hides for the screenshots Spider
+   sends to an AI.
+ - Each walk adds a moment before a click or typing: about half a second at Normal speed.
+ - Six new switches in Settings, Look and feel: show it or not, how fast it walks (Quick, Normal,
+   Slow), its size, its look (Living Network, Bright, Gold, Ghost), its silk thread, and whether
+   it keeps still when Windows asks for less motion. "Less motion" keeps it still: it just appears
+   where the work is. 155 settings now.
+ - Close the Spider panel and the spider leaves the page at once.
+ - The owner's bay: the map has a "Page spider" piece, and Developer tools has "Test walk on the
+   page you are looking at": the spider walks to a few links and taps them, and nothing is
+   clicked for real. The Debug page's Health list has a "Page spider" line.
+ - Everything else is 5.1 and 5.0, below.
 
 WHAT'S NEW IN 5.1: THE SPHERE WEBSITE CAN SHOW WHAT SPIDER IS DOING, IF YOU SAY YES
  - A new switch: Settings, Connected apps, "Show what Spider is doing on the SPHERE website".
@@ -34,7 +55,7 @@ WHAT'S NEW IN 5.0: SEE EVERY STEP, WHERE IT GOES AND WHY IT WAITS
  - MILLENNIUM: click a piece and it draws everything that piece stands on and everything that stands
    on it, and lists what is blocking it, worst first.
  - At the bottom of the panel: the owner's bay. A map of Spider and everything around it with a key,
-   every one of the 149 settings explained with its own switch, quick checks, developer tools, and
+   every one of the 155 settings explained with its own switch, quick checks, developer tools, and
    the serial and fun things. Tips there follow the tab you are on. Loosening a protection there still
    asks you to type YES. Its developer tools include a console that sends a command straight to a tab:
    it works only when you click it yourself while Spider is idle, and only if the ledger can record it.
@@ -151,22 +172,22 @@ ALREADY HAVE SPIDER 2.3 TO 4.3? UPDATE IT (5 minutes, keeps your silk, skills an
 ------------------------------------------------------------------------------------------------
 From 2.4 on, Spider offers new versions itself (see "UPDATES FROM NOW ON" below), but only when
 the bottom of Spider says "Helper ready". If it says "set up for another copy", update by hand
-with U1-U5, then do PART 5 again. You don't need any version in between: go straight to 5.1.
+with U1-U5, then do PART 5 again. You don't need any version in between: go straight to 5.2.
 U0. Keep a copy of the Spider you have now (for "GOING BACK" at the end of this file): in File
-    Explorer, right-click C:\Spider2, Copy, then Paste in C:\ and rename the copy  Spider2-before-5.1
-U1. Right-click Spider5.1.0.zip and choose "Extract All...". Type   C:\   and click Extract.
+    Explorer, right-click C:\Spider2, Copy, then Paste in C:\ and rename the copy  Spider2-before-5.2
+U1. Right-click Spider5.2.0.zip and choose "Extract All...". Type   C:\   and click Extract.
 U2. Windows says files already exist: choose "Replace the files in the destination".
 U3. In Edge, go to   edge://extensions , find Spider, and click its round Reload arrow.
     (Edge may say Spider wants new permissions, for notifications and timers. That's expected.)
 U4. Close the Spider panel and open it again (click the orange spider). The log may say
     "Your settings moved to the Spider 4 list": nothing you set was lost.
-U5. Coming from 3.x: do PART 5 again (the helper is 3.1.1 in 5.1, the same as in 4.3.1). Coming from 4.x:
+U5. Coming from 3.x: do PART 5 again (the helper is 3.1.1 in 5.2, the same as in 4.3.1). Coming from 4.x:
     you don't need to; the helper starts by itself when the panel opens. An update never overwrites
     your helper set-up (unless you switch that off in Settings, Updates). Coming from 4.3.0 or
     earlier: the note on your desktop has the 4.3.1 fixes (it stays where you drag it; Desktop keys
     OFF lets go of the keys); it gets them the next time the note starts.
 U6. Click the green "Prove it on this PC" button (PART 6).
-U7. Do the quick checks in PART 10 (5 minutes). They are how we know 5.1 works on YOUR PC.
+U7. Do the quick checks in PART 10 (5 minutes). They are how we know 5.2 works on YOUR PC.
 
 UPDATES FROM NOW ON: when you download a newer Spider zip into your Downloads folder, Spider
 shows a green bar: "Spider 2.x is in your Downloads... Install update". Click it. Spider checks
@@ -298,7 +319,7 @@ HELP AND UPDATES
 
 PART 1 - PUT THE FOLDER IN PLACE (1 minute)
 -------------------------------------------
-1. Right-click the file Spider5.1.0.zip and choose "Extract All...".
+1. Right-click the file Spider5.2.0.zip and choose "Extract All...".
 2. In the box that shows where to extract, delete what's there and type:   C:\
    (that's C, colon, backslash). Click "Extract".
 3. You now have a folder called C:\Spider2 with the folders "extension" and "helper" inside.
@@ -427,7 +448,7 @@ D2. Open the Spider panel (click the orange spider). Within a few seconds:
      - the Spider panel's log says: "Spider is on your desktop: Spider Desktop 1.2.2 answered in ... ms"
 D3. Read the four lines at the top of the note. They only say Connected when it is true:
        Desktop connection   Connected to the Spider helper 3.1.1
-       Browser connection   Connected: Spider 5.1.0 panel, heard 2s ago
+       Browser connection   Connected: Spider 5.2.0 panel, heard 2s ago
        Spider's brain       ChatGPT (chosen in Spider's settings)
        Current task         None
 D4. THE TEST: click in the box at the bottom of the note, type
@@ -554,8 +575,8 @@ Open it: click "Debug" at the bottom of Spider (or the DEBUG link on the Setting
  - The red STOP at the top right stops everything, like the one in the panel.
 
 
-PART 10 - CHECK 5.1 ON YOUR PC (9 minutes; this is how we know it works on the HP)
------------------------------------------------------------------------------------
+PART 10 - CHECK 5.2 ON YOUR PC (11 minutes; this is how we know it works on the HP)
+------------------------------------------------------------------------------------
 S1. Click "Settings" at the bottom of Spider. The top should say
        "Every protection is at its safest".
 S2. Find "Notifications" (type notif in "Find a setting..."), switch it off, then on again.
@@ -602,8 +623,19 @@ S15. (5.1) Go to https://cavemanfocus.si (Revision L or newer: see the bottom of
     website" (it asks for one more click). Give Spider a small task: the emblem now says what Spider
     is doing and its step, and never the task itself. Switch it off again: the website says sharing
     is off. (Skip this step if the website still says an older revision.)
-S16. Click "Prove it on this PC" once more (it now also proves the 5.0 pieces), then click "Report a
-    problem", type "5.1 checks", and send me the file (or tell me which step did not do what it says).
+S16. (5.2) Settings, Look and feel: set "How fast the page spider walks" to "Slow, easy to follow".
+    Open a web page with links (a shop or a news page) and give Spider a small task there with a
+    click in it. Watch the page, not the panel: a small spider drops in on a thread, sweeps the
+    page, walks to the link or box, stands beside it and taps it, and only then does the page
+    change. While you decide on a card it waits beside that thing, yellow. When the task is done it
+    turns green and climbs away. Then, at the bottom of the panel, open "Developer tools" in the
+    owner's bay and click "Test walk on the page you are looking at": the spider walks to a few
+    links and taps them, and the page does not change. Switch "Show the spider on the page while
+    Spider works" off and do the same task again: it works the same, with no spider. Switch it back
+    on and the speed back to Normal.
+S17. Click "Prove it on this PC" once more (it now also proves the 5.0 and 5.2 pieces), then click
+    "Report a problem", type "5.2 checks", and send me the file (or tell me which step did not do
+    what it says).
 
 
 THE OTHER BUTTONS
@@ -702,17 +734,19 @@ Safety, whoever writes the task (as Spider ships; every rule is a setting, PART 
  - Everything is in silk: the loop, each Boba task, each step, each decision, each Python run.
 
 
-GOING BACK (if 4.3 gives you trouble)
+GOING BACK (if 5.2 gives you trouble)
 -------------------------------------
-Quick fix, keeping 4.3: Settings, "Put every setting back to how Spider ships" (at the bottom).
-If only the new speed parts misbehave: Settings, Limits and speed, switch off "Quick page check
+Quick fix, keeping 5.2: Settings, "Put every setting back to how Spider ships" (at the bottom).
+If only the spider on the page bothers you: Settings, Look and feel, switch off "Show the spider on
+the page while Spider works" (Spider then works exactly as 5.1 did).
+If only the speed parts misbehave: Settings, Limits and speed, switch off "Quick page check
 after each step" (or raise "How long the page must be still after a step"), and in AI brain switch
 off "Let the AI finish in the same reply as its plan". The 4.2 parts: AI brain, set "Steps the AI
 may plan in one reply" to 1 and switch off "Take the AI's answer the moment it is a complete step".
 
 Back to the version you had (you made the copy in U0):
 G1. Right-click the spider and choose "Quit Spider Desktop". Close the Spider panel.
-G2. In File Explorer, rename C:\Spider2 to  Spider2-4.3  and rename  Spider2-before-4.3  to  Spider2 .
+G2. In File Explorer, rename C:\Spider2 to  Spider2-5.2  and rename  Spider2-before-5.2  to  Spider2 .
 G3. In Edge, go to edge://extensions and click Spider's round Reload arrow.
 G4. Double-click C:\Spider2\helper\install_helper.bat (PART 5 again), then open the Spider panel.
 Your silk ledger, skills and settings live in the browser and in SpiderWorkspace, so they stay.

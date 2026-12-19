@@ -94,6 +94,7 @@ LAB_BLOCKS = {
     # 5.0: one place to ask, see the step, stop it and find the evidence
     "test_93_each_step_says_where_it_goes_why_it_waits_and_how_it_ended": ["UI-ROUTE", "UI-WHY", "UI-STEPS", "UI-EVIDENCE"],
     "test_94_the_owners_bay_millennium_chain_and_sphere_actions": ["UI-BAY", "UI-CHAIN", "UI-DOHERE", "UI-LOOK"],
+    "test_95_the_spider_on_the_page_walks_to_each_thing_before_spider_uses_it": ["UI-CRAWL"],
 }
 
 CHROME = shutil.which("google-chrome") or shutil.which("chromium") or find_browser()
@@ -1137,7 +1138,8 @@ class Spider2(unittest.TestCase):
         for b in ("BR-CLICK", "BR-CARD", "PY-RUN", "PY-EXEC", "SK-PYCOMPAT", "LOOP-BOBA", "TL-STAGES", "AG-RECOVER", "POL-APPROVE", "UI-SPHERE", "UI-MILL",
                   "VIS-LOOK", "SKL-ADD", "SKL-USE", "SKL-LEARN", "SKL-REPLAY", "SCH-RUN", "SCH-WATCH", "REP-BUNDLE",
                   "SKL-PACK", "SKL-REPO", "SKL-GUESS", "UI-LEGO",
-                  "UI-ROUTE", "UI-STEPS", "UI-WHY", "UI-EVIDENCE", "UI-DOHERE", "UI-CHAIN", "UI-BAY", "UI-LOOK"):     # 5.0
+                  "UI-ROUTE", "UI-STEPS", "UI-WHY", "UI-EVIDENCE", "UI-DOHERE", "UI-CHAIN", "UI-BAY", "UI-LOOK",     # 5.0
+                  "UI-CRAWL"):                                                                                          # 5.2
             self.assertIn(b, passed)
         desk = [x for x in r["records"] if x["block"].startswith("DK-") and x["block"] != "DK-NOTE"]
         self.assertTrue(desk and all(x["pass"] is None for x in desk), "off Windows the desktop pieces are 'not testable here', not passed")
@@ -2875,6 +2877,120 @@ class Spider2(unittest.TestCase):
             for pg in (mill, sp):
                 if pg:
                     pg.close()
+            H.reset_settings(learn=False, replay=False)
+
+    # ------------------------------------------------------------ 5.2: the spider on the page
+    def crawler_where(self, page):
+        """The page spider on this page, asked in Spider's own private copy of the page's scripts."""
+        url = page.js("location.href")
+        return H.js("chrome.tabs.query({}).then((ts) => { const t = ts.find((x) => x.url === %s); if (!t) return { err: 'no tab' };"
+                    " return chrome.scripting.executeScript({ target: { tabId: t.id }, func: () => { const C = globalThis.__spiderCrawler;"
+                    " return { c: C ? C.where() : null, host: !!document.getElementById('spider-crawler-host') }; } }).then((r) => r[0].result); })"
+                    ".catch((e) => ({ err: String(e) }))" % json.dumps(url)) or {}
+
+    def test_95_the_spider_on_the_page_walks_to_each_thing_before_spider_uses_it(self):
+        auto = {"approve" + k: "auto" for k in ("Ordinary", "Send", "Money", "Agree")}
+        H.reset_settings(learn=False, replay=False, logLevel="verbose", **auto)
+
+        def top():
+            return max([e.get("n", 0) for e in H.js("window.spider.debugTrail()")] or [0])
+
+        def trail(n, what):
+            return [e for e in H.js("window.spider.debugTrail()") if e.get("n", 0) > n and e.get("source") == "crawl" and e.get("what") == what]
+
+        def button_at_its_own_middle(page):
+            return page.js("(() => { const b = document.getElementById('sub').getBoundingClientRect();"
+                           " const e = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2); return e ? e.id : null; })()")
+        try:
+            # ---- a real task: the spider walks to the box, then to the button, before Spider uses each one
+            page = self.work("/shop")
+            page.js("document.addEventListener('click', (e) => { if (e.target.id === 'sub') window.__clickAt = Date.now(); }, true); true")
+            n = top()
+            H.go("do", "Sign me up for the newsletter with bob@example.com")
+            modes, under, hosts = set(), [], []
+            while True:
+                st = H.state()
+                w = self.crawler_where(page)
+                hosts.append(bool(w.get("host")))
+                if w.get("c"):
+                    modes.add(w["c"]["mode"])
+                    under.append(button_at_its_own_middle(page))          # the spider never covers what Spider clicks
+                if st["result"] is not None and not H.busy():
+                    break
+                time.sleep(0.1)
+            self.assertIn("Subscribed bob@example.com", st["result"]["text"])
+            self.assertTrue(page.js("window.lastTrusted"), "a real, trusted click reached the button")
+            walks = trail(n, "walk")
+            self.assertEqual([w["data"]["how"] for w in walks], ["type", "click"], walks)
+            self.assertTrue(all(w["data"]["walked"] and w["data"]["ms"] >= 100 for w in walks), walks)
+            self.assertLessEqual(walks[-1]["at"], page.js("window.__clickAt"), "the spider was there before the click")
+            self.assertTrue(any(hosts) and under and all(u == "sub" for u in under), (hosts, under))
+            self.assertTrue({"walk", "tap"} <= modes, modes)
+            # it stopped next to the button, not on it
+            at = H.js("window.spider.engine.crawlAt")
+            l, t, r, b = page.js("(() => { const b = document.getElementById('sub').getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom]; })()")
+            self.assertFalse(l <= at["x"] <= r and t <= at["y"] <= b, (at, [l, t, r, b]))
+            self.assertLess(max(l - at["x"], at["x"] - r, t - at["y"], at["y"] - b), 70, (at, [l, t, r, b]))
+            # Spider's quick page check does not count the spider as the page changing
+            settle = [e for e in H.js("window.spider.debugTrail()") if e.get("n", 0) > n and e.get("source") == "engine" and e.get("what") == "settle"]
+            self.assertEqual(settle[-1]["data"]["how"], "still")
+            self.assertLess(settle[-1]["data"]["ms"], 1000)
+            # it leaves at the end, and its line to the panel goes with it
+            for _ in range(40):
+                w = self.crawler_where(page)
+                if not w.get("host"):
+                    break
+                time.sleep(0.15)
+            self.assertFalse(w.get("host"), "the spider left the page")
+            self.assertEqual(H.js("window.spider.pageSpiders()"), 0)
+            # ---- the AI's screenshot leaves it out
+            self.work("/store")
+            n = top()
+            H.go("do", "vision test: what does the page look like")
+            st = H.wait(lambda s: s["result"] is not None, 60, "a result")
+            self.assertRegex(st["result"]["text"], r"I saw a picture")
+            hid = trail(n, "hide")
+            self.assertTrue(hid and all(h["data"]["hidden"] for h in hid), hid)
+            H.wait_idle()
+            # ---- Less motion: it does not walk, it is simply there
+            H.settings(reduceMotion=True, logLevel="verbose", **auto)
+            page = self.work("/shop")
+            n = top()
+            H.go("do", "Sign me up for the newsletter with bob@example.com")
+            st = H.wait(lambda s: s["result"] is not None, 60, "a result")
+            self.assertIn("Subscribed bob@example.com", st["result"]["text"])
+            walks = trail(n, "walk")
+            self.assertTrue(walks and all(w["data"]["calm"] and not w["data"]["walked"] for w in walks), walks)
+            H.wait_idle()
+            # ---- switched off: no spider at all, and the task goes exactly the same
+            H.settings(pageSpider=False, logLevel="verbose", **auto)
+            page = self.work("/shop")
+            n = top()
+            H.go("do", "Sign me up for the newsletter with bob@example.com")
+            hosts = []
+            while True:
+                st = H.state()
+                hosts.append(page.js("!!document.getElementById('spider-crawler-host')"))
+                if st["result"] is not None and not H.busy():
+                    break
+                time.sleep(0.1)
+            self.assertIn("Subscribed bob@example.com", st["result"]["text"])
+            self.assertFalse(any(hosts), "no spider on the page when it is switched off")
+            self.assertEqual(trail(n, "walk"), [])
+            # ---- the owner's bay test walk: it visits things on the page and clicks nothing
+            H.settings(pageSpider=True, logLevel="verbose", **auto)
+            page = self.work("/store")
+            url0 = page.js("location.href")
+            tab = H.js("chrome.tabs.query({}).then((ts) => ts.find((t) => t.url === %s).id)" % json.dumps(url0))
+            r = H.js("window.spider.engine.crawlTour(%d)" % tab, timeout=60)
+            self.assertTrue(r["ok"] and r["n"] >= 1, r)
+            self.assertEqual(page.js("location.href"), url0, "nothing was clicked")
+            for _ in range(40):
+                if not self.crawler_where(page).get("host"):
+                    break
+                time.sleep(0.15)
+            self.assertFalse(self.crawler_where(page).get("host"), "it left after the test walk")
+        finally:
             H.reset_settings(learn=False, replay=False)
 
     def test_99_tampered_silk_locks_spider(self):

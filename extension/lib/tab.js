@@ -9,6 +9,7 @@
 
 import { sleep, isSpiderPage } from './util.js';
 import { spiderDom } from './dom.js';
+import { spiderCrawler } from './crawler.js';
 
 const attached = new Set();
 let cancelHandler = null;
@@ -166,6 +167,23 @@ export class Tab {
       if (!retry) throw e;
       await sleep(600);           // page was probably between two documents
       return this.dom(op, a, { retry: false });
+    }
+  }
+
+  // The spider you can watch on the page (crawler.js; engine-crawl.js says what it does).
+  // Never retried and never an error: a page that refuses scripts just has no spider on it,
+  // and the step goes ahead as before. On Spider's own pages it goes through the debugger, like dom().
+  async crawl(op, a) {
+    try {
+      const r = await chrome.scripting.executeScript({ target: { tabId: this.id }, func: spiderCrawler, args: [op, a || {}] });
+      return r && r[0] ? r[0].result : null;
+    } catch (e) {
+      try {
+        if (!(await this.onSpiderPage())) return null;
+        const expression = `(${spiderCrawler.toString()})(${JSON.stringify(op)}, ${JSON.stringify(a || {})})`;
+        const r = await this.send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
+        return r && r.result && !r.exceptionDetails ? r.result.value : null;
+      } catch (e2) { return null; }
     }
   }
 

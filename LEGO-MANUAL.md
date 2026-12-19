@@ -5,7 +5,7 @@ Made by `tools/make_lego.py` from the code itself. Inside Spider, the **LEGO** b
 Three kinds of bricks:
 
 - **Code bricks** are the files. Each has one job and snaps onto the files it uses.
-- **Capability bricks** are the 108 things Spider can do. MILLENNIUM colours them by proof.
+- **Capability bricks** are the 109 things Spider can do. MILLENNIUM colours them by proof.
 - **Skill bricks** are procedures Spider learned or was given. They snap onto each other with `uses:`.
 
 ## One task, start to finish
@@ -26,8 +26,8 @@ Three kinds of bricks:
    Bricks: SET-POLICY (Asking-first rules follow your settings), SET-SITES (Never / Only site lists), SET-ABILITY (Switch whole abilities off). Files: `extension/lib/policy.js`, `extension/lib/settings.js`.
 8. **It asks you.** A card on the page and in the panel: Allow, Skip or Stop, and which setting made it ask. Nothing on the page can press it for you.  
    Bricks: POL-APPROVE (Approval flow), BR-CARD (Approval card on the page). Files: `extension/lib/engine.js`, `extension/lib/dom.js`.
-9. **It does the step like a person.** Real mouse clicks and typing in the tab, Python through the helper, or a Windows app's buttons.  
-   Bricks: BR-CLICK (Click (targeting + real input)), BR-TYPE (Typing), PY-EXEC (Python execution, complete), DK-UIA-ACT (Use controls by number). Files: `extension/lib/tab.js`, `extension/lib/helper.js`, `helper/spider_helper.py`.
+9. **It does the step like a person.** Real mouse clicks and typing in the tab (the spider on the page walks there first, so you can watch), Python through the helper, or a Windows app's buttons.  
+   Bricks: BR-CLICK (Click (targeting + real input)), BR-TYPE (Typing), UI-CRAWL (The spider on the page (5.2)), PY-EXEC (Python execution, complete), DK-UIA-ACT (Use controls by number). Files: `extension/lib/tab.js`, `extension/lib/crawler.js`, `extension/lib/helper.js`, `helper/spider_helper.py`.
 10. **It writes it down for good.** Every step goes into the silk ledger. Each line is chained to the one before, so any edit shows.  
    Bricks: SK-CHAIN (Silk ledger), SK-TAMPER (Tamper detection). Files: `extension/lib/silk.js`.
 11. **It checks, and goes again.** Did the page really change? It loops until the job is done. A task cut off by a closed browser can resume.  
@@ -53,14 +53,16 @@ Small shared pieces everything stands on: waits that stay on time, the silk ledg
 
 ### Hands and eyes
 
-How Spider sees and touches a web page the way a person does: reading it, clicking, typing, scrolling.
+How Spider sees and touches a web page the way a person does: reading it, clicking, typing, scrolling. And the spider you can watch on the page while it does.
 
-- `extension/lib/tab.js` (328 lines): One browser tab, driven the way a person drives it.
-  - snaps onto: `dom.js`, `util.js`
+- `extension/lib/tab.js` (346 lines): One browser tab, driven the way a person drives it.
+  - snaps onto: `crawler.js`, `dom.js`, `util.js`
   - capabilities: BR-TAB, BR-CLICK, BR-COMBO, BR-TYPE, BR-KEY, BR-NAV, FAST-SETTLE
-- `extension/lib/dom.js` (625 lines): Spider's eyes and fingers inside a page, including open Shadow DOMs.
+- `extension/lib/dom.js` (630 lines): Spider's eyes and fingers inside a page, including open Shadow DOMs.
   - capabilities: BR-READ, BR-SHADOW, BR-FIND, BR-SCROLL, BR-CARD, POL-SECRET, VIS-LOOK, TL-SKILLMD, FAST-SETTLE, FAST-EXPECT, SEC-SWITCH, SEC-PAGECLICK
 - `extension/lib/semantic-controls.js` (40 lines): Semantic targeting: exact identity, no positional guessing.
+- `extension/lib/crawler.js` (833 lines): The spider you can watch on the page while Spider works.
+  - capabilities: UI-CRAWL
 
 ### Brains
 
@@ -79,8 +81,8 @@ Talking to your web AIs in your own browser, and turning pages and answers into 
 
 The worker. It runs a task step by step: look, ask the AI, ask you, act, write it down, repeat.
 
-- `extension/lib/engine.js` (1152 lines): The Web: Spider's kernel, inside your browser.
-  - snaps onto: `ai.js`, `brain.js`, `debug.js`, `engine-actions.js`, `engine-loop.js`, `engine-replay.js`, `engine-research.js`, `guess.js`, `policy.js`, `records.js`, `semantic-controls.js`, `skills.js`, `tab.js`, `util.js`
+- `extension/lib/engine.js` (1176 lines): The Web: Spider's kernel, inside your browser.
+  - snaps onto: `ai.js`, `brain.js`, `debug.js`, `engine-actions.js`, `engine-crawl.js`, `engine-loop.js`, `engine-replay.js`, `engine-research.js`, `guess.js`, `policy.js`, `records.js`, `semantic-controls.js`, `skills.js`, `tab.js`, `util.js`
   - capabilities: BR-CLICK, BR-COMBO, BR-TYPE, BR-NAV, BR-NEWTAB, BR-OPERATE, POL-APPROVE, POL-RISKY, POL-CODEGATE, VIS-LOOK, AI-FAILOVER, AG-PLAN, AG-VERIFY, AG-MISSION, TL-REUSE, TL-GITHUB, SET-POLICY, SET-SITES, SET-PRACTICE, DBG-TRAIL, FAST-SETTLE, FAST-PLAN, FAST-EXPECT, SEC-PAGECLICK, UI-ROUTE, UI-WHY
 - `extension/lib/engine-replay.js` (244 lines): A brick of the Engine: Replay and guessing: same task again replays saved steps, a similar one is guessed from them, a renamed control is matched, and every guess is scored.
   - snaps onto: `guess.js`, `semantic-controls.js`, `skills.js`, `util.js`
@@ -94,6 +96,9 @@ The worker. It runs a task step by step: look, ask the AI, ask you, act, write i
 - `extension/lib/engine-research.js` (447 lines): A brick of the Engine: Ask AIs, Research and Read a site: the same question to several AIs, web research with sources, reading one site politely (robots.txt), and checking which AIs are ready.
   - snaps onto: `ai.js`, `brain.js`, `policy.js`, `records.js`, `settings.js`, `tab.js`, `util.js`
   - capabilities: AI-SITES, AI-CROSSCHECK, SET-SITES
+- `extension/lib/engine-crawl.js` (172 lines): A brick of the Engine: the spider you can watch on the page.
+  - snaps onto: `crawler.js`, `debug.js`, `emblem.js`, `look.js`, `tab.js`, `util.js`
+  - capabilities: UI-CRAWL
 
 ### Learning
 
@@ -144,7 +149,7 @@ A small Python program the browser starts: Python runs, files, and the Windows d
 
 Every setting, limit and security check in one list, each with a switch; the rules that decide what may happen by itself; and the pages where you see and change them.
 
-- `extension/lib/settings.js` (810 lines): Every setting Spider has, in one place.
+- `extension/lib/settings.js` (833 lines): Every setting Spider has, in one place.
   - capabilities: SET-CENTER, SET-CONFIRM, SET-PRESET, SEC-SWITCH, SET-AUTONOMOUS
 - `extension/lib/policy.js` (169 lines): What Spider may do by itself, decided only by YOUR settings.
   - snaps onto: `brain.js`
@@ -161,7 +166,7 @@ Every setting, limit and security check in one list, each with a switch; the rul
   - capabilities: SET-CENTER, SET-CONFIRM, SET-PRESET, SET-AUTONOMOUS
 - `extension/debug.html` (104 lines): The page: Debug - Spider
   - snaps onto: `debug.js`
-- `extension/debug.js` (424 lines): Debug.js (the page) -- health checks, the live debug trail, what Spider is doing right now, quick modes, page tools, the ledger and storage.
+- `extension/debug.js` (435 lines): Debug.js (the page) -- health checks, the live debug trail, what Spider is doing right now, quick modes, page tools, the ledger and storage.
   - snaps onto: `brain.js`, `debug.js`, `records.js`, `settings-store.js`, `settings.js`, `tab.js`
   - capabilities: DBG-PAGE
 
@@ -169,9 +174,9 @@ Every setting, limit and security check in one list, each with a switch; the rul
 
 The tests that prove each piece works, and the rules that turn results into colours.
 
-- `extension/lib/selftest.js` (877 lines): "Prove it on this PC".
+- `extension/lib/selftest.js` (889 lines): "Prove it on this PC".
   - snaps onto: `ai.js`, `blocks.js`, `brain.js`, `guess.js`, `lego-data.js`, `policy.js`, `records.js`, `schedule.js`, `settings.js`, `silk.js`, `skills.js`, `tab.js`, `util.js`
-- `extension/lib/blocks.js` (203 lines): MILLENNIUM: Spider's capabilities as pieces you can inspect.
+- `extension/lib/blocks.js` (205 lines): MILLENNIUM: Spider's capabilities as pieces you can inspect.
 - `extension/lib/status.js` (114 lines): Turns recorded evidence into MILLENNIUM colours.
   - snaps onto: `blocks.js`, `records.js`
   - capabilities: UI-MILL, UI-CHAIN
@@ -188,7 +193,7 @@ One look on every page: the colours and type, the light theme and calm mode, the
   - capabilities: UI-LOOK
 - `extension/lib/steps.js` (46 lines): The mission card's timeline (5.0): one line per step, built from the engine's live signals (engine.signal).
   - capabilities: UI-STEPS
-- `extension/lib/bay.js` (906 lines): The owner's bay at the bottom of the Spider panel (5.0).
+- `extension/lib/bay.js` (937 lines): The owner's bay at the bottom of the Spider panel (5.0).
   - snaps onto: `brain.js`, `debug.js`, `emblem.js`, `look.js`, `records.js`, `settings.js`, `status.js`
   - capabilities: UI-BAY
 
@@ -198,7 +203,7 @@ The panel you work in, and the map, the board, the Python workbench and this Leg
 
 - `extension/panel.html` (209 lines): The page: Spider
   - snaps onto: `panel.js`
-- `extension/panel.js` (1626 lines): The Spider panel: where you give jobs, say yes or no, and see everything Spider does.
+- `extension/panel.js` (1638 lines): The Spider panel: where you give jobs, say yes or no, and see everything Spider does.
   - snaps onto: `ai.js`, `bay.js`, `brain.js`, `debug.js`, `desktop.js`, `dom.js`, `emblem.js`, `engine.js`, `guess.js`, `helper.js`, `look.js`, `notify.js`, `records.js`, `schedule.js`, `selftest.js`, `settings.js`, `silk.js`, `skills.js`, `status.js`, `steps.js`, `util.js`
   - capabilities: BR-TAB, POL-APPROVE, AG-MISSION, AG-RECOVER, TL-GITHUB, SKL-REPO, SCH-RUN, SCH-WATCH, REP-BUNDLE, UPD-APPLY, UI-SILK, SET-LEDGER, DBG-PAGE, SEC-LEDGERCHECK, UI-ROUTE, UI-STEPS, UI-WHY, UI-EVIDENCE, UI-DOHERE
 - `extension/sphere.html` (73 lines): The page: SPHERE - Caveman Focus
@@ -227,13 +232,13 @@ The panel you work in, and the map, the board, the Python workbench and this Leg
 - `extension/lego.js` (323 lines): LEGO: Spider, brick by brick.
   - snaps onto: `blocks.js`, `lego-data.js`, `look.js`, `skills.js`, `status.js`
   - capabilities: UI-LEGO
-- `extension/lib/lego-data.js` (1451 lines): Made by tools/make_lego.py from the real code.
+- `extension/lib/lego-data.js` (1496 lines): Made by tools/make_lego.py from the real code.
 - `extension/welcome.html` (69 lines): The page: Spider 5.0 is installed
   - snaps onto: `welcome.js`
 - `extension/welcome.js` (12 lines): The welcome page: opens Spider in its own window.
   - snaps onto: `look.js`
 
-## What it can do (108 capability bricks)
+## What it can do (109 capability bricks)
 
 ### Browser
 
@@ -241,14 +246,14 @@ The panel you work in, and the map, the board, the Python workbench and this Leg
 - **BR-READ Page inspection**: Turns a page into text plus a numbered list of controls the brain can point at. *Snaps onto:* BR-TAB. *Holds up:* BR-SHADOW, BR-FIND, BR-CLICK, BR-TYPE, BR-OPERATE, VIS-LOOK, AG-PLAN, TL-SKILLMD.
 - **BR-SHADOW Shadow DOM inspection**: Pierces open Shadow DOM roots so modern Web Components (YouTube, GitHub, Reddit, Gemini) are fully visible and clickable. *Snaps onto:* BR-READ.
 - **BR-FIND Find on page**: Searches the whole page for words and scrolls to the first match. *Snaps onto:* BR-READ.
-- **BR-CLICK Click (targeting + real input)**: Clicks the exact element, as real mouse input, and checks the click landed. *Snaps onto:* BR-READ. *Holds up:* BR-COMBO, BR-NEWTAB, BR-OPERATE, SKL-REPLAY, FAST-PLAN.
+- **BR-CLICK Click (targeting + real input)**: Clicks the exact element, as real mouse input, and checks the click landed. *Snaps onto:* BR-READ. *Holds up:* BR-COMBO, BR-NEWTAB, BR-OPERATE, SKL-REPLAY, FAST-PLAN, UI-CRAWL.
 - **BR-COMBO Keyboard combos & hover/mouse**: Sends modifier chords (Ctrl+A, Shift+Tab, F1-F12), hover, double-click and right-click as real trusted input. *Snaps onto:* BR-CLICK, BR-KEY.
 - **BR-TYPE Typing**: Types into a box and checks the text really went in. *Snaps onto:* BR-READ.
 - **BR-KEY Keys**: Presses keys such as Enter, Tab and Escape. *Snaps onto:* BR-TAB. *Holds up:* BR-COMBO.
 - **BR-SCROLL Scrolling**: Scrolls so the brain sees more of the page. *Snaps onto:* BR-TAB.
 - **BR-NAV Open a page (verified)**: Opens an address and checks the page really changed; says so when it did not. *Snaps onto:* BR-TAB. *Holds up:* BR-OPERATE.
 - **BR-NEWTAB Follow new tabs**: When a link opens a new tab, Spider follows it there. *Snaps onto:* BR-CLICK.
-- **BR-CARD Approval card on the page**: Shows each step on the page itself; page scripts cannot press it (as shipped: Security checks can switch that off). *Snaps onto:* BR-TAB. *Holds up:* BR-OPERATE, POL-APPROVE, SEC-PAGECLICK.
+- **BR-CARD Approval card on the page**: Shows each step on the page itself; page scripts cannot press it (as shipped: Security checks can switch that off). *Snaps onto:* BR-TAB. *Holds up:* BR-OPERATE, POL-APPROVE, SEC-PAGECLICK, UI-CRAWL.
 - **BR-OPERATE Browser interaction, end to end**: A real task on a page: read, click with your OK, verify the result. *Snaps onto:* BR-READ, BR-CLICK, BR-NAV, BR-CARD, POL-APPROVE, AG-PLAN. *Holds up:* TL-GITHUB.
 
 ### Your controls
@@ -384,6 +389,7 @@ The panel you work in, and the map, the board, the Python workbench and this Leg
 - **UI-CHAIN What blocks a piece**: MILLENNIUM traces every piece a capability stands on and every piece that stands on it, draws the chain, and lists the pieces that are not green yet, worst first. *Snaps onto:* UI-MILL.
 - **UI-BAY Owner's bay**: At the bottom of the panel: a map and key of every part of Spider and the pieces around it, every setting with what it does and what off means, quick checks, developer tools and the serial plate. *Snaps onto:* SET-CENTER, DBG-PAGE.
 - **UI-LOOK One look, light or dark, calm or moving**: Every page shares one set of colours and type, follows the light theme, the text size and calm mode, and the Spider emblem shows what Spider is doing.
+- **UI-CRAWL The spider on the page (5.2)**: While Spider works in a tab, a spider on the page walks to each link, button or box before Spider uses it, taps what Spider clicks, waits beside what Spider asks you about, and climbs away at the end. Clicks pass through it, the quick page check leaves it out, and the AI's screenshots never show it. *Snaps onto:* BR-CLICK, BR-CARD.
 
 ## Skill bricks that ship with Spider
 

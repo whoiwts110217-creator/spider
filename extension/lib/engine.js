@@ -24,6 +24,7 @@ import { Replay } from './engine-replay.js';
 import { Actions } from './engine-actions.js';
 import { Loop } from './engine-loop.js';
 import { Research } from './engine-research.js';
+import { Crawl } from './engine-crawl.js';
 import { resolveControl, targetFrom } from './semantic-controls.js';
 import * as P from './policy.js';
 import { debug } from './debug.js';
@@ -147,6 +148,7 @@ export class Engine {
     if (this.ui.mission) this.ui.mission(this.live);
     R.emit('state', { live: this.live });
     this.shareSphere();
+    this.crawlState();                            // the spider on the page (engine-crawl.js), during a task
   }
 
   // The SPHERE website may show what Spider is doing, only if you turned that on
@@ -400,6 +402,7 @@ export class Engine {
       (opts.project ? ` project=${clean(opts.project, 40).replace(/\s+/g, '_')}` : ''));
     this.work = new Tab(tabId);
     this.spawned = [];
+    this.crawlStart();                            // the spider on the page follows this task's steps (Settings, Look and feel)
     const ctx = { task, order: this.order(this.settings.brain), idx: -1, chat: null, history: [], pageText: '', started: false,
       read: { part: 1, show: false }, obs: null, source: opts.source || '', made: [], silkNote: '',
       trace: [], aiTurns: 0, recipe: null, replayedLines: [], usedSkills: new Set(), desk: null, image: null,
@@ -482,6 +485,7 @@ export class Engine {
         const siteOk = P.siteAllowed(info.url, this.settings);
         const tObs = Date.now();
         if (step === 1) debug('engine', 'ready', { ms: tObs - (ctx.t0 || tObs) });     // task start until the first look at the page
+        if (siteOk.ok) this.crawlTell('look');          // Spider reads the page: the spider scans it (Spider does not wait for it)
         const obs = siteOk.ok ? await this.observe(this.work, ctx.read) : { unreadable: true, url: info.url, items: [], lines: [], parts: 1 };
         debug('engine', 'observe', { step, ms: Date.now() - tObs, items: (obs.items || []).length, blocked: !siteOk.ok });
         ctx.obs = obs;
@@ -786,6 +790,7 @@ export class Engine {
       // The final state goes out BEFORE Spider says it is free, so nothing (SPHERE, the
       // panel, a test) ever sees "thinking" on a task that has already ended.
       this.signal({ state: status === 'DONE' ? 'done' : (status === 'FAILED' ? 'error' : 'idle'), cap: status, result: note.slice(0, 300), next: '', route: '', waitWhy: '', waitSetting: '' });
+      this.crawlStop();                           // (the spider has its last word: done, a problem, or stopped, and leaves)
       await this.end(status, note);
       this.finish(status);
       await this.settleAtEnd(ctx, status).catch(() => {});
@@ -827,6 +832,7 @@ export class Engine {
     try { await chrome.tabs.get(id); } catch (e) { return ''; }
     const old = this.work;
     this.work = new Tab(id);
+    this.crawlMoved(old);                         // the spider leaves the old tab and carries on in the new one
     await old.detach();
     await this.work.waitLoad(20000);
     await this.work.settle(6000, () => this.check(), this.settleOpts());
@@ -914,6 +920,7 @@ export class Engine {
       anyClicks: this.settings.realClicksOnly === false },
       { retry: false }).catch(() => 'gone');
     let pageRaw = onPageCard(auto);
+    if (!B.OFF_PAGE.has(action.action) && action.id && tab === this.work) this.crawlTell('go', { id: action.id, how: 'ask' });   // the spider waits beside it
     const inPanel = this.ui.approve({ title: desc, why: action.why || '', risky, canTrust: !!pol.canTrust, auto, code, rule: pol.setting, route: B.routeOf(action.action),
       onPause: () => { tab.dom('autopause', {}, { retry: false }).catch(() => {}); } });
     this.approvedBy = 'you';
@@ -972,8 +979,9 @@ export class Engine {
     const name = el ? `"${el.label}"` : '';
     switch (action.action) {
       case 'click': {
-        const r = await tab.dom('rect', { id: action.id });
+        const r = await this.crawlBefore(tab, await tab.dom('rect', { id: action.id }), action, 'click', so);   // the spider walks there first
         if (!r || !r.ok) return 'FAILED: ' + (r ? r.why : 'could not find it');
+        await this.crawlTap(r);
         await tab.click(r.x, r.y);
         let ok = await this.clickLanded(tab, r.token, so.quick ? 200 : 0);
         if (!so.quick) { await sleep(200); ok = await this.clickLanded(tab, r.token); }
@@ -991,27 +999,30 @@ export class Engine {
         return after(`Clicked ${name}`.trim());
       }
       case 'double_click': {
-        const r = await tab.dom('rect', { id: action.id });
+        const r = await this.crawlBefore(tab, await tab.dom('rect', { id: action.id }), action, 'click', so);
         if (!r || !r.ok) return 'FAILED: ' + (r ? r.why : 'could not find it');
+        await this.crawlTap(r);
         await tab.doubleClick(r.x, r.y);
         return after(`Double-clicked ${name}`.trim());
       }
       case 'right_click': {
-        const r = await tab.dom('rect', { id: action.id });
+        const r = await this.crawlBefore(tab, await tab.dom('rect', { id: action.id }), action, 'click', so);
         if (!r || !r.ok) return 'FAILED: ' + (r ? r.why : 'could not find it');
+        await this.crawlTap(r);
         await tab.rightClick(r.x, r.y);
         return after(`Right-clicked ${name}`.trim());
       }
       case 'hover': {
-        const r = await tab.dom('rect', { id: action.id });
+        const r = await this.crawlBefore(tab, await tab.dom('rect', { id: action.id }), action, 'hover', so);
         if (!r || !r.ok) return 'FAILED: ' + (r ? r.why : 'could not find it');
         await tab.hover(r.x, r.y);
         await sleep(300);
         return `Hovered over ${name || `[${action.id}]`}.`;
       }
       case 'type': {
-        const r = await tab.dom('rect', { id: action.id });
+        const r = await this.crawlBefore(tab, await tab.dom('rect', { id: action.id }), action, 'type', so);
         if (!r || !r.ok) return 'FAILED: ' + (r ? r.why : 'could not find it');
+        await this.crawlTap(r);
         await tab.click(r.x, r.y);
         await sleep(so.quick ? 30 : 150);
         // A secret only gets this far when your settings allow typing secrets (policy.decide).
@@ -1020,6 +1031,7 @@ export class Engine {
         let f = await tab.dom('focus', { id: action.id, allowSecret });
         if (so.quick && (!f || !f.ok) && !(f && f.why === 'password')) { await sleep(150); f = await tab.dom('focus', { id: action.id, allowSecret }); }
         if (!f || !f.ok) return 'FAILED: ' + (f && f.why === 'password' ? 'that is a password field, and your setting says Spider does not type there (Settings, Protections)' : (f ? f.why : 'could not focus it'));
+        this.crawlTell('type', { x: r.x, y: r.y, n: secret ? 8 : String(action.text || '').length });   // it drums on the box (a secret: never its length)
         await tab.insertText(action.text);
         const want = norm(action.text).slice(0, 20);
         let v = '';
@@ -1039,16 +1051,18 @@ export class Engine {
         return `Typed "${shown}" into ${name}.`;
       }
       case 'select': {
+        if (this.crawlOn()) await this.crawlTap(await this.crawlBefore(tab, await tab.dom('rect', { id: action.id }).catch(() => null), action, 'click', so));
         const r = await tab.dom('select', { id: action.id, option: action.option });
         if (!r || !r.ok) return 'FAILED: ' + (r ? r.why : 'could not choose');
         return after(`Chose "${r.chose}" in ${name}`);
       }
       case 'key': {
+        this.crawlTell('type', { n: 2 });
         try { await tab.key(action.key); } catch (e) { return `FAILED: Spider doesn't know the key "${action.key}"`; }
         return after(`Pressed ${action.key}`);
       }
       case 'drag': {
-        const r = await tab.dom('rect', { id: action.id });
+        const r = await this.crawlBefore(tab, await tab.dom('rect', { id: action.id }), action, 'drag', so);
         if (!r || !r.ok) return 'FAILED: ' + (r ? r.why : 'could not find it');
         let x2 = r.x + (action.dx || 0), y2 = r.y + (action.dy || 0), onto = '';
         if (action.to) {
@@ -1059,11 +1073,13 @@ export class Engine {
           if (t.x < 0 || t.y < 0 || t.x > vw || t.y > vh) return `FAILED: [${action.to}] is not on the screen together with [${action.id}]. Scroll so both show, then drag again.`;
           x2 = t.x; y2 = t.y; onto = ` onto [${action.to}]`;
         }
+        this.crawlTell('drag', { x: r.x, y: r.y, x2, y2, ms: 360 });   // it rides along
         await tab.drag(r.x, r.y, x2, y2);
         await sleep(300);
         return after(`Dragged ${name || `[${action.id}]`}${onto || ` by ${Math.round(x2 - r.x)}, ${Math.round(y2 - r.y)} pixels`}`);
       }
       case 'scroll': {
+        this.crawlTell('scroll');                    // it holds on while the page moves under it
         const r = await tab.dom('scroll', { dir: action.direction });
         if (so.quick) await tab.settle(1500, () => this.check(), Object.assign({}, so, { from: Date.now(), still: Math.min(so.still, 250) }));
         else await sleep(400);
@@ -1109,6 +1125,7 @@ export class Engine {
         }
         want = Math.max(1, want);
         ctx.read = { part: want, show: true };
+        this.crawlTell('look');
         return `Showing part ${want} of ${parts} of the page text.`;
       }
       case 'find': {
@@ -1116,6 +1133,7 @@ export class Engine {
         if (!q) return 'FAILED: find needs some words to look for, like {"action":"find","text":"order number"}';
         const r = await tab.dom('find', { text: q, max: Number(this.settings.findResults) || 6 });
         if (!r || !r.count) return `No "${q}" on this page.`;
+        this.crawlTell('look');
         await sleep(300);
         return `Found "${q}" ${r.count} time(s); the first one is now on the screen. ` + r.snippets.map((x, i) => `(${i + 1}) ...${x}...`).join(' ');
       }
@@ -1132,10 +1150,16 @@ export class Engine {
   // A screenshot of the page with numbered boxes, sent with the next message to the AI.
   async look(ctx) {
     const tab = this.work;
+    const hid = await this.crawlTell('hide', {}, { wait: 400 });     // the AI sees the page, not the spider on it
+    if (hid) debug('crawl', 'hide', { hidden: !!hid.hidden });
     const n = await tab.dom('marks', { max: Number(this.settings.lookMarks) || 80 }).catch(() => 0);
     await sleep(150);
     let shot;
-    try { shot = await tab.send('Page.captureScreenshot', { format: 'jpeg', quality: 70 }); } finally { await tab.dom('unmarks', {}).catch(() => {}); }
+    try { shot = await tab.send('Page.captureScreenshot', { format: 'jpeg', quality: 70 }); } finally {
+      await tab.dom('unmarks', {}).catch(() => {});
+      this.crawlTell('unhide');
+      this.crawlTell('look');
+    }
     if (!shot || !shot.data) return 'FAILED: the browser would not take a screenshot of this page';
     const img = { b64: shot.data, mime: 'image/jpeg', name: `look-${this.tid}-${Date.now() % 100000}.jpg` };
     if (this.helper && this.helper.ready) {
@@ -1148,4 +1172,4 @@ export class Engine {
 }
 
 // The Engine's other bricks snap on here (each file says what it does).
-Object.assign(Engine.prototype, Replay, Actions, Loop, Research);
+Object.assign(Engine.prototype, Replay, Actions, Loop, Research, Crawl);

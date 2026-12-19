@@ -286,3 +286,108 @@ test('read a site: "this site only" means the same origin, not a look-alike addr
   assert.equal(sameOrigin('https://example.com:8443/', 'https://example.com'), false);
   assert.equal(sameOrigin('javascript:alert(1)', 'https://example.com'), false);
 });
+
+// ------------------------------------------------------------------ 5.2: the spider on the page (lib/crawler.js)
+test('5.2 page spider: walks take a bounded time, a longer walk is never quicker, and Spider never waits past the longest', async () => {
+  const { spiderCrawler } = await import('../extension/lib/crawler.js');
+  const L = spiderCrawler('lib');
+  assert.equal(spiderCrawler('look'), null, 'no page here: nothing happens');
+  for (const sp of ['quick', 'normal', 'show']) {
+    let prev = 0;
+    for (const d of [5, 40, 120, 300, 600, 1200, 3000]) {
+      const ms = L.walkMs(d, sp);
+      assert.ok(ms >= L.SPEED[sp].min && ms <= L.SPEED[sp].max, `${sp} ${d}px -> ${ms}`);
+      assert.ok(ms >= prev, 'a longer walk is never quicker');
+      prev = ms;
+      assert.ok(L.walkMs(d, sp, Math.PI) <= L.longestWalk(sp), 'even with a turn on the spot first');
+    }
+    assert.ok(L.strikeMs(sp) > 0 && L.strikeMs(sp) < 200, 'Spider clicks within a fifth of a second of the tap');
+  }
+  assert.equal(L.walkMs(0, 'normal'), 0, 'already there: no walk');
+  assert.ok(L.longestWalk('quick') < L.longestWalk('normal') && L.longestWalk('normal') < L.longestWalk('show'));
+  assert.ok(L.longestWalk('show') < 2000, 'Spider waits under 2 seconds for any walk');
+  assert.equal(L.walkMs(300, 'no such speed'), L.walkMs(300, 'normal'));
+});
+
+test('5.2 page spider: eight legs in two alternating groups; each knee bends its own way and keeps its length', async () => {
+  const { spiderCrawler } = await import('../extension/lib/crawler.js');
+  const L = spiderCrawler('lib');
+  assert.equal(L.LEGS.length, 8);
+  for (const side of [-1, 1]) for (let i = 0; i < 4; i++) assert.equal(L.LEGS.filter((g) => g.side === side && g.i === i).length, 1);
+  // L1 R2 L3 R4 step together, then R1 L2 R3 L4: two legs a side in each group, never two neighbours on one side
+  for (const grp of [0, 1]) {
+    const g = L.LEGS.filter((x) => x.group === grp);
+    assert.equal(g.length, 4);
+    assert.equal(g.filter((x) => x.side < 0).length, 2);
+    for (const a of g) for (const b of g) if (a !== b && a.side === b.side) assert.ok(Math.abs(a.i - b.i) >= 2);
+  }
+  for (const leg of L.LEGS) {
+    const hip = { x: leg.hip.x * 22, y: leg.hip.y * 22 }, home = { x: leg.home.x * 22, y: leg.home.y * 22 }, l1 = leg.l1 * 22, l2 = leg.l2 * 22;
+    for (const k of [0.55, 0.75, 0.95]) for (const da of [-0.3, 0, 0.3]) {
+      const ang = Math.atan2(home.y - hip.y, home.x - hip.x) + da, reach = (l1 + l2) * k;
+      const foot = { x: hip.x + Math.cos(ang) * reach, y: hip.y + Math.sin(ang) * reach };
+      const kn = L.knee(hip, foot, l1, l2, leg.bend.x, leg.bend.y);
+      assert.ok(Math.abs(Math.hypot(kn.x - hip.x, kn.y - hip.y) - l1) < 1e-6, 'the upper leg keeps its length');
+      assert.ok(Math.abs(Math.hypot(foot.x - kn.x, foot.y - kn.y) - l2) < 1e-6, 'the lower leg keeps its length');
+      const side = (foot.x - hip.x) * (kn.y - hip.y) - (foot.y - hip.y) * (kn.x - hip.x);
+      const want = (foot.x - hip.x) * leg.bend.y - (foot.y - hip.y) * leg.bend.x;
+      assert.ok(Math.abs(want) < 1e-9 || Math.sign(side) === Math.sign(want), `the knee of leg ${leg.side},${leg.i} flipped`);
+    }
+  }
+});
+
+test('5.2 page spider: it stops just off what Spider uses, never on it or on the thing next to it, and always on the screen', async () => {
+  const { spiderCrawler } = await import('../extension/lib/crawler.js');
+  const L = spiderCrawler('lib'), s = 22, view = { w: 1280, h: 720 };
+  const inside = (p, T, b) => Math.abs(p.x - T.x) <= b.w / 2 && Math.abs(p.y - T.y) <= b.h / 2;
+  const T = { x: 400, y: 300 }, btn = { w: 90, h: 30 };
+  // a button in a row: above or below it, on the side it comes from, near enough for its front legs to reach the middle
+  const fromBelow = L.standAt(T, btn, { x: 700, y: 600 }, s, view, 'click');
+  const fromAbove = L.standAt(T, btn, { x: 100, y: 50 }, s, view, 'click');
+  assert.ok(fromBelow.y > T.y + btn.h / 2 && fromBelow.x === T.x, JSON.stringify(fromBelow));
+  assert.ok(fromAbove.y < T.y - btn.h / 2, JSON.stringify(fromAbove));
+  for (const p of [fromBelow, fromAbove]) { assert.ok(!inside(p, T, btn)); assert.ok(Math.hypot(p.x - T.x, p.y - T.y) < 2.5 * s); }
+  // a link in a list, with another link right below it: it stands where nothing else is
+  const busy = (p) => p.x > 340 && p.x < 460 && p.y > 318 && p.y < 360;
+  const inList = L.standAt(T, btn, { x: 700, y: 600 }, s, view, 'click', busy);
+  assert.ok(!busy(inList) && !inside(inList, T, btn), JSON.stringify(inList));
+  // at the top of the screen there is no room above: below
+  const nav = L.standAt({ x: 300, y: 14 }, { w: 60, h: 18 }, { x: 300, y: 5 }, s, view, 'click');
+  assert.ok(nav.y > 23, JSON.stringify(nav));
+  // a tall thing: beside it
+  const tall = L.standAt(T, { w: 24, h: 120 }, { x: 900, y: 300 }, s, view, 'click');
+  assert.ok(tall.x > T.x + 12 && tall.y === T.y, JSON.stringify(tall));
+  // waiting for you: a little further back than for a click, so its waving legs stay off the thing
+  const ask = L.standAt(T, btn, { x: 700, y: 600 }, s, view, 'ask');
+  assert.ok(Math.abs(ask.y - T.y) > Math.abs(fromBelow.y - T.y));
+  // in a corner: still on the screen
+  const corner = L.standAt({ x: 5, y: 715 }, { w: 30, h: 10 }, { x: 600, y: 300 }, s, view, 'click');
+  assert.ok(corner.x >= 0 && corner.x <= view.w && corner.y >= 0 && corner.y <= view.h, JSON.stringify(corner));
+});
+
+test('engine bricks: no brick replaces a method of another brick or of the Engine class itself', async () => {
+  // 5.2 found this the hard way: the page spider's crawl() replaced "Read a site"'s crawl(), because
+  // Object.assign lets the last brick win without a word. Every brick's method names must be its own.
+  const lib = path.join(ROOT, 'extension', 'lib');
+  const src = fs.readFileSync(path.join(lib, 'engine.js'), 'utf8');
+  const mix = src.match(/Object\.assign\(Engine\.prototype,\s*([^)]*)\)/);
+  assert.ok(mix, 'engine.js mixes its bricks into Engine.prototype');
+  const wanted = mix[1].split(',').map((s) => s.trim()).filter(Boolean);
+  const bricks = {};
+  for (const f of fs.readdirSync(lib).filter((n) => /^engine-.+\.js$/.test(n))) {
+    const m = await import(path.join(lib, f));
+    for (const [name, v] of Object.entries(m)) if (wanted.includes(name) && v && typeof v === 'object') bricks[name] = { file: f, keys: Object.keys(v) };
+  }
+  assert.deepEqual(Object.keys(bricks).sort(), [...wanted].sort(), 'every brick named in engine.js was found in an engine-*.js file');
+  const body = src.slice(src.indexOf('export class Engine {'), src.indexOf('\nObject.assign(Engine.prototype'));
+  const own = new Set([...body.matchAll(/^ {2}(?:async |static |get |set )?(\w+)\s*\([^)]*\)\s*\{/gm)].map((m) => m[1]).filter((n) => n !== 'constructor'));
+  assert.ok(own.size > 20 && own.has('runAgent') && own.has('act'), 'the Engine class\'s own methods were read');
+  const where = {};
+  for (const [name, b] of Object.entries(bricks)) {
+    for (const k of b.keys) {
+      assert.ok(!own.has(k), `${name} (${b.file}) replaces Engine.${k}, which is written in engine.js`);
+      assert.ok(!where[k], `${name} (${b.file}) and ${where[k]} both have ${k}: the later one silently replaces the other`);
+      where[k] = `${name} (${b.file})`;
+    }
+  }
+});

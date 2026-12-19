@@ -9,7 +9,7 @@ export const LAYERS = [
  {
   "id": "hands",
   "name": "Hands and eyes",
-  "about": "How Spider sees and touches a web page the way a person does: reading it, clicking, typing, scrolling."
+  "about": "How Spider sees and touches a web page the way a person does: reading it, clicking, typing, scrolling. And the spider you can watch on the page while it does."
  },
  {
   "id": "brains",
@@ -71,6 +71,7 @@ export const FILES = [
    "extension/lib/brain.js",
    "extension/lib/desktop.js",
    "extension/lib/engine-actions.js",
+   "extension/lib/engine-crawl.js",
    "extension/lib/engine-loop.js",
    "extension/lib/engine-replay.js",
    "extension/lib/engine-research.js",
@@ -151,15 +152,17 @@ export const FILES = [
   "path": "extension/lib/tab.js",
   "name": "tab.js",
   "layer": "hands",
-  "lines": 328,
+  "lines": 346,
   "role": "One browser tab, driven the way a person drives it.",
   "snaps": [
+   "extension/lib/crawler.js",
    "extension/lib/dom.js",
    "extension/lib/util.js"
   ],
   "holds": [
    "extension/debug.js",
    "extension/lib/ai.js",
+   "extension/lib/engine-crawl.js",
    "extension/lib/engine-research.js",
    "extension/lib/engine.js",
    "extension/lib/selftest.js"
@@ -178,7 +181,7 @@ export const FILES = [
   "path": "extension/lib/dom.js",
   "name": "dom.js",
   "layer": "hands",
-  "lines": 625,
+  "lines": 630,
   "role": "Spider's eyes and fingers inside a page, including open Shadow DOMs.",
   "snaps": [],
   "holds": [
@@ -214,6 +217,21 @@ export const FILES = [
    "extension/lib/skills.js"
   ],
   "bricks": []
+ },
+ {
+  "path": "extension/lib/crawler.js",
+  "name": "crawler.js",
+  "layer": "hands",
+  "lines": 833,
+  "role": "The spider you can watch on the page while Spider works.",
+  "snaps": [],
+  "holds": [
+   "extension/lib/engine-crawl.js",
+   "extension/lib/tab.js"
+  ],
+  "bricks": [
+   "UI-CRAWL"
+  ]
  },
  {
   "path": "extension/lib/ai.js",
@@ -295,13 +313,14 @@ export const FILES = [
   "path": "extension/lib/engine.js",
   "name": "engine.js",
   "layer": "engine",
-  "lines": 1152,
+  "lines": 1176,
   "role": "The Web: Spider's kernel, inside your browser.",
   "snaps": [
    "extension/lib/ai.js",
    "extension/lib/brain.js",
    "extension/lib/debug.js",
    "extension/lib/engine-actions.js",
+   "extension/lib/engine-crawl.js",
    "extension/lib/engine-loop.js",
    "extension/lib/engine-replay.js",
    "extension/lib/engine-research.js",
@@ -435,6 +454,27 @@ export const FILES = [
    "AI-SITES",
    "AI-CROSSCHECK",
    "SET-SITES"
+  ]
+ },
+ {
+  "path": "extension/lib/engine-crawl.js",
+  "name": "engine-crawl.js",
+  "layer": "engine",
+  "lines": 172,
+  "role": "A brick of the Engine: the spider you can watch on the page.",
+  "snaps": [
+   "extension/lib/crawler.js",
+   "extension/lib/debug.js",
+   "extension/lib/emblem.js",
+   "extension/lib/look.js",
+   "extension/lib/tab.js",
+   "extension/lib/util.js"
+  ],
+  "holds": [
+   "extension/lib/engine.js"
+  ],
+  "bricks": [
+   "UI-CRAWL"
   ]
  },
  {
@@ -672,7 +712,7 @@ export const FILES = [
   "path": "extension/lib/settings.js",
   "name": "settings.js",
   "layer": "controls",
-  "lines": 810,
+  "lines": 833,
   "role": "Every setting Spider has, in one place.",
   "snaps": [],
   "holds": [
@@ -749,6 +789,7 @@ export const FILES = [
    "extension/debug.js",
    "extension/lib/ai.js",
    "extension/lib/bay.js",
+   "extension/lib/engine-crawl.js",
    "extension/lib/engine.js",
    "extension/lib/helper.js",
    "extension/lib/settings-store.js",
@@ -809,7 +850,7 @@ export const FILES = [
   "path": "extension/debug.js",
   "name": "debug.js",
   "layer": "controls",
-  "lines": 424,
+  "lines": 435,
   "role": "Debug.js (the page) -- health checks, the live debug trail, what Spider is doing right now, quick modes, page tools, the ledger and storage.",
   "snaps": [
    "extension/lib/brain.js",
@@ -830,7 +871,7 @@ export const FILES = [
   "path": "extension/lib/selftest.js",
   "name": "selftest.js",
   "layer": "proof",
-  "lines": 877,
+  "lines": 889,
   "role": "\"Prove it on this PC\".",
   "snaps": [
    "extension/lib/ai.js",
@@ -856,7 +897,7 @@ export const FILES = [
   "path": "extension/lib/blocks.js",
   "name": "blocks.js",
   "layer": "proof",
-  "lines": 203,
+  "lines": 205,
   "role": "MILLENNIUM: Spider's capabilities as pieces you can inspect.",
   "snaps": [],
   "holds": [
@@ -923,6 +964,7 @@ export const FILES = [
   "holds": [
    "extension/lego.js",
    "extension/lib/bay.js",
+   "extension/lib/engine-crawl.js",
    "extension/millennium.js",
    "extension/panel.js",
    "extension/sphere.js",
@@ -942,6 +984,7 @@ export const FILES = [
   "snaps": [],
   "holds": [
    "extension/lib/bay.js",
+   "extension/lib/engine-crawl.js",
    "extension/millennium.js",
    "extension/panel.js",
    "extension/sphere.js"
@@ -968,7 +1011,7 @@ export const FILES = [
   "path": "extension/lib/bay.js",
   "name": "bay.js",
   "layer": "look",
-  "lines": 906,
+  "lines": 937,
   "role": "The owner's bay at the bottom of the Spider panel (5.0).",
   "snaps": [
    "extension/lib/brain.js",
@@ -1002,7 +1045,7 @@ export const FILES = [
   "path": "extension/panel.js",
   "name": "panel.js",
   "layer": "views",
-  "lines": 1626,
+  "lines": 1638,
   "role": "The Spider panel: where you give jobs, say yes or no, and see everything Spider does.",
   "snaps": [
    "extension/lib/ai.js",
@@ -1252,7 +1295,7 @@ export const FILES = [
   "path": "extension/lib/lego-data.js",
   "name": "lego-data.js",
   "layer": "views",
-  "lines": 1451,
+  "lines": 1496,
   "role": "Made by tools/make_lego.py from the real code.",
   "snaps": [],
   "holds": [
@@ -1387,15 +1430,17 @@ export const FLOW = [
  },
  {
   "title": "It does the step like a person",
-  "text": "Real mouse clicks and typing in the tab, Python through the helper, or a Windows app's buttons.",
+  "text": "Real mouse clicks and typing in the tab (the spider on the page walks there first, so you can watch), Python through the helper, or a Windows app's buttons.",
   "bricks": [
    "BR-CLICK",
    "BR-TYPE",
+   "UI-CRAWL",
    "PY-EXEC",
    "DK-UIA-ACT"
   ],
   "files": [
    "extension/lib/tab.js",
+   "extension/lib/crawler.js",
    "extension/lib/helper.js",
    "helper/spider_helper.py"
   ]

@@ -1,0 +1,832 @@
+// crawler.js -- the spider you can watch on the page while Spider works.
+//
+// spiderCrawler() is injected with chrome.scripting.executeScript into the
+// extension's ISOLATED world, like spiderDom (dom.js), and keeps its state on
+// globalThis.__spiderCrawler between calls. The engine tells it what Spider is
+// really about to do (lib/engine.js, crawl*): it walks to the link, button or
+// box Spider is about to use BEFORE the click, taps what Spider clicks, drums
+// while Spider types, scans while Spider reads, waits beside what Spider is
+// asking you about, and climbs away when the task ends. It never wanders on
+// its own: every walk is a real step. Silk ties together the things Spider
+// used on the page, so you can see the path it took.
+//
+// It is only a picture:
+// - one empty box (#spider-crawler-host) holds a CLOSED shadow root with a
+//   canvas; clicks and the mouse pass straight through it (pointer-events:
+//   none) and elementFromPoint never returns it, so it can never cover a target;
+// - once that box is added, nothing in the page's own document changes (all
+//   drawing happens on the canvas), so the page cannot watch it move, and
+//   Spider's "has the page gone still?" check (dom.js) leaves it out;
+// - it hides for the screenshots Spider sends to an AI (engine look());
+// - Less motion (Settings, Look and feel): it does not walk or animate, it
+//   just appears where the work is;
+// - it holds a port to Spider's panel: if the panel closes or Spider is
+//   reloaded, it leaves at once (and after ten quiet minutes in any case).
+//
+// The spider stands on the screen (viewport pixels); the silk is tied to the
+// page (page pixels), so its threads scroll with the things they are tied to.
+//
+// This function must stay self-contained: it is serialized and sent into the
+// page, so it may not use anything from outside its own body.
+
+export function spiderCrawler(op, a) {
+  a = a || {};
+
+  // ------------------------------------------------------------ pure helpers
+  // (op 'lib' returns them, so tests can check the walking without a page)
+  const TAU = Math.PI * 2;
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  const lerp = (p, q, t) => p + (q - p) * t;
+  const easeInOut = (t) => 0.5 - 0.5 * Math.cos(Math.PI * clamp(t, 0, 1));
+  const easeOut = (t) => 1 - Math.pow(1 - clamp(t, 0, 1), 3);
+  const easeIn = (t) => Math.pow(clamp(t, 0, 1), 2.2);
+  const angDiff = (from, to) => { let d = (to - from) % TAU; if (d > Math.PI) d -= TAU; if (d < -Math.PI) d += TAU; return d; };
+  const dist = (p, q) => Math.hypot(q.x - p.x, q.y - p.y);
+
+  // How fast it walks (Settings, Look and feel: "How fast the page spider walks").
+  // pps: pixels a second; min/max: the shortest and longest walk (ms); turn: ms per radian of turning on the spot.
+  // tap: how long a tap takes (ms); its front leg strikes about a quarter of the way in.
+  const SPEED = {
+    quick: { pps: 2400, min: 110, max: 280, turn: 55, tap: 260 },
+    normal: { pps: 900, min: 260, max: 700, turn: 80, tap: 420 },
+    show: { pps: 520, min: 450, max: 1500, turn: 140, tap: 640 },
+  };
+  const speedOf = (s) => SPEED[s] || SPEED.normal;
+  const turnMsOf = (turn, speed) => (Math.abs(turn) > 1.3 ? Math.min(220, Math.abs(turn) * speedOf(speed).turn) : 0);
+  // How long a walk of `d` pixels takes, turning `turn` radians first (big turns happen on the spot).
+  const walkMs = (d, speed, turn = 0) => {
+    const s = speedOf(speed), tms = turnMsOf(turn, speed);
+    if (d < 3) return Math.round(tms);
+    return Math.round(tms + clamp((d / s.pps) * 1000, s.min, s.max));
+  };
+  // The longest a walk can take: what the engine waits for at most.
+  const longestWalk = (speed) => speedOf(speed).max + 220;
+  // When the first front leg strikes in a tap: Spider clicks then, so you see the tap.
+  const strikeMs = (speed) => Math.round(speedOf(speed).tap * 0.27);
+  // A cubic Bezier point, and its direction.
+  const bez = (p, t) => {
+    const u = 1 - t;
+    return { x: u * u * u * p[0].x + 3 * u * u * t * p[1].x + 3 * u * t * t * p[2].x + t * t * t * p[3].x,
+      y: u * u * u * p[0].y + 3 * u * u * t * p[1].y + 3 * u * t * t * p[2].y + t * t * t * p[3].y };
+  };
+  const bezDir = (p, t) => {
+    const u = 1 - t;
+    return { x: 3 * u * u * (p[1].x - p[0].x) + 6 * u * t * (p[2].x - p[1].x) + 3 * t * t * (p[3].x - p[2].x),
+      y: 3 * u * u * (p[1].y - p[0].y) + 6 * u * t * (p[2].y - p[1].y) + 3 * t * t * (p[3].y - p[2].y) };
+  };
+  // A two-part leg: hip h, foot f, upper and lower lengths, and (bx, by), the
+  // side the knee bends toward. Returns where the knee is.
+  const knee = (h, f, l1, l2, bx, by) => {
+    const dx = f.x - h.x, dy = f.y - h.y, raw = Math.hypot(dx, dy) || 1;
+    const d = clamp(raw, Math.abs(l1 - l2) + 0.01, l1 + l2 - 0.01);
+    const ux = dx / raw, uy = dy / raw;
+    const ang = Math.acos(clamp((l1 * l1 + d * d - l2 * l2) / (2 * l1 * d), -1, 1));
+    const s = (-uy * bx + ux * by) >= 0 ? 1 : -1;            // the knee goes to the side (bx, by) points to
+    const c = Math.cos(ang * s), sn = Math.sin(ang * s);
+    return { x: h.x + (ux * c - uy * sn) * l1, y: h.y + (ux * sn + uy * c) * l1 };
+  };
+  // The eight legs, in the body's frame (x forward, y to its right), in units of
+  // the body size. side -1 left, +1 right; i 0 front .. 3 back. bend: the side its
+  // knee bows to (front and back legs outward, the middle ones forward and back).
+  // Gait groups alternate like a real spider's: L1 R2 L3 R4 step together, then R1 L2 R3 L4.
+  const LEGS = [];
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < 4; i++) {
+      const hipA = [0.5, 1.15, 1.85, 2.5][i], homeA = [0.42, 1.2, 1.98, 2.62][i];
+      const l1 = [1.12, 0.96, 0.92, 1.06][i], l2 = [1.4, 1.14, 1.06, 1.3][i];
+      const hip = { x: 0.32 + Math.cos(hipA) * 0.32, y: side * Math.sin(hipA) * 0.3 };
+      const reach = 0.74 * (l1 + l2);
+      const b = [[0.5, 1], [1, 0.25], [-1, 0.25], [-0.5, 1]][i];
+      LEGS.push({ side, i, l1, l2, hip, home: { x: hip.x + Math.cos(homeA) * reach, y: hip.y + side * Math.sin(homeA) * reach },
+        bend: { x: b[0], y: b[1] * side }, group: (i + (side > 0 ? 1 : 0)) % 2 });
+    }
+  }
+  // Where it stops for the thing at T (its box: w, h), coming from `from`, on a screen of
+  // view.w x view.h, at body size s:
+  // - a link, button or box: just off its edge, facing it, so its front legs reach in and
+  //   neither the thing nor what is next to it is covered: of the four sides, one with room
+  //   for its whole body and no other link, button or box under it (busy(point) says, on a
+  //   page), above or below a wide thing and beside a tall one, the side it comes from first;
+  // - a big area (a text area, a map) or a bare spot: a little short of the spot Spider will use;
+  // - waiting for you ('ask'): the same, a little further back, so its waving legs stay off the thing.
+  const standAt = (T, box, from, s, view, how, busy) => {
+    const bw = box && box.w > 0 ? box.w : 0, bh = box && box.h > 0 ? box.h : 0, W = view.w, VH = view.h;
+    if (!bw || !bh || (bw > 6 * s && bh > 4 * s)) {
+      const dx = T.x - from.x, dy = T.y - from.y, d = Math.hypot(dx, dy) || 1, back = Math.min(d, (how === 'ask' ? 2.2 : 1.6) * s);
+      return { x: T.x - (dx / d) * back, y: T.y - (dy / d) * back };
+    }
+    const gap = (how === 'ask' ? 1.5 : 1.05) * s, tail = 1.7 * s, legs = 1.1 * s;   // its head to the edge; room behind it for its body, beside it for its legs
+    const wide = bw >= bh * 1.2;
+    const opts = [
+      { x: T.x, y: T.y - bh / 2 - gap, ux: 0, uy: 1, room: T.y - bh / 2 - gap - tail, near: from.y < T.y, along: wide },
+      { x: T.x, y: T.y + bh / 2 + gap, ux: 0, uy: -1, room: VH - (T.y + bh / 2 + gap + tail), near: from.y >= T.y, along: wide },
+      { x: T.x - bw / 2 - gap, y: T.y, ux: 1, uy: 0, room: T.x - bw / 2 - gap - tail, near: from.x < T.x, along: !wide },
+      { x: T.x + bw / 2 + gap, y: T.y, ux: -1, uy: 0, room: W - (T.x + bw / 2 + gap + tail), near: from.x >= T.x, along: !wide },
+    ];
+    // its body: head, middle and abdomen (u points from it to the thing)
+    const covers = (o) => !!busy && [0.45, 0, -0.8].some((k) => busy({ x: o.x + o.ux * k * s, y: o.y + o.uy * k * s }));
+    const score = (o) => (o.room >= 0 ? 0 : 100 - Math.max(-99, o.room / s)) + (covers(o) ? 10 : 0) + (o.along ? 0 : 3) + (o.near ? 0 : 2);
+    let pick = opts[0], best = Infinity;
+    for (const o of opts) { const sc = score(o); if (sc < best) { best = sc; pick = o; } }
+    return { x: clamp(pick.x, legs, Math.max(legs, W - legs)), y: clamp(pick.y, legs, Math.max(legs, VH - legs)) };
+  };
+  const lib = { SPEED, walkMs, longestWalk, strikeMs, standAt, turnMsOf, bez, bezDir, knee, LEGS, angDiff, easeInOut, clamp };
+  if (op === 'lib') return lib;
+  if (typeof document === 'undefined' || !document.documentElement) return null;
+
+  // Which of these listed things (dom.js ids) are wholly on the screen now? Only reads the page.
+  if (op === 'inview') {
+    const els = (globalThis.__spider && globalThis.__spider.els) || [];
+    return (Array.isArray(a.ids) ? a.ids : []).filter((id) => {
+      const el = els[id - 1];
+      if (!el || !el.isConnected) return false;
+      const r = el.getBoundingClientRect();
+      return r.width >= 4 && r.height >= 4 && r.left >= 4 && r.top >= 4 && r.right <= window.innerWidth - 4 && r.bottom <= window.innerHeight - 4;
+    });
+  }
+
+  // ------------------------------------------------------------ the spider on this page
+  const V = 8;                                   // bump when an older copy on a page must be replaced
+  let C = globalThis.__spiderCrawler;
+  if (C && C.v !== V) { try { C.destroy(); } catch (e) { /* */ } C = null; }
+  if (op === 'gone') { if (C) C.destroy(); return true; }
+  if (op === 'where') return C ? C.where() : null;
+  if (!C) {
+    if (['leave', 'hide', 'unhide', 'state', 'opts'].includes(op)) return null;   // no spider here: nothing to tell
+    C = build();
+  }
+  return C.cmd(op, a);
+
+  function build() {
+    const old = document.getElementById('spider-crawler-host');
+    if (old) old.remove();
+    const host = document.createElement('div');
+    host.id = 'spider-crawler-host';
+    host.setAttribute('aria-hidden', 'true');
+    host.style.cssText = 'all:initial !important;position:fixed !important;inset:0 !important;z-index:2147483645 !important;' +
+      'pointer-events:none !important;display:block !important;contain:strict !important;visibility:visible !important;opacity:1 !important;';
+    const root = host.attachShadow({ mode: 'closed' });
+    const cv = document.createElement('canvas');
+    cv.style.cssText = 'position:fixed;left:0;top:0;width:100vw;height:100vh;pointer-events:none;display:block;';
+    root.appendChild(cv);
+    document.documentElement.appendChild(host);
+    const ctx = cv.getContext('2d');
+
+    const S0 = 22;                                  // body size at 100%, in CSS pixels
+    const K = {
+      v: V, dpr: 1, w: 0, h: 0,
+      o: { size: 1, look: 'living', silk: true, speed: 'normal', calm: false, color: '#4dabf7', state: 'browser' },
+      pos: { x: 0, y: 0 }, heading: Math.PI / 2, want: null, vel: { x: 0, y: 0 },
+      legs: LEGS.map((L) => ({ L, foot: { x: 0, y: 0 }, from: null, to: null, t: 0, dur: 0.1, lift: 0 })),
+      path: null, resolve: null, enter: null, leaving: null, mode: 'rest', modeAt: 0, modeFor: 0, target: null,
+      anchors: [], drop: null, ripples: [], webs: [], hidden: false, raf: 0, last: 0, drawn: 0, lastCmd: Date.now(),
+      shake: 0, port: null, timer: 0, later: 0, idle: 0, walks: 0, gait: 0, phase: 0,
+    };
+    const S = () => S0 * clamp(Number(K.o.size) || 1, 0.4, 3);
+    const scroll = () => ({ x: window.scrollX || 0, y: window.scrollY || 0 });
+    const toPage = (p) => { const s = scroll(); return { x: p.x + s.x, y: p.y + s.y }; };
+    const toView = (p) => { const s = scroll(); return { x: p.x - s.x, y: p.y - s.y }; };
+    // body frame (x forward, y right, in units of S) -> screen pixels
+    const bodyPt = (bx, by, at = K.pos, hd = K.heading) => {
+      const s = S(), c = Math.cos(hd), sn = Math.sin(hd);
+      return { x: at.x + (bx * c - by * sn) * s, y: at.y + (bx * sn + by * c) * s };
+    };
+    const inView = (p, m = 0) => p.x > -m && p.y > -m && p.x < K.w + m && p.y < K.h + m;
+
+    function resize() {
+      K.dpr = Math.min(2, window.devicePixelRatio || 1);
+      K.w = window.innerWidth; K.h = window.innerHeight;
+      cv.width = Math.max(1, Math.round(K.w * K.dpr)); cv.height = Math.max(1, Math.round(K.h * K.dpr));
+      if (K.legs[0].foot.x || K.legs[0].foot.y) {                             // keep it on the screen
+        const p = { x: clamp(K.pos.x, 20, Math.max(20, K.w - 20)), y: clamp(K.pos.y, 20, Math.max(20, K.h - 20)) };
+        if (p.x !== K.pos.x || p.y !== K.pos.y) { K.pos = p; plantFeet(); }
+      }
+      kick();
+    }
+    const onScroll = () => kick();
+    window.addEventListener('resize', resize, { passive: true });
+    window.addEventListener('scroll', onScroll, { passive: true, capture: true });
+
+    function plantFeet() {
+      for (const g of K.legs) { g.foot = bodyPt(g.L.home.x, g.L.home.y); g.to = null; g.from = null; g.lift = 0; }
+    }
+    function setMode(m, ms = 0) { K.mode = m; K.modeAt = performance.now(); K.modeFor = ms; kick(); }
+    function settle(r) { if (K.resolve) { const f = K.resolve; K.resolve = null; f(r); } }
+    function cancelLater() { clearTimeout(K.later); K.later = 0; }
+
+    function spawn(at) {
+      resize();
+      const s = S();
+      cancelLater();
+      K.leaving = null;
+      if (at && at.x > 0 && at.y > 0 && at.x < K.w && at.y < K.h) {       // the same task on a new page: it carries on from there
+        K.pos = { x: at.x, y: at.y };
+        K.heading = typeof at.h === 'number' ? at.h : -Math.PI / 2;
+        plantFeet();
+        K.enter = K.o.calm ? null : { t0: performance.now(), dur: 200 };
+      } else {                                                            // a new task: it drops in on a thread
+        K.heading = Math.PI / 2;
+        K.pos = { x: clamp(K.w * 0.8, 70, Math.max(70, K.w - 70)), y: clamp(K.h * 0.24, 80, Math.max(80, K.h - 80)) };
+        plantFeet();
+        K.drop = toPage({ x: K.pos.x, y: -8 });                            // where its first thread is tied
+        if (!K.o.calm) K.enter = { t0: performance.now(), dur: 520, from: -3 * s, to: K.pos.y };
+      }
+      setMode('rest');
+    }
+
+    // ---------------- walking
+    function walkTo(tx, ty, how, box, el) {
+      const s = S();
+      settle({ ok: false, interrupted: true });
+      cancelLater();
+      if (K.enter) { K.enter = null; plantFeet(); }                           // still dropping in: land now
+      if (!inView(K.pos, 2 * s)) { K.pos = { x: clamp(K.pos.x, 10, K.w - 10), y: clamp(K.pos.y, 10, K.h - 10) }; plantFeet(); }
+      if (!inView({ x: tx, y: ty })) {                                       // not on the screen: it goes to the edge nearest to it
+        const m = 1.5 * s;
+        tx = clamp(tx, m, Math.max(m, K.w - m)); ty = clamp(ty, m, Math.max(m, K.h - m));
+        if (how !== 'ask') how = 'hover';                                    // (no silk tied to a spot that is not the thing)
+        box = null;
+      }
+      const T = { x: tx, y: ty };
+      const end = standAt(T, box, K.pos, s, { w: K.w, h: K.h }, how, busyFor(el));
+      const d = dist(K.pos, end);
+      const ang = d > 2 ? Math.atan2(end.y - K.pos.y, end.x - K.pos.x) : Math.atan2(T.y - K.pos.y, T.x - K.pos.x);
+      const turn = angDiff(K.heading, ang);
+      K.target = { x: T.x, y: T.y, how, face: T, page: toPage(T) };
+      K.walks++;
+      if (K.o.calm || document.hidden) {                                    // Less motion (or nobody can see this tab): it is simply there
+        K.pos = end; K.heading = Math.atan2(T.y - end.y, T.x - end.x) || K.heading; plantFeet();
+        arrive(how); draw(performance.now());
+        return Promise.resolve({ ok: true, ms: 0, calm: !!K.o.calm, hidden: !!document.hidden });
+      }
+      const ms = walkMs(d, K.o.speed, turn);
+      const turnMs = turnMsOf(turn, K.o.speed);
+      const ux = (end.x - K.pos.x) / (d || 1), uy = (end.y - K.pos.y) / (d || 1);
+      const bend = (Math.random() * 2 - 1) * Math.min(0.2 * d, 70);           // spiders don't walk on rails
+      const p0 = { x: K.pos.x, y: K.pos.y };
+      const pts = [p0, { x: p0.x + ux * d / 3 - uy * bend, y: p0.y + uy * d / 3 + ux * bend },
+        { x: end.x - ux * d / 3 - uy * bend * 0.5, y: end.y - uy * d / 3 + ux * bend * 0.5 }, end];
+      K.path = { pts, t0: performance.now(), turnMs, moveMs: Math.max(0, ms - turnMs), ang, startHeading: K.heading, d };
+      setMode('walk');
+      return new Promise((res) => {
+        K.resolve = res;
+        clearTimeout(K.timer);
+        K.timer = setTimeout(() => { if (K.path && K.path.pts === pts) finishWalk(); }, ms + 15);   // on time even if no frame is drawn
+      });
+    }
+    function finishWalk() {
+      if (!K.path) return;
+      const P = K.path;
+      K.pos = { x: P.pts[3].x, y: P.pts[3].y };
+      if (P.turnMs && P.d <= 3) K.heading = P.ang;
+      K.path = null; K.vel = { x: 0, y: 0 };
+      arrive(K.target ? K.target.how : '');
+      settle({ ok: true, ms: Math.round(performance.now() - P.t0) });
+    }
+    function arrive(how) {
+      const t = K.target;
+      if (t && t.face) K.want = Math.atan2(t.face.y - K.pos.y, t.face.x - K.pos.x);
+      if (t && how !== 'ask' && how !== 'hover' && K.o.silk !== false) anchor(t.page);
+      setMode(how === 'ask' ? 'ask' : 'rest');
+    }
+    function anchor(p) {
+      const last = K.anchors[K.anchors.length - 1];
+      if (last && Math.hypot(last.x - p.x, last.y - p.y) < 6) { last.at = Date.now(); return; }
+      K.anchors.push({ x: p.x, y: p.y, at: Date.now() });
+      if (K.anchors.length > 30) K.anchors.shift();
+    }
+    function ripple(p, kind, ms) { if (!K.o.calm) { K.ripples.push({ x: p.x, y: p.y, kind, t0: performance.now(), dur: ms }); kick(); } }
+
+    // Is another link, button or box under this point (not the thing itself)? Only reads the page.
+    const CONTROL = 'a[href],button,input,select,textarea,label,summary,[role=button],[role=link],[role=checkbox],[role=radio],' +
+      '[role=tab],[role=menuitem],[role=option],[role=switch],[contenteditable=""],[contenteditable="true"]';
+    function busyFor(el) {
+      return (p) => {
+        try {
+          if (p.x < 0 || p.y < 0 || p.x >= K.w || p.y >= K.h) return false;
+          const hit = document.elementFromPoint(p.x, p.y);
+          if (!hit || hit === document.body || hit === document.documentElement) return false;
+          if (el && (hit === el || el.contains(hit) || hit.contains(el))) return false;
+          return !!(hit.closest && hit.closest(CONTROL));
+        } catch (e) { return false; }
+      };
+    }
+    function elOf(id) {
+      const el = id && globalThis.__spider && globalThis.__spider.els && globalThis.__spider.els[id - 1];
+      return el && el.isConnected ? el : null;
+    }
+    // the box of an element Spider listed (dom.js keeps that list in this same private world)
+    function boxOf(id) {
+      try {
+        const el = globalThis.__spider && globalThis.__spider.els && globalThis.__spider.els[id - 1];
+        if (!el || !el.isConnected) return null;
+        const r = el.getBoundingClientRect();
+        if (r.width < 1 || r.height < 1) return null;
+        return { x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width, h: r.height };
+      } catch (e) { return null; }
+    }
+
+    // ---------------- commands from the engine
+    function cmd(o, x) {
+      K.lastCmd = Date.now();
+      if (x.o) Object.assign(K.o, x.o);
+      if (!K.w || K.leaving) { if (['state', 'opts', 'leave', 'hide', 'unhide'].includes(o)) return where(); spawn(x.at); }
+      switch (o) {
+        case 'show': kick(); return where();
+        case 'opts': kick(); return where();
+        case 'look':                                                        // Spider is reading the page
+          cancelLater();
+          if (K.mode !== 'walk') setMode('scan', K.o.calm ? 0 : 1500);
+          return where();
+        case 'go': {
+          let tx = Number(x.x), ty = Number(x.y), box = x.box || null;
+          if (x.id && (!Number.isFinite(tx) || !Number.isFinite(ty) || x.how === 'ask')) {
+            const b = boxOf(x.id);
+            if (b) { tx = b.x; ty = b.y; box = b; }
+          }
+          if (!Number.isFinite(tx) || !Number.isFinite(ty)) return where();
+          return walkTo(tx, ty, x.how || 'click', box, elOf(x.id)).then((r) => Object.assign(where(), r));
+        }
+        case 'tap': {                                                       // resolves when its leg strikes: Spider clicks then
+          const b = x.x == null && x.id ? boxOf(x.id) : null;
+          const p = b ? { x: b.x, y: b.y } : { x: Number(x.x) || 0, y: Number(x.y) || 0 };
+          cancelLater();
+          K.target = { x: p.x, y: p.y, how: 'click', face: p, page: toPage(p) };
+          if (K.o.calm || document.hidden) { setMode('tap', 0); return true; }
+          setMode('tap', speedOf(K.o.speed).tap);
+          return new Promise((res) => setTimeout(() => { ripple(toPage(p), 'tap', 520); res(true); }, strikeMs(K.o.speed)));
+        }
+        case 'type': {
+          cancelLater();
+          if (x.x != null) { const p = { x: Number(x.x) || 0, y: Number(x.y) || 0 }; K.target = { x: p.x, y: p.y, how: 'type', face: p, page: toPage(p) }; }
+          setMode('type', K.o.calm ? 0 : clamp(260 + (Number(x.n) || 4) * 28, 320, 1100));
+          if (K.target) for (let k = 0; k < 4; k++) setTimeout(() => ripple(K.target.page, 'type', 240), 60 + k * 120);
+          return true;
+        }
+        case 'drag': {                                                      // it rides along with what Spider drags
+          cancelLater();
+          const p1 = { x: Number(x.x) || 0, y: Number(x.y) || 0 }, p2 = { x: Number(x.x2) || 0, y: Number(x.y2) || 0 };
+          const e = { x: K.pos.x + (p2.x - p1.x), y: K.pos.y + (p2.y - p1.y) };
+          K.target = { x: p2.x, y: p2.y, how: 'drag', face: p2, page: toPage(p2) };
+          if (K.o.calm) { K.pos = e; plantFeet(); draw(performance.now()); return true; }
+          const d = dist(p1, p2) || 1, ux = (p2.x - p1.x) / d, uy = (p2.y - p1.y) / d, s0 = { x: K.pos.x, y: K.pos.y };
+          K.path = { pts: [s0, { x: s0.x + ux * d / 3, y: s0.y + uy * d / 3 }, { x: e.x - ux * d / 3, y: e.y - uy * d / 3 }, e],
+            t0: performance.now(), turnMs: 0, moveMs: clamp(Number(x.ms) || 300, 120, 2000), ang: K.heading, startHeading: K.heading, d, drag: true };
+          setMode('walk');
+          clearTimeout(K.timer);
+          K.timer = setTimeout(() => finishWalk(), K.path.moveMs + 15);
+          return true;
+        }
+        case 'scroll': cancelLater(); setMode('brace', K.o.calm ? 0 : 380); return true;    // it holds on while the page moves under it
+        case 'state': {
+          const st = K.o.state;
+          if (['thinking', 'browser', 'desktop', 'python', 'tools', 'research', 'loop', 'waiting', 'paused'].includes(st)) cancelLater();
+          if (st === 'waiting') { if (K.mode !== 'walk' && K.mode !== 'ask') setMode('ask'); }
+          else if (st === 'paused') setMode('paused');
+          else if (st === 'thinking') { if (['rest', 'paused', 'ask', 'scan'].includes(K.mode)) setMode('think'); }
+          else if (st === 'done') done();
+          else if (st === 'error') { K.shake = performance.now(); setMode('hurt', 700); cancelLater(); K.later = setTimeout(() => leave(false), 2200); }
+          else if (st === 'idle') leave(false);
+          else if (K.mode === 'paused' || K.mode === 'think' || K.mode === 'ask') setMode('rest');
+          kick();
+          return true;
+        }
+        case 'hide':                                                        // gone from the screen before Spider takes a screenshot
+          K.hidden = true; cv.style.visibility = 'hidden';
+          return new Promise((res) => { let n = 0; const f = () => (++n >= 2 ? res(where()) : requestAnimationFrame(f)); requestAnimationFrame(f); setTimeout(() => res(where()), 150); });
+        case 'unhide': K.hidden = false; cv.style.visibility = 'visible'; kick(); return true;
+        case 'leave': leave(!!x.quick); return true;
+        default: return where();
+      }
+    }
+    function done() {
+      cancelLater();
+      if (K.o.calm) { leave(false); return; }
+      setMode('happy', 900);
+      K.webs.push({ ...toPage(K.pos), t0: performance.now(), r: 2.6 * S() });
+      K.later = setTimeout(() => leave(false), 1800);
+    }
+    function leave(quick) {
+      if (K.leaving) return;
+      settle({ ok: false, leaving: true });
+      cancelLater();
+      if (K.o.calm || quick || !K.w) { destroy(); return; }
+      K.path = null; K.enter = null;
+      K.leaving = { t0: performance.now(), dur: 650, y0: K.pos.y, top: -4 * S(), x: K.pos.x };
+      setMode('leave');
+    }
+    function where() {
+      return { x: Math.round(K.pos.x), y: Math.round(K.pos.y), h: Math.round(K.heading * 1000) / 1000, mode: K.mode,
+        on: !K.leaving, walks: K.walks, hidden: K.hidden };
+    }
+    function destroy() {
+      cancelAnimationFrame(K.raf); clearTimeout(K.timer); cancelLater(); clearInterval(K.idle);
+      settle({ ok: false, gone: true });
+      window.removeEventListener('resize', resize, { passive: true });
+      window.removeEventListener('scroll', onScroll, { passive: true, capture: true });
+      try { if (K.port) { const p = K.port; K.port = null; p.disconnect(); } } catch (e) { /* */ }
+      try { host.remove(); } catch (e) { /* */ }
+      if (globalThis.__spiderCrawler === K) delete globalThis.__spiderCrawler;
+    }
+
+    // ---------------- every frame
+    function animating() {
+      if (K.hidden) return false;
+      if (K.path || K.enter || K.leaving || K.ripples.length || K.webs.length) return true;
+      if (K.o.calm) return false;
+      if (K.legs.some((g) => g.to)) return true;
+      if (K.want != null && Math.abs(angDiff(K.heading, K.want)) > 0.01) return true;
+      const busy = ['tap', 'type', 'scan', 'brace', 'happy', 'hurt'].includes(K.mode) && performance.now() - K.modeAt < K.modeFor;
+      return busy || K.mode === 'think' || K.mode === 'ask';
+    }
+    function kick() { if (!K.raf && !K.hidden) K.raf = requestAnimationFrame(frame); }
+    function frame() {
+      const now = performance.now();                                        // one clock for walks, timers and frames
+      K.raf = 0;
+      const slow = (K.mode === 'think' || K.mode === 'ask') && !K.path && !K.legs.some((g) => g.to) && !K.ripples.length && !K.webs.length;
+      if (slow && now - K.drawn < 45) { K.raf = requestAnimationFrame(frame); return; }   // ~20 frames a second while it waits
+      const dt = Math.min(0.05, Math.max(0.001, (now - (K.last || now - 16)) / 1000));
+      K.last = now;
+      update(now, dt);
+      if (!globalThis.__spiderCrawler) return;                               // it just left
+      draw(now);
+      K.drawn = now;
+      if (animating()) K.raf = requestAnimationFrame(frame);
+      else K.last = 0;
+    }
+
+    function update(now, dt) {
+      const s = S();
+      const prev = { x: K.pos.x, y: K.pos.y };
+      if (K.enter) {
+        const E = K.enter, u = clamp((now - E.t0) / E.dur, 0, 1);
+        if (E.from != null) { K.pos.y = lerp(E.from, E.to, easeOut(u)); plantFeet(); }
+        if (u >= 1) { K.enter = null; if (E.from != null) ripple(toPage(K.pos), 'land', 380); }
+      } else if (K.leaving) {
+        const L = K.leaving, u = clamp((now - L.t0) / L.dur, 0, 1);
+        K.pos.y = lerp(L.y0, L.top, easeIn(u));
+        plantFeet();
+        if (u >= 1) { destroy(); return; }
+      } else if (K.path) {
+        const P = K.path, el = now - P.t0;
+        if (el < P.turnMs) {                                                  // a big turn happens on the spot
+          K.heading = P.startHeading + angDiff(P.startHeading, P.ang) * easeInOut(el / P.turnMs);
+        } else {
+          const u = P.moveMs > 0 ? clamp((el - P.turnMs) / P.moveMs, 0, 1) : 1;
+          const e = easeInOut(u);
+          K.pos = bez(P.pts, e);
+          if (!P.drag && P.d > 3) {
+            const dv = bezDir(P.pts, Math.min(0.999, Math.max(0.001, e)));
+            K.heading += angDiff(K.heading, Math.atan2(dv.y, dv.x)) * (1 - Math.exp(-dt * 16));
+          }
+          if (u >= 1) finishWalk();
+        }
+      } else if (K.want != null) {
+        K.heading += angDiff(K.heading, K.want) * (1 - Math.exp(-dt * 12));
+        if (Math.abs(angDiff(K.heading, K.want)) < 0.01) { K.heading = K.want; K.want = null; }
+      }
+      K.vel = { x: (K.pos.x - prev.x) / dt, y: (K.pos.y - prev.y) / dt };
+      stepLegs(dt, s);
+      K.ripples = K.ripples.filter((r) => now - r.t0 < r.dur);
+      K.webs = K.webs.filter((w) => now - w.t0 < 4200);
+      const cut = Date.now() - 120000;
+      if (K.anchors.length && K.anchors[0].at < cut) K.anchors = K.anchors.filter((p) => p.at > cut);
+    }
+
+    // The legs: a planted foot stays where it is; when the body has moved too
+    // far from it, it lifts and steps ahead, in two alternating groups.
+    function stepLegs(dt, s) {
+      if (K.enter || K.leaving) return;
+      const speed = Math.hypot(K.vel.x, K.vel.y);
+      // Running: legs cycle in the two groups faster than feet could be planted
+      // one by one (up to 14 steps a second), and slow down into planted steps.
+      const want = K.path && !K.o.calm ? clamp((speed - 160) / 240, 0, 1) : 0;
+      K.gait = lerp(K.gait || 0, want, 1 - Math.exp(-dt * (want > (K.gait || 0) ? 18 : 9)));
+      if (K.gait > 0.02) {
+        K.phase = (K.phase || 0) + TAU * Math.min(14, speed / (2 * s)) * dt;
+        for (const g of K.legs) {
+          const ps = K.phase + g.L.group * Math.PI + g.L.i * 0.18;
+          const amp = 0.45 + 0.2 * clamp(speed / 1400, 0, 1);              // longer strides when it runs
+          g.proc = bodyPt(g.L.home.x + amp * Math.sin(ps), g.L.home.y + g.L.side * 0.07 * Math.cos(ps));
+          g.procLift = Math.max(0, Math.cos(ps));
+          if (K.gait > 0.5) { g.foot = g.proc; g.to = null; g.from = null; g.lift = 0; }
+        }
+        if (K.gait > 0.5) return;
+      }
+      const stepDur = clamp(0.13 - speed / 26000, 0.055, 0.13);
+      const lead = clamp(speed * 0.06, 0, 1.1 * s);
+      const vx = speed > 1 ? K.vel.x / speed : 0, vy = speed > 1 ? K.vel.y / speed : 0;
+      const busy = [0, 0];
+      for (const g of K.legs) if (g.to) busy[g.L.group]++;
+      const still = !K.path;
+      for (const g of K.legs) {
+        const ideal = bodyPt(g.L.home.x, g.L.home.y);
+        const tgt = { x: ideal.x + vx * lead, y: ideal.y + vy * lead };
+        if (g.to) {
+          g.t += dt / g.dur;
+          if (g.t >= 1) { g.foot = { x: g.to.x, y: g.to.y }; g.to = null; g.from = null; g.lift = 0; busy[g.L.group]--; }
+          else {
+            const e = easeInOut(g.t);
+            g.foot = { x: lerp(g.from.x, g.to.x, e), y: lerp(g.from.y, g.to.y, e) };
+            g.lift = Math.sin(Math.PI * g.t);
+            if (!still) g.to = { x: lerp(g.to.x, tgt.x, 0.25), y: lerp(g.to.y, tgt.y, 0.25) };   // keep aiming as the body moves
+          }
+          continue;
+        }
+        const off = dist(g.foot, ideal);
+        const need = still ? 0.2 * s : 0.62 * s;
+        if (off > need && busy[1 - g.L.group] === 0) {
+          if (off > 4.5 * s) { g.foot = ideal; continue; }                    // left far behind: just put it down
+          g.from = { x: g.foot.x, y: g.foot.y };
+          g.to = still ? ideal : tgt;
+          g.t = 0; g.dur = still ? 0.09 : stepDur;
+          busy[g.L.group]++;
+        }
+      }
+    }
+
+    // ---------------- drawing
+    const hexOf = (c, fb) => (/^#[0-9a-f]{6}$/i.test(String(c || '').trim()) ? String(c).trim() : fb);
+    const rgbOf = (hex) => { const n = parseInt(hexOf(hex, '#4dabf7').slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; };
+    const shade = (hex, k) => '#' + rgbOf(hex).map((v) => Math.round(k >= 0 ? v + (255 - v) * k : v * (1 + k)).toString(16).padStart(2, '0')).join('');
+    const alpha = (hex, al) => { const [r, g, b] = rgbOf(hex); return `rgba(${r},${g},${b},${clamp(al, 0, 1)})`; };
+    function palette() {
+      const c = hexOf(K.o.color, '#4dabf7');
+      switch (K.o.look) {
+        case 'bright': return { top: shade(c, 0.3), bot: shade(c, -0.5), leg: shade(c, -0.4), rim: shade(c, 0.5), mark: '#ffffff', markA: 0.6, gem: '#ffd43b', eye: '#ffd43b', glow: c };
+        case 'gold': return { top: '#ffd76a', bot: '#5e3d00', leg: '#3a2700', rim: '#ffe9a3', mark: '#3d2a00', markA: 0.85, gem: '#fff8e1', eye: '#ffffff', glow: '#ffd43b' };
+        default: return { top: '#26406e', bot: '#050a17', leg: '#0a1330', rim: c, mark: c, markA: 0.95, gem: '#ffd43b', eye: '#ffd43b', glow: c };
+      }
+    }
+
+    function draw(now) {
+      const g = ctx;
+      g.setTransform(K.dpr, 0, 0, K.dpr, 0, 0);
+      g.clearRect(0, 0, K.w, K.h);
+      if (K.hidden || !K.w) return;
+      const s = S(), pal = palette();
+      g.save();
+      if (K.o.look === 'ghost') g.globalAlpha = 0.5;
+      g.lineCap = 'round'; g.lineJoin = 'round';
+      drawSilk(g, now, s, pal);
+      drawRipples(g, now, s, pal);
+      if (inView(K.pos, 6 * s)) {
+        let at = K.pos;
+        if (K.shake && now - K.shake < 450) at = { x: at.x + Math.sin(now / 18) * 0.12 * s, y: at.y };
+        if (K.mode === 'scan' && !K.o.calm && now - K.modeAt < K.modeFor) drawScan(g, now, s, pal, at);
+        drawSpider(g, now, s, pal, at);
+      }
+      g.restore();
+    }
+
+    function silkLine(g, p, q, al, w, pal, sag = true) {
+      const len = dist(p, q);
+      if (len < 1) return;
+      const mx = (p.x + q.x) / 2, my = (p.y + q.y) / 2 + (sag ? Math.min(26, len * 0.07) : 0);
+      g.beginPath(); g.moveTo(p.x, p.y); g.quadraticCurveTo(mx, my, q.x, q.y);
+      g.strokeStyle = alpha(pal.glow, al * 0.3); g.lineWidth = w * 3.4; g.stroke();
+      g.strokeStyle = `rgba(234,243,255,${al})`; g.lineWidth = w; g.stroke();
+    }
+    function drawSilk(g, now, s, pal) {
+      if (K.o.silk === false) return;
+      const w = Math.max(0.7, 0.05 * s);
+      const A = K.anchors.map((p) => ({ ...toView(p), at: p.at })), t = Date.now();
+      for (let i = 1; i < A.length; i++) {
+        const age = (t - A[i].at) / 1000;
+        silkLine(g, A[i - 1], A[i], clamp(0.55 - age / 150, 0.14, 0.55), w, pal);
+      }
+      g.strokeStyle = 'rgba(234,243,255,.6)'; g.lineWidth = w;
+      for (const p of A) {                                                  // where a thread is tied: a small disc
+        g.beginPath();
+        for (let k = 0; k < 4; k++) { const an = k * Math.PI / 4, r = 0.2 * s; g.moveTo(p.x - Math.cos(an) * r, p.y - Math.sin(an) * r); g.lineTo(p.x + Math.cos(an) * r, p.y + Math.sin(an) * r); }
+        g.stroke();
+      }
+      // the thread it is spinning now: from where it was tied last to its spinnerets
+      const from = A.length ? A[A.length - 1] : (K.drop ? toView(K.drop) : null);
+      if (from && !K.leaving && !(K.enter && K.enter.from != null)) silkLine(g, from, bodyPt(-1.43, 0), K.path ? 0.8 : 0.62, w, pal, !K.path);
+      if (K.leaving) silkLine(g, { x: K.leaving.x, y: -20 }, bodyPt(0.15, 0), 0.85, w, pal, false);
+      else if (K.enter && K.enter.from != null) silkLine(g, { x: K.pos.x, y: -20 }, bodyPt(0.15, 0), 0.85, w, pal, false);
+      for (const wb of K.webs) {                                            // done: a small orb web where it finished
+        const c = toView(wb), u = clamp((now - wb.t0) / 800, 0, 1), fade = clamp(1 - (now - wb.t0 - 2400) / 1800, 0, 1);
+        g.strokeStyle = `rgba(234,243,255,${0.6 * fade})`; g.lineWidth = w;
+        g.beginPath();
+        const n = 10;
+        for (let k = 0; k < n; k++) { const an = (k / n) * TAU; g.moveTo(c.x, c.y); g.lineTo(c.x + Math.cos(an) * wb.r * u, c.y + Math.sin(an) * wb.r * u); }
+        g.stroke();
+        g.beginPath();
+        const steps = Math.floor(4.5 * n * u);
+        for (let q = 0; q <= steps; q++) {
+          const an = (q / n) * TAU, rr = wb.r * (0.16 + 0.84 * (q / (4.5 * n)));
+          const x = c.x + Math.cos(an) * rr, y = c.y + Math.sin(an) * rr;
+          if (q === 0) g.moveTo(x, y); else g.lineTo(x, y);
+        }
+        g.stroke();
+      }
+    }
+
+    function drawRipples(g, now, s, pal) {
+      for (const r of K.ripples) {
+        const c = toView(r), u = clamp((now - r.t0) / r.dur, 0, 1);
+        const big = r.kind === 'tap' ? 1.7 * s : (r.kind === 'land' ? 1.3 * s : 0.55 * s);
+        const al = (1 - u) * (r.kind === 'type' ? 0.6 : 0.9);
+        g.strokeStyle = alpha(pal.glow, al);
+        g.lineWidth = Math.max(1, 0.09 * s * (1 - u * 0.6));
+        for (const k of r.kind === 'tap' ? [1, 0.6] : [1]) { g.beginPath(); g.arc(c.x, c.y, 0.15 * s + big * easeOut(u) * k, 0, TAU); g.stroke(); }
+        if (r.kind === 'tap') {                                              // the threads shiver where it touched
+          g.strokeStyle = `rgba(234,243,255,${al * 0.7})`; g.lineWidth = Math.max(0.6, 0.045 * s);
+          g.beginPath();
+          for (let k = 0; k < 6; k++) { const an = k * TAU / 6 + 0.3, r0 = 0.25 * s, r1 = r0 + big * 0.85 * easeOut(u); g.moveTo(c.x + Math.cos(an) * r0, c.y + Math.sin(an) * r0); g.lineTo(c.x + Math.cos(an) * r1, c.y + Math.sin(an) * r1); }
+          g.stroke();
+        }
+      }
+    }
+
+    function drawScan(g, now, s, pal, at) {
+      const u = (now - K.modeAt) / 1500;
+      const a0 = K.heading + Math.sin(u * TAU) * 0.55;
+      const eye = bodyPt(0.68, 0, at), len = 7 * s;
+      const gr = g.createRadialGradient(eye.x, eye.y, 0, eye.x, eye.y, len);
+      gr.addColorStop(0, alpha(pal.glow, 0.24 * (1 - u * 0.5)));
+      gr.addColorStop(1, alpha(pal.glow, 0));
+      g.fillStyle = gr;
+      g.beginPath(); g.moveTo(eye.x, eye.y); g.arc(eye.x, eye.y, len, a0 - 0.32, a0 + 0.32); g.closePath(); g.fill();
+    }
+
+    // one leg: where its knee and its ankle go
+    function legJoints(L, hip, foot, s, hd) {
+      const c = Math.cos(hd), sn = Math.sin(hd);
+      const bx = L.bend.x * c - L.bend.y * sn, by = L.bend.x * sn + L.bend.y * c;
+      const kn = knee(hip, foot, L.l1 * s, L.l2 * s, bx, by);
+      const ax = lerp(kn.x, foot.x, 0.64), ay = lerp(kn.y, foot.y, 0.64);   // the shin-foot joint, a little in from the line
+      const nx = -(foot.y - kn.y), ny = foot.x - kn.x, nl = Math.hypot(nx, ny) || 1;
+      const sd = (nx * bx + ny * by) > 0 ? -1 : 1;
+      return { kn, ank: { x: ax + (nx / nl) * 0.07 * s * sd, y: ay + (ny / nl) * 0.07 * s * sd } };
+    }
+    function taper(g, p, q, w1, w2) {
+      const dx = q.x - p.x, dy = q.y - p.y, l = Math.hypot(dx, dy) || 1, nx = -dy / l, ny = dx / l, an = Math.atan2(ny, nx);
+      g.beginPath();
+      g.moveTo(p.x + nx * w1 / 2, p.y + ny * w1 / 2); g.lineTo(q.x + nx * w2 / 2, q.y + ny * w2 / 2);
+      g.arc(q.x, q.y, w2 / 2, an, an + Math.PI);
+      g.lineTo(p.x - nx * w1 / 2, p.y - ny * w1 / 2);
+      g.arc(p.x, p.y, w1 / 2, an + Math.PI, an + TAU);
+      g.closePath(); g.fill();
+    }
+
+    function drawSpider(g, now, s, pal, at) {
+      const t = now / 1000, mode = K.mode, live = K.modeFor === 0 || now - K.modeAt < K.modeFor, calm = K.o.calm;
+      const lightX = -0.55, lightY = -0.83;                                // light from the top left of the screen
+      const sh = { x: 0.24 * s, y: 0.38 * s };
+      let hd = K.heading;                                                   // it swivels on its feet while it reads
+      if (!calm && mode === 'scan' && live) hd += Math.sin(((now - K.modeAt) / 1500) * TAU) * 0.16;
+      let tuck = 0;
+      if (K.enter) tuck = 1 - easeOut((now - K.enter.t0) / K.enter.dur);
+      if (K.leaving) tuck = Math.min(1, ((now - K.leaving.t0) / K.leaving.dur) * 2.2);
+      const T = K.target && K.target.face;
+      const feet = K.legs.map((G) => {
+        const L = G.L, hip = bodyPt(L.hip.x, L.hip.y, at, hd);
+        const gk = K.gait > 0.02 && G.proc ? K.gait : 0;
+        const base = gk ? { x: lerp(G.foot.x, G.proc.x, gk), y: lerp(G.foot.y, G.proc.y, gk) } : G.foot;
+        let foot = { x: base.x + (at.x - K.pos.x), y: base.y + (at.y - K.pos.y) };
+        let lift = lerp(G.lift, G.procLift || 0, gk) * 0.55 * s;
+        const pull = (k) => { const p = bodyPt(L.hip.x + (L.home.x - L.hip.x) * k, L.hip.y + (L.home.y - L.hip.y) * k, at, hd); return p; };
+        if (tuck > 0) { const p = pull(0.42); foot = { x: lerp(foot.x, p.x, tuck), y: lerp(foot.y, p.y, tuck) }; lift += tuck * 0.5 * s; }
+        if (mode === 'paused') { const p = pull(0.72); foot = { x: lerp(foot.x, p.x, 0.6), y: lerp(foot.y, p.y, 0.6) }; }
+        if (!calm && T && L.i === 0 && live && mode === 'tap') {              // both front legs strike the target, one then the other
+          const u = (now - K.modeAt) / K.modeFor, mine = L.side < 0 ? clamp((u - 0.05) / 0.45, 0, 1) : clamp((u - 0.42) / 0.45, 0, 1);
+          const hit = Math.sin(Math.PI * mine);
+          const aim = { x: T.x - L.side * 0.12 * s * Math.sin(hd), y: T.y + L.side * 0.12 * s * Math.cos(hd) };
+          foot = { x: lerp(foot.x, aim.x, hit), y: lerp(foot.y, aim.y, hit) }; lift = Math.max(lift, (1 - hit) * hit * 1.6 * s);
+        }
+        if (!calm && T && L.i === 0 && live && mode === 'type') {             // drumming on the box
+          const ph = Math.sin(t * 22 + (L.side < 0 ? 0 : Math.PI));
+          const aim = { x: T.x - Math.cos(hd) * 0.2 * s - L.side * 0.25 * s * Math.sin(hd), y: T.y - Math.sin(hd) * 0.2 * s + L.side * 0.25 * s * Math.cos(hd) };
+          foot = { x: lerp(foot.x, aim.x, 0.85), y: lerp(foot.y, aim.y, 0.85) }; lift = Math.max(0, ph) * 0.45 * s;
+        }
+        if (!calm && L.i < 2 && mode === 'ask') {                           // front legs up and waving: "over here"
+          const wave = Math.sin(t * 5 + (L.side < 0 ? 0 : 1.3) + L.i);
+          const up = L.i === 0 ? bodyPt(L.hip.x + 1.05 + 0.18 * wave, L.hip.y + L.side * (0.95 + 0.22 * wave), at, hd)
+            : bodyPt(L.hip.x + 0.55, L.hip.y + L.side * 1.35, at, hd);
+          foot = { x: lerp(foot.x, up.x, 0.85), y: lerp(foot.y, up.y, 0.85) }; lift = (L.i === 0 ? 1.1 : 0.4) * s;
+        }
+        if (!calm && mode === 'happy' && live) lift += Math.max(0, Math.sin((now - K.modeAt) / 90 + L.i)) * 0.25 * s;
+        if (!calm && mode === 'brace' && live) lift = Math.max(lift, Math.max(0, Math.sin(t * 30 + L.i * 1.7 + (L.side < 0 ? 0 : 2))) * 0.18 * s);
+        return { L, hip, ground: foot, foot: { x: foot.x + lightX * lift * 0.6, y: foot.y + lightY * lift * 0.6 }, lift };
+      });
+      const bob = calm ? 0 : (mode === 'happy' && live ? Math.abs(Math.sin((now - K.modeAt) / 110)) * 0.35 * s : 0) +
+        (K.path ? Math.abs(Math.sin(t * 26)) * 0.05 * s : 0) + (tuck * 0.2 * s);
+      const breathe = calm ? 1 : 1 + 0.025 * Math.sin(t * (mode === 'think' ? 5 : 2.4));
+
+      // shadows: legs, then the body
+      g.strokeStyle = 'rgba(0,0,0,.22)'; g.lineWidth = Math.max(1, 0.075 * s);
+      for (const F of feet) {
+        const hip = { x: F.hip.x + sh.x, y: F.hip.y + sh.y }, gf = { x: F.ground.x + sh.x * 0.35, y: F.ground.y + sh.y * 0.35 };
+        const { kn, ank } = legJoints(F.L, hip, gf, s, hd);
+        g.beginPath(); g.moveTo(hip.x, hip.y); g.lineTo(kn.x + sh.x * 0.5, kn.y + sh.y * 0.5); g.lineTo(ank.x, ank.y); g.lineTo(gf.x, gf.y); g.stroke();
+      }
+      const blobShadow = (bx, r) => {
+        const c = bodyPt(bx, 0, at, hd), x = c.x + sh.x + bob * 0.4, y = c.y + sh.y + bob * 0.8;
+        const gr = g.createRadialGradient(x, y, 0, x, y, r * s);
+        gr.addColorStop(0, 'rgba(0,0,0,.34)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+        g.fillStyle = gr; g.beginPath(); g.arc(x, y, r * s, 0, TAU); g.fill();
+      };
+      blobShadow(-0.7, 0.98); blobShadow(0.32, 0.64);
+
+      // glow, in the colour of what Spider is doing
+      if (K.o.look !== 'ghost') {
+        const c = bodyPt(-0.25, 0, at, hd);
+        const pulse = calm ? 0.22 : 0.2 + (mode === 'think' ? 0.1 * (0.5 + 0.5 * Math.sin(t * 5)) : 0) + (mode === 'ask' ? 0.14 * (0.5 + 0.5 * Math.sin(t * 6)) : 0);
+        const gh = g.createRadialGradient(c.x, c.y - bob, 0, c.x, c.y - bob, 2.4 * s);
+        gh.addColorStop(0, alpha(pal.glow, pulse)); gh.addColorStop(1, alpha(pal.glow, 0));
+        g.fillStyle = gh; g.beginPath(); g.arc(c.x, c.y - bob, 2.4 * s, 0, TAU); g.fill();
+      }
+
+      // legs: back pairs first, so the front ones are on top
+      for (const i of [3, 2, 1, 0]) {
+        for (const F of feet) {
+          if (F.L.i !== i) continue;
+          const hip = { x: F.hip.x, y: F.hip.y - bob };
+          const { kn, ank } = legJoints(F.L, hip, F.foot, s, hd);
+          const kup = { x: kn.x + lightX * (0.12 * s + F.lift * 0.3), y: kn.y + lightY * (0.12 * s + F.lift * 0.3) - bob * 0.5 };
+          g.fillStyle = pal.leg;
+          taper(g, hip, kup, 0.19 * s, 0.135 * s);
+          taper(g, kup, ank, 0.125 * s, 0.08 * s);
+          taper(g, ank, F.foot, 0.075 * s, 0.032 * s);
+          g.strokeStyle = alpha(pal.rim, 0.6); g.lineWidth = Math.max(0.6, 0.032 * s);       // a lit edge, so the legs look round
+          g.beginPath(); g.moveTo(hip.x + lightX * 0.035 * s, hip.y + lightY * 0.035 * s); g.lineTo(kup.x + lightX * 0.035 * s, kup.y + lightY * 0.035 * s);
+          g.lineTo(ank.x + lightX * 0.022 * s, ank.y + lightY * 0.022 * s); g.stroke();
+          g.fillStyle = alpha(pal.rim, 0.95);
+          g.beginPath(); g.arc(kup.x, kup.y, 0.048 * s, 0, TAU); g.fill();
+        }
+      }
+
+      // body: abdomen, waist, head and thorax, in the body's own frame
+      const c = Math.cos(hd), sn = Math.sin(hd);
+      g.save();
+      g.translate(at.x, at.y - bob);
+      g.rotate(hd);
+      const lx = lightX * c + lightY * sn, ly = -lightX * sn + lightY * c;     // the light, turned into the body's frame
+      const blob = (bx, rx, ry) => {
+        const gr = g.createRadialGradient((bx + lx * rx * 0.45) * s, ly * ry * 0.45 * s, 0.04 * s, bx * s, 0, Math.max(rx, ry) * 1.15 * s);
+        gr.addColorStop(0, pal.top); gr.addColorStop(1, pal.bot);
+        g.fillStyle = gr;
+        g.beginPath(); g.ellipse(bx * s, 0, rx * s, ry * s, 0, 0, TAU); g.fill();
+        g.strokeStyle = alpha(pal.rim, 0.9); g.lineWidth = Math.max(0.8, 0.05 * s); g.stroke();
+      };
+      g.save(); g.translate(-0.7 * s, 0); g.scale(breathe, breathe); g.translate(0.7 * s, 0);
+      blob(-0.7, 0.74, 0.56);
+      g.save();                                                             // markings: glowing chevrons and the gold gem of the Caveman Focus spider
+      g.shadowColor = pal.glow; g.shadowBlur = calm ? 0 : 6 * (s / 22);
+      g.strokeStyle = alpha(pal.mark, pal.markA); g.lineWidth = Math.max(0.8, 0.065 * s);
+      for (const [x0, w] of [[-0.92, 0.31], [-1.15, 0.2]]) { g.beginPath(); g.moveTo((x0 - 0.11) * s, -w * s); g.lineTo(x0 * s, 0); g.lineTo((x0 - 0.11) * s, w * s); g.stroke(); }
+      g.beginPath(); g.moveTo(-0.16 * s, 0); g.lineTo(-0.38 * s, 0); g.stroke();
+      g.shadowColor = pal.gem; g.shadowBlur = calm ? 0 : 5 * (s / 22);
+      g.fillStyle = pal.gem;
+      g.beginPath(); g.moveTo(-0.41 * s, 0); g.lineTo(-0.57 * s, -0.125 * s); g.lineTo(-0.74 * s, 0); g.lineTo(-0.57 * s, 0.125 * s); g.closePath(); g.fill();
+      const led = calm ? 0.8 : 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(t * (mode === 'think' ? 6 : 3)));
+      g.shadowColor = pal.glow; g.fillStyle = alpha(pal.glow, led);
+      for (const y of [-0.31, 0.31]) { g.beginPath(); g.arc(-0.48 * s, y * s, 0.052 * s, 0, TAU); g.fill(); }
+      g.restore();
+      g.fillStyle = pal.bot; g.beginPath(); g.ellipse(-1.43 * s, 0, 0.09 * s, 0.08 * s, 0, 0, TAU); g.fill();   // spinnerets
+      g.restore();
+      g.fillStyle = pal.bot; g.beginPath(); g.ellipse(-0.03 * s, 0, 0.11 * s, 0.12 * s, 0, 0, TAU); g.fill();   // waist
+      blob(0.32, 0.48, 0.4);
+      g.strokeStyle = 'rgba(0,0,0,.4)'; g.lineWidth = Math.max(0.6, 0.035 * s);
+      g.beginPath(); g.moveTo(0.1 * s, 0); g.lineTo(0.28 * s, 0); g.stroke();
+      // pedipalps: they tap while Spider types and twitch while it thinks
+      const palp = calm ? 0 : (mode === 'type' && live ? Math.sin(t * 26) * 0.08 : (mode === 'think' ? Math.sin(t * 3) * 0.03 : 0));
+      g.strokeStyle = pal.leg; g.lineWidth = 0.08 * s;
+      for (const sd of [-1, 1]) { const p = palp * sd; g.beginPath(); g.moveTo(0.66 * s, sd * 0.19 * s); g.lineTo((0.93 + p) * s, sd * 0.3 * s); g.lineTo((1.08 + p * 1.5) * s, sd * 0.22 * s); g.stroke(); }
+      g.fillStyle = pal.bot;                                                // fangs
+      for (const sd of [-1, 1]) { g.beginPath(); g.ellipse(0.79 * s, sd * 0.085 * s, 0.095 * s, 0.062 * s, 0, 0, TAU); g.fill(); }
+      let lkx = 1, lky = 0;                                                 // eyes, looking at the work
+      if (T) { const dx = T.x - at.x, dy = T.y - at.y, l = Math.hypot(dx, dy) || 1; lkx = (dx * c + dy * sn) / l; lky = (-dx * sn + dy * c) / l; }
+      g.save();
+      g.shadowColor = pal.eye; g.shadowBlur = calm ? 0 : 6 * (s / 22);
+      g.fillStyle = pal.eye;
+      for (const [ex, ey, er] of [[0.64, 0.085, 0.076], [0.58, 0.2, 0.05], [0.51, 0.1, 0.04], [0.46, 0.235, 0.04]]) {
+        for (const sd of [-1, 1]) { g.beginPath(); g.arc(ex * s, sd * ey * s, er * s, 0, TAU); g.fill(); }
+      }
+      g.restore();
+      for (const sd of [-1, 1]) {
+        g.fillStyle = 'rgba(8,10,22,.9)';
+        g.beginPath(); g.arc((0.64 + lkx * 0.025) * s, (sd * 0.085 + lky * 0.025) * s, 0.036 * s, 0, TAU); g.fill();
+        g.fillStyle = 'rgba(255,255,255,.92)';
+        g.beginPath(); g.arc((0.64 + lx * 0.034) * s, (sd * 0.085 + ly * 0.034) * s, 0.016 * s, 0, TAU); g.fill();
+      }
+      g.restore();
+    }
+
+    K.host = host; K.cmd = cmd; K.where = where; K.destroy = destroy;
+    // A line back to Spider's panel: if the panel closes or Spider is reloaded, the spider leaves at once.
+    try {
+      if (globalThis.chrome && chrome.runtime && chrome.runtime.connect && chrome.runtime.id) {
+        K.port = chrome.runtime.connect({ name: 'spider-crawler' });
+        K.port.onDisconnect.addListener(() => { void (chrome.runtime && chrome.runtime.lastError); K.port = null; leave(true); });
+      }
+    } catch (e) { K.port = null; }
+    // Never left behind: after ten quiet minutes it goes.
+    K.idle = setInterval(() => { if (Date.now() - K.lastCmd > 600000) leave(false); }, 30000);
+    globalThis.__spiderCrawler = K;
+    return K;
+  }
+}

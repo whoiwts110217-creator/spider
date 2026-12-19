@@ -70,7 +70,7 @@ export const TESTS = [
   { id: 'schedule', kind: 'auto', blocks: ['SCH-RUN'], name: "A schedule wakes Spider through the browser's alarm and runs a task" },
   { id: 'watch', kind: 'auto', blocks: ['SCH-WATCH', 'NOTE-SEND'], name: 'A page watch notices a change and tells you' },
   { id: 'report', kind: 'auto', blocks: ['REP-BUNDLE'], name: '"Report a problem" makes one complete file' },
-  { id: 'approve', kind: 'click', blocks: ['POL-APPROVE', 'BR-OPERATE', 'SKL-LEARN', 'UI-WHY'], name: 'A task with clicks: you press Allow on Spider\'s cards (and Spider learns it); the panel says why it waits' },
+  { id: 'approve', kind: 'click', blocks: ['POL-APPROVE', 'BR-OPERATE', 'SKL-LEARN', 'UI-WHY', 'UI-CRAWL'], name: 'A task with clicks: you press Allow on Spider\'s cards (and Spider learns it); the panel says why it waits; the spider on the page walks to each thing first' },
   { id: 'replay', kind: 'click', blocks: ['SKL-REPLAY'], name: 'The same task again: saved steps replay without asking the AI (press Allow + trust once)' },
   { id: 'guess', kind: 'click', blocks: ['SKL-GUESS'], name: 'A similar task (the red widget): Spider guesses from the saved steps and keeps score (press Allow + trust once)' },
   { id: 'py-agent', kind: 'click', blocks: ['PY-EXEC'], name: 'The brain writes Python, you approve it, the result is checked' },
@@ -630,10 +630,22 @@ export class SelfTest {
       if (!why && live && live.state === 'waiting' && w && !w.classList.contains('hidden')) why = w.textContent;
     };
     let r;
+    const walks0 = (this.engine.crawlLog || []).length;
     try { r = await this.engine.runAgent(this.approveTask, tab.id, { selftest: true, noReplay: true }); } finally { ui.mission = shown; }
     const allows = (await this.engine.silk.entries()).filter((e) => e.actor === 'KEEPER' && e.summary.startsWith(`STEP ${this.engine.tid}#`) && /ALLOW|TRUST/.test(e.summary)).length;
     if (r.byUser || r.status === 'STOPPED') return [null, 'not finished: you stopped it (no result either way)'];
     this.rec('UI-WHY', 'approve', /^Waiting for your click/.test(why) && why.length > 'Waiting for your click.'.length, why ? `while it waited the panel said: ${why.slice(0, 200)}` : 'the panel never said why it waited');
+    // 5.2: the spider on the page went to each thing before Spider clicked it, and left the page at the end
+    if (this.engine.settings.pageSpider === false) this.rec('UI-CRAWL', 'approve', null, 'the page spider is switched off on this PC (Settings, Look and feel)');
+    else {
+      const walks = (this.engine.crawlLog || []).slice(walks0).filter((w) => w.how === 'click');
+      const went = walks.filter((w) => w.walked || w.calm || w.hidden);
+      let gone = false;
+      for (const end = Date.now() + 5000; !gone && Date.now() < end;) { gone = (await new Tab(r.tabId).crawl('where')) == null; if (!gone) await sleep(250); }
+      this.rec('UI-CRAWL', 'approve', r.status === 'DONE' && walks.length >= 1 && went.length === walks.length && gone,
+        `before ${walks.length} click(s) the spider ${went.length === walks.length ? 'was' : 'was NOT always'} there first (${walks.map((w) => w.walked ? `walked ${w.ms} ms` : (w.calm ? 'appeared: less motion' : (w.hidden ? 'tab not on screen' : 'no answer'))).join(', ') || 'no clicks'}); ` +
+        (gone ? 'it left the page at the end' : 'it was still on the page 5 seconds after the end'));
+    }
     const sk = await SK.getSkill('learned-' + SK.slug(this.approveTask));
     this.rec('SKL-LEARN', 'approve', !!(sk && sk.recipe && sk.recipe.steps.length >= 2), sk && sk.recipe ? `learned "${sk.name}" with ${sk.recipe.steps.length} steps` : 'no skill was learned');
     return [r.status === 'DONE' && /\$19/.test(r.note) && allows >= 1, `${r.status}: ${r.note} (${allows} click(s) of yours in silk)`, ['POL-APPROVE', 'BR-OPERATE']];

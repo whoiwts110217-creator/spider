@@ -113,6 +113,17 @@ async function runChecks() {
     const bytes = await chrome.storage.local.getBytesInUse(null);
     add('Browser storage', bytes > 50e6 ? 'warn' : 'good', `${(bytes / 1048576).toFixed(2)} MB used by Spider`);
   } catch (e) { add('Browser storage', 'warn', 'Could not be measured: ' + e.message); }
+  {
+    const sysCalm = (() => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } })();
+    const still = cur.reduceMotion === true ? ' Less motion is on, so it appears where the work is instead of walking.'
+      : (cur.pageSpiderSystemCalm !== false && sysCalm ? ' This computer asks for less motion, so it appears where the work is instead of walking ' +
+        '(Settings, Look and feel: switch off "Keep the page spider still when the computer asks for less motion" to let it walk).' : '');
+    const speed = ({ quick: 'quick', normal: 'normal', show: 'slow' })[cur.pageSpiderSpeed] || 'normal';
+    add('Page spider', cur.pageSpider === false ? 'off' : (still ? 'warn' : 'good'), cur.pageSpider === false
+      ? 'Switched off: no spider on the page while Spider works (Settings, Look and feel).'
+      : `On: it walks to each link, button or box before Spider uses it (${speed} walks, ${Number(cur.pageSpiderSize) || 100}%, ${cur.pageSpiderLook || 'living'} look` +
+        `${cur.pageSpiderSilk === false ? '' : ', with silk'}).${still} Try it: the owner's bay in the panel, Developer tools, Test walk.`);
+  }
   add('SPHERE website', cur.sphereSiteState === true ? 'good' : 'off', cur.sphereSiteState === true
     ? 'Shares the spin, and Spider\'s state word, step and next route; never the task, the page or anything typed (Settings, Connected apps).'
     : 'Shares the spin only (Settings, Connected apps).');

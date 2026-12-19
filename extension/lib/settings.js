@@ -38,7 +38,7 @@ export const GROUPS = [
   { id: 'notify', title: 'Notifications', blurb: 'Telling you when Spider needs you or finishes.' },
   { id: 'connections', title: 'Connected apps', blurb: 'Other Caveman Focus programs Spider can check on.' },
   { id: 'updates', title: 'Updates', blurb: 'Installing another Spider zip from your Downloads folder.' },
-  { id: 'look', title: 'Look and feel', blurb: 'Theme, text size and motion.' },
+  { id: 'look', title: 'Look and feel', blurb: 'Theme, text size, motion, and the spider you can watch on the page.' },
   { id: 'debug', title: 'Debug and testing', blurb: 'Practice mode, step-by-step, logging and test switches.' },
   { id: 'sizes', title: 'Sizes and amounts', blurb: 'How much Spider reads, lists and keeps. Bigger numbers give the AI more to work with, but each step gets slower.' },
   { id: 'advanced', title: 'Advanced', blurb: 'Fine timing and fixes for AI websites.' },
@@ -405,9 +405,32 @@ export const SETTINGS = [
   { key: 'textSize', group: 'look', kind: 'choice', type: 'number', min: 80, max: 160, step: 5, unit: '%', default: 100,
     label: 'Text size', help: 'For the panel, Settings and Debug pages.' },
   { key: 'reduceMotion', group: 'look', kind: 'choice', type: 'toggle', default: false,
-    label: 'Less motion (saves power)', help: 'Calmer SPHERE and no animated bars. Good for the HP.' },
+    label: 'Less motion (saves power)', help: 'Calmer SPHERE and no animated bars. The spider on the page does not walk: it just appears where the work is. Good for the HP.' },
   { key: 'showProtectionBar', group: 'look', kind: 'choice', type: 'toggle', default: true,
     label: 'Show a bar in the panel when protections are off', help: 'So you always see when Spider is running with fewer protections.' },
+  // the spider you can watch on the page while Spider works (lib/crawler.js, lib/engine-crawl.js)
+  { key: 'pageSpider', group: 'look', kind: 'choice', type: 'toggle', default: true,
+    label: 'Show the spider on the page while Spider works',
+    help: 'A small spider walks to each link, button or box before Spider uses it, taps what Spider clicks, drums while it types, scans while it reads, ' +
+      'waits beside what Spider asks you about, and climbs away when the task ends. It only follows real steps and never wanders. It is only a picture: ' +
+      'clicks pass straight through it, the page cannot see it, and it hides for the screenshots Spider sends to an AI. Each walk adds a moment before ' +
+      'the step (see how fast it walks, below). Off: Spider works exactly as before, with no spider on the page.' },
+  { key: 'pageSpiderSpeed', group: 'look', kind: 'choice', type: 'choice', default: 'normal',
+    options: [{ value: 'quick', label: 'Quick (0.1 to 0.3 seconds a walk)', risk: 'safe' }, { value: 'normal', label: 'Normal (0.3 to 0.7 seconds)', risk: 'safe' },
+      { value: 'show', label: 'Slow, easy to follow (0.5 to 1.5 seconds)', risk: 'safe' }],
+    label: 'How fast the page spider walks', help: 'Spider lets the spider arrive before it clicks or types, so a slower walk makes each of those steps a little slower. A long walk is quicker per inch than a short one.' },
+  { key: 'pageSpiderSize', group: 'look', kind: 'choice', type: 'number', min: 50, max: 250, step: 10, unit: '%', default: 100,
+    label: 'Size of the page spider', help: '100% is about a fingertip on the screen: a body of 22 pixels, legs reaching about three times that.' },
+  { key: 'pageSpiderLook', group: 'look', kind: 'choice', type: 'choice', default: 'living',
+    options: [{ value: 'living', label: 'Living Network (navy, glowing in the colour of the work)', risk: 'safe' }, { value: 'bright', label: 'Bright (all in the colour of the work)', risk: 'safe' },
+      { value: 'gold', label: 'Gold', risk: 'safe' }, { value: 'ghost', label: 'Ghost (half see-through)', risk: 'safe' }],
+    label: 'How the page spider looks', help: 'Its glow takes the colour of what Spider is doing, like the panel emblem: blue in the browser, violet while thinking, yellow while it waits for you, green when done, red when something went wrong.' },
+  { key: 'pageSpiderSilk', group: 'look', kind: 'choice', type: 'toggle', default: true,
+    label: 'The page spider leaves silk', help: 'A thread from each thing Spider used to the next, so you can see the path the task took on the page. Threads fade, and are gone after two minutes or when the spider leaves.' },
+  { key: 'pageSpiderSystemCalm', group: 'look', kind: 'choice', type: 'toggle', default: true,
+    label: 'Keep the page spider still when the computer asks for less motion',
+    help: 'Windows can ask apps for less motion (Settings, Accessibility, Visual effects: Animation effects off). On: the page spider then appears at each step without walking, ' +
+      'like the panel emblem. Off: it walks anyway. Spider\'s own "Less motion" always keeps it still.' },
 
   // ------------------------------------------------------------ debug
   { key: 'practiceMode', group: 'debug', kind: 'choice', type: 'toggle', default: false,
@@ -571,7 +594,7 @@ export const PRESETS = [
   { id: 'lowpower', name: 'Low-power (for the HP)', blurb: 'Lighter on a 4 GB laptop: fewer pages, shorter page reads, calmer visuals, one reused AI window.',
     values: { pages: 3, crawlPages: 10, pageItems: 80, pageChars: 2000, reduceMotion: true, closeBrain: false, debugKeep: 500, logLevel: 'quiet', traceHelper: false } },
   { id: 'debug', name: 'Debug', blurb: 'Record everything for finding bugs, and slow down a little so you can watch.',
-    values: { logLevel: 'trace', traceHelper: true, debugKeep: 5000, stepDelayMs: 500 } },
+    values: { logLevel: 'trace', traceHelper: true, debugKeep: 5000, stepDelayMs: 500, pageSpiderSpeed: 'show' } },
   { id: 'practice', name: 'Practice', blurb: 'Spider plans and asks as usual but does nothing for real.',
     values: { practiceMode: true } },
 ];

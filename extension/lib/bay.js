@@ -37,7 +37,7 @@ const SECTIONS = [
   { id: 'map', title: 'Map and key', sub: 'Every part of Spider and around it, live', badge: 'MAP', fill: fillMap },
   { id: 'set', title: 'Every setting', sub: '', badge: 'ALL', fill: fillSettings },
   { id: 'chk', title: 'Quick checks', sub: 'One click each, said in words', badge: 'CHECK', fill: fillChecks },
-  { id: 'dev', title: 'Developer tools', sub: 'Extension, storage, tabs, channels, CDP', badge: 'DEV', fill: fillDev },
+  { id: 'dev', title: 'Developer tools', sub: 'Extension, page spider, storage, tabs, channels, CDP', badge: 'DEV', fill: fillDev },
   { id: 'fun', title: 'Serial and fun', sub: 'Serial, versions, history, tips, credits', badge: 'FUN', fill: fillFun },
 ];
 
@@ -81,6 +81,7 @@ function openSection(id) {
 // ---------------------------------------------------------------- tips for what you are doing
 const TIPS = {
   do: ['Say what finished looks like ("...until the cart shows 2 items"), so Spider and its AI can check the work.',
+    'Watch the page: the spider walks to each link or button before Spider uses it, and its glow says what Spider is doing. Settings, Look and feel: its speed, size, look and silk.',
     'Allow + trust this task (on a card) lets ordinary steps go ahead for the rest of this task. Steps set to "Always ask" still ask.',
     'The route chip on a card says where the step goes before it runs: Browser, Windows, Clicker, Python or Tools.'],
   ask: ['Tick two or more AIs and choose who compares them: Spider cross-checks the answers for you.',
@@ -150,6 +151,8 @@ const NODES = [
     what: 'cavemanfocus.si and your local copy: the bridge passes the SPHERE spin back and forth, so the website and Spider\'s SPHERE spin the same way. Since 5.1, if you turn it on (Connected apps), the website can also show Spider\'s state word, step and next route; never the task, the page or anything typed.', set: 'connections' },
   { id: 'mc', lane: 'web', row: 5, word: 'Mission Control', color: 'amber', file: 'your local dashboard',
     what: 'Your always-on local dashboard. Spider only checks that it answers (Debug page) and opens it for you; it never drives it.', set: 'connections' },
+  { id: 'crawler', lane: 'web', row: 6, word: 'Page spider', color: 'blue', file: 'lib/crawler.js · lib/engine-crawl.js',
+    what: 'Since 5.2: the spider you can watch on the page while Spider works. It walks to each link, button or box before Spider uses it, taps what Spider clicks, drums while it types, scans while it reads, waits beside what Spider asks you about, and climbs away at the end. Only a picture: clicks pass through it, the page cannot see it, and the AI\'s screenshots leave it out. It holds a line to this panel and leaves at once if the panel closes.', set: 'look' },
   { id: 'helper', lane: 'pc', row: 0, word: 'Helper', color: 'amber', file: 'helper/spider_helper.py',
     what: 'The small program on your PC (Python standard library only) that lets Spider run Python, use Windows, drive the Auto Clicker and prove itself on this PC. The browser only starts it for the extensions on its list.', set: 'python' },
   { id: 'python', lane: 'pc', row: 1, word: 'Python', color: 'cyan', file: 'workbench · runs folder',
@@ -168,7 +171,7 @@ const EDGES = [
   ['you', 'panel', 'you'], ['panel', 'tabs', 'cdp'], ['panel', 'ais', 'web'], ['panel', 'boba', 'web'], ['panel', 'github', 'web'],
   ['panel', 'helper', 'native'], ['helper', 'python', 'local'], ['helper', 'windows', 'local'], ['helper', 'note', 'local'], ['helper', 'clicker', 'clicker'],
   ['helper', 'files', 'local'], ['panel', 'silk', 'ledger'], ['panel', 'store', 'storage'], ['panel', 'views', 'bc'], ['panel', 'mill', 'bc'], ['sw', 'panel', 'storage'],
-  ['views', 'site', 'bridge'], ['pages2', 'mc', 'web'], ['pages2', 'store', 'storage'], ['you', 'note', 'you'],
+  ['views', 'site', 'bridge'], ['pages2', 'mc', 'web'], ['pages2', 'store', 'storage'], ['you', 'note', 'you'], ['panel', 'crawler', 'crawl'],
 ];
 const KINDS = {
   you: { word: 'Your yes and no', color: 'gold', dash: [] },
@@ -181,10 +184,11 @@ const KINDS = {
   storage: { word: 'Browser storage', color: 'gray', dash: [3, 3] },
   bc: { word: 'Live state (BroadcastChannel "spider")', color: 'violet', dash: [1, 3] },
   bridge: { word: 'SPHERE spin bridge', color: 'violet', dash: [8, 3, 2, 3] },
+  crawl: { word: 'The page spider (drawn on the page; a line back to the panel)', color: 'blue', dash: [2, 2] },
 };
 // which lines carry the work right now, from the engine's live state
 const LIVE_EDGES = {
-  thinking: [['panel', 'ais']], research: [['panel', 'ais'], ['panel', 'tabs']], browser: [['panel', 'tabs']],
+  thinking: [['panel', 'ais']], research: [['panel', 'ais'], ['panel', 'tabs']], browser: [['panel', 'tabs'], ['panel', 'crawler']],
   desktop: [['panel', 'helper'], ['helper', 'windows']], python: [['panel', 'helper'], ['helper', 'python']], tools: [['panel', 'store']],
   waiting: [['you', 'panel']], loop: [['panel', 'boba']],
 };
@@ -277,6 +281,8 @@ async function refreshStatus() {
   set('boba', s.bobaUrl ? 'good' : 'off', s.bobaUrl ? 'Chat address set' : 'No Boba chat set (Boba loop tab)');
   set('github', 'good', 'Read only');
   set('site', 'good', s.sphereSiteState === true ? 'Spin and Spider\'s state shared' : 'Spin shared');
+  set('crawler', s.pageSpider === false ? 'off' : (busy === 'browser' ? 'work' : 'good'), s.pageSpider === false ? 'Switched off (Settings, Look and feel)'
+    : (busy === 'browser' ? 'Walking on the page with Spider' : `On · ${({ quick: 'quick', normal: 'normal', show: 'slow' })[s.pageSpiderSpeed] || 'normal'} walks${s.reduceMotion === true ? ' · Less motion: it does not walk' : ''}`));
   set('mc', s.missionControlCheck === false || !s.missionControlUrl ? 'off' : 'good', s.missionControlCheck === false || !s.missionControlUrl ? 'Not checked (Settings, Connected apps)' : 'Checked on the Debug page');
   const ready = !!(h && h.ready);
   set('helper', ready ? 'good' : 'warn', h ? h.summary() : 'Not started');
@@ -676,6 +682,28 @@ function fillDev(body) {
   const copy = el('button', 'small', 'Copy the extension ID');
   copy.onclick = () => navigator.clipboard.writeText(chrome.runtime.id).then(() => api.toast('Extension ID copied'));
   body.append(el('h4', 'bay-h', 'This extension'), facts, copy);
+  // the page spider (lib/crawler.js): a test walk on the page you are looking at
+  body.append(el('h4', 'bay-h', 'Page spider'));
+  const twb = el('button', 'small', 'Test walk on the page you are looking at');
+  twb.id = 'bay_testwalk';
+  const two = el('p', 'bay-p', 'It visits a few links and buttons there and taps the air above them. Nothing is clicked, typed or written down. Only while Spider is idle; STOP ends it.');
+  two.id = 'bay_testwalk_said';
+  twb.onclick = async () => {
+    const e = api.engine && api.engine();
+    if (!e || !e.crawlTour) return;
+    twb.disabled = true;
+    try {
+      let [t] = await chrome.tabs.query({ active: true, lastFocusedWindow: true, windowType: 'normal' });
+      if (!t || !/^(https?|file):/i.test(t.url || '')) [t] = (await chrome.tabs.query({ active: true, windowType: 'normal' })).filter((x) => /^(https?|file):/i.test(x.url || ''));
+      if (!t) { two.textContent = 'Open a web page in a tab first (not a browser page or one of Spider\'s own).'; return; }
+      const r = await e.crawlTour(t.id);
+      let where = t.url;
+      try { where = new URL(t.url).host || t.url; } catch (err) { /* keep the address */ }
+      two.textContent = r.ok ? `It visited ${r.n} thing${r.n === 1 ? '' : 's'} on ${where}. Nothing was clicked.` : `No walk: ${r.why}.`;
+    } catch (err) { two.textContent = 'The test walk did not work: ' + (err.message || err); }
+    finally { twb.disabled = false; }
+  };
+  body.append(twb, two);
   // storage
   body.append(el('h4', 'bay-h', 'Browser storage, by name'));
   const sl = el('div', 'bay-list'); sl.id = 'bay_store';
@@ -796,6 +824,8 @@ function fillDev(body) {
 
 // ================================================================ SERIAL AND FUN
 const HISTORY = [
+  ['5.2', 'The spider on the page: watch it walk to each link, box and button before Spider uses it, tap, type, and leave when the task ends'],
+  ['5.1', 'SPHERE live: the SPHERE website can show what Spider is doing, only after your yes'],
   ['5.0', 'Living Network: the living emblem, where each step goes before it runs, the step timeline and Evidence, this bay, SPHERE and MILLENNIUM upgrades, one look on every page'],
   ['4.3.1', 'The five 4.0.1 fixes brought back onto 4.3'],
   ['4.3', 'No fixed waits: Spider watches the page until it is still'],
@@ -822,6 +852,7 @@ const SAYS = [
   'I learned that form. Next time I replay it, and you still say yes.',
   'Built for 4 GB of RAM and a 1366×768 screen. If it works there, it works.',
   'Eight legs, one panel, zero monthly bills.',
+  'Watch my legs: I walk to it before I touch it, so nothing I click is a surprise.',
 ];
 function fillFun(body) {
   const plate = el('div', 'bay-plate');
@@ -844,7 +875,7 @@ function fillFun(body) {
   counters(facts);
   body.append(el('h4', 'bay-h', 'How Spider grew'));
   const hl = el('ol', 'bay-history');
-  for (const [v, w] of HISTORY) { const li = el('li', v === '5.0' ? 'now' : ''); li.append(el('b', '', v), el('span', '', w)); hl.append(li); }
+  for (const [v, w] of HISTORY) { const li = el('li', v === HISTORY[0][0] ? 'now' : ''); li.append(el('b', '', v), el('span', '', w)); hl.append(li); }
   body.append(hl);
   body.append(el('h4', 'bay-h', 'Spider says'));
   const q = el('blockquote', 'bay-quote', SAYS[Math.floor(Math.random() * SAYS.length)]);

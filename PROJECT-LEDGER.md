@@ -1,7 +1,7 @@
 # Spider: project ledger (read this first)
 
-Updated 2026-12-18 by a Claude session (Spider 5.0: one place to ask, see the step, stop it and find the evidence;
-built on 4.3.1). Short on purpose: the history is in WORKLOG.md.
+Updated 2026-12-19 by a Claude session (Spider 5.2: the spider you can watch on the page; built on 5.1, which is
+5.0 + the SPHERE website switch). Short on purpose: the history is in WORKLOG.md.
 
 ## Objective and definition of done
 Spider is the owner's AI worker for Caveman Focus (CF-0): a browser extension that works in the owner's
@@ -41,6 +41,12 @@ step, stop it, and find evidence of the result; every SPHERE bubble leads to a w
 setup step or what is missing; say before a step runs whether it goes to the browser, Windows or a paired
 Clicker; say why a job waits. Done as 5.0 (see README): no rule, card or protection changed.
 
+Owner feedback for 5.2 (2026-12-19), after looking at 5.0: "I didn't see any of the functional visual spider
+actually moving around in real time"; the owner hoped to "see it move to links" with a body that looks "like a
+really cool Webcrawler functionally running around doing things". Done as 5.2 (see README): a spider drawn on
+the page Spider works on, walking to each thing before Spider uses it. Every move is a real step; no rule,
+card or protection changed.
+
 ## Where things are
 - Code: github.com/whoiwts110217-creator/spider
   - `main` = Spider 3.0.0 (release). Not touched.
@@ -65,17 +71,21 @@ Clicker; say why a job waits. Done as 5.0 (see README): no rule, card or protect
   - `spider/5.1-sphere-live` (on GitHub since 2026-12-19, pushed with the owner's yes) = 5.0 + the switch
     that lets the SPHERE website show Spider's state word, step and next route (off as shipped). Version 5.1.0;
     helper and Spider Desktop unchanged.
+  - `spider/5.2-page-spider` (local; not pushed) = 5.1 + the spider you can watch on the page (`lib/crawler.js`,
+    `lib/engine-crawl.js`, six Look and feel settings). Version 5.2.0; helper and Spider Desktop unchanged.
   - `panel-expansion` (on GitHub, 44416f1) = 3.0.0 + an earlier Owner-panel expansion written into panel.html,
     panel.js and panel.css. 5.0's owner's bay (lib/bay.js) does that job on the 4.x line; do not merge
     `panel-expansion` into 5.0 (it is based on 3.0.0 and would duplicate the bay).
 - The owner's private Google Drive: release zips and checkpoint notes (Spider, Auto Clicker, Mission Control).
-- Install guide: INSTRUCTIONS.txt (PART 8 Settings, PART 9 Debug, PART 10 = the 5.1 check on the HP, S1-S16).
-  Architecture: README.md ("What's new in Spider 5.1", then 5.0, 4.3.1, 4.3, 4.2, 4.1 and 4.0). Speed bench: tests/bench_speed.py
+- Install guide: INSTRUCTIONS.txt (PART 8 Settings, PART 9 Debug, PART 10 = the 5.2 check on the HP, S1-S17).
+  Architecture: README.md ("What's new in Spider 5.2", then 5.1, 5.0, 4.3.1, 4.3, 4.2, 4.1 and 4.0). Speed bench: tests/bench_speed.py
   (`BENCH_AI=2000,20` makes the test AI behave more like a real AI website; `BENCH_WHERE=1` prints where the
   seconds went).
 
 ## Current checkpoint
-Spider 5.1.0 on branch `spider/5.1-sphere-live` (5.0 + the SPHERE website switch; see WORKLOG), on GitHub since
+Spider 5.2.0 on branch `spider/5.2-page-spider` (5.1 + the spider on the page; see WORKLOG), committed locally;
+pushing it waits for the owner's yes. Install package Spider5.2.0.zip (git archive of the 5.2 commit).
+Before it: Spider 5.1.0 on branch `spider/5.1-sphere-live` (5.0 + the SPHERE website switch; see WORKLOG), on GitHub since
 2026-12-19 with the owner's yes. Install package Spider5.1.0.zip (git archive of 702dcfe, the 5.1 commit), sent
 to the owner with backup bundles of both branches. The website half is the sphere-site repository's Rev L,
 branch `sphere/rev-l-living-network` (9efc28b), also on GitHub; merging it to main publishes the site and waits
@@ -120,10 +130,20 @@ Linux lab only.
   SPHERE `doHere`/`doCoverage`, MILLENNIUM chains (`status.js` `chainOf`, `blockersOf`, `chainEdges`,
   `usersOf`), help text for the last 12 settings, 8 new pieces (UI-ROUTE, UI-STEPS, UI-WHY, UI-EVIDENCE,
   UI-DOHERE, UI-CHAIN, UI-BAY, UI-LOOK; 108 pieces in 14 groups), lab tests 93 and 94, tests/test_look.mjs.
+- 5.1: `sphereSiteState` and `engine.shareSphere()` (the SPHERE website may show Spider's state word, step and
+  next route, after the owner's yes); lab test 65b. 149 settings.
+- 5.2: `lib/crawler.js` (the spider drawn on the work tab: walk, tap, type, scan, brace, drag, wait beside
+  what a card asks about, done, problem, leave; silk; `standAt`; closed shadow root, no pointer events),
+  `lib/engine-crawl.js` (Engine brick `Crawl`: `crawlBefore`, `crawlTap`, `crawlState`, `crawlTour`),
+  `Tab.crawl`, `dom.js` (its box left out of the quick page check; `rect` gives the size), the panel's
+  `spider-crawler` port, six settings (155), Health row, bay map node, tip and Test walk, UI-CRAWL
+  (109 pieces), lab test 95, four Node tests (one fails if an Engine brick replaces another's method).
 
 ## Outstanding requirements
-1. Verify on the owner's HP (nothing 4.x or 5.0 has run on Windows): install 5.0 (U0-U7), PART 5, PART 6,
-   PART 7 D1-D12 (still not done for 3.1 either), PART 10 S1-S15 (S11-S15 are the 5.0 checks).
+1. Verify on the owner's HP (nothing 4.x or 5.x has run on Windows): install 5.2 (U0-U7), PART 5, PART 6,
+   PART 7 D1-D12 (still not done for 3.1 either), PART 10 S1-S17 (S11-S14 are the 5.0 checks, S15 the 5.1
+   check, S16 the page spider). The page spider's speed on the HP (a 4 GB machine) is unmeasured: if it
+   stutters, "Less motion" or Quick are the fixes, and a report says which.
 1b. Measure 4.3 with the owner's real free AIs (the lab's test AI is cooperative; whether real ones send good
    plans and plan-ending dones is untested). Next speed-ups to try: when the first AI is slow, also ask the
    next one and take the first valid step (costs the second AI's free messages only on slow answers); keep
@@ -171,11 +191,23 @@ Linux lab only.
   among others), so it asks for a few clicks even when the owner runs Fully autonomous.
 - A lab screen without a window manager keeps every Tk window on top, so "keep above other windows" can
   only be checked on Windows.
+- Found in 5.2 while recording a demo, not changed (older code, from 3.0): Spider opens the AI's window at
+  520 by 760 near the top right (`engine.js` `brainHost`). On a screen under about 420 px tall in
+  Windows' scaled pixels, Chrome refuses that ("Bounds must be at least 50% within visible screen space") and the
+  task stops at its start. The HP at 1366x768 is fine at 100% and 125% scaling. Fix when wanted: fit the window to
+  `screen.availWidth/availHeight`.
 - Lab test 24 (a link that opens a new tab) failed once in the first full 5.0 run and passed in every run
   since (alone, in order with tests 01-24, and in the final full run). Its cause is unknown: the old
   failure dump showed only older log lines. Dumps now show the newest lines; if it fails again, read them.
 
 ## Verification evidence (Linux lab only; nothing has run on Windows)
+- 5.2.0 on `spider/5.2-page-spider`: `python -W default -m unittest tests.test_helper tests.test_spider2` = 131 run
+  in 738 s, OK, 3 skipped (no tkinter). New: test 95 (the spider on the page). Node 64/64 (new: walk times, legs
+  and gait, where it stands, no brick replacing another's method); `make_lego.py --check` ok. Lab evidence 5.2.0:
+  99 records, none failed; 9 Windows-only pieces "not testable here"; UI-CRAWL GREEN (self-test: both click
+  walks real, 397 and 266 ms, and the spider gone at the end). The first full run caught a real bug (the page
+  spider's `crawl` replaced Read site's; see WORKLOG), fixed before this run. Watched end to end with the real
+  extension on the lab pages (frames of the work tab). Speed on the HP not measured.
 - 5.1.0 on `spider/5.1-sphere-live`: `python -W default -m unittest tests.test_helper tests.test_spider2` = 130 run
   in 616 s, OK, 3 skipped (no tkinter). New: test 65b (the website sees Spider's state only after the owner's yes,
   only four coarse fields, taken back on no). Node 60/60; `make_lego.py --check` ok. Lab evidence 5.1.0: 98 records,
@@ -228,6 +260,7 @@ Linux lab only.
 - Nothing has run on Windows or the HP.
 
 ## Next executable step
-Owner: install Spider5.1.0.zip on the HP (U0-U7 in INSTRUCTIONS.txt), then PART 10 (S1-S16; S15 needs Rev L
-live on cavemanfocus.si), and send the "Report a problem" file. Look at the website's
+Owner: say whether to push `spider/5.2-page-spider` to GitHub. Install Spider5.2.0.zip on the HP (U0-U7 in
+INSTRUCTIONS.txt), then PART 10 (S1-S17; S15 needs Rev L live on cavemanfocus.si; S16 is the page spider), and
+send the "Report a problem" file. Look at the website's
 `sphere/rev-l-living-network` and say when to merge it to main, which publishes cavemanfocus.si. A session: if the HP becomes reachable, run PART 10 there and record results here.

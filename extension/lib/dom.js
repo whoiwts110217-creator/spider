@@ -20,7 +20,12 @@ export function spiderDom(op, a) {
   // (Settings, Limits and speed: "Quick page check after each step").
   if (!S.quiet && typeof MutationObserver === 'function' && typeof document !== 'undefined') {
     const q = S.quiet = { at: Date.now(), last: 0 };
-    try { new MutationObserver(() => { q.last = Date.now(); }).observe(document, { subtree: true, childList: true, characterData: true, attributes: true }); }
+    // The spider you can watch on the page (crawler.js) is not the page changing: its one box
+    // coming or going is left out (everything else it does is drawn inside that box).
+    const mine = (n) => n && n.id === 'spider-crawler-host';
+    const pageChanged = (list) => list.some((m) => !(m.type === 'childList' && m.target === document.documentElement &&
+      [...m.addedNodes, ...m.removedNodes].every(mine)));
+    try { new MutationObserver((list) => { if (pageChanged(list)) q.last = Date.now(); }).observe(document, { subtree: true, childList: true, characterData: true, attributes: true }); }
     catch (e) { S.quiet = null; }
   }
 
@@ -332,7 +337,7 @@ export function spiderDom(op, a) {
       S.clicked = false;
       S.token = Math.random().toString(36).slice(2);
       el.addEventListener('click', () => { S.clicked = true; }, { once: true, capture: true });
-      return { ok: true, x, y, covered, token: S.token };
+      return { ok: true, x, y, w: r.width, h: r.height, covered, token: S.token };
     }
 
     case 'clicked':

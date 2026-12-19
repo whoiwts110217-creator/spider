@@ -411,3 +411,63 @@ before it runs; say why a job waits). No rule, card or protection changed.
 - Branch `spider/5.1-sphere-live`, on top of `spider/5.0-visual-overhaul` (7ac5404). Pushed to GitHub on
   2026-12-19 with the owner's yes, as was the website's `sphere/rev-l-living-network` (not merged: merging
   publishes the site). Install package Spider5.1.0.zip sent to the owner. Still Linux lab only.
+
+## 2026-12-19: Spider 5.2, the spider you can watch on the page
+
+- Why: the owner looked at 5.0 and "didn't see any of the functional visual spider actually moving around in
+  real time"; the owner hoped to "see it move to links", with a body that looks "like a really cool Webcrawler
+  functionally running around doing things". 5.0's living emblem lives in the panel; nothing moved on the page.
+- `lib/crawler.js` (new, self-contained, injected like `dom.js` into the ISOLATED world; state on
+  `globalThis.__spiderCrawler`): one `#spider-crawler-host` box (`all: initial`, fixed, `pointer-events: none`,
+  `contain: strict`) with a closed shadow root and a canvas. An eight-legged spider: body and head with a glow
+  in the emblem's state colours, legs with knees solved per leg (`knee`), an alternating gait (two groups of
+  four, `LEGS`), a curved walk (`bez`, `bezDir`) whose time is bounded per speed (`SPEED`, `walkMs`), a turn on
+  the spot before a big turn. Moods: drop in on a thread, scan, walk, tap (the leg strikes at `strikeMs`, with
+  a ripple), type (drum; a secret always drums 8 beats), brace (scroll), drag, ask (waits beside what a card is
+  about), think, paused, happy (a small web), hurt (a shake), leave (climbs its thread). Silk threads tie the
+  things used, in page coordinates, and fade within 2 minutes. `standAt` picks where it stands: four sides,
+  scored by room on the screen, whether its body would cover another control (`elementFromPoint` +
+  `closest(CONTROL)`, the target itself excluded), whether that side runs along the target and whether it is
+  the near side; a big area: it stops short of the point instead. `inview` (read-only) lists the observed ids
+  wholly on the screen, for the test walk. It answers `hide` after two frames, so screenshots never show it.
+- `lib/engine-crawl.js` (new Engine brick `Crawl`): `crawlStart/Stop/On/Calm/Opts`, `crawlTell(op, a, {wait, tab,
+  as})` (fire-and-forget, or wait at most `wait` ms with a 50 ms STOP tick, never polling fast: background
+  tabs throttle timers), `crawlBefore` (walk, then measure the target again and restart the quick page
+  check's clock), `crawlTap`, `crawlState` (sent from `signal()`, only on a change, only during a task),
+  `crawlMoved` (new tab), `crawlTour` (the bay's Test walk; idle only; taps the air; nothing clicked).
+- `engine.js`: the brick is mixed in; `runAgent` starts and stops it (stop after the last state went out)
+  and sends `look` before the first observe; `approve` sends it to wait beside the thing; `act` walks before
+  click, double and right click, hover, type, select and drag, taps before clicks, drums while typing,
+  braces on scroll, scans on read and find; `look()` hides it for the screenshot. `followNewTab` sends the
+  old tab's spider away.
+- `tab.js` `crawl()` (never throws; Spider's own pages by Runtime.evaluate as for `dom()`); `dom.js`: the
+  quiet observer ignores records that only add or remove the spider's box, and `rect` returns w and h.
+  `panel.js`: the `spider-crawler` port, accepted only while a task runs (so it leaves when the panel closes
+  or Spider reloads); `window.spider.pageSpiders()` for the tests.
+- Settings (Look and feel): `pageSpider`, `pageSpiderSpeed`, `pageSpiderSize`, `pageSpiderLook`,
+  `pageSpiderSilk`, `pageSpiderSystemCalm`; "Less motion" explains it; the Debug preset uses the slow walk.
+  155 settings in 20 groups. Debug page Health row "Page spider". Owner's bay: map node and line, tip, Test
+  walk in Developer tools, the version history (5.1 and 5.2 were missing) and one more "Spider says".
+  MILLENNIUM `UI-CRAWL` (109 pieces), proved by the self-test's approve test and lab test 95. LEGO: hands and
+  engine layers, flow step "It does the step like a person".
+- Found on the way, with real-extension captures (the lab harness, frames from CDP screencasts):
+  - Standing at the near edge of the email box covered the Subscribe button beside it: replaced by `standAt`.
+  - In a list it stood on "Red widget" below its target: added the control check and the four-side score.
+  - Waiting on the spider with 15 ms timers stalls in a background tab: replaced by a promise race.
+  - The quick page check's clock started before the walk, so it could end too early: `crawlBefore` restarts
+    it after a real walk.
+  - A capture script wrote its frames into the repository (`os.chdir`): moved out, path made absolute.
+  - The full lab run caught a name clash: the brick's first name for `crawlTell` was `crawl`, the name of
+    "Read a site" (engine-research.js), and `Object.assign` let the later brick replace it without a word, so
+    Read site broke (lab test 11). Renamed, and a new Node test fails if any brick replaces another brick's
+    method or one written in the Engine class.
+- Tests: Node 64/64 (four new in test_js_units: walk times are bounded and grow with distance; legs, gait
+  groups, knee side and lengths; where it stands; no Engine brick replaces another's method). Lab test 95 (newsletter task: two real walks, the click
+  only after the walk, the button never covered, it stands beside the button, the quick page check still
+  says "still" in under a second, it leaves and no port is left; a vision task: hidden for every screenshot;
+  Less motion: no walking; switched off: never drawn and the task works the same; Test walk: the page does
+  not change and the spider leaves). `make_lego.py --check` ok. Full lab suite: `python -W default -m unittest
+  tests.test_helper tests.test_spider2` = 131 run in 738 s, OK, 3 skipped (no tkinter). Lab evidence 5.2.0: 99
+  records, none failed, 9 Windows-only pieces "not testable here"; UI-CRAWL GREEN. Still Linux lab only.
+- Branch `spider/5.2-page-spider`, on top of `spider/5.1-sphere-live` (056074a). Local only until the owner
+  says to push it.

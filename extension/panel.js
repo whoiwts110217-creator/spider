@@ -1582,8 +1582,20 @@ async function main() {
 }
 
 // Hooks for the automated tests (and for curious Keepers in DevTools).
+// The spider on the page (lib/crawler.js) holds a line to the panel that runs the task:
+// when this panel closes or Spider is reloaded, the line drops and it leaves the page at
+// once. A panel that is not running a task lets go of the line straight away.
+const crawlPorts = new Set();
+chrome.runtime.onConnect.addListener((port) => {
+  if (!port || port.name !== 'spider-crawler') return;
+  if (!engine || !engine.crawling) { try { port.disconnect(); } catch (e) { /* gone */ } return; }
+  crawlPorts.add(port);
+  port.onDisconnect.addListener(() => crawlPorts.delete(port));
+});
+
 window.spider = {
   state: () => JSON.parse(JSON.stringify(state)),
+  pageSpiders: () => crawlPorts.size,
   desktop: () => desk,
   openDesktop,
   press: (label) => {

@@ -1,6 +1,68 @@
-# Spider 5.1: the browser extension, the helper, Spider Desktop, skills, SPHERE, MILLENNIUM, LEGO, Settings and Debug
+# Spider 5.2: the browser extension, the helper, Spider Desktop, skills, SPHERE, MILLENNIUM, LEGO, Settings and Debug
 
 **To install it, read INSTRUCTIONS.txt.** This file is for anyone looking under the hood.
+
+## What's new in Spider 5.2: the spider you can watch on the page
+
+The owner's ask after 5.0: see the spider really moving on the page while Spider works, walking to the
+links, with a body that looks like a webcrawler running around doing things. 5.2 draws it on the page
+Spider works on, and every move it makes is a real step. Nothing about what Spider may do changed.
+
+- **What you see** (`lib/crawler.js`, injected like `dom.js`): an eight-legged spider with a glowing
+  body in the colour of the work (the emblem's colours). At a task's first step it drops in on a thread;
+  it sweeps a violet scan line while Spider reads, walks a curved path to the link, box or button on an
+  alternating four-and-four gait (turning on the spot first for a big turn), stands beside it, and taps
+  it with a front leg: Spider's click lands as the leg strikes, with a ripple. It drums on a box while
+  Spider types (if your settings let Spider type a secret, the drum does not say how long it is), braces while the page scrolls, follows a
+  drag, and waits beside the thing a card asks you about (yellow). Done: green, a little web, and it
+  climbs away on its thread; a problem: red, a shake, and away. A silk thread ties the things Spider
+  used together, tied to the page so it scrolls with them, and fades within two minutes.
+- **It never wanders** (`lib/engine-crawl.js`, a new Engine brick): the engine moves it only where a step
+  really happens: before a click, double or right click, hover, typing, a choice in a list and a drag
+  (`crawlBefore`, then `crawlTap`), when a card asks about a thing (`approve`), and while Spider reads.
+  Between steps it stands still and breathes. Its state follows `signal()`, sent only on a real change.
+- **It never gets in the way:** its box (`#spider-crawler-host`) is `pointer-events: none`, `all: initial`,
+  with a closed shadow root and one canvas, so clicks go through it, `elementFromPoint` never returns it,
+  and the page's own document never changes while it moves. Where it stands (`standAt`): beside the
+  target (above or below a wide one, beside a tall one), scored over four sides so it never stands on
+  the target or on another control (`elementFromPoint` plus the control check). After a walk Spider
+  measures the target again, because a page can move meanwhile. The quick page check (`dom.js`) leaves
+  its box out, and its "still" window starts after the walk, not before it. It hides for the
+  screenshots Spider sends to an AI (`look()`: hidden, two frames, then the shot). Every call is
+  wrapped (`Tab.crawl` never throws): on a page that refuses scripts there is no spider and the task
+  goes on as before.
+- **Never left behind:** it holds a port (`spider-crawler`) to the panel, which keeps it only while a task
+  runs. The panel closing or Spider reloading takes it away at once, and ten quiet minutes in any case;
+  when the task moves to a new tab, it leaves the old one at once and carries on from the same spot.
+- **What it costs:** Spider waits for a walk before a click or typing, and for a tap's strike: a walk is
+  0.26 to 0.7 s at Normal, 0.11 to 0.28 s at Quick, 0.45 to 1.5 s at Slow (plus at most 0.22 s turning on
+  the spot), a strike 0.07 to 0.17 s. Spider waits at most the longest walk plus 0.4 s, and STOP still
+  stops at once. Measured on the lab's newsletter task at Normal: the walk to the box about 0.6 s, to
+  the button about 0.45 s, and the quick page check still found the page still in about 0.47 s.
+- **Six new settings** in Look and feel: `pageSpider` (on as Spider ships), `pageSpiderSpeed` (quick,
+  normal, show), `pageSpiderSize` (50 to 250%), `pageSpiderLook` (living, bright, gold, ghost),
+  `pageSpiderSilk` and `pageSpiderSystemCalm` (keep it still when Windows asks for less motion).
+  "Less motion" keeps it from walking: it just appears where the work is. The Debug preset uses the
+  slow walk. 155 settings now, in 20 groups.
+- **Where you see it:** the Debug page's Health list ("Page spider", and why it is still if it is);
+  the owner's bay map ("Page spider", with a live line to the panel while a task runs), a tip, the
+  version history and one more "Spider says"; and Developer tools, "Test walk on the page you are
+  looking at" (`engine.crawlTour`): only while Spider is idle, it visits up to four things on the screen
+  and taps the air above them. Nothing is clicked, typed or written down, and STOP ends it.
+- **Proof:** MILLENNIUM block `UI-CRAWL`, proved by the self-test ("Prove it on this PC": in the approve
+  test every click walk is a real walk, and the spider is gone within 5 s of the task's end) and by lab
+  test 95 (the newsletter task: walks to the box and the button, both real; Spider clicks only after the
+  walk; the button is never covered; it stands beside it; the page check still says "still" in under a
+  second; it leaves and no port is left. A vision task: hidden for every screenshot. Less motion: no
+  walking. Switched off: no spider at all, and the task works the same. The test walk: the page does not
+  change.) Node 64/64 (four new: walk times, the legs and gait, where it stands, and no Engine brick replacing
+  another's method, which the first full lab run on 5.2 caught: the page spider's first `crawl` replaced Read site's). LEGO: `crawler.js` in
+  the hands layer, `engine-crawl.js` in the engine layer, and the flow step "It does the step like a person".
+  Full lab suite on 5.2: 131 run in 738 s, OK, 3 skipped (the Spider Desktop note tests need tkinter); lab
+  evidence 5.2.0: 99 records (98 + UI-CRAWL), none failed, the 9 Windows-only pieces "not testable here" as
+  before. Also watched end to end, outside the suite, with the real extension on the lab's pages (frames of
+  the work tab): the newsletter, the widget store across two pages and the delivery address form.
+- Versions: Spider 5.2.0; the helper (3.1.1) and Spider Desktop (1.2.2) did not change.
 
 ## What's new in Spider 5.1: the SPHERE website can show what Spider is doing, after your yes
 

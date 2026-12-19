@@ -1,0 +1,171 @@
+// engine-crawl.js -- a brick of the Engine: the spider you can watch on the page.
+// It snaps onto the Engine class in engine.js (Object.assign onto its prototype), so
+// every method here works exactly as if it were written inside the class.
+//
+// While Spider does a task in a tab, a small spider (lib/crawler.js) walks on that
+// page to each link, button or box BEFORE Spider uses it, taps what Spider clicks,
+// drums while it types, scans while it reads, waits beside what Spider asks you
+// about, and climbs away when the task ends. Its glow is the colour of what Spider
+// is doing (the panel emblem's colours). Settings, Look and feel: on as Spider
+// ships, with its speed, size, look and silk; "Less motion" keeps it from walking.
+//
+// It follows real steps only (motion follows real events, never decoration): the
+// engine calls these methods where a step really happens, and nothing here decides,
+// asks or changes the page. Every call is wrapped: a page that refuses scripts, or
+// a spider that fails, never stops or slows a task -- the step goes ahead as before.
+// What Spider waits for is bounded: a walk (at most the longest walk at the chosen
+// speed, under 2 seconds) and a tap's first strike (under a fifth of a second).
+
+import { spiderCrawler } from './crawler.js';
+import { Tab } from './tab.js';
+import { STATE_COLOR } from './emblem.js';
+import { prefersCalm } from './look.js';
+import { sleep, StopError } from './util.js';
+import { debug } from './debug.js';
+
+const LIB = spiderCrawler('lib');
+
+export const Crawl = {
+  // A task starts in this tab: from now on the spider follows its steps.
+  crawlStart() {
+    this.crawling = true;
+    this.crawlAt = null;               // where it stands (screen pixels): a new page in the same task carries on from there
+    this.crawlSaid = '';               // the last state it was told
+  },
+
+  // The task is over (its last state has already gone out): the spider is told nothing more.
+  crawlStop() { this.crawling = false; },
+
+  crawlOn() { return !!(this.crawling && this.settings && this.settings.pageSpider !== false); },
+
+  // Does it walk? Not with Less motion, nor (unless you switched that off) when the computer asks for less motion.
+  crawlCalm() {
+    const st = this.settings || {};
+    let sys = false;
+    try { sys = st.pageSpiderSystemCalm !== false && prefersCalm(); } catch (e) { sys = false; }
+    return st.reduceMotion === true || sys;
+  },
+
+  crawlOpts(as) {
+    const st = this.settings || {};
+    const state = as || (this.live && this.live.state) || 'browser';
+    return {
+      size: Math.max(0.5, Math.min(2.5, (Number(st.pageSpiderSize) || 100) / 100)),
+      look: st.pageSpiderLook || 'living',
+      silk: st.pageSpiderSilk !== false,
+      speed: LIB.SPEED[st.pageSpiderSpeed] ? st.pageSpiderSpeed : 'normal',
+      calm: this.crawlCalm(),
+      state,
+      color: STATE_COLOR[state] || STATE_COLOR.browser,
+    };
+  },
+
+  // Tell the spider something. o.wait: wait for its answer, at most this many ms (STOP still
+  // stops at once); otherwise Spider does not wait at all. o.tab: a tab other than the work tab.
+  // o.as: a state to show other than Spider's own (the test walk).
+  async crawlTell(op, a = {}, o = {}) {
+    if (!this.crawlOn()) return null;
+    const tab = o.tab || this.work;
+    if (!tab) return null;
+    const p = tab.crawl(op, Object.assign({}, a, { o: this.crawlOpts(o.as), at: this.crawlAt || null }))
+      .then((r) => { this.crawlSaw(r, tab); return r; }, () => null);
+    if (!o.wait) return null;
+    // Go on the moment the spider answers; at the latest after o.wait ms, or at once on STOP.
+    let timer = 0;
+    const most = new Promise((res) => {
+      const end = Date.now() + o.wait;
+      const tick = () => { if (this.stopped || Date.now() >= end) res(null); else timer = setTimeout(tick, 50); };
+      timer = setTimeout(tick, 50);
+    });
+    const out = await Promise.race([p, most]);
+    clearTimeout(timer);
+    this.check();
+    return out;
+  },
+
+  // Remember where it stands, so on the next page of the task it carries on from the same spot.
+  crawlSaw(r, tab) {
+    if (r && typeof r === 'object' && Number.isFinite(r.x) && Number.isFinite(r.y) && tab === this.work) {
+      this.crawlAt = r.on === false ? null : { x: r.x, y: r.y, h: r.h };
+    }
+  },
+
+  // signal(): the spider takes the colour of what Spider does now, and waits, rests or
+  // celebrates with it. Only a real change of state is sent.
+  crawlState() {
+    if (!this.busy || !this.crawlOn()) return;          // a task's own states only
+    const st = (this.live && this.live.state) || '';
+    if (!st || st === this.crawlSaid) return;
+    this.crawlSaid = st;
+    this.crawlTell('state');
+  },
+
+  // Walk to what Spider is about to use (r: dom 'rect' of it), then measure it again, as the
+  // page may have moved during the walk. Returns the rect Spider should use. so: the quick
+  // page check's options: the step starts after the walk, not before it.
+  async crawlBefore(tab, r, action, how, so) {
+    if (!r || !r.ok || !this.crawlOn()) return r;
+    const t0 = Date.now();
+    const res = await this.crawlTell('go', { x: r.x, y: r.y, how, box: r.w ? { w: r.w, h: r.h } : null, id: action.id },
+      { wait: LIB.longestWalk(this.crawlOpts().speed) + 400 });
+    const said = { how, ms: Date.now() - t0, walked: !!(res && res.ms), calm: !!(res && res.calm), hidden: !!(res && res.hidden), at: Date.now() };
+    debug('crawl', 'walk', said);
+    (this.crawlLog = (this.crawlLog || []).concat([said])).splice(0, Math.max(0, this.crawlLog.length - 20));   // the self-test reads it
+    if (!res || !res.ms) return r;                      // it did not walk: nothing moved meanwhile
+    if (so) so.from = Date.now();
+    const r2 = await tab.dom('rect', { id: action.id }).catch(() => null);
+    return r2 && r2.ok ? r2 : r;
+  },
+
+  // A tap on what Spider clicks: Spider clicks when the spider's leg strikes, so you see it.
+  async crawlTap(r) {
+    if (!r || !r.ok || !this.crawlOn()) return;
+    await this.crawlTell('tap', { x: r.x, y: r.y }, { wait: LIB.strikeMs(this.crawlOpts().speed) + 150 });
+  },
+
+  // Spider moved to a new tab: the spider leaves the old one at once; on the new
+  // one it appears where it stood and carries on.
+  crawlMoved(old) {
+    if (!old || !this.crawlOn()) return;
+    this.crawlTell('leave', { quick: true }, { tab: old });
+  },
+
+  // The developer bay's "Test walk": the spider visits a few links, buttons and boxes on
+  // the page you are looking at, and taps the air above them. Nothing is clicked, typed
+  // or changed, and nothing is written down. Only while Spider is idle; STOP ends it.
+  async crawlTour(tabId, most = 4) {
+    if (this.busy || this.looping || this.crawling) return { ok: false, n: 0, why: 'Spider is busy: try again when it is idle.' };
+    if (!this.settings || this.settings.pageSpider === false) return { ok: false, n: 0, why: 'The page spider is switched off (Settings, Look and feel).' };
+    const tab = new Tab(tabId);
+    this.stopped = false;
+    this.crawling = true; this.crawlAt = null; this.crawlSaid = '';
+    let n = 0, why = '';
+    try {
+      const obs = await tab.dom('observe', { part: 1, chars: 200, max: 80, screen: true }).catch(() => null);
+      if (!obs || !obs.items) { why = 'Spider cannot work on this page (a browser page, the Web Store, or a PDF)'; return { ok: false, n, why }; }
+      const shown = (await tab.crawl('inview', { ids: obs.items.filter((it) => !it.disabled).map((it) => it.id) })) || [];
+      const step = Math.max(1, Math.floor(shown.length / most));
+      const ids = shown.filter((id, i) => i % step === 0).slice(0, most);
+      const speed = this.crawlOpts().speed;
+      await this.crawlTell('look', {}, { tab, wait: 900, as: 'browser' });
+      await sleep(this.crawlCalm() ? 200 : 900);
+      for (const id of ids) {
+        const r = await this.crawlTell('go', { id, how: 'click' }, { tab, wait: LIB.longestWalk(speed) + 400, as: 'browser' });
+        if (!r) break;
+        await this.crawlTell('tap', { id }, { tab, wait: LIB.strikeMs(speed) + 150, as: 'browser' });
+        n++;
+        await sleep(450);
+        this.check();
+      }
+      this.crawlTell('state', {}, { tab, as: n ? 'done' : 'idle' });
+      if (!ids.length) why = 'no link, button or box is on the screen there';
+      return { ok: n > 0, n, why };
+    } catch (e) {
+      if (!(e instanceof StopError)) throw e;
+      this.crawlTell('leave', { quick: true }, { tab });
+      return { ok: false, n, why: 'stopped' };
+    } finally {
+      this.crawling = false;
+    }
+  },
+};
