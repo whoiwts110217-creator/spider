@@ -3,6 +3,7 @@
 // coloured by proof, the same pieces MILLENNIUM shows) and skill bricks. The map is made
 // from the real code by tools/make_lego.py, so it cannot drift from it.
 
+import('./lib/look.js').then((m) => m.start()).catch(() => {});   // theme, text size and calm, as set
 const $ = (s) => document.querySelector(s);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const COLORS = { GREEN: '#51cf66', YELLOW: '#fcc419', RED: '#ff6b6b', GRAY: '#868e96' };

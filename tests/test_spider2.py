@@ -91,6 +91,9 @@ LAB_BLOCKS = {
     "test_82_debug_page_checks_and_live_trail": ["DBG-PAGE", "DBG-TRAIL"],
     "test_83_the_note_follows_its_settings": ["DK-CONFIG"],
     "test_84_own_control_pages_stay_off_limits_unless_you_allow": ["SET-POLICY"],
+    # 5.0: one place to ask, see the step, stop it and find the evidence
+    "test_93_each_step_says_where_it_goes_why_it_waits_and_how_it_ended": ["UI-ROUTE", "UI-WHY", "UI-STEPS", "UI-EVIDENCE"],
+    "test_94_the_owners_bay_millennium_chain_and_sphere_actions": ["UI-BAY", "UI-CHAIN", "UI-DOHERE", "UI-LOOK"],
 }
 
 CHROME = shutil.which("google-chrome") or shutil.which("chromium") or find_browser()
@@ -295,7 +298,16 @@ class Harness:
             if pred(st):
                 return st
             time.sleep(0.3)
-        raise AssertionError("timed out waiting for %s; state=%s" % (what, json.dumps(st, indent=1)[:3000]))
+        raise AssertionError("timed out waiting for %s; state=%s" % (what, self.brief(st)))
+
+    @staticmethod
+    def brief(st):
+        # the state without its long log, then the newest log lines: what happened last is what explains a failure
+        if not isinstance(st, dict):
+            return json.dumps(st)[:3000]
+        rest = {k: v for k, v in st.items() if k != "log"}
+        tail = ["%s %s" % (l.get("icon", ""), str(l.get("text", ""))[:200]) for l in (st.get("log") or [])[-25:]]
+        return json.dumps(rest, indent=1)[:2500] + "\nnewest log lines:\n" + "\n".join(tail)
 
     def wait_card(self, kind=None, timeout=90):
         return self.wait(lambda s: s["waiting"] and (kind is None or s["waiting"]["type"] == kind),
@@ -307,7 +319,7 @@ class Harness:
             if not self.busy():
                 return self.state()
             time.sleep(0.3)
-        raise AssertionError("Spider still busy; state=%s" % json.dumps(self.state(), indent=1)[:3000])
+        raise AssertionError("Spider still busy; state=%s" % self.brief(self.state()))
 
     def press(self, label):
         ok = self.js("window.spider.press(%s)" % json.dumps(label))
@@ -1124,7 +1136,8 @@ class Spider2(unittest.TestCase):
         passed = {x["block"] for x in r["records"] if x["pass"] is True}
         for b in ("BR-CLICK", "BR-CARD", "PY-RUN", "PY-EXEC", "SK-PYCOMPAT", "LOOP-BOBA", "TL-STAGES", "AG-RECOVER", "POL-APPROVE", "UI-SPHERE", "UI-MILL",
                   "VIS-LOOK", "SKL-ADD", "SKL-USE", "SKL-LEARN", "SKL-REPLAY", "SCH-RUN", "SCH-WATCH", "REP-BUNDLE",
-                  "SKL-PACK", "SKL-REPO", "SKL-GUESS", "UI-LEGO"):
+                  "SKL-PACK", "SKL-REPO", "SKL-GUESS", "UI-LEGO",
+                  "UI-ROUTE", "UI-STEPS", "UI-WHY", "UI-EVIDENCE", "UI-DOHERE", "UI-CHAIN", "UI-BAY", "UI-LOOK"):     # 5.0
             self.assertIn(b, passed)
         desk = [x for x in r["records"] if x["block"].startswith("DK-") and x["block"] != "DK-NOTE"]
         self.assertTrue(desk and all(x["pass"] is None for x in desk), "off Windows the desktop pieces are 'not testable here', not passed")
@@ -2629,6 +2642,179 @@ class Spider2(unittest.TestCase):
             self.assertIn("up to 6 steps at once", seen)
             self.assertNotIn("you may end it with done", seen)
         finally:
+            H.reset_settings(learn=False, replay=False)
+
+    # ---- 5.0: one place to ask, see the step, stop it and find the evidence
+    def test_93_each_step_says_where_it_goes_why_it_waits_and_how_it_ended(self):
+        H.reset_settings(learn=False, replay=False)
+        try:
+            self.work("/shop")
+            H.go("do", "Sign me up for the newsletter with bob@example.com")
+            c = H.wait_card("approve")
+            # before it runs: where it goes, on the card and in the mission box
+            self.assertEqual(c["waiting"]["route"], "browser")
+            chip = H.js("document.querySelector('#waiting .wroute').textContent")
+            self.assertIn("Goes to Browser", chip)
+            self.assertEqual(c["mission"]["route"], "browser")
+            self.assertEqual(H.js("document.querySelector('#m_route').textContent"), "Browser")
+            # why it waits: the setting that made it ask, in words
+            self.assertIn("Waiting for your click, because of your setting", c["mission"]["why"])
+            self.assertFalse(H.js("document.querySelector('#m_why').classList.contains('hidden')"))
+            self.assertEqual(c["mission"]["steps"][-1]["st"], "waiting")
+            self.assertEqual(H.js("document.querySelector('#m_timeline li:last-child').dataset.route"), "browser")
+            H.press("Allow")
+            c = H.wait_card("approve")
+            self.assertEqual([x["st"] for x in c["mission"]["steps"]], ["ok", "waiting"])
+            H.press("Allow")
+            st = H.wait(lambda s: s["result"] is not None, 60, "a result")
+            self.assertIn("Subscribed bob@example.com", st["result"]["text"])
+            H.wait_idle()
+            m = H.state()["mission"]
+            self.assertEqual([x["st"] for x in m["steps"]], ["ok", "ok", "ok"], m["steps"])
+            self.assertEqual([x["route"] for x in m["steps"]], ["browser", "browser", ""])
+            self.assertEqual(m["why"], "")
+            self.assertEqual(m["route"], "")
+            # the evidence: one click opens the ledger at this task's own lines
+            tid = m["tid"]
+            # an earlier search's rows on screen (here: the whole ledger) go the moment Evidence is clicked,
+            # and the list says which search its rows answer
+            H.js("document.querySelector('#silkfind').value = ''; document.querySelector('#silkfind').dispatchEvent(new Event('input')); true")
+            for _ in range(60):
+                if H.js("document.querySelector('#silklist').dataset.query === '' && document.querySelectorAll('#silklist .silkrow').length > 0"):
+                    break
+                time.sleep(0.15)
+            self.assertGreater(H.js("document.querySelectorAll('#silklist .silkrow').length"), 0)
+            self.assertEqual(H.js("document.querySelector('#m_evidence').click(); document.querySelectorAll('#silklist .silkrow').length"), 0,
+                             "the last search's rows go as soon as Evidence is clicked")
+            for _ in range(60):
+                if H.js("document.querySelector('#silklist').dataset.query") == tid:
+                    break
+                time.sleep(0.15)
+            rows = H.js("[...document.querySelectorAll('#silklist .silkrow')].map(r => r.textContent)")
+            self.assertTrue(rows)
+            self.assertTrue(all(tid in r for r in rows), rows[:3])
+            self.assertTrue(any("PROPOSE Type" in r for r in rows))
+            self.assertTrue(any("ALLOW" in r for r in rows))
+        finally:
+            H.js("document.querySelector('#silkbox').classList.add('hidden'); true")   # a full-screen sheet: never leave it over the next test
+            H.reset_settings(learn=False, replay=False)
+
+    def test_94_the_owners_bay_millennium_chain_and_sphere_actions(self):
+        H.reset_settings(learn=False, replay=False)
+        H.js("document.querySelectorAll('.sheet').forEach(s => s.classList.add('hidden')); true")   # real clicks need the bay uncovered
+        mill = sp = None
+        try:
+            # ---- the owner's bay: every setting, explained, each with a switch that saves and is written down
+            H.js("window.spiderBay.open('set'); true")
+            want = H.js("import('./lib/settings.js').then(S => S.SETTINGS.length)")
+            for _ in range(40):
+                if H.js("document.querySelectorAll('#bay .bay-set').length") >= want:
+                    break
+                time.sleep(0.15)
+            self.assertEqual(H.js("document.querySelectorAll('#bay .bay-set').length"), want)
+            self.assertEqual(H.js("document.querySelectorAll('#bay .bay-set .bay-help').length"), want, "every setting says what it does")
+            self.assertEqual(H.js("[...document.querySelectorAll('#bay .bay-set')].filter(r => !r.querySelector('.bay-ctl input, .bay-ctl select')).length"), 0,
+                             "every setting has a switch")
+            H.js("for (const k of ['learn', 'realClicksOnly']) document.querySelector('#bay_s_' + k).closest('details').open = true; true")
+            n0 = len(H.silk_lines())
+            H.real_click(H.p, "#bay_s_learn")
+            for _ in range(40):
+                if H.stored().get("learn") is True:
+                    break
+                time.sleep(0.15)
+            self.assertIs(H.stored().get("learn"), True)
+            self.assertTrue(any("SETTING learn:" in l and "owner's bay" in l for l in H.silk_lines()[n0:]))
+            # loosening a protection asks first: nothing changes until you type YES and click
+            H.real_click(H.p, "#bay_s_realClicksOnly")
+            self.assertTrue(H.js("!!document.querySelector('.bay-set[data-key=realClicksOnly] .bay-ask')"))
+            self.assertIs(H.stored().get("realClicksOnly", True), True)
+            H.js("document.querySelector('.bay-set[data-key=realClicksOnly] .bay-yes').value = 'no'; true")
+            H.real_click(H.p, ".bay-set[data-key=realClicksOnly] .bay-ask button.k-stop")
+            self.assertIs(H.stored().get("realClicksOnly", True), True, "without YES nothing changes")
+            H.js("document.querySelector('.bay-set[data-key=realClicksOnly] .bay-ask button.k-stop').click(); true")
+            time.sleep(0.4)
+            self.assertIs(H.stored().get("realClicksOnly", True), True, "a script's click does not count")
+            H.js("document.querySelector('.bay-set[data-key=realClicksOnly] .bay-yes').value = 'YES'; true")
+            H.real_click(H.p, ".bay-set[data-key=realClicksOnly] .bay-ask button.k-stop")
+            for _ in range(40):
+                if H.stored().get("realClicksOnly") is False:
+                    break
+                time.sleep(0.15)
+            self.assertIs(H.stored().get("realClicksOnly"), False)
+            H.reset_settings(learn=False, replay=False)
+            # ---- MILLENNIUM: pick a piece, see its whole chain and what blocks it; Escape lets go
+            mill = H.b.new_tab("chrome-extension://%s/millennium.html" % H.ext)
+            for _ in range(60):
+                try:
+                    if mill.js("!!(window.millennium && window.millennium.state().envs.length)"):
+                        break
+                except CDPError:
+                    pass
+                time.sleep(0.25)
+            mill.js("window.millennium.select('BR-COMBO'); true")
+            time.sleep(0.3)
+            self.assertGreaterEqual(len(mill.js("window.millennium.links()")), 4)
+            # every chain line stays among the pieces: none loops out past the board's edge
+            stray = mill.js("""(() => { const gs = [...document.querySelectorAll('.group')].map(g => g.getBoundingClientRect());
+                const lo = Math.min(...gs.map(r => r.left)) + scrollX - 10, hi = Math.max(...gs.map(r => r.right)) + scrollX + 34;
+                return [...document.querySelectorAll('#links path')].map(p => p.getBBox()).filter(b => b.x < lo || b.x + b.width > hi).length; })()""")
+            self.assertEqual(stray, 0, "a chain line loops out past the board")
+            self.assertEqual(mill.js("document.querySelectorAll('.tile.dep').length"), 2)
+            self.assertGreaterEqual(mill.js("document.querySelectorAll('.tile.up').length"), 2)
+            self.assertGreater(mill.js("document.querySelectorAll('.tile.off').length"), 50)
+            self.assertIn("what blocks this piece", mill.js("window.millennium.detailText()").lower())   # the heading is in capitals on screen
+            self.assertEqual(sorted(mill.js("window.millennium.chain('BR-COMBO')")["up"]), ["BR-CLICK", "BR-KEY", "BR-READ", "BR-TAB"])
+            mill.js("document.querySelector('.tile[data-id=BR-COMBO]').focus(); true")
+            mill.call("Input.dispatchKeyEvent", {"type": "keyDown", "key": "Escape", "code": "Escape", "windowsVirtualKeyCode": 27})
+            mill.call("Input.dispatchKeyEvent", {"type": "keyUp", "key": "Escape", "code": "Escape", "windowsVirtualKeyCode": 27})
+            time.sleep(0.3)
+            self.assertTrue(mill.js("document.querySelector('#detail').classList.contains('hidden')"))
+            self.assertEqual(mill.js("document.querySelectorAll('.tile.sel').length"), 0)
+            # one look: the light theme reaches the board while it is open
+            H.settings(theme="light")
+            for _ in range(40):
+                if mill.js("document.body.classList.contains('light')"):
+                    break
+                time.sleep(0.15)
+            self.assertTrue(mill.js("document.body.classList.contains('light')"))
+            self.assertNotEqual(mill.js("getComputedStyle(document.body).getPropertyValue('--cf-surface-1').trim()"), "#101935")
+            H.settings(theme="dark")
+            # ---- SPHERE: every bubble leads somewhere; a button fills in the panel, and nothing runs
+            sp = H.b.new_tab("chrome-extension://%s/sphere.html" % H.ext)
+            for _ in range(60):
+                try:
+                    if sp.js("!!(window.sphere && window.sphere.state().nodes > 5)"):
+                        break
+                except CDPError:
+                    pass
+                time.sleep(0.25)
+            cov = sp.js("window.sphere.doCoverage()")
+            self.assertEqual(cov["covered"], cov["nodes"], cov["none"])
+            sp.js("window.sphere.select('hub:millennium'); true")
+            self.assertIn("what you can do here", sp.js("document.querySelector('#info').innerText").lower())
+            task = [i for i in sp.js("window.sphere.state()")["ids"] if i.startswith("task:")]
+            self.assertTrue(task)
+            sp.js("window.sphere.select(%s); true" % json.dumps(task[0]))
+            text = sp.js("window.sphere.state().info")
+            self.assertIn("Do it again", text)
+            H.js("document.querySelector('#task').value = ''; true")
+            sp.js("[...document.querySelectorAll('#info .dohere button')].find(b => b.textContent === 'Do it again').click(); true")
+            for _ in range(40):
+                if H.js("document.querySelector('#task').value"):
+                    break
+                time.sleep(0.15)
+            self.assertTrue(H.js("document.querySelector('#task').value"), "the panel was filled in")
+            self.assertFalse(H.busy(), "filled in, never run")
+            for _ in range(20):
+                if "Filled in on the Spider panel" in sp.js("document.querySelector('#info').innerText"):
+                    break
+                time.sleep(0.15)
+            self.assertIn("Filled in on the Spider panel", sp.js("document.querySelector('#info').innerText"))
+            H.js("document.querySelector('#task').value = ''; true")
+        finally:
+            for pg in (mill, sp):
+                if pg:
+                    pg.close()
             H.reset_settings(learn=False, replay=False)
 
     def test_99_tampered_silk_locks_spider(self):

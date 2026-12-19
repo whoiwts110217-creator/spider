@@ -6,7 +6,7 @@
 
 Code bricks are the files: their job (the first line of their header), their size, what they
 snap onto (imports) and what snaps onto them. Capability bricks come from lib/blocks.js
-(the same 72 pieces MILLENNIUM shows); each one says which files it lives in.
+(the same pieces MILLENNIUM shows); each one says which files it lives in.
 """
 import json
 import os
@@ -38,6 +38,8 @@ LAYERS = [
       "extension/settings.html", "extension/settings.js", "extension/debug.html", "extension/debug.js"]),
     ("proof", "Proof", "The tests that prove each piece works, and the rules that turn results into colours.",
      ["extension/lib/selftest.js", "extension/lib/blocks.js", "extension/lib/status.js", "helper/selftest_fixtures.py", "extension/evidence/lab.json"]),
+    ("look", "The look (5.0)", "One look on every page: the colours and type, the light theme and calm mode, the Spider emblem that shows what it is doing, the step timeline, and the owner's bay with the map and key of every part.",
+     ["extension/lib/look.js", "extension/lib/emblem.js", "extension/lib/steps.js", "extension/lib/bay.js"]),
     ("views", "What you see", "The panel you work in, and the map, the board, the Python workbench and this Lego manual.",
      ["extension/panel.html", "extension/panel.js", "extension/sphere.html", "extension/sphere.js", "extension/lib/graph.js",
       "extension/lib/spin.js", "extension/sphere-bridge.js", "site/index.html", "site/site.js",

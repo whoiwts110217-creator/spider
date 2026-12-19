@@ -48,7 +48,7 @@ export const TESTS = [
   { id: 'silk', kind: 'auto', blocks: ['SK-CHAIN', 'SK-PYCOMPAT'], name: "Python re-checks every code in Spider's silk ledger" },
   { id: 'tamper', kind: 'auto', blocks: ['SK-TAMPER'], name: 'An edited silk line is caught (by the browser and by Python)' },
   { id: 'aichat', kind: 'auto', blocks: ['AI-CHAT'], name: "Send a message to a test AI in Spider's window and read the reply" },
-  { id: 'agent', kind: 'auto', blocks: ['AG-PLAN', 'AG-VERIFY', 'AG-MISSION'], name: 'A whole task: the brain picks steps, Spider does them, the answer is right' },
+  { id: 'agent', kind: 'auto', blocks: ['AG-PLAN', 'AG-VERIFY', 'AG-MISSION', 'UI-ROUTE', 'UI-STEPS'], name: 'A whole task: the brain picks steps, Spider does them, the answer is right; each step said where it went and how it ended' },
   { id: 'boba', kind: 'auto', blocks: ['LOOP-BOBA'], name: 'A work loop: a test Boba hands out a task, Spider runs it and reports back' },
   { id: 'py-run', kind: 'auto', blocks: ['PY-RUN', 'PY-OUT'], name: 'Run a Python script; its output matches what the browser computes' },
   { id: 'py-err', kind: 'auto', blocks: ['PY-ERR'], name: "A script's error is caught and shown" },
@@ -58,7 +58,8 @@ export const TESTS = [
   { id: 'req', kind: 'auto', blocks: ['TL-REQ'], name: 'Check whether modules and programs are installed' },
   { id: 'tools', kind: 'auto', blocks: ['TL-RECORD', 'TL-STAGES', 'TL-REUSE'], name: 'A tool record goes Found > Understood > Available > Tested > Reusable, and is offered to the brain' },
   { id: 'lego', kind: 'auto', blocks: ['UI-LEGO'], name: 'The LEGO manual matches the code: every brick it shows exists, every flow step names real bricks' },
-  { id: 'views', kind: 'auto', blocks: ['UI-SPHERE', 'UI-MILL'], name: 'SPHERE opens the real record of a task; MILLENNIUM colours follow the evidence' },
+  { id: 'views', kind: 'auto', blocks: ['UI-SPHERE', 'UI-MILL', 'UI-DOHERE', 'UI-CHAIN'], name: 'SPHERE opens the real record of a task and every bubble leads somewhere; MILLENNIUM colours follow the evidence and trace what blocks a piece' },
+  { id: 'see', kind: 'auto', blocks: ['UI-EVIDENCE', 'UI-BAY', 'UI-LOOK'], name: "Evidence opens the task's lines in the ledger; the owner's bay maps every part and explains every setting; every page shares one look" },
   { id: 'spin', kind: 'auto', blocks: ['UI-SPHERE'], name: 'Spider reads SPHERE and presses Spin with real clicks; the SPHERE website spins the same' },
   { id: 'desknote', kind: 'auto', blocks: ['DK-NOTE'], name: 'Spider Desktop: the note opens on your screen, answers over its locked link, shows a message from Spider, and its ledger checks out' },
   { id: 'recover', kind: 'auto', blocks: ['AG-RECOVER'], name: 'A cut-off task is remembered and handed back to the brain to resume' },
@@ -69,7 +70,7 @@ export const TESTS = [
   { id: 'schedule', kind: 'auto', blocks: ['SCH-RUN'], name: "A schedule wakes Spider through the browser's alarm and runs a task" },
   { id: 'watch', kind: 'auto', blocks: ['SCH-WATCH', 'NOTE-SEND'], name: 'A page watch notices a change and tells you' },
   { id: 'report', kind: 'auto', blocks: ['REP-BUNDLE'], name: '"Report a problem" makes one complete file' },
-  { id: 'approve', kind: 'click', blocks: ['POL-APPROVE', 'BR-OPERATE', 'SKL-LEARN'], name: 'A task with clicks: you press Allow on Spider\'s cards (and Spider learns it)' },
+  { id: 'approve', kind: 'click', blocks: ['POL-APPROVE', 'BR-OPERATE', 'SKL-LEARN', 'UI-WHY'], name: 'A task with clicks: you press Allow on Spider\'s cards (and Spider learns it); the panel says why it waits' },
   { id: 'replay', kind: 'click', blocks: ['SKL-REPLAY'], name: 'The same task again: saved steps replay without asking the AI (press Allow + trust once)' },
   { id: 'guess', kind: 'click', blocks: ['SKL-GUESS'], name: 'A similar task (the red widget): Spider guesses from the saved steps and keeps score (press Allow + trust once)' },
   { id: 'py-agent', kind: 'click', blocks: ['PY-EXEC'], name: 'The brain writes Python, you approve it, the result is checked' },
@@ -295,6 +296,14 @@ export class SelfTest {
     this.agentTid = this.engine.tid;
     this.rec('AG-MISSION', 'agent', ok && /find test/.test(goal) && this.engine.live.state === 'done' ? true : false,
       `mission view showed "${goal.slice(0, 60)}", final state ${this.engine.live.state}`);
+    // 5.0: the timeline kept every step; each said where it would go before it ran, and closed with how it went
+    const tl = [...document.querySelectorAll('#m_timeline li')];
+    const closed = tl.filter((li) => /\bt-(ok|skip|bad)\b/.test(li.className));
+    const routed = tl.filter((li) => B.ROUTES[li.dataset.route]);
+    this.rec('UI-STEPS', 'agent', ok && tl.length >= 2 && closed.length === tl.length && !tl.some((li) => li.classList.contains('t-bad')),
+      `the timeline showed ${tl.length} step(s): ${tl.map((li) => li.className.replace(/^t-/, '')).join(', ') || 'none'}`);
+    this.rec('UI-ROUTE', 'agent', ok && routed.length >= 1 && routed.length >= tl.length - 1,
+      `each step said where it would go before it ran: ${tl.map((li) => li.dataset.route || '(the finish)').join(', ') || 'none'}`);
     return [ok, `${r.status}: ${r.note}`, ['AG-PLAN', 'AG-VERIFY']];
   }
 
@@ -388,18 +397,65 @@ export class SelfTest {
     if (!tid) return [false, 'no task to look for (the whole-task test did not run)'];
     const sp = await this.probe('sphere.html', { select: 'task:' + tid, selftests: true });
     const okS = sp.selected && /find test/.test(sp.info) && /steps in silk/i.test(sp.info);
+    const dc = sp.dohere;
+    this.rec('UI-DOHERE', 'views', !!(dc && dc.nodes > 0 && dc.covered === dc.nodes && /what you can do here/i.test(sp.dotext || '')),
+      dc ? `${dc.covered} of ${dc.nodes} nodes lead somewhere (${dc.kinds.act} actions, ${dc.kinds.setup} setup steps, ${dc.kinds.missing} say what is missing)` +
+        `${dc.none.length ? '; nothing on ' + dc.none.slice(0, 5).join(', ') : ''}; the task's node: ${(sp.dotext || '').split('\n').slice(0, 2).join(' ')}` : 'no answer');
     const envId = 'probe-' + this.nonce;
     await R.addEvidence({ id: envId, label: 'Self-test probe', os: 'test' }, [
       { block: 'BR-CLICK', test: 'probe', pass: true, detail: 'probe pass' }, { block: 'BR-SCROLL', test: 'probe', pass: false, detail: 'probe failure' }]);
     let mi;
-    try { mi = await this.probe('millennium.html', { env: envId }); } finally {
+    try { mi = await this.probe('millennium.html', { env: envId, chain: 'BR-COMBO' }); } finally {
       const all = (await chrome.storage.local.get('evidence')).evidence || {};
       delete all[envId];
       await chrome.storage.local.set({ evidence: all });
     }
     const okM = mi.status && mi.status['BR-CLICK'] === 'GREEN' && mi.status['BR-SCROLL'] === 'RED' && mi.status['BR-TYPE'] === 'YELLOW' && mi.status['DK-V3'] === 'GRAY';
     this.rec('UI-MILL', 'views', !!okM, mi.status ? `with one pass and one failure recorded: BR-CLICK ${mi.status['BR-CLICK']}, BR-SCROLL ${mi.status['BR-SCROLL']}, untested BR-TYPE ${mi.status['BR-TYPE']}` : 'no answer');
+    const up = (mi.chain && mi.chain.up) || [], bl = mi.blockers || [];
+    const okC = ['BR-CLICK', 'BR-KEY', 'BR-READ', 'BR-TAB'].every((x) => up.includes(x)) && !bl.some((x) => x.id === 'BR-CLICK') &&
+      bl.some((x) => x.id === 'BR-KEY') && mi.drawn > 0 && /what blocks this piece/i.test(mi.drawer || '');      // on screen the heading is in capitals
+    this.rec('UI-CHAIN', 'views', !!okC, mi.chain ? `BR-COMBO stands on ${up.join(', ')}; not green yet: ${bl.map((x) => x.id + ' ' + x.color).join(', ') || 'none'} (the passed BR-CLICK is not listed); ${mi.drawn} chain line(s) drawn` : 'no answer');
     return [!!okS, okS ? `selecting ${tid} showed its task text and its ${sp.info.match(/steps in silk \((\d+)\)/i)?.[1] || '?'} silk steps` : 'the task record did not show', ['UI-SPHERE']];
+  }
+
+  // 5.0: the mission box's Evidence button, the owner's bay and the shared look, on this panel.
+  async t_see() {
+    const wait = async (f, ms = 4000) => { const t0 = Date.now(); for (;;) { const v = f(); if (v || Date.now() - t0 > ms) return v; await sleep(100); } };
+    // Evidence: the ledger opens at the last task's own lines
+    const tid = this.engine.live && this.engine.live.tid;
+    const btn = document.querySelector('#m_evidence');
+    if (tid && btn) {
+      btn.click();
+      // wait for the list to answer this task's search (data-query), not for whatever rows were there before
+      const rows = await wait(() => { const l = document.querySelector('#silklist'); return l && l.dataset.query === tid ? [...l.querySelectorAll('.silkrow')] : null; }) || [];
+      const mine = rows.filter((r) => r.textContent.includes(tid)).length;
+      this.rec('UI-EVIDENCE', 'see', rows.length > 0 && mine === rows.length, `Evidence opened the ledger at ${tid}: ${rows.length} line(s), ${mine} of them that task's`);
+      document.querySelector('#silkbox').classList.add('hidden');
+    } else this.rec('UI-EVIDENCE', 'see', false, tid ? 'the Evidence button is missing' : 'no task to look for');
+    // The owner's bay: every setting explained, every part on the map with its state in words
+    const bay = window.spiderBay;
+    if (bay) {
+      bay.open('set');
+      bay.open('map');
+      const rows = await wait(() => { const r = document.querySelectorAll('#bay .bay-set'); return r.length >= SET.SETTINGS.length ? r : null; }) || [];
+      const helped = [...rows].filter((r) => r.querySelector('.bay-help')).length;
+      const st = await wait(() => { const s = bay.status(); return s && Object.keys(s).length >= bay.nodes().length ? s : null; }, 6000) || {};
+      const worded = bay.nodes().filter((id) => st[id] && st[id].word).length;
+      this.rec('UI-BAY', 'see', rows.length === SET.SETTINGS.length && helped === rows.length && worded === bay.nodes().length,
+        `${rows.length} of ${SET.SETTINGS.length} settings listed, ${helped} explained; ${worded} of ${bay.nodes().length} parts on the map say how they are`);
+    } else this.rec('UI-BAY', 'see', false, "the owner's bay is not on this panel");
+    // One look: the light theme reaches every derived colour (routes, states), and the emblem shows the state
+    const b = document.body, was = b.classList.contains('light');
+    const read = () => { const cs = getComputedStyle(b); return ['--route-browser', '--state-waiting', '--bg', '--cf-surface-1'].map((k) => cs.getPropertyValue(k).trim()); };
+    const one = read();
+    b.classList.toggle('light', !was);
+    const two = read();
+    b.classList.toggle('light', was);
+    const changed = one.filter((v, i) => v && two[i] && v !== two[i]).length;
+    const em = document.querySelector('#emblem');
+    this.rec('UI-LOOK', 'see', changed >= 3 && !!(em && em.dataset.state), `${changed} of ${one.length} theme colours follow the light theme; the emblem shows "${em ? em.dataset.state || '?' : 'missing'}"`);
+    return [true, 'see the three lines above', []];
   }
 
   // SPHERE is Spider's own page: Spider reads it through the debugger, types the
@@ -564,9 +620,20 @@ export class SelfTest {
   async t_approve() {
     const tab = await this.newTab('/store');
     this.ui.log('👉', 'Self-test: Spider will ask you twice. Click Allow each time (on the page or in this panel).');
-    const r = await this.engine.runAgent(this.approveTask, tab.id, { selftest: true, noReplay: true });
+    // 5.0: what the mission box says while Spider waits, read the moment the panel shows it
+    // (not on a timer: this panel may be a background tab, where timers run once a second)
+    let why = '';
+    const ui = this.engine.ui, shown = ui.mission;
+    ui.mission = (live) => {
+      shown.call(ui, live);
+      const w = document.querySelector('#m_why');
+      if (!why && live && live.state === 'waiting' && w && !w.classList.contains('hidden')) why = w.textContent;
+    };
+    let r;
+    try { r = await this.engine.runAgent(this.approveTask, tab.id, { selftest: true, noReplay: true }); } finally { ui.mission = shown; }
     const allows = (await this.engine.silk.entries()).filter((e) => e.actor === 'KEEPER' && e.summary.startsWith(`STEP ${this.engine.tid}#`) && /ALLOW|TRUST/.test(e.summary)).length;
     if (r.byUser || r.status === 'STOPPED') return [null, 'not finished: you stopped it (no result either way)'];
+    this.rec('UI-WHY', 'approve', /^Waiting for your click/.test(why) && why.length > 'Waiting for your click.'.length, why ? `while it waited the panel said: ${why.slice(0, 200)}` : 'the panel never said why it waited');
     const sk = await SK.getSkill('learned-' + SK.slug(this.approveTask));
     this.rec('SKL-LEARN', 'approve', !!(sk && sk.recipe && sk.recipe.steps.length >= 2), sk && sk.recipe ? `learned "${sk.name}" with ${sk.recipe.steps.length} steps` : 'no skill was learned');
     return [r.status === 'DONE' && /\$19/.test(r.note) && allows >= 1, `${r.status}: ${r.note} (${allows} click(s) of yours in silk)`, ['POL-APPROVE', 'BR-OPERATE']];

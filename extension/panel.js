@@ -18,6 +18,10 @@ import { Desktop } from './lib/desktop.js';
 import * as SET from './lib/settings.js';
 import { debug, debugError, configure as configureDebug, catchPageErrors, trail, CHANNEL as DEBUG_CHANNEL } from './lib/debug.js';
 import { setOwnPagesAllowed } from './lib/util.js';
+import * as B from './lib/brain.js';
+import { Emblem, STATE_WORD } from './lib/emblem.js';
+import { prefersCalm } from './lib/look.js';
+import * as TL from './lib/steps.js';
 
 const $ = (s) => document.querySelector(s);
 // Every setting, its safe default and its words live in lib/settings.js (the
@@ -52,6 +56,10 @@ let mode = 'do';
 let pending = null;            // the card waiting for you
 let cardSeq = 0;
 const state = { status: 'Starting', kind: 'idle', waiting: null, log: [], result: null };
+let emblem = null;             // the living emblem in the header (lib/emblem.js)
+const steps = TL.newTimeline();   // the mission card's timeline, built from the engine's live signals (lib/steps.js)
+const STATE_VAR = { idle: '--state-idle', thinking: '--state-thinking', research: '--state-research', browser: '--state-browser', desktop: '--state-desktop',
+  python: '--state-python', tools: '--state-tools', waiting: '--state-waiting', paused: '--state-paused', done: '--state-done', error: '--state-error', loop: '--state-loop' };
 
 // ---------------------------------------------------------------- the UI the engine talks to
 function setStatus(text, kind) {
@@ -113,6 +121,7 @@ function log(icon, text) {
   ol.append(li);
   while (ol.children.length > 200) ol.firstChild.remove();
   ol.scrollTop = ol.scrollHeight;
+  const lc = $('#logcount'); if (lc) lc.textContent = `${state.log.length} line${state.log.length === 1 ? '' : 's'}`;
 }
 
 function clearWaiting() {
@@ -128,12 +137,18 @@ function clearWaiting() {
 // Show a card and wait for one of its buttons. stopValue is what STOP returns.
 // auto = seconds: count down, then answer autoValue by itself (your toggle).
 // "Wait" (or turning the toggle off) pauses the countdown for this card.
-function card({ type, head, title, text, lines, risky, buttons, input, stopValue, auto, autoValue, onPause, note, code }) {
+function card({ type, head, title, text, lines, risky, buttons, input, stopValue, auto, autoValue, onPause, note, code, route }) {
   clearWaiting();
   const w = $('#waiting');
   w.className = risky ? 'risky' : '';
   const add = (cls, txt, tag = 'div') => { const d = document.createElement(tag); d.className = cls; d.textContent = txt; w.append(d); return d; };
   if (head) add('wh', head);
+  const rt = route && B.ROUTES[route];
+  if (rt) {                            // where this step goes, before it runs (Browser, Windows, Clicker, Python, Tools)
+    const r = add('wroute', 'Goes to ');
+    const chip = document.createElement('span'); chip.className = 'route ' + route; chip.textContent = rt.word;
+    r.append(chip, document.createTextNode(' ' + rt.means));
+  }
   if (title) add('wt', title);
   if (text) add('ww', text);
   if (code) {
@@ -151,7 +166,7 @@ function card({ type, head, title, text, lines, risky, buttons, input, stopValue
   const autoLine = auto ? add('autoline', '') : null;
   if (note) add('wnote', note);
   const cid = 'c' + (++cardSeq) + '-' + Math.random().toString(36).slice(2, 7);     // this card, and only this card
-  state.waiting = { cid, type, title: title || head, text, buttons: buttons.map((b) => b.label), auto: !!auto, autoLeft: auto || 0, paused: false, code: code || '' };
+  state.waiting = { cid, type, title: title || head, text, buttons: buttons.map((b) => b.label), auto: !!auto, autoLeft: auto || 0, paused: false, code: code || '', route: rt ? route : '' };
   if (!auto) tell('waiting', 'Spider needs you', title || head || 'A card is waiting', { tid: engine && engine.tid });
   R.emit('waiting', { title: title || head, type });
   if (desk) desk.beatSoon();                       // the note on your desktop shows Spider is waiting for you
@@ -201,13 +216,61 @@ function card({ type, head, title, text, lines, risky, buttons, input, stopValue
   });
 }
 
+// ---------------------------------------------------------------- the live view (5.0)
+// The header's emblem and the line under it follow what the engine says Spider
+// is really doing (motion follows real events only, and never in Calm).
+function showLive(live) {
+  const st = live && live.tid ? (STATE_VAR[live.state] ? live.state : 'idle') : 'idle';
+  if (emblem) emblem.set(st);
+  const bar = $('#statebar');
+  if (bar) {
+    bar.style.setProperty('--sb', `var(${STATE_VAR[st]})`);
+    bar.classList.toggle('moving', ['thinking', 'research', 'browser', 'desktop', 'python', 'tools', 'loop'].includes(st));
+    if (st === 'idle') bar.style.setProperty('--sb', 'transparent');
+  }
+}
+
+// "Waiting for your click. Because of your setting ..." in words.
+function whyWaiting(live) {
+  if (settings && settings.stepMode) return 'Waiting for your click: Step by step is on (Settings, Debug), so every step asks.';
+  const d = live.waitSetting && SET.def(live.waitSetting);
+  if (d) return `Waiting for your click, because of your setting "${d.label}": ${SET.show(live.waitSetting, settings[live.waitSetting])}.`;
+  return live.waitWhy ? 'Waiting for your click: ' + String(live.waitWhy).replace(/^your setting: /, 'your setting says ') + '.' : 'Waiting for your click.';
+}
+
+function trackSteps(live) { TL.track(steps, live); renderSteps(); }
+
+function renderSteps() {
+  const ol = $('#m_timeline');
+  if (!ol) return;
+  ol.replaceChildren(...steps.list.slice(-6).map((x) => {
+    const li = el('li', 't-' + x.st);
+    li.dataset.route = x.route || '';
+    const rt = B.ROUTES[x.route];
+    li.title = (rt ? rt.word + ': ' : '') + x.text + (x.out ? '\n' + x.out : '');
+    li.append(el('span', 'tn', '#' + x.n), el('span', 'tt', x.text), el('span', 'to', TL.STEP_WORD[x.st] || x.st));
+    return li;
+  }));
+}
+
+// The task's evidence: its lines in the silk ledger (every step, every yes and no, every result).
+// The rows on screen belong to the last search until this one answers, so they go
+// at once: a long ledger never shows another task's lines as this task's evidence.
+function showEvidence(tid) {
+  $('#silkbox').classList.remove('hidden');
+  $('#silkfind').value = tid || '';
+  $('#silkkind').value = '';
+  $('#silklist').replaceChildren(el('p', 'small', tid ? `Finding the lines of ${tid}...` : 'Finding the newest lines...'));
+  renderSilkSheet();
+}
+
 const ui = {
   status: setStatus,
   log,
   clearWaiting,
   cancelWaiting() { if (pending) { const p = pending; clearWaiting(); p.resolve(p.stopValue); } },
   pauseAuto() { if (pending && pending.pause) pending.pause(); },
-  approve({ title, why, risky, canTrust, auto, onPause, code, rule }) {
+  approve({ title, why, risky, canTrust, auto, onPause, code, rule, route }) {
     const buttons = [{ label: 'Allow', value: 'allow', kind: 'go' }];
     if (canTrust) buttons.push({ label: 'Allow + trust this task', value: 'trust', kind: 'trust' });
     buttons.push({ label: 'Skip', value: 'skip' }, { label: 'Stop', value: 'stop', kind: 'stop' });
@@ -216,7 +279,7 @@ const ui = {
     const ruleNote = d ? `Asking because of your setting "${d.label}": ${SET.show(rule, settings[rule])}.` : '';
     const autoNote = risky && settings.autoAllow && !auto ? 'Risky steps always wait for your click, even with auto-allow on.' : '';
     return card({ type: 'approve', head: risky ? 'Spider wants to do this - check carefully:' : 'Spider wants to:', title,
-      text: why ? 'Why: ' + why : '', risky, buttons, stopValue: 'stop', auto, autoValue: 'auto', onPause, code,
+      text: why ? 'Why: ' + why : '', risky, buttons, stopValue: 'stop', auto, autoValue: 'auto', onPause, code, route,
       note: [autoNote, settings.practiceMode ? 'Practice mode is on: even if you allow it, this step is not done for real.' : '', ruleNote].filter(Boolean).join(' ') });
   },
   ask(question) {
@@ -235,13 +298,15 @@ const ui = {
   mission(live) {
     if (desk) desk.beatSoon();
     showPause();
+    showLive(live);
     const box = $('#mission');
     if (!live || !live.tid) { box.classList.add('hidden'); return; }
-    box.classList.remove('hidden');
+    box.className = 'st-' + (STATE_VAR[live.state] ? live.state : 'idle');
     $('#m_tid').textContent = live.tid + (live.source ? ' · from ' + live.source : '');
     const cap = $('#m_cap');
-    cap.textContent = live.cap || '';
+    cap.textContent = live.cap || STATE_WORD[live.state] || '';
     cap.className = 'cap ' + (live.state || '');
+    $('#m_dot').className = 'state-dot st-' + (live.state || 'idle');
     $('#m_step').textContent = live.step ? 'step ' + live.step : '';
     $('#m_goal').textContent = live.task || '';
     $('#m_next').textContent = live.next || (live.state === 'done' ? 'finished' : '-');
@@ -249,7 +314,19 @@ const ui = {
     const made = (live.made || []).join(', ');
     $('#m_maderow').classList.toggle('hidden', !made);
     $('#m_made').textContent = made;
-    state.mission = { tid: live.tid, state: live.state, cap: live.cap, goal: live.task, next: live.next || '', last: live.last || '' };
+    // Where the next step goes, shown before it runs.
+    const rt = live.next && live.route && B.ROUTES[live.route];
+    const route = $('#m_route');
+    route.className = rt ? 'route ' + live.route : 'route hidden';
+    route.textContent = rt ? rt.word : '';
+    route.title = rt ? 'The next step goes to ' + rt.means : '';
+    // Why Spider is waiting, in words: the setting that made it ask.
+    const why = live.state === 'waiting' ? whyWaiting(live) : '';
+    $('#m_why').classList.toggle('hidden', !why);
+    $('#m_why').textContent = why;
+    trackSteps(live);
+    state.mission = { tid: live.tid, state: live.state, cap: live.cap, goal: live.task, next: live.next || '', last: live.last || '',
+      route: rt ? live.route : '', why, steps: steps.list.map((x) => ({ n: x.n, text: x.text, route: x.route, st: x.st })) };
   },
   result({ title, text, report, file, guess }) {
     state.result = { title, text, report: report || null, file: file ? file.name : null, guess: guess ? { id: guess.id, sure: guess.sure, said: null } : null };
@@ -388,6 +465,7 @@ function applyLook() {
   document.documentElement.style.fontSize = `${Math.round(14 * scale)}px`;
   document.body.classList.toggle('calm', settings.reduceMotion === true);
   applyTheme(settings.theme);
+  if (emblem) emblem.kick();           // the emblem follows the theme and Calm
 }
 
 // The bar that says when protections are loosened, and the PRACTICE / STEP badges.
@@ -542,12 +620,21 @@ async function renderRecent() {
   }));
 }
 
+// Searches can overlap (typing, the Evidence button): only the newest one draws, and the
+// list says which search its rows answer (data-query), dimmed while a newer one runs.
+let silkAsk = 0;
 async function renderSilkSheet() {
   const box = $('#silklist');
   const v = $('#silkverifytxt');
   v.className = 'silkverify ' + (silk.broken ? 'bad' : 'ok');
   v.textContent = silk.broken || `${silk.unchecked ? 'Not checked (Settings, Security checks)' : 'Chain intact'} · ${silk.count} entries · head ${silk.last.slice(0, 12)}…`;
-  const rows = await silk.search({ query: $('#silkfind').value, kind: $('#silkkind').value, limit: 150 });
+  const query = $('#silkfind').value, kind = $('#silkkind').value, ask = ++silkAsk;
+  box.setAttribute('aria-busy', 'true');
+  const rows = await silk.search({ query, kind, limit: 150 });
+  if (ask !== silkAsk) return;
+  box.removeAttribute('aria-busy');
+  box.dataset.query = query;
+  box.dataset.kind = kind;
   if (!rows.length) { box.replaceChildren(el('p', 'small', 'No matching silk entries.')); return; }
   box.replaceChildren(...rows.map((e) => {
     const d = el('div', 'silkrow');
@@ -1261,10 +1348,36 @@ async function openDesktop(show) {
   }
 }
 
+// A task filled in from SPHERE: the words wait in the box until you press Go.
+function prefillFrom(where, m, text) {
+  if (Object.prototype.hasOwnProperty.call(HINTS, m) && m !== mode && !(engine && (engine.busy || engine.looping))) setMode(m);
+  const box = $('#task');
+  if (typeof text === 'string' && text) box.value = text.slice(0, 2000);
+  box.focus();
+  try { box.setSelectionRange(box.value.length, box.value.length); } catch (e) { /* */ }
+  toast(engine && (engine.busy || engine.looping) ? `From ${where}: Spider is busy; your words wait in the box` : `From ${where}: check the words, then press Go`, 'info');
+}
+function openSheet(which, find) {
+  if (which === 'silk') return showEvidence(find || '');
+  const btn = { helper: '#helperbtn', skills: '#skillsbtn', sched: '#schedbtn' }[which];
+  if (btn) $(btn).click();
+}
+
+// The owner's bay (lib/bay.js): the map and key, developer tools, every setting,
+// serial and fun. Optional: if lib/bay.js is left out of a build, the panel works the same.
+function mountBay() {
+  import('./lib/bay.js').then((m) => m.mount($('#bay'), {
+    settings: () => settings, save: (patch) => saveSettings(patch, { where: "owner's bay" }),
+    silk: () => silk, helper, engine: () => engine, desk: () => desk, state: () => state, mode: () => mode,
+    toast, log, openView, openOwnPage, showEvidence, renderSilkSheet,
+  })).catch((e) => { debugError('panel', e, { part: 'bay' }); $('#bay').classList.add('hidden'); });
+}
+
 async function main() {
   catchPageErrors('panel');
   cleanUp();
   await loadSettings();
+  emblem = new Emblem($('#emblem'), { size: 34, calm: () => (settings && settings.reduceMotion === true) || prefersCalm() });
   configureDebug(settings);
   helper.trace = settings.traceHelper === true;
   setOwnPagesAllowed(settings.ownPages === true);
@@ -1349,8 +1462,19 @@ async function main() {
 
   for (const b of document.querySelectorAll('#modes button')) b.addEventListener('click', () => setMode(b.dataset.mode));
   for (const b of document.querySelectorAll('#views button[data-view]')) b.addEventListener('click', () => openView(b.dataset.view));
+  $('#m_evidence').addEventListener('click', () => showEvidence(engine && engine.live && engine.live.tid));
+  $('#m_sphere').addEventListener('click', () => openView('sphere.html' + (engine && engine.live && engine.live.tid ? '#task=' + encodeURIComponent(engine.live.tid) : '')));
+  mountBay();
   // SPHERE and MILLENNIUM can ask for a self-test; it still shows its plan here first.
-  R.listen((m) => { if (m && m.type === 'cmd' && m.cmd === 'selftest') { R.emit('ack', { cmd: 'selftest' }); proveIt(); } });
+  // SPHERE's "What you can do here" can also fill in a task or open a sheet (5.0):
+  // never run anything; your Go is still the start.
+  R.listen((m) => {
+    if (!m || m.type !== 'cmd') return;
+    if (m.cmd === 'selftest') { R.emit('ack', { cmd: 'selftest' }); proveIt(); }
+    else if (m.cmd === 'prefill') { R.emit('ack', { cmd: 'prefill' }); prefillFrom('SPHERE', m.mode, m.text); }
+    else if (m.cmd === 'open') { R.emit('ack', { cmd: 'open' }); openSheet(m.sheet, m.find); }
+    else if (m.cmd === 'checkais') { R.emit('ack', { cmd: 'checkais' }); $('#checkais').click(); }
+  });
   $('#proveit').addEventListener('click', () => proveIt());
   $('#resumego').addEventListener('click', resume);
   $('#resumeno').addEventListener('click', async () => { $('#resume').classList.add('hidden'); state.resume = null; await R.clearCurrent(); });

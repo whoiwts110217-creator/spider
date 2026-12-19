@@ -3,6 +3,7 @@
 // "Run again" here is you running it yourself, so your click is the OK.
 import { Helper } from './lib/helper.js';
 import * as R from './lib/records.js';
+import * as LOOK from './lib/look.js';
 
 const $ = (s) => document.querySelector(s);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -84,4 +85,5 @@ async function showRun(id) {
 $('#refresh').onclick = load;
 R.listen((m) => { if (m && m.type === 'record' && m.kind === 'run') load(); });
 window.workbench = { state: () => ({ ready: helper.ready, current, text: document.body.innerText }), showScript, showRun, reload: load };
+LOOK.start().catch(() => {});      // theme, text size and calm, as set
 load().catch((e) => { $('#envbar').textContent = 'Could not load: ' + e.message; });

@@ -47,6 +47,11 @@ export const LAYERS = [
   "about": "The tests that prove each piece works, and the rules that turn results into colours."
  },
  {
+  "id": "look",
+  "name": "The look (5.0)",
+  "about": "One look on every page: the colours and type, the light theme and calm mode, the Spider emblem that shows what it is doing, the step timeline, and the owner's bay with the map and key of every part."
+ },
+ {
   "id": "views",
   "name": "What you see",
   "about": "The panel you work in, and the map, the board, the Python workbench and this Lego manual."
@@ -120,6 +125,7 @@ export const FILES = [
   "snaps": [],
   "holds": [
    "extension/debug.js",
+   "extension/lib/bay.js",
    "extension/lib/desktop.js",
    "extension/lib/engine-actions.js",
    "extension/lib/engine-loop.js",
@@ -239,7 +245,7 @@ export const FILES = [
   "path": "extension/lib/brain.js",
   "name": "brain.js",
   "layer": "brains",
-  "lines": 688,
+  "lines": 709,
   "role": "How Spider thinks, cheaply.",
   "snaps": [
    "extension/lib/semantic-controls.js",
@@ -247,12 +253,15 @@ export const FILES = [
   ],
   "holds": [
    "extension/debug.js",
+   "extension/lib/bay.js",
    "extension/lib/engine-loop.js",
    "extension/lib/engine-research.js",
    "extension/lib/engine.js",
    "extension/lib/policy.js",
    "extension/lib/selftest.js",
-   "extension/lib/skills.js"
+   "extension/lib/skills.js",
+   "extension/panel.js",
+   "extension/sphere.js"
   ],
   "bricks": [
    "BR-READ",
@@ -265,7 +274,8 @@ export const FILES = [
    "SET-ABILITY",
    "FAST-PLANDONE",
    "FAST-QUICK",
-   "FAST-PLAN"
+   "FAST-PLAN",
+   "UI-ROUTE"
   ]
  },
  {
@@ -285,7 +295,7 @@ export const FILES = [
   "path": "extension/lib/engine.js",
   "name": "engine.js",
   "layer": "engine",
-  "lines": 1134,
+  "lines": 1135,
   "role": "The Web: Spider's kernel, inside your browser.",
   "snaps": [
    "extension/lib/ai.js",
@@ -330,7 +340,9 @@ export const FILES = [
    "FAST-SETTLE",
    "FAST-PLAN",
    "FAST-EXPECT",
-   "SEC-PAGECLICK"
+   "SEC-PAGECLICK",
+   "UI-ROUTE",
+   "UI-WHY"
   ]
  },
  {
@@ -665,13 +677,15 @@ export const FILES = [
   "snaps": [],
   "holds": [
    "extension/debug.js",
+   "extension/lib/bay.js",
    "extension/lib/engine-actions.js",
    "extension/lib/engine-loop.js",
    "extension/lib/engine-research.js",
    "extension/lib/selftest.js",
    "extension/lib/settings-store.js",
    "extension/panel.js",
-   "extension/settings.js"
+   "extension/settings.js",
+   "extension/sphere.js"
   ],
   "bricks": [
    "SET-CENTER",
@@ -734,6 +748,7 @@ export const FILES = [
   "holds": [
    "extension/debug.js",
    "extension/lib/ai.js",
+   "extension/lib/bay.js",
    "extension/lib/engine.js",
    "extension/lib/helper.js",
    "extension/lib/settings-store.js",
@@ -748,7 +763,7 @@ export const FILES = [
   "path": "extension/settings.html",
   "name": "settings.html",
   "layer": "controls",
-  "lines": 95,
+  "lines": 96,
   "role": "The page: Settings - Spider",
   "snaps": [
    "extension/settings.js"
@@ -782,7 +797,7 @@ export const FILES = [
   "path": "extension/debug.html",
   "name": "debug.html",
   "layer": "controls",
-  "lines": 103,
+  "lines": 104,
   "role": "The page: Debug - Spider",
   "snaps": [
    "extension/debug.js"
@@ -815,7 +830,7 @@ export const FILES = [
   "path": "extension/lib/selftest.js",
   "name": "selftest.js",
   "layer": "proof",
-  "lines": 810,
+  "lines": 877,
   "role": "\"Prove it on this PC\".",
   "snaps": [
    "extension/lib/ai.js",
@@ -841,7 +856,7 @@ export const FILES = [
   "path": "extension/lib/blocks.js",
   "name": "blocks.js",
   "layer": "proof",
-  "lines": 185,
+  "lines": 203,
   "role": "MILLENNIUM: Spider's capabilities as pieces you can inspect.",
   "snaps": [],
   "holds": [
@@ -858,7 +873,7 @@ export const FILES = [
   "path": "extension/lib/status.js",
   "name": "status.js",
   "layer": "proof",
-  "lines": 74,
+  "lines": 114,
   "role": "Turns recorded evidence into MILLENNIUM colours.",
   "snaps": [
    "extension/lib/blocks.js",
@@ -866,12 +881,14 @@ export const FILES = [
   ],
   "holds": [
    "extension/lego.js",
+   "extension/lib/bay.js",
    "extension/millennium.js",
    "extension/panel.js",
    "extension/sphere.js"
   ],
   "bricks": [
-   "UI-MILL"
+   "UI-MILL",
+   "UI-CHAIN"
   ]
  },
  {
@@ -897,10 +914,83 @@ export const FILES = [
   "bricks": []
  },
  {
+  "path": "extension/lib/look.js",
+  "name": "look.js",
+  "layer": "look",
+  "lines": 74,
+  "role": "The owner's \"Look and feel\" settings (theme, text size, reduce motion) on every Spider page, kept in step when they change anywhere.",
+  "snaps": [],
+  "holds": [
+   "extension/lego.js",
+   "extension/lib/bay.js",
+   "extension/millennium.js",
+   "extension/panel.js",
+   "extension/sphere.js",
+   "extension/welcome.js",
+   "extension/workbench.js"
+  ],
+  "bricks": [
+   "UI-LOOK"
+  ]
+ },
+ {
+  "path": "extension/lib/emblem.js",
+  "name": "emblem.js",
+  "layer": "look",
+  "lines": 181,
+  "role": "Spider's living emblem: eight legs, a body in the colour of what Spider is doing, gold eyes that look where the work is.",
+  "snaps": [],
+  "holds": [
+   "extension/lib/bay.js",
+   "extension/millennium.js",
+   "extension/panel.js",
+   "extension/sphere.js"
+  ],
+  "bricks": [
+   "UI-LOOK"
+  ]
+ },
+ {
+  "path": "extension/lib/steps.js",
+  "name": "steps.js",
+  "layer": "look",
+  "lines": 46,
+  "role": "The mission card's timeline (5.0): one line per step, built from the engine's live signals (engine.signal).",
+  "snaps": [],
+  "holds": [
+   "extension/panel.js"
+  ],
+  "bricks": [
+   "UI-STEPS"
+  ]
+ },
+ {
+  "path": "extension/lib/bay.js",
+  "name": "bay.js",
+  "layer": "look",
+  "lines": 906,
+  "role": "The owner's bay at the bottom of the Spider panel (5.0).",
+  "snaps": [
+   "extension/lib/brain.js",
+   "extension/lib/debug.js",
+   "extension/lib/emblem.js",
+   "extension/lib/look.js",
+   "extension/lib/records.js",
+   "extension/lib/settings.js",
+   "extension/lib/status.js"
+  ],
+  "holds": [
+   "extension/panel.js"
+  ],
+  "bricks": [
+   "UI-BAY"
+  ]
+ },
+ {
   "path": "extension/panel.html",
   "name": "panel.html",
   "layer": "views",
-  "lines": 192,
+  "lines": 209,
   "role": "The page: Spider",
   "snaps": [
    "extension/panel.js"
@@ -912,16 +1002,20 @@ export const FILES = [
   "path": "extension/panel.js",
   "name": "panel.js",
   "layer": "views",
-  "lines": 1488,
+  "lines": 1612,
   "role": "The Spider panel: where you give jobs, say yes or no, and see everything Spider does.",
   "snaps": [
    "extension/lib/ai.js",
+   "extension/lib/bay.js",
+   "extension/lib/brain.js",
    "extension/lib/debug.js",
    "extension/lib/desktop.js",
    "extension/lib/dom.js",
+   "extension/lib/emblem.js",
    "extension/lib/engine.js",
    "extension/lib/guess.js",
    "extension/lib/helper.js",
+   "extension/lib/look.js",
    "extension/lib/notify.js",
    "extension/lib/records.js",
    "extension/lib/schedule.js",
@@ -930,6 +1024,7 @@ export const FILES = [
    "extension/lib/silk.js",
    "extension/lib/skills.js",
    "extension/lib/status.js",
+   "extension/lib/steps.js",
    "extension/lib/util.js"
   ],
   "holds": [
@@ -949,14 +1044,19 @@ export const FILES = [
    "UI-SILK",
    "SET-LEDGER",
    "DBG-PAGE",
-   "SEC-LEDGERCHECK"
+   "SEC-LEDGERCHECK",
+   "UI-ROUTE",
+   "UI-STEPS",
+   "UI-WHY",
+   "UI-EVIDENCE",
+   "UI-DOHERE"
   ]
  },
  {
   "path": "extension/sphere.html",
   "name": "sphere.html",
   "layer": "views",
-  "lines": 70,
+  "lines": 73,
   "role": "The page: SPHERE - Caveman Focus",
   "snaps": [
    "extension/sphere.js"
@@ -968,15 +1068,19 @@ export const FILES = [
   "path": "extension/sphere.js",
   "name": "sphere.js",
   "layer": "views",
-  "lines": 734,
+  "lines": 888,
   "role": "SPHERE: the navigable map of Caveman Focus, drawn only from Spider's real records.",
   "snaps": [
    "extension/lib/ai.js",
    "extension/lib/blocks.js",
+   "extension/lib/brain.js",
+   "extension/lib/emblem.js",
    "extension/lib/graph.js",
    "extension/lib/helper.js",
+   "extension/lib/look.js",
    "extension/lib/records.js",
    "extension/lib/schedule.js",
+   "extension/lib/settings.js",
    "extension/lib/silk.js",
    "extension/lib/skills.js",
    "extension/lib/spin.js",
@@ -986,7 +1090,9 @@ export const FILES = [
    "extension/sphere.html"
   ],
   "bricks": [
-   "UI-SPHERE"
+   "UI-SPHERE",
+   "UI-EVIDENCE",
+   "UI-DOHERE"
   ]
  },
  {
@@ -1053,7 +1159,7 @@ export const FILES = [
   "path": "extension/millennium.html",
   "name": "millennium.html",
   "layer": "views",
-  "lines": 38,
+  "lines": 41,
   "role": "The page: MILLENNIUM - Spider's capabilities",
   "snaps": [
    "extension/millennium.js"
@@ -1065,10 +1171,12 @@ export const FILES = [
   "path": "extension/millennium.js",
   "name": "millennium.js",
   "layer": "views",
-  "lines": 240,
+  "lines": 403,
   "role": "The capability board.",
   "snaps": [
    "extension/lib/blocks.js",
+   "extension/lib/emblem.js",
+   "extension/lib/look.js",
    "extension/lib/records.js",
    "extension/lib/status.js"
   ],
@@ -1076,14 +1184,15 @@ export const FILES = [
    "extension/millennium.html"
   ],
   "bricks": [
-   "UI-MILL"
+   "UI-MILL",
+   "UI-CHAIN"
   ]
  },
  {
   "path": "extension/workbench.html",
   "name": "workbench.html",
   "layer": "views",
-  "lines": 27,
+  "lines": 28,
   "role": "The page: Python workbench - Spider",
   "snaps": [
    "extension/workbench.js"
@@ -1095,10 +1204,11 @@ export const FILES = [
   "path": "extension/workbench.js",
   "name": "workbench.js",
   "layer": "views",
-  "lines": 88,
+  "lines": 90,
   "role": "The Python workbench: every script Spider saved, every run, the exact code, what it printed, its errors and the files it made.",
   "snaps": [
    "extension/lib/helper.js",
+   "extension/lib/look.js",
    "extension/lib/records.js"
   ],
   "holds": [
@@ -1110,7 +1220,7 @@ export const FILES = [
   "path": "extension/lego.html",
   "name": "lego.html",
   "layer": "views",
-  "lines": 39,
+  "lines": 40,
   "role": "The page: LEGO - Spider, brick by brick",
   "snaps": [
    "extension/lego.js"
@@ -1122,11 +1232,12 @@ export const FILES = [
   "path": "extension/lego.js",
   "name": "lego.js",
   "layer": "views",
-  "lines": 322,
+  "lines": 323,
   "role": "LEGO: Spider, brick by brick.",
   "snaps": [
    "extension/lib/blocks.js",
    "extension/lib/lego-data.js",
+   "extension/lib/look.js",
    "extension/lib/skills.js",
    "extension/lib/status.js"
   ],
@@ -1141,7 +1252,7 @@ export const FILES = [
   "path": "extension/lib/lego-data.js",
   "name": "lego-data.js",
   "layer": "views",
-  "lines": 1338,
+  "lines": 1451,
   "role": "Made by tools/make_lego.py from the real code.",
   "snaps": [],
   "holds": [
@@ -1154,8 +1265,8 @@ export const FILES = [
   "path": "extension/welcome.html",
   "name": "welcome.html",
   "layer": "views",
-  "lines": 68,
-  "role": "The page: Spider 4.3 is installed",
+  "lines": 69,
+  "role": "The page: Spider 5.0 is installed",
   "snaps": [
    "extension/welcome.js"
   ],
@@ -1166,9 +1277,11 @@ export const FILES = [
   "path": "extension/welcome.js",
   "name": "welcome.js",
   "layer": "views",
-  "lines": 5,
+  "lines": 12,
   "role": "The welcome page: opens Spider in its own window.",
-  "snaps": [],
+  "snaps": [
+   "extension/lib/look.js"
+  ],
   "holds": [
    "extension/welcome.html"
   ],

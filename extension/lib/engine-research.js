@@ -156,7 +156,7 @@ export const Research = {
     await this.begin('ask', text, 'from=desktop brain=' + order[0]);
     let status = 'DONE', note = '', got = null;
     const tried = [];
-    this.signal({ state: 'thinking', tid: this.tid, task: 'Question from your desktop: ' + clean(text, 80), step: 0, cap: 'Asking ' + this.label(order[0]), next: '', last: '', made: [], source: 'desktop' });
+    this.signal({ state: 'thinking', tid: this.tid, task: 'Question from your desktop: ' + clean(text, 80), step: 0, cap: 'Asking ' + this.label(order[0]), next: '', last: '', made: [], route: 'ai', waitWhy: '', waitSetting: '', source: 'desktop' });
     try {
       for (const n of order) {
         this.check();
@@ -171,7 +171,7 @@ export const Research = {
       [status, note] = this.failed(e);
     } finally {
       await this.endBrain();
-      this.signal({ state: status === 'DONE' ? 'done' : (status === 'FAILED' ? 'error' : 'idle'), cap: status, result: note.slice(0, 300), next: '' });
+      this.signal({ state: status === 'DONE' ? 'done' : (status === 'FAILED' ? 'error' : 'idle'), cap: status, result: note.slice(0, 300), next: '', route: '', waitWhy: '', waitSetting: '' });
       await this.end(status, note);
       this.finish(status);
     }

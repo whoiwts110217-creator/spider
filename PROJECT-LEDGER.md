@@ -1,6 +1,7 @@
 # Spider: project ledger (read this first)
 
-Updated 2026-12-18 by a Claude session (Spider 4.3.1: the five 4.0.1 fixes brought onto 4.3). Short on purpose: the history is in WORKLOG.md.
+Updated 2026-12-18 by a Claude session (Spider 5.0: one place to ask, see the step, stop it and find the evidence;
+built on 4.3.1). Short on purpose: the history is in WORKLOG.md.
 
 ## Objective and definition of done
 Spider is the owner's AI worker for Caveman Focus (CF-0): a browser extension that works in the owner's
@@ -31,6 +32,15 @@ done when the page is still and nothing the step started is loading; it also wai
 see, which 4.2 did not), let a plan end with a done that the page must prove, open the AI's page only when a
 replayed task needs it, and stopped learning from tasks the AI says could not be done.
 
+Owner request for 5.0 (2026-12-18): a "MASSIVE modern visual webcrawler spider overhaul", built on 4.3.1, and
+in the panel's owner section: "a key down there with a map ON EVERYTHING(SPIDER, perennail mission control,
+etc", everything "completely unrestict toggle and explained", developer tools that "can be removed from final
+versions", "extentive debug menus with everything even unnesscery tools", "serial and fun stuff" at the
+bottom, and "tips at the bottom of the page under most relavent to intended tab info or goal". The Drive notes ("01 • What David asked for") set the bar: one place to ask, see the current
+step, stop it, and find evidence of the result; every SPHERE bubble leads to a working action, a labelled
+setup step or what is missing; say before a step runs whether it goes to the browser, Windows or a paired
+Clicker; say why a job waits. Done as 5.0 (see README): no rule, card or protection changed.
+
 ## Where things are
 - Code: github.com/whoiwts110217-creator/spider
   - `main` = Spider 3.0.0 (release). Not touched.
@@ -47,16 +57,22 @@ replayed task needs it, and stopped learning from tasks the AI says could not be
     nothing was pushed to GitHub.
   - `spider/4.0.1-debug` = 4.0 + the five fixes (9762377). 4.1 to 4.3 were built from 4.0 without them.
   - `spider/4.3.1-five-fixes` = 4.3 + the five 4.0.1 fixes. Version 4.3.1, helper 3.1.1, Spider Desktop 1.2.2.
+  - `spider/5.0-visual-overhaul` = 4.3.1 + the 5.0 look, routes, timeline, owner's bay, SPHERE "what you can do
+    here" and MILLENNIUM chains. Version 5.0.0; helper 3.1.1 and Spider Desktop 1.2.2 unchanged.
+  - The 4.x and 5.0 branches are local to this session and the Drive bundles; none is on GitHub yet.
+  - `panel-expansion` (on GitHub, 44416f1) = 3.0.0 + an earlier Owner-panel expansion written into panel.html,
+    panel.js and panel.css. 5.0's owner's bay (lib/bay.js) does that job on the 4.x line; do not merge
+    `panel-expansion` into 5.0 (it is based on 3.0.0 and would duplicate the bay).
 - The owner's private Google Drive: release zips and checkpoint notes (Spider, Auto Clicker, Mission Control).
-- Install guide: INSTRUCTIONS.txt (PART 8 Settings, PART 9 Debug, PART 10 = the 4.1 check on the HP).
-  Architecture: README.md ("What's new in Spider 4.3", then 4.2, 4.1 and 4.0). Speed bench: tests/bench_speed.py
+- Install guide: INSTRUCTIONS.txt (PART 8 Settings, PART 9 Debug, PART 10 = the 5.0 check on the HP, S1-S15).
+  Architecture: README.md ("What's new in Spider 5.0", then 4.3.1, 4.3, 4.2, 4.1 and 4.0). Speed bench: tests/bench_speed.py
   (`BENCH_AI=2000,20` makes the test AI behave more like a real AI website; `BENCH_WHERE=1` prints where the
   seconds went).
 
 ## Current checkpoint
-Spider 4.3.1 on branch `spider/4.3.1-five-fixes` (4.3.0 = `spider/4.3-no-fixed-waits` c4c0c28 + the five
-4.0.1 fixes from `spider/4.0.1-debug` 9762377, see WORKLOG). Install package Spider4.3.1.zip (git archive
-of the branch head). See "Verification evidence": Linux lab only.
+Spider 5.0.0 on branch `spider/5.0-visual-overhaul` (on top of 4.3.1 = `spider/4.3.1-five-fixes` 6aa7bca, see
+WORKLOG). Install package Spider5.0.0.zip (git archive of the branch head). See "Verification evidence":
+Linux lab only.
 
 ## Completed (code exists)
 - Everything in 3.1 (browser extension, helper, Spider Desktop, skills, SPHERE, MILLENNIUM, LEGO).
@@ -86,10 +102,18 @@ of the branch head). See "Verification evidence": Linux lab only.
   replays, `done.failed` (never learned, "Could not be done"), Debug-trail timings, the note shows "waiting"
   before "stopped"; lab pages /slowsave, /jumpy, /latenav; the lab AI's writing speed is adjustable
   (/aispeed). 148 settings.
+- 5.0: `theme.css` + `lib/look.js` (one look on every page, Daylight Ops reaches derived colours, calm mode),
+  `lib/emblem.js` (the living emblem), `lib/steps.js` (the task timeline), routes (`brain.ROUTES`, `routeOf`)
+  and the why line (`waitWhy`, `waitSetting`), the Evidence and See it in SPHERE buttons, the owner's bay
+  (`lib/bay.js`, `bay.css`: map and key, all 148 settings, quick checks, developer tools incl. a guarded CDP
+  console, serial and fun, tips per tab; loaded with a dynamic import so a final version can drop it),
+  SPHERE `doHere`/`doCoverage`, MILLENNIUM chains (`status.js` `chainOf`, `blockersOf`, `chainEdges`,
+  `usersOf`), help text for the last 12 settings, 8 new pieces (UI-ROUTE, UI-STEPS, UI-WHY, UI-EVIDENCE,
+  UI-DOHERE, UI-CHAIN, UI-BAY, UI-LOOK; 108 pieces in 14 groups), lab tests 93 and 94, tests/test_look.mjs.
 
 ## Outstanding requirements
-1. Verify on the owner's HP (nothing 4.x has run on Windows): install 4.3.1 (U0-U7), PART 5, PART 6,
-   PART 7 D1-D12 (still not done for 3.1 either), PART 10 S1-S10.
+1. Verify on the owner's HP (nothing 4.x or 5.0 has run on Windows): install 5.0 (U0-U7), PART 5, PART 6,
+   PART 7 D1-D12 (still not done for 3.1 either), PART 10 S1-S15 (S11-S15 are the 5.0 checks).
 1b. Measure 4.3 with the owner's real free AIs (the lab's test AI is cooperative; whether real ones send good
    plans and plan-ending dones is untested). Next speed-ups to try: when the first AI is slow, also ask the
    next one and take the first valid step (costs the second AI's free messages only on slow answers); keep
@@ -131,14 +155,25 @@ of the branch head). See "Verification evidence": Linux lab only.
   page must be still" (400 ms) with nothing loading in between (a timer, not the network): the test pages
   cover the network case. Raise the setting for such a site.
 - Blocker for "verified on the HP": this cloud session cannot reach the HP (no folder linked). The owner's
-  minimum action: install 4.3.1 and do PART 10, or open this chat in the Claude desktop app on the HP and
+  minimum action: install 5.0 and do PART 10, or open this chat in the Claude desktop app on the HP and
   add the Spider folder (+ menu, Add folder) so a session can run checks there.
 - "Prove it on this PC" tests the shipped settings on purpose (it checks that a page can't press Allow,
   among others), so it asks for a few clicks even when the owner runs Fully autonomous.
 - A lab screen without a window manager keeps every Tk window on top, so "keep above other windows" can
   only be checked on Windows.
+- Lab test 24 (a link that opens a new tab) failed once in the first full 5.0 run and passed in every run
+  since (alone, in order with tests 01-24, and in the final full run). Its cause is unknown: the old
+  failure dump showed only older log lines. Dumps now show the newest lines; if it fails again, read them.
 
 ## Verification evidence (Linux lab only; nothing has run on Windows)
+- 5.0.0, final run on the tree of the 5.0 commit: `python -W default -m unittest tests.test_helper tests.test_spider2`
+  = 129 run in 610 s, OK, 3 skipped (no tkinter in this lab). 35 helper + 94 browser (new: 93 route, why,
+  timeline and Evidence; 94 owner's bay, MILLENNIUM chain and SPHERE actions). Node: test_js_units 14/14,
+  test_semantic_controls 12/12, test_settings 23/23, test_look 22/22 (new). `make_lego.py --check` ok.
+  Lab evidence 5.0.0: 98 records, none failed; 9 Windows-only pieces "not testable here"; UI-ROUTE,
+  UI-STEPS, UI-WHY, UI-EVIDENCE, UI-DOHERE, UI-CHAIN, UI-BAY and UI-LOOK GREEN. The first full run on 5.0
+  found a real race in the new Evidence button (fixed, see WORKLOG). Screens checked at 1366x768 and a
+  420-wide panel, dark and light, with no page or console errors.
 - 4.3.1, final run on 3589eb5: `python -W default -m unittest tests.test_helper tests.test_spider2` = 127 run
   in 599 s, OK, 3 skipped (Spider Desktop note tests: this lab's Python 3.13 has no tkinter). 35 helper (3 restored
   from 4.0.1) + 92 browser. Node: test_js_units 14/14, test_semantic_controls 12/12, test_settings 23/23.
@@ -179,5 +214,5 @@ of the branch head). See "Verification evidence": Linux lab only.
 - Nothing has run on Windows or the HP.
 
 ## Next executable step
-Owner: install Spider4.3.1.zip on the HP (U0-U7 in INSTRUCTIONS.txt), then PART 10 S1-S10, and send the
+Owner: install Spider5.0.0.zip on the HP (U0-U7 in INSTRUCTIONS.txt), then PART 10 S1-S15, and send the
 "Report a problem" file. A session: if the HP becomes reachable, run PART 10 there and record results here.

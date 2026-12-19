@@ -21,6 +21,7 @@ export const GROUPS = [
   { id: 'auto', name: 'Runs on its own', color: '#ffd8a8' },
   { id: 'views', name: 'SPHERE and MILLENNIUM', color: '#91a7ff' },
   { id: 'settings', name: 'Settings and debug (4.0)', color: '#63e6be' },
+  { id: 'look', name: 'Ask, see, stop, prove (5.0)', color: '#74c0fc' },
 ];
 
 const b = (id, group, name, does, src, deps, extra) => Object.assign({ id, group, name, does, src, deps: deps || [] }, extra || {});
@@ -179,6 +180,23 @@ export const BLOCKS = [
     ['lib/settings.js PRESETS autonomous', 'settings.js applyPreset'], ['SET-PRESET', 'SEC-SWITCH']),
   b('SEC-LEDGERCHECK', 'settings', 'The ledger check can be switched off', 'Off: Spider loads the ledger without checking it and says "not checked"; Re-verify still checks it when you click it.',
     ['lib/silk.js verify, _loadUnchecked', 'panel.js showSilk'], ['SK-TAMPER', 'SEC-SWITCH']),
+  // ---- 5.0: one place to ask, see the step, stop it and find the evidence
+  b('UI-ROUTE', 'look', 'Where a step goes, before it runs', 'Before a step runs, the panel, its card and the timeline say whether it goes to the browser, Windows, a paired Clicker, Python, a tool, an AI or you.',
+    ['lib/brain.js routeOf, ROUTES', 'lib/engine.js signal (route)', 'panel.js card, ui.mission'], ['AG-MISSION']),
+  b('UI-STEPS', 'look', 'Every step so far, with how it went', 'The mission box keeps the task\'s steps in order, each one next, waiting for you, running, done, a problem or not done, from what the engine reports.',
+    ['lib/steps.js track, outcomeOf', 'panel.js trackSteps, renderSteps'], ['AG-MISSION']),
+  b('UI-WHY', 'look', 'Why it is waiting', 'While Spider waits for your click, the mission box names the rule or the setting that made it ask, so you know where to change it.',
+    ['lib/engine.js approve (waitWhy, waitSetting)', 'panel.js whyWaiting'], ['POL-APPROVE', 'SET-CENTER']),
+  b('UI-EVIDENCE', 'look', 'Evidence one click away', 'From the mission box, Evidence opens the ledger at this task\'s lines and See it in SPHERE opens the task on the map.',
+    ['panel.js showEvidence', 'sphere.js (#task=)'], ['UI-SILK', 'UI-SPHERE']),
+  b('UI-DOHERE', 'look', 'Every SPHERE bubble leads somewhere', 'Each node on the SPHERE map says what you can do there with a working button, the setup step it needs first, or what is missing. Buttons that need the panel say so when it is closed.',
+    ['sphere.js doHere, doBox, askPanel', 'panel.js prefillFrom, openSheet'], ['UI-SPHERE']),
+  b('UI-CHAIN', 'look', 'What blocks a piece', 'MILLENNIUM traces every piece a capability stands on and every piece that stands on it, draws the chain, and lists the pieces that are not green yet, worst first.',
+    ['lib/status.js chainOf, blockersOf, chainEdges', 'millennium.js drawLinks, showDetail'], ['UI-MILL']),
+  b('UI-BAY', 'look', "Owner's bay", 'At the bottom of the panel: a map and key of every part of Spider and the pieces around it, every setting with what it does and what off means, quick checks, developer tools and the serial plate.',
+    ['lib/bay.js'], ['SET-CENTER', 'DBG-PAGE']),
+  b('UI-LOOK', 'look', 'One look, light or dark, calm or moving', 'Every page shares one set of colours and type, follows the light theme, the text size and calm mode, and the Spider emblem shows what Spider is doing.',
+    ['theme.css', 'lib/look.js', 'lib/emblem.js'], []),
 ];
 
 export const byId = Object.fromEntries(BLOCKS.map((x) => [x.id, x]));

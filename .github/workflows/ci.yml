@@ -25,7 +25,7 @@ jobs:
             node --check "$f"
             node --input-type=module --check < "$f"
           done
-      - name: Run Node ESM unit tests (incl. Spider 4 settings, policy and the nothing-hidden audit)
-        run: node --test tests/test_js_units.mjs tests/test_semantic_controls.mjs tests/test_settings.mjs
+      - name: Run Node ESM unit tests (incl. Spider 4 settings, policy, the nothing-hidden audit and the 5.0 look)
+        run: node --test tests/test_js_units.mjs tests/test_semantic_controls.mjs tests/test_settings.mjs tests/test_look.mjs
       - name: Run Python helper tests
         run: python -W default -m unittest tests.test_helper -v

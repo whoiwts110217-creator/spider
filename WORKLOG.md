@@ -313,3 +313,66 @@ and all five reproduced on 4.3.0. Then: "proceed with construction of the new ma
 - Full lab suite on 3589eb5 (Python 3.13 without tkinter, Chrome for Testing 158, headless):
   `python -W default -m unittest tests.test_helper tests.test_spider2` = 127 run in 599 s, OK, 3 skipped
   (the Spider Desktop note tests, which need tkinter). 35 helper + 92 browser; no failures, no errors.
+
+# Spider 5.0 (2026-12-18, branch spider/5.0-visual-overhaul on top of spider/4.3.1-five-fixes = 4.3.1)
+
+Owner (2026-12-18): "proceed with construction of the new massive update" (the "MASSIVE modern visual
+webcrawler spider overhaul"), after asking for an owner's section in the panel: a map and key "ON
+EVERYTHING", every setting switchable and explained, developer tools and debug menus that a final version
+can drop, "serial and fun stuff" at the bottom, and tips under each tab. Drive checked again first: the
+notes "01 • What David asked for" set the bar (one place to ask, see the current step, stop it and find the
+evidence; every SPHERE bubble leads to an action, a setup step or what is missing; say where a step goes
+before it runs; say why a job waits). No rule, card or protection changed.
+- Built (details in README, "What's new in Spider 5.0"): `theme.css` + `lib/look.js` (one look; Daylight
+  Ops reaches derived tokens because they sit on `body`); `lib/emblem.js`; `lib/steps.js` (timeline);
+  routes (`brain.ROUTES`, `routeOf`, `engine.signal({ next, route })`) and the why line (`waitWhy`,
+  `waitSetting`); Evidence and See it in SPHERE buttons; the owner's bay (`lib/bay.js`, `bay.css`, dynamic
+  import, so dropping the two files leaves a working panel); SPHERE `doHere`/`doCoverage` (50 of 50 nodes:
+  45 actions, 4 setup steps, 1 missing) with panel actions over the live channel; MILLENNIUM rewritten on
+  tokens with ports, four-colour meters, chains, blockers, a peek card and Escape (`status.js` `chainOf`,
+  `blockersOf`, `chainEdges`, `usersOf`, pure); LEGO, Python workbench and the welcome page follow the look;
+  help text for the 12 settings that had none (all 148 now explained).
+- MILLENNIUM: group "Ask, see, stop, prove (5.0)" with UI-ROUTE, UI-STEPS, UI-WHY, UI-EVIDENCE, UI-DOHERE,
+  UI-CHAIN, UI-BAY, UI-LOOK (108 pieces, 14 groups). Prove it records them: whole-task test (UI-STEPS,
+  UI-ROUTE), views (UI-DOHERE, UI-CHAIN), Allow (UI-WHY), new "see" test (UI-EVIDENCE, UI-BAY, UI-LOOK).
+  Lab tests 93 and 94 cover all eight. make_lego.py: new layer "The look (5.0)"; 63 code bricks, 11 layers.
+- Found and fixed: 4.3.1's `sphere.state()` threw when asked before the map was built. In the new code,
+  before it shipped: the last step stayed "next" after the task ended (`steps.track` now closes the open
+  step on done and on idle); SPHERE's "Filled in on the Spider panel" note looked in the wrong element; the
+  MILLENNIUM probe waited for an animation frame, which a background tab never gets; tile headers reused the
+  page header's `.top` class; deep chain lines crossed tiles (now right edge to left edge, fainter); long
+  pages showed a seam in the new backdrop (`background-attachment: fixed`).
+- Self-test lesson: in the lab the panel is a background tab (timers about once a second), so the lab's
+  automatic Allow came before a 100 ms poll could read the why line. The Allow test now reads it inside the
+  mission update (`engine.ui.mission`), restored in a `finally`.
+- Lab (Python 3.13 without tkinter, node 22, Chrome for Testing 158): JS syntax all files ok; node
+  test_js_units 14/14, test_semantic_controls 12/12, test_settings 23/23, test_look 22/22 (new); helper
+  35/35; make_lego.py --check ok. Lab tests 93 + 94: OK. Self-test (test_47) + LEGO (test_62): OK, every
+  5.0 piece recorded as passed.
+- Screens checked with Playwright at 1366×768 (panel 420 wide), dark and light: panel, owner's bay,
+  MILLENNIUM (chain, peek), SPHERE, LEGO, workbench, welcome; no page errors, no console errors.
+- Full lab suite, first run on the uncommitted 5.0 tree: 129 run in 694 s, 3 failed, 3 skipped.
+  - test_93: the Evidence button left the last search's rows on screen until the new search answered. In
+    a full run the ledger is long and the sheet had been opened before, so the test read another task's
+    rows. "Prove it" had the same race, so on a PC with a long ledger it could have marked UI-EVIDENCE red.
+    Fix: Evidence clears the list at once, only the newest search draws (a counter), and the list says
+    which search its rows answer (`#silklist` `data-query`). The self-test and test 93 wait for that, and
+    test 93 now checks that the old rows go in the same moment as the click.
+  - test_94: a knock-on from 93. Test 93 failed before closing the ledger sheet, a full-screen layer that
+    then covered the switch test 94 clicks. Test 93 now closes it in `finally`, and test 94 closes any
+    sheet before its real clicks.
+  - test_24 (link that opens a new tab): did not fail again, alone or in order with tests 01-24. The
+    old failure dump cut the state at 3000 characters and so showed only older tests' log lines. Dumps
+    now show the state without the log, then the newest 25 log lines.
+- Also before the second run: MILLENNIUM lines run between the sides of the two pieces that face each
+  other (to a piece on the left they no longer loop round the board), with a check in test 94 that no line
+  leaves the board; the bay's map refreshes only while it is open and the panel is on screen; the CDP
+  console says when no web page is open and sends nothing when its use cannot be written in the ledger
+  (its warning promises that); the welcome page still said 4.3 and now reads the manifest's version.
+- Full lab suite, second run, on the tree of the 5.0 commit (Python 3.13 without tkinter, Chrome for
+  Testing 158, headless): `python -W default -m unittest tests.test_helper tests.test_spider2` = 129 run in
+  610 s, OK, 3 skipped (the Spider Desktop note tests, which need tkinter). 35 helper + 94 browser; no
+  failures, no errors; test_24 passed. Lab evidence 5.0.0: 98 records (90 + the 8 new pieces), all
+  passed except the 9 Windows-only desktop pieces, which are "not testable here" as before. Node:
+  test_js_units 14/14, test_semantic_controls 12/12, test_settings 23/23, test_look 22/22;
+  `make_lego.py --check` ok. Still Linux lab only: nothing has run on Windows or the HP.

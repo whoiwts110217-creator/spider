@@ -13,6 +13,10 @@ import * as SK from './lib/skills.js';
 import * as SC from './lib/schedule.js';
 import { loadAdapters } from './lib/ai.js';
 import * as SP from './lib/spin.js';
+import { drawSpider, stateKind, stateColor, STATE_WORD, toRgb } from './lib/emblem.js';
+import * as LOOK from './lib/look.js';
+import { ROUTES } from './lib/brain.js';
+import * as SET from './lib/settings.js';
 
 const $ = (s) => document.querySelector(s);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -37,6 +41,12 @@ let live = { state: 'idle' }, flash = new Map(), envs = [], myBoard = null, labB
 const canvas = $('#sky'), ctx = canvas.getContext('2d');
 let W = 0, H = 0, DPR = 1, R0 = 200;
 const sprites = new Map();
+// Colours come from theme.css, so SPHERE follows the owner's theme (5.0).
+let pal = LOOK.palette();
+const rgb = (c) => toRgb(c).join(',');
+function shade(c, k) { const f = (v) => Math.round(k >= 0 ? v + (255 - v) * k : v * (1 + k)); return '#' + toRgb(c).map((v) => f(v).toString(16).padStart(2, '0')).join(''); }
+const ink = (c) => (pal.light ? shade(c, -0.4) : c);     // pastel node colours, darkened for Daylight Ops
+const LIVE_WORK = ['thinking', 'research', 'python', 'browser', 'desktop', 'tools'];
 // Subtle deep-space background stars (deterministic so the backdrop stays calm).
 const STARS = Array.from({ length: 110 }, (_, i) => ({
   x: ((i * 73.137) % 100) / 100, y: ((i * 41.913 + 17) % 100) / 100,
@@ -177,8 +187,8 @@ function liveHost() { try { return live.url ? new URL(live.url).host : ''; } cat
 
 function draw(t) {
   ctx.clearRect(0, 0, W, H);
-  // Subtle deep-space starfield (hidden in Calm mode).
-  if (!calm) {
+  // Subtle deep-space starfield (hidden in Calm and in daylight).
+  if (!calm && !pal.light) {
     for (const s of STARS) {
       const tw = 0.65 + 0.35 * Math.sin(t * 0.0012 + s.p);
       ctx.fillStyle = `rgba(195,218,255,${(s.a * tw).toFixed(3)})`;
@@ -187,9 +197,9 @@ function draw(t) {
   }
   // the sphere's shell
   const g0 = ctx.createRadialGradient(W / 2, H / 2, R0 * zoom * 0.2, W / 2, H / 2, R0 * zoom * 1.15);
-  g0.addColorStop(0, 'rgba(40,60,140,0.10)'); g0.addColorStop(0.85, 'rgba(60,70,170,0.06)'); g0.addColorStop(1, 'rgba(0,0,0,0)');
+  g0.addColorStop(0, `rgba(${rgb(pal.blue)},${pal.light ? 0.05 : 0.10})`); g0.addColorStop(0.85, `rgba(${rgb(pal.violet)},${pal.light ? 0.04 : 0.06})`); g0.addColorStop(1, 'rgba(0,0,0,0)');
   ctx.fillStyle = g0; ctx.beginPath(); ctx.arc(W / 2, H / 2, R0 * zoom * 1.15, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = 'rgba(120,160,255,0.12)'; ctx.lineWidth = 1;
+  ctx.strokeStyle = `rgba(${rgb(pal.blue)},${pal.light ? 0.18 : 0.12})`; ctx.lineWidth = 1;
   for (let k = -2; k <= 2; k++) {               // a few latitude rings, rotated with the sphere
     ctx.beginPath();
     for (let a = 0; a <= 64; a++) {
@@ -203,69 +213,78 @@ function draw(t) {
   for (const n of G.nodes) P.set(n.id, project(pos.get(n.id)));
   const F = focusSet();
   const pyOn = live.state === 'python', host = liveHost();
+  const tnode = live.tid ? 'task:' + live.tid : null;
+  const waiting = live.state === 'waiting';
   // connections
   for (const e of G.edges) {
     const a = P.get(e.a), b = P.get(e.b);
     if (!a || !b) continue;
     const sel = F && (e.a === selected || e.b === selected);
-    const liveEdge = (live.tid && (e.a === 'task:' + live.tid || e.b === 'task:' + live.tid)) && ['thinking', 'browser', 'python', 'desktop', 'waiting'].includes(live.state);
-    let alpha = F ? (sel ? 0.9 : 0.05) : 0.13;
-    let col = sel ? '255,212,59' : '120,160,255';
-    if (liveEdge) { col = pyOn ? '59,201,219' : '151,117,250'; alpha = Math.max(alpha, 0.55); }
+    const liveEdge = (live.tid && (e.a === tnode || e.b === tnode)) && ['thinking', 'research', 'browser', 'python', 'desktop', 'tools', 'waiting'].includes(live.state);
+    let alpha = F ? (sel ? 0.9 : 0.05) : (pal.light ? 0.22 : 0.13);
+    let col = sel ? rgb(pal.gold) : rgb(pal.blue);
+    if (liveEdge) { col = pyOn ? rgb(pal.cyan) : (waiting ? rgb(pal.gold) : rgb(pal.violet)); alpha = Math.max(alpha, 0.55); }
     const depth = Math.min(a.s, b.s);
     ctx.strokeStyle = `rgba(${col},${alpha * Math.min(1, depth)})`;
-    ctx.lineWidth = sel ? 1.6 : 1;
+    ctx.lineWidth = sel || liveEdge ? 1.6 : 1;
     ctx.beginPath(); ctx.moveTo(a.x, a.y);
     const mx = (a.x + b.x) / 2 + (H / 2 - (a.y + b.y) / 2) * 0.06, my = (a.y + b.y) / 2 + ((a.x + b.x) / 2 - W / 2) * 0.06;
     ctx.quadraticCurveTo(mx, my, b.x, b.y);
     ctx.stroke();
-    if (liveEdge && !calm) {
+    if (liveEdge && !calm && !waiting) {       // the work travelling to the task (it rests while Spider waits for you)
       const u = ((t * 0.0009) % 1);
       const inv = 1 - u;
       const px = inv * inv * a.x + 2 * inv * u * mx + u * u * b.x;
       const py = inv * inv * a.y + 2 * inv * u * my + u * u * b.y;
-      ctx.fillStyle = pyOn ? '#66d9e8' : '#ffd43b';
+      ctx.fillStyle = pyOn ? pal.cyan : pal.gold;
       ctx.beginPath(); ctx.arc(px, py, 2.6, 0, Math.PI * 2); ctx.fill();
     }
   }
   // nodes, back to front
   const order = G.nodes.slice().sort((m, n) => P.get(n.id).z - P.get(m.id).z);
+  const ring = { done: pal.green, failed: pal.red, attention: pal.amber, active: pal.gold };
   for (const n of order) {
     const p = P.get(n.id);
     const T = TYPE[n.type] || TYPE.task;
-    let color = n.type === 'group' && n.data.group ? n.data.group.color : T.c;
+    let color = ink(n.type === 'group' && n.data.group ? n.data.group.color : T.c);
     let r = T.r * p.s * (0.75 + 0.25 * zoom);
     const age = t - (born.get(n.id) || 0);
     if (age < 600) r *= Math.max(0.2, age / 600);
     let a = F ? (F.has(n.id) ? 1 : 0.22) : (p.z > 0.3 ? 0.55 : 1);
-    if (n.id === 'spider') color = { idle: '#4dabf7', thinking: '#9775fa', research: '#9775fa', python: '#3bc9db', browser: '#4dabf7', desktop: '#ffa94d', waiting: '#fcc419', error: '#ff6b6b', done: '#51cf66', loop: '#f783ac', tools: '#ffa94d' }[live.state] || '#4dabf7';
+    if (n.id === 'spider') color = stateColor(live.state || 'idle', document.body);
     const lit = (n.id === 'hub:python' && pyOn) || (n.id === 'hub:browser' && live.state === 'browser') || (n.id === 'hub:desktop' && live.state === 'desktop')
-      || (n.id === 'site:' + host && ['browser', 'thinking', 'waiting'].includes(live.state)) || (n.id === 'task:' + live.tid && live.state !== 'idle');
-    ctx.globalAlpha = a;
+      || (n.id === 'site:' + host && ['browser', 'thinking', 'waiting'].includes(live.state)) || (n.id === tnode && live.state !== 'idle');
     const glow = r * (lit ? 5.2 : 3.4);
+    ctx.globalAlpha = a * (pal.light ? 0.5 : 1);
     ctx.drawImage(sprite(color), p.x - glow, p.y - glow, glow * 2, glow * 2);
-    ctx.fillStyle = color;
-    ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, Math.PI * 2); ctx.fill();
-    if (n.id === 'spider') {                    // Spider's emblem: a small web of light
-      ctx.strokeStyle = color; ctx.lineWidth = 1; ctx.globalAlpha = a * 0.55;
-      const R2 = r * 2.3;
-      ctx.beginPath();
-      for (let k = 0; k < 8; k++) { const an = k * Math.PI / 4 + 0.2; ctx.moveTo(p.x, p.y); ctx.lineTo(p.x + Math.cos(an) * R2, p.y + Math.sin(an) * R2); }
-      for (const f of [0.55, 0.85]) {
-        for (let k = 0; k <= 8; k++) { const an = k * Math.PI / 4 + 0.2; const q = [p.x + Math.cos(an) * R2 * f, p.y + Math.sin(an) * R2 * f]; if (k === 0) ctx.moveTo(q[0], q[1]); else ctx.lineTo(q[0], q[1]); }
-      }
-      ctx.stroke();
-      ctx.globalAlpha = a;
+    ctx.globalAlpha = a;
+    if (n.id === 'spider') {                    // Spider itself: the living emblem, its eyes on the task it works on
+      const tp = tnode && P.get(tnode);
+      const look = tp ? { x: tp.x - p.x, y: tp.y - p.y } : { x: 0, y: -1 };
+      drawSpider(ctx, p.x, p.y, r * 4.4, { color, eye: pal.gold, kind: calm ? 'still' : stateKind(live.state || 'idle'), t, look, glow: false, light: pal.light });
+    } else {
+      ctx.fillStyle = color;
+      ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, Math.PI * 2); ctx.fill();
     }
-    if (n.status && RING[n.status]) {
-      ctx.strokeStyle = RING[n.status]; ctx.lineWidth = 1.6;
+    if (n.status && ring[n.status]) {
+      ctx.strokeStyle = ring[n.status]; ctx.lineWidth = 1.6;
       ctx.beginPath(); ctx.arc(p.x, p.y, r + 2.5, 0, Math.PI * 2); ctx.stroke();
     }
-    if (n.id === 'spider' && ['thinking', 'research', 'python', 'browser', 'desktop'].includes(live.state) && !calm) {   // real work: a scanning arc
+    if (n.id === 'spider' && LIVE_WORK.includes(live.state) && !calm) {   // real work: a scanning arc
       const k = (t / 700) % (Math.PI * 2);
       ctx.strokeStyle = color; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.arc(p.x, p.y, r + 7, k, k + 1.6); ctx.stroke();
+      ctx.beginPath(); ctx.arc(p.x, p.y, r * 2.4, k, k + 1.6); ctx.stroke();
     }
+    // a pulse where something really happens: gold where Spider waits for you, cyan for Python, amber for Windows
+    const pulse = (c) => {
+      const k = calm ? 0.4 : (Math.sin(t / 240) + 1) / 2;
+      ctx.strokeStyle = c; ctx.globalAlpha = a * (0.35 + 0.55 * (1 - k)); ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(p.x, p.y, r + 4 + k * 7, 0, Math.PI * 2); ctx.stroke();
+      ctx.globalAlpha = a;
+    };
+    if (waiting && (n.id === tnode || n.type === 'action')) pulse(pal.gold);
+    if (n.id === 'hub:python' && pyOn) pulse(pal.cyan);
+    if (n.id === 'hub:desktop' && live.state === 'desktop') pulse(pal.amber);
     const fl = flash.get(n.id);
     if (fl && t - fl.at < 2200) {                // a real event just happened here
       const q = (t - fl.at) / 2200;
@@ -273,24 +292,24 @@ function draw(t) {
       ctx.beginPath(); ctx.arc(p.x, p.y, r + 4 + q * 26, 0, Math.PI * 2); ctx.stroke();
       ctx.globalAlpha = a;
     }
-    if (n.id === selected) { ctx.strokeStyle = '#ffd43b'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(p.x, p.y, r + 5, 0, Math.PI * 2); ctx.stroke(); }
+    if (n.id === selected) { ctx.strokeStyle = pal.gold; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(p.x, p.y, (n.id === 'spider' ? r * 2.3 : r) + 5, 0, Math.PI * 2); ctx.stroke(); }
     const label = n.hub || n.id === selected || n.id === hover || (F && F.has(n.id)) || zoom > 1.6;
     if (label) {
       ctx.globalAlpha = Math.min(1, a + 0.1);
-      ctx.fillStyle = '#f1f5ff'; ctx.font = `${n.hub ? 600 : 400} ${n.type === 'spider' ? 13 : 11}px "Segoe UI", system-ui, sans-serif`;
+      ctx.fillStyle = pal.ink; ctx.font = `${n.hub ? 600 : 400} ${n.type === 'spider' ? 13 : 11}px "Segoe UI", system-ui, sans-serif`;
       ctx.textAlign = 'center';
       const txt = n.label.length > 34 ? n.label.slice(0, 33) + '…' : n.label;
-      ctx.fillText(txt, p.x, p.y - r - 7);
+      ctx.fillText(txt, p.x, p.y - (n.id === 'spider' ? r * 2.4 : r) - 7);
     }
     ctx.globalAlpha = 1;
-    n._p = p; n._r = r;
+    n._p = p; n._r = n.id === 'spider' ? r * 2 : r;
   }
 }
 
 function frame(t) {
   requestAnimationFrame(frame);
   if (document.hidden) return;
-  const animating = spin.on || !!target || (!calm && !selected && !dragging) || flash.size || ['thinking', 'research', 'python', 'browser', 'desktop'].includes(live.state);
+  const animating = spin.on || !!target || (!calm && !selected && !dragging) || flash.size || (!calm && (LIVE_WORK.includes(live.state) || live.state === 'waiting'));
   if (!animating && !dirty) return;
   const dt = lastFrame ? Math.min(50, Math.max(8, t - lastFrame)) : 16.67;
   lastFrame = t;
@@ -411,11 +430,127 @@ async function helperButton(label, fn) {
   return b;
 }
 
+// ---------------------------------------------------------------- what you can do here (5.0)
+// Every bubble leads somewhere: a working action, a clearly labelled set-up step,
+// or words for what is missing. Actions only fill in the Spider panel or open one
+// of its sheets: nothing runs until you press Go there.
+function askPanel(cmd, extra) {
+  return new Promise((resolve) => {
+    let heard = false;
+    const stop = R.listen((m) => { if (m && m.type === 'ack' && m.cmd === cmd) heard = true; });
+    R.emit('cmd', Object.assign({ cmd }, extra || {}));
+    setTimeout(() => { stop(); resolve(heard); }, 1200);
+  });
+}
+function panelButton(label, cmd, extra, said) {
+  const b = el('button', 'small', label);
+  b.onclick = async () => {
+    b.disabled = true;
+    const ok = await askPanel(cmd, extra);
+    b.disabled = false;
+    const row = b.closest('.do-act, .do-setup, .do-missing');      // the note sits under the buttons, in the same row
+    const note = row && row.querySelector('.donote');
+    if (note) note.textContent = ok ? (said || 'Done: look at the Spider panel.') : 'Open the Spider panel first (click the Spider icon), then try again.';
+  };
+  return b;
+}
+function pageLink(label, href) { const a = el('a', 'btnlink', label); a.href = href; return a; }
+function doHere(n) {
+  const d = n.data || {};
+  const ready = !!(helper && helper.ready);
+  const fill = (mode, text) => ['prefill', { mode, text }, 'Filled in on the Spider panel. Check the words, then press Go there.'];
+  const out = [];
+  const act = (text, ...btns) => out.push({ kind: 'act', text, btns });
+  const setup = (text, ...btns) => out.push({ kind: 'setup', text, btns });
+  const missing = (text, ...btns) => out.push({ kind: 'missing', text, btns });
+  const B = (label, [cmd, extra, said]) => panelButton(label, cmd, extra, said);
+  switch (n.type) {
+    case 'spider':
+      if (live.state === 'waiting') act('Spider is waiting for your click on its panel (or the note on your desktop).');
+      else act('Give Spider a job: the panel opens ready for your words.', B('Write a task', fill('do', '')));
+      break;
+    case 'project':
+      if (!settings.bobaUrl) setup('A Boba loop for this project needs your Boba chat address first (panel, Boba loop).', B('Set it up', fill('loop', '')));
+      else act(`Run the Boba work loop for ${n.label}: Boba hands Spider tasks one after another.`, B('Start a Boba loop', fill('loop', '')));
+      break;
+    case 'task':
+      act('See every step, every yes and no, and every result in the ledger, or do the same task again.',
+        B('Show its evidence', ['open', { sheet: 'silk', find: (n.id || '').replace(/^task:/, '') }, 'The ledger is open on the Spider panel, filtered to this task.']),
+        B('Do it again', fill('do', d.text || '')));
+      break;
+    case 'loop': act('See this loop\'s lines in the ledger.', B('Show its evidence', ['open', { sheet: 'silk', find: (n.id || '').replace(/^loop:/, '') }, 'The ledger is open on the Spider panel.'])); break;
+    case 'site': act(`Do something on ${d.host}: open it in a tab, then give Spider the task.`, B('Write a task for it', fill('do', `On ${d.host}, `))); break;
+    case 'ai':
+      act(`Ask ${n.label} (and your other AIs) a question, or check that you are signed in.`, B('Ask a question', fill('ask', '')), B('Check AIs', ['checkais', {}, 'Checking your AIs on the Spider panel.']));
+      break;
+    case 'hub':
+      if (n.id === 'hub:python') {
+        if (!ready) setup('Python needs the helper on this PC: set it up once.', B('How to set it up', ['open', { sheet: 'helper' }, 'The helper steps are open on the Spider panel.']));
+        else act('Write, run and save Python on this PC (every script is shown before it runs).', pageLink('Open the Python workbench', 'workbench.html'));
+      } else if (n.id === 'hub:desktop') {
+        if (!ready) setup('Windows control needs the helper on this PC: set it up once.', B('How to set it up', ['open', { sheet: 'helper' }, 'The helper steps are open on the Spider panel.']));
+        else if (helper.info && !helper.info.desktop) missing('Desktop control is not available here: ' + (helper.info.desktop_why || 'it needs Windows') + '.');
+        else act('Give Spider a job on your Windows desktop.', B('Write a task', fill('do', 'On my Windows desktop, ')));
+      } else if (n.id === 'hub:silk') act('Search the whole ledger, or have Python check every link of the chain.', B('Open the ledger', ['open', { sheet: 'silk' }, 'The ledger is open on the Spider panel.']));
+      else if (n.id === 'hub:boba') {
+        if (!settings.bobaUrl) setup('Set your Boba chat address once (panel, Boba loop).', B('Set it up', fill('loop', '')));
+        else act('Run the Boba work loop.', B('Start a Boba loop', fill('loop', '')));
+      } else if (n.id === 'hub:millennium') act('See what is proven on this PC, piece by piece.', pageLink('Open MILLENNIUM', 'millennium.html'));
+      else if (n.id === 'hub:tools') act('Find a tool, a Python package or an AI skill for a job.', B('Find a tool', fill('tools', '')));
+      else act('A part of Spider. Its settings are on the Settings page.', pageLink('Open Settings', 'settings.html'));
+      break;
+    case 'script':
+      if (!ready) setup('Saved scripts run through the helper: set it up once.', B('How to set it up', ['open', { sheet: 'helper' }, 'The helper steps are open on the Spider panel.']));
+      else act('Use this saved script in a task (it is shown again before it runs).', B('Use it in a task', fill('do', `Use the saved Python script ${d.name} to `)), pageLink('Open the workbench', 'workbench.html'));
+      break;
+    case 'run': act('Show what ran and what it printed (below), or open the workbench.', pageLink('Open the workbench', 'workbench.html')); break;
+    case 'tool': {
+      const st = R.toolStage(d);
+      if (st === 'Found' || st === 'Understood') missing(`Not ready to use yet (${st}). ${d.requirements ? 'It needs: ' + [...(d.requirements.python || []), ...(d.requirements.commands || [])].join(', ') + '.' : 'Spider has not checked what it needs.'}`, B('Look into it', fill('tools', d.name || n.label)));
+      else act(`Use ${d.name || n.label} in a task.`, B('Use it in a task', fill('do', `Use ${d.name || n.label} to `)));
+      break;
+    }
+    case 'skill':
+      if (d.enabled === false) setup('This skill is switched off. Switch it on in the panel\'s Skills sheet.', B('Open Skills', ['open', { sheet: 'skills' }, 'Skills are open on the Spider panel.']));
+      else act('Use this skill in a task.', B('Use it', fill('do', `Use the skill "${n.label}": `)));
+      break;
+    case 'schedule': act('See or change your schedules.', B('Open Schedules', ['open', { sheet: 'sched' }, 'Schedules are open on the Spider panel.'])); break;
+    case 'group': act('Open these pieces in MILLENNIUM.', pageLink('Open MILLENNIUM', 'millennium.html')); break;
+    case 'block': missing(`This piece failed its last check${d.s && d.s.why ? ': ' + d.s.why : ''}.`, B('Prove it on this PC again', ['selftest', {}, 'The self-test plan is on the Spider panel: it asks before it starts.'])); break;
+    case 'evidence': act('Open the proof board.', pageLink('Open MILLENNIUM', 'millennium.html')); break;
+    case 'action': act('This needs you: answer on the Spider panel (or the note on your desktop).'); break;
+    default: break;
+  }
+  return out;
+}
+// 5.0: every bubble leads somewhere: a working action, a setup step or what is missing.
+function doCoverage() {
+  const none = G.nodes.filter((n) => !doHere(n).length).map((n) => n.id);
+  const kinds = { act: 0, setup: 0, missing: 0 };
+  for (const n of G.nodes) for (const it of doHere(n)) kinds[it.kind]++;
+  return { nodes: G.nodes.length, covered: G.nodes.length - none.length, none, kinds };
+}
+function doBox(n) {
+  const items = doHere(n);
+  if (!items.length) return null;
+  const box = el('div', 'dohere');
+  for (const it of items) {
+    const row = el('div', 'do-' + it.kind);
+    row.append(el('div', 'dok', { act: 'What you can do here', setup: 'Set up first', missing: 'What is missing' }[it.kind]), el('div', 'dot2', it.text));
+    if (it.btns.length) { const b = el('div', 'dobtns'); b.append(...it.btns); row.append(b); }
+    row.append(el('div', 'donote'));
+    box.append(row);
+  }
+  return box;
+}
+
 async function showInfo(n, fresh) {
   const box = $('#info');
   if (!n) { box.replaceChildren(el('div', 'muted', 'Select anything on the sphere to see the real record behind it.')); return; }
   const d = n.data || {};
   const parts = [el('div', 'type', (TYPE[n.type] || {}).name || n.type), el('h3', '', n.label)];
+  const doing = doBox(n);
+  if (doing) parts.push(doing);
   const T = (rows) => parts.push(table(rows));
   switch (n.type) {
     case 'spider': {
@@ -586,6 +721,16 @@ function renderMission() {
   const st = $('#m_state');
   st.textContent = live.state || 'idle';
   st.className = 'state ' + (live.state || 'idle');
+  st.title = STATE_WORD[live.state] || '';
+  const rt = live.next && live.route && ROUTES[live.route];
+  const rbox = $('#m_route');
+  if (rbox) rbox.replaceChildren(rt ? Object.assign(el('span', 'route ' + live.route, rt.word), { title: 'Goes to ' + rt.means }) : document.createTextNode('-'));
+  const why = $('#m_why');
+  if (why) {
+    const d = live.state === 'waiting' && live.waitSetting && SET.def(live.waitSetting);
+    why.textContent = live.state === 'waiting' ? (d ? `Waiting for your click, because of your setting "${d.label}".` : 'Waiting for your click.') : '';
+    why.classList.toggle('hidden', live.state !== 'waiting');
+  }
   $('#m_goal').textContent = live.task || (live.state === 'idle' ? 'Nothing running.' : '');
   $('#m_step').textContent = live.step || '-';
   $('#m_cap').textContent = live.cap || '-';
@@ -667,9 +812,9 @@ R.listen((m) => {
     live = m.live;
     renderMission();
     const tnode = live.tid ? 'task:' + live.tid : null;
-    if (live.state === 'done' && prev.state !== 'done' && tnode) flash.set(tnode, { at: performance.now(), color: '#51cf66' });
-    if (live.state === 'error' && prev.state !== 'error' && tnode) flash.set(tnode, { at: performance.now(), color: '#ff6b6b' });
-    if (live.state === 'python' && prev.state !== 'python') flash.set('hub:python', { at: performance.now(), color: '#3bc9db' });
+    if (live.state === 'done' && prev.state !== 'done' && tnode) flash.set(tnode, { at: performance.now(), color: pal.green });
+    if (live.state === 'error' && prev.state !== 'error' && tnode) flash.set(tnode, { at: performance.now(), color: pal.red });
+    if (live.state === 'python' && prev.state !== 'python') flash.set('hub:python', { at: performance.now(), color: pal.cyan });
     if (tnode && !nodeById.has(tnode)) soon(300);
     else if (live.state !== prev.state && ['done', 'error', 'idle', 'waiting'].includes(live.state)) soon();
     dirty = true;
@@ -681,7 +826,10 @@ R.listen((m) => {
 // ---------------------------------------------------------------- start
 $('#home').onclick = () => { const p = G.nodes.find((n) => n.type === 'project'); if (p) select(p.id); };
 $('#back').onclick = () => { if (history.length > 1) { history.pop(); select(history[history.length - 1], true); } };
-$('#calm').onclick = () => { calm = !calm; document.body.classList.toggle('calm', calm); $('#calm').classList.toggle('on', calm); dirty = true; };
+let pageCalm = false;
+$('#calm').onclick = () => { pageCalm = !pageCalm; calm = LOOK.setPageCalm(pageCalm); $('#calm').classList.toggle('on', pageCalm); dirty = true; };
+// The owner's Look and feel settings (theme, text size, Reduce motion), from any page.
+LOOK.onLook(() => { pal = LOOK.palette(); sprites.clear(); calm = LOOK.calm(); dirty = true; });
 $('#listbtn').onclick = () => { const l = $('#list'); l.classList.toggle('hidden'); $('#listbtn').classList.toggle('on', !l.classList.contains('hidden')); if (!l.classList.contains('hidden')) renderList(); };
 $('#selftests').onchange = () => rebuild();
 $('#search').addEventListener('input', () => { if (!$('#list').classList.contains('hidden')) renderList(); });
@@ -692,7 +840,6 @@ $('#search').addEventListener('keydown', (e) => {
   if (n) select(n.id);
 });
 addEventListener('resize', resize);
-if (matchMedia('(prefers-reduced-motion: reduce)').matches) { calm = true; document.body.classList.add('calm'); }
 
 // "Prove it on this PC" asks this page to open a record and say what it shows.
 const PROBE = new URLSearchParams(location.search).get('probe');
@@ -702,13 +849,16 @@ if (PROBE) {
     if (m.selftests) { $('#selftests').checked = true; await rebuild(); }
     const ok = select(m.select);
     await new Promise((r) => setTimeout(r, 300));
-    R.emit('probe-answer', { nonce: PROBE, page: 'sphere.html', selected: ok, info: $('#info').innerText });
+    const box = $('#info .dohere');
+    R.emit('probe-answer', { nonce: PROBE, page: 'sphere.html', selected: ok, info: $('#info').innerText,
+      dohere: doCoverage(), dotext: box ? box.innerText : '' });
   });
 }
 
 window.sphere = {
-  state: () => ({ nodes: G.nodes.length, edges: G.edges.length, selected, info: $('#info').innerText, live, actions: G.actions.slice(), ids: G.nodes.map((n) => n.id) }),
+  state: () => ({ nodes: G.nodes.length, edges: G.edges.length, selected, info: $('#info').innerText, live, actions: (G.actions || []).slice(), ids: G.nodes.map((n) => n.id) }),
   select, rebuild,
+  doCoverage,
   find: (q) => G.nodes.filter((n) => n.label.toLowerCase().includes(String(q).toLowerCase())).map((n) => n.id),
   // The spin, for scripts and tests: sphere.spin({ turns: 30, rpm: 20 }), sphere.stopSpin(), sphere.spinState()
   spin: (o = {}) => setSpin({ on: true, restart: true, target: SP.parseTurns(o.turns), ...(o.rpm ? { rpm: o.rpm } : {}), ...(o.dir ? { dir: o.dir } : {}) }, o.by || 'SPHERE'),
@@ -720,14 +870,18 @@ window.sphere = {
   try { settings = (await chrome.storage.local.get('settings')).settings || {}; } catch (e) { settings = {}; }
   try { adapters = await loadAdapters(settings.adapterOverrides || {}); } catch (e) { adapters = {}; }
   try { applySpin((await chrome.storage.local.get(SP.SPIN_KEY))[SP.SPIN_KEY]); } catch (e) { renderSpin(true); }
+  await LOOK.start();
+  pal = LOOK.palette(); calm = LOOK.calm();
   silk = new Silk();
   await silk.init();
   helper = new Helper();
   resize();
   await rebuild();
   renderMission();
+  const want = decodeURIComponent((location.hash.match(/^#task=(.+)$/) || [])[1] || '');
   const p = G.nodes.find((n) => n.type === 'project');
-  if (p) select(p.id);
+  if (want && nodeById.has('task:' + want)) select('task:' + want);    // "See it in SPHERE" on the panel's task card
+  else if (p) select(p.id);
   requestAnimationFrame(frame);
   if (PROBE) R.emit('probe-ready', { nonce: PROBE });
 })().catch((e) => { document.body.prepend(Object.assign(document.createElement('pre'), { textContent: 'SPHERE could not start: ' + (e.stack || e) })); });

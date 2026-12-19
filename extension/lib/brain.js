@@ -442,6 +442,27 @@ export function capOf(a) {
 }
 export function capLabel(a) { return { python: 'Python', desktop: 'Desktop', tools: 'Tools', browser: 'Browser' }[capOf(a)]; }
 
+// Where a step goes, shown before it runs (5.0): the browser tab, Windows, the
+// paired Auto Clicker, Python on this PC, or Spider's own tools. 'you' = Spider
+// asks you; '' = nothing runs anywhere (the task is finished).
+export const ROUTES = {
+  browser: { word: 'Browser', means: 'a web page in Chrome, with your own logins' },
+  windows: { word: 'Windows', means: 'a window or app on your Windows desktop, through the helper' },
+  clicker: { word: 'Clicker', means: 'your paired Auto Clicker (it clicks by itself until it stops)' },
+  python: { word: 'Python', means: 'Python on this PC, through the helper' },
+  tools: { word: 'Tools', means: 'Spider\'s own skills and tool notes (nothing outside Spider)' },
+  ai: { word: 'AI', means: 'your AI websites (a question; nothing is done on your PC)' },
+  you: { word: 'You', means: 'a question for you; nothing runs' },
+};
+export function routeOf(a) {
+  if (a === 'done') return '';
+  if (a === 'ask_user') return 'you';
+  if (/^clicker_/.test(String(a || ''))) return 'clicker';
+  const c = capOf(a);
+  return c === 'desktop' ? 'windows' : c;
+}
+export function routeLabel(a) { const r = ROUTES[routeOf(a)]; return r ? r.word : ''; }
+
 // ---------------------------------------------------------------- what needs your OK
 const RISKY = /\b(send|submit|pay|buy|purchase|order|checkout|check out|delete|remove|erase|post|publish|share|transfer|confirm|agree|accept|sign ?up|sign ?in|log ?in|subscribe|unsubscribe|book|reserve|donate|withdraw|upload|save|apply|cancel)\b/i;
 export const SECRET = /pass(word|code|phrase)?|\bpin\b|cvv|cvc|card ?number|credit card|security code|\bssn\b|social security|routing|account number|one.?time code|\b2fa\b|\botp\b|verification code/i;

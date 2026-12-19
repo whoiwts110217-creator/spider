@@ -1,6 +1,86 @@
-# Spider 4.3: the browser extension, the helper, Spider Desktop, skills, SPHERE, MILLENNIUM, LEGO, Settings and Debug
+# Spider 5.0: the browser extension, the helper, Spider Desktop, skills, SPHERE, MILLENNIUM, LEGO, Settings and Debug
 
 **To install it, read INSTRUCTIONS.txt.** This file is for anyone looking under the hood.
+
+## What's new in Spider 5.0: one place to ask, see the step, stop it and find the evidence
+
+The owner's ask, from the Drive notes ("01 • What David asked for"): one place to ask, see the current
+step, stop it and find evidence of the result. Every SPHERE bubble leads to a working action, a clearly
+labelled setup step or an explanation of what is missing. Before a command runs, show whether it goes to the
+browser, Windows or a paired Clicker. Keep pause and stop, and say why a job is waiting. And in the panel:
+an owner's section with a map and key of everything, every setting explained with its own switch, developer
+tools that a final version can drop, serial and fun things at the bottom, and tips that follow the tab
+you are on. Nothing about what Spider may do changed: every rule, card and protection works as in 4.3.1.
+
+- **Where a step goes, before it runs** (`brain.ROUTES`, `routeOf`; `engine.signal({ next, route })` before
+  the approval; the card's `.wroute` line and the mission box's route chip): Browser, Windows, Clicker,
+  Python, Tools, AI or You. `clicker_*` steps say Clicker, not Windows.
+- **Why it is waiting** (`waitWhy` and `waitSetting` from the policy decision; `panel.whyWaiting`): the
+  mission box names the setting that made Spider ask ("because of your setting "Ordinary steps": Ask")
+  or says that Step by step is on.
+- **Every step so far** (`lib/steps.js`, pure): the mission box keeps a timeline of the task. Each step is
+  next, waits for you, running, done, a problem or not done; its number takes the colour of where it went.
+  The finishing step closes as done; a stop closes the open step as not done. The engine's early
+  `continue` paths (no such id, copy buttons off, switched off, site list, blocked, you said skip) now
+  report their result line, so the timeline closes those steps too.
+- **Evidence, one click away**: the mission box's Evidence button opens the silk ledger at the task's own
+  lines (the last search's rows go at once, and only the newest search draws, so a long ledger never shows
+  another task's lines as this one's); See it in SPHERE opens SPHERE with `#task=<tid>` selected.
+- **The living emblem** (`lib/emblem.js`, Canvas 2D): Spider in the header, its body in the colour of
+  what it is doing, with the word for people who cannot tell colours apart. Its legs move only while
+  Spider works or waits for you (never in calm mode); in SPHERE its eyes look at the task it works on.
+  MILLENNIUM's header shows it too, following the live state.
+- **One look** (`theme.css`, `lib/look.js`): raw tokens on `:root`, tokens made from them on `body`, so
+  the light theme (Daylight Ops, `body.light`) reaches every derived colour. Every page links `theme.css`
+  first and follows the theme, the text size and calm mode, LEGO, Python and the welcome page included.
+  Fonts are the ones Windows 10 has (Bahnschrift, Segoe UI, Consolas); nothing is downloaded.
+- **The owner's bay** (`lib/bay.js`, `bay.css`), at the bottom of the panel, marked DEV. The panel loads
+  it with a dynamic import and carries on without it, so a final version can drop the two files.
+  - *Map and key*: the parts of Spider and around it (your tabs, the AIs, Boba, GitHub, the SPHERE
+    website, Mission Control, the helper, Python, Windows, Spider Desktop, the Auto Clicker, your files),
+    each with its state in words, refreshed every 4 seconds; the line carrying the work right now moves.
+    The key covers the states, routes, MILLENNIUM colours, line kinds, badges, log icons, silk kinds and
+    keys.
+  - *Every setting*: all 148, from the same registry as the Settings page, with search and "only the ones
+    I changed"; each shows what it does, what off means, how it ships and its key. A change is saved at
+    once and written in silk (`SETTING ... (owner's bay)`). Loosening a protection still asks, the same
+    rule as the Settings page: typed YES for the risky ones, and only your own click counts.
+  - *Quick checks*: helper ping, ledger check, storage, debug-trail problems, loosened protections,
+    the engine, the panel's memory.
+  - *Developer tools*: extension facts, a storage browser (settings without secrets), tabs with their
+    debugger state, a live monitor of the `spider` and `spider-debug` channels, and a CDP console that
+    refuses while Spider is busy, needs your own click and writes `KEEPER DECISION DEV CDP` to silk
+    (when the ledger cannot be written, it sends nothing).
+  - *Serial and fun*: a serial plate made from the extension's ID, counters, the version history,
+    Spider's sayings and the credits.
+  - Tips under the bay follow the tab you are on (Do it, Ask AIs, Research, Read site, Boba loop, Find
+    tools).
+- **SPHERE**: each node shows what you can do there (a working button), the setup step it needs first,
+  or what is missing (`doHere`, `doCoverage`). Buttons that need the panel ask it over the live channel
+  (`prefill`, `open`, `checkais`, each answered with an ack) and say so when it is closed; the panel fills
+  in the task box but never runs it. Drawing follows the theme; the task and its step pulse gold while
+  Spider waits for you.
+- **MILLENNIUM**: theme tokens throughout; each piece shows how many pieces it needs and how many need it;
+  four-colour bars per group and overall. Picking a piece traces its whole chain (gold: what it stands on;
+  blue: what stands on it; dashed where not green; the direct lines flow, except in calm; a line runs
+  between the sides of the two pieces that face each other, so none loops round the board), and the drawer
+  lists what blocks it (the pieces under it that are not green, failing first, nearest first) and what it
+  holds up. A card under the pointer previews any piece; Escape lets go; a piece whose colour changed
+  while the page was open rings once. The chain logic is pure (`lib/status.js` `chainOf`, `blockersOf`,
+  `chainEdges`, `usersOf`).
+- **Every setting explained**: the 12 that had no help text (theme, when to notify, the debug trail's
+  level, six sizes, three AI-page timings) now say what they do, checked against the code that reads them.
+  A unit test keeps it that way.
+- **Eight new MILLENNIUM pieces** in a new group, "Ask, see, stop, prove (5.0)": UI-ROUTE, UI-STEPS,
+  UI-WHY, UI-EVIDENCE, UI-DOHERE, UI-CHAIN, UI-BAY and UI-LOOK. "Prove it on this PC" proves them (new
+  checks in the whole-task, views and Allow tests, and a new "see" test), and so do lab tests 93 and 94.
+- Found and fixed on the way: `sphere.state()` threw when asked before the map was built (4.3.1 has the
+  same fault); the welcome page still said 4.3 (it now reads the version from the manifest).
+- Built for the HP (Windows 10, 4 GB, 1366×768): Canvas 2D only, motion only while Spider works or waits,
+  calm mode stops all of it. Versions: Spider 5.0.0; the helper (3.1.1) and Spider Desktop (1.2.2) did not
+  change.
+- Not in 5.0: the SPHERE website (`site/`) and Spider Desktop's note keep their 4.3 look; Mission Control is
+  on the map but only checked on the Debug page.
 
 ## Spider 4.3.1: the five 4.0.1 fixes, brought back
 

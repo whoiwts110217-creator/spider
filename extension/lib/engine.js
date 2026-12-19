@@ -391,7 +391,7 @@ export class Engine {
     let status = 'DONE', note = '', question = '', byUser = false;
     const remember = (url) => (opts.selftest ? null : R.saveCurrent({ tid: this.tid, task, source: ctx.source, loop: opts.loop || '',
       url: url || '', steps: (opts.resume ? opts.resume.steps : []).concat(ctx.history).slice(-(Number(this.settings.historySteps) || 12)), at: new Date().toISOString() }));
-    this.signal({ state: 'thinking', tid: this.tid, task, step: 0, cap: 'Starting', next: '', last: '', made: [], source: ctx.source, selftest: !!opts.selftest });
+    this.signal({ state: 'thinking', tid: this.tid, task, step: 0, cap: 'Starting', next: '', last: '', made: [], route: '', waitWhy: '', waitSetting: '', source: ctx.source, selftest: !!opts.selftest });
     try {
       this.ui.status('Starting', 'work');
       ctx.extras = await this.promptExtras(task, opts.resume ? opts.resume.steps : null);
@@ -584,7 +584,7 @@ export class Engine {
         const sid = `${this.tid}#${step}`;
         await this.silk.append('SPIDER', 'INTENT', `STEP ${sid} PROPOSE ${clean(desc, 200)}${action.why ? ' :: ' + clean(action.why, 150) : ''}`);
         this.ui.log('→', desc + (action.why ? ' - ' + action.why : ''));
-        this.signal({ next: desc });
+        this.signal({ next: desc, route: B.routeOf(action.action) });       // where it goes, before it runs
         if (ctx.aiGuess && action.action !== 'done') {
           const g = await this.addGuess(ctx, 'ai-step', ctx.aiGuess.sure, ctx.aiGuess.what || desc);
           ctx.stepGuess = g.id;
@@ -627,6 +627,7 @@ export class Engine {
           result = 'USER ANSWERED: ' + ans;
           ctx.read = { part: 1, show: false };
           ctx.history.push(`${step}. asked the user "${action.question}" -> ${ans}`);
+          this.signal({ last: 'You answered Spider\'s question.' });     // the timeline closes the step; your words stay in the log
           continue;
         }
         if (['click', 'double_click', 'right_click', 'hover', 'type', 'select', 'drag'].includes(action.action) && !el) {
@@ -634,7 +635,7 @@ export class Engine {
           await notDone(`${desc} -> FAILED (not on the page)`, 'a saved step has no control here');
           this.ui.log('✗', result);
           ctx.history.push(`${step}. ${desc} -> no such id`);
-          sigs.push(desc + '|noid');
+          sigs.push(desc + '|noid'); this.signal({ last: result.split('\n')[0].slice(0, 220) });
           continue;
         }
         // Copy buttons put text on the clipboard, which Spider can't read. Don't
@@ -645,7 +646,7 @@ export class Engine {
           this.ui.log('ℹ', 'Skipped a Copy button - Spider reads the page directly instead.');
           await notDone(`${desc} -> not done (Copy button)`, 'a saved step is a Copy button');
           ctx.history.push(`${step}. ${desc} -> not done (clipboard)`);
-          sigs.push(desc + '|copy');
+          sigs.push(desc + '|copy'); this.signal({ last: result.split('\n')[0].slice(0, 220) });
           continue;
         }
         const offAbility = P.abilityOff(action.action, this.settings);
@@ -655,7 +656,7 @@ export class Engine {
           this.ui.log('⛔', offAbility + '.');
           await notDone(`${desc} -> not available (switched off)`, 'that ability is switched off');
           ctx.history.push(`${step}. ${desc} -> not available (switched off in Settings)`);
-          sigs.push(desc + '|off');
+          sigs.push(desc + '|off'); this.signal({ last: result.split('\n')[0].slice(0, 220) });
           continue;
         }
         if (!off && !['done', 'ask_user', 'back'].includes(action.action)) {
@@ -666,7 +667,7 @@ export class Engine {
             this.ui.log('⛔', 'Blocked: ' + where.why + '.');
             await notDone(`${desc} -> BLOCKED (site rule)`, 'a saved step is on a site your settings block');
             ctx.history.push(`${step}. ${desc} -> blocked (site rule)`);
-            sigs.push(desc + '|site');
+            sigs.push(desc + '|site'); this.signal({ last: result.split('\n')[0].slice(0, 220) });
             continue;
           }
         }
@@ -678,7 +679,7 @@ export class Engine {
           this.ui.log('⛔', 'Blocked: your setting says Spider does not type passwords or card numbers (Settings, Protections).');
           await notDone(`${desc} -> BLOCKED (secret field, nothing typed)`, 'a saved step would type into a secret field');
           ctx.history.push(`${step}. ${desc} -> blocked (secret)`);
-          sigs.push(desc + '|blocked');
+          sigs.push(desc + '|blocked'); this.signal({ last: result.split('\n')[0].slice(0, 220) });
           continue;
         }
         if (pol.mode === 'run' && kind !== 'read') {
@@ -686,7 +687,7 @@ export class Engine {
         }
         if (pol.mode === 'ask') {
           this.ui.status('Waiting for you', 'wait');
-          this.signal({ state: 'waiting', cap: 'Waiting for you' });
+          this.signal({ state: 'waiting', cap: 'Waiting for you', waitWhy: pol.why || '', waitSetting: pol.setting || '' });   // why it waits, in words
           const d = await this.approve(this.work, action, desc, pol);
           if (d === 'auto') {
             const secs = pol.secs;
@@ -704,13 +705,13 @@ export class Engine {
             result = 'SKIPPED: the user said no to that. Choose something else, or use ask_user to ask what they want.';
             this.ui.log('↷', 'You skipped that.');
             ctx.history.push(`${step}. ${desc} -> user skipped`);
-            sigs.push(desc + '|skip');
+            sigs.push(desc + '|skip'); this.signal({ last: result.split('\n')[0].slice(0, 220) });
             continue;
           }
           if (d === 'trust') { this.trusted = true; this.ui.log('✓', 'Trusted for the rest of this task (steps set to "always ask" still ask).'); }
         }
         this.ui.status('Working', 'work');
-        this.signal({ state: B.capOf(action.action), cap: B.capLabel(action.action) });
+        this.signal({ state: B.capOf(action.action), cap: B.capLabel(action.action), waitWhy: '', waitSetting: '' });
         this.spawned = [];
         if (this.settings.learn !== false && !opts.noLearn && !off) ctx.bodyBefore = await this.work.dom('body').catch(() => '');   // to see what this step makes appear
         const tAct = Date.now();
@@ -767,7 +768,7 @@ export class Engine {
       if (!opts.loop) await this.endBrain();
       // The final state goes out BEFORE Spider says it is free, so nothing (SPHERE, the
       // panel, a test) ever sees "thinking" on a task that has already ended.
-      this.signal({ state: status === 'DONE' ? 'done' : (status === 'FAILED' ? 'error' : 'idle'), cap: status, result: note.slice(0, 300), next: '' });
+      this.signal({ state: status === 'DONE' ? 'done' : (status === 'FAILED' ? 'error' : 'idle'), cap: status, result: note.slice(0, 300), next: '', route: '', waitWhy: '', waitSetting: '' });
       await this.end(status, note);
       this.finish(status);
       await this.settleAtEnd(ctx, status).catch(() => {});
@@ -896,7 +897,7 @@ export class Engine {
       anyClicks: this.settings.realClicksOnly === false },
       { retry: false }).catch(() => 'gone');
     let pageRaw = onPageCard(auto);
-    const inPanel = this.ui.approve({ title: desc, why: action.why || '', risky, canTrust: !!pol.canTrust, auto, code, rule: pol.setting,
+    const inPanel = this.ui.approve({ title: desc, why: action.why || '', risky, canTrust: !!pol.canTrust, auto, code, rule: pol.setting, route: B.routeOf(action.action),
       onPause: () => { tab.dom('autopause', {}, { retry: false }).catch(() => {}); } });
     this.approvedBy = 'you';
     for (;;) {

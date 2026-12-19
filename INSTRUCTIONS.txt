@@ -1,9 +1,33 @@
-SPIDER 4.3 - START HERE
+SPIDER 5.0 - START HERE
 =======================
 
-Spider 4.3 lives inside your web browser (Microsoft Edge or Google Chrome) and uses the logins
+Spider 5.0 lives inside your web browser (Microsoft Edge or Google Chrome) and uses the logins
 you already have. A small helper program on your PC lets it run Python and use the Windows
 desktop. Spider can prove what works on your PC, and it learns skills as it goes.
+
+WHAT'S NEW IN 5.0: SEE EVERY STEP, WHERE IT GOES AND WHY IT WAITS
+ - One place for the whole job: you ask in the panel, the box under it shows the step Spider is on,
+   STOP and Pause stay at the top, and "Evidence" opens the ledger at that task's own lines.
+ - Before a step runs, Spider says where it goes: Browser, Windows, Clicker, Python, Tools, an AI, or
+   you. You see it on the card and in the box, before you click anything.
+ - When Spider waits for you, it says why: the setting that made it ask (for example "Ordinary
+   steps: Ask"), so you know where to change it.
+ - The box keeps a list of the task's steps: done, a problem, not done, or waiting for you.
+ - The spider at the top is alive: its colour says what Spider is doing, and it only moves while
+   Spider works or waits for you. "Reduce motion" (Settings, Look and feel) keeps everything still.
+ - Every page (SPHERE, MILLENNIUM, LEGO, Python, Settings, Debug) has the same look and follows the
+   light theme and text size you choose.
+ - SPHERE: click any bubble and it tells you what you can do there (with a button that works), what
+   to set up first, or what is missing. A button never starts a task by itself: it fills in the panel,
+   and you press Go.
+ - MILLENNIUM: click a piece and it draws everything that piece stands on and everything that stands
+   on it, and lists what is blocking it, worst first.
+ - At the bottom of the panel: the owner's bay. A map of Spider and everything around it with a key,
+   every one of the 148 settings explained with its own switch, quick checks, developer tools, and
+   the serial and fun things. Tips there follow the tab you are on. Loosening a protection there still
+   asks you to type YES. Its developer tools include a console that sends a command straight to a tab:
+   it works only when you click it yourself while Spider is idle, and only if the ledger can record it.
+ - Nothing about what Spider may do changed: every card, rule and protection works as before.
 
 WHAT'S NEW IN 4.3.1: FIVE FIXES BROUGHT BACK
  - Five fixes made in 4.0.1 never reached 4.1, 4.2 or 4.3 (those were built from 4.0 without them).
@@ -112,26 +136,26 @@ WHAT'S NEW IN 3.0:
 Do every step once, in order.
 
 
-ALREADY HAVE SPIDER 2.3 TO 4.0? UPDATE IT (5 minutes, keeps your silk, skills and settings)
+ALREADY HAVE SPIDER 2.3 TO 4.3? UPDATE IT (5 minutes, keeps your silk, skills and settings)
 ------------------------------------------------------------------------------------------------
 From 2.4 on, Spider offers new versions itself (see "UPDATES FROM NOW ON" below), but only when
 the bottom of Spider says "Helper ready". If it says "set up for another copy", update by hand
-with U1-U5, then do PART 5 again. You don't need any version in between: go straight to 4.3.
+with U1-U5, then do PART 5 again. You don't need any version in between: go straight to 5.0.
 U0. Keep a copy of the Spider you have now (for "GOING BACK" at the end of this file): in File
-    Explorer, right-click C:\Spider2, Copy, then Paste in C:\ and rename the copy  Spider2-before-4.3
-U1. Right-click Spider4.3.1.zip and choose "Extract All...". Type   C:\   and click Extract.
+    Explorer, right-click C:\Spider2, Copy, then Paste in C:\ and rename the copy  Spider2-before-5.0
+U1. Right-click Spider5.0.0.zip and choose "Extract All...". Type   C:\   and click Extract.
 U2. Windows says files already exist: choose "Replace the files in the destination".
 U3. In Edge, go to   edge://extensions , find Spider, and click its round Reload arrow.
     (Edge may say Spider wants new permissions, for notifications and timers. That's expected.)
 U4. Close the Spider panel and open it again (click the orange spider). The log may say
     "Your settings moved to the Spider 4 list": nothing you set was lost.
-U5. Coming from 3.x: do PART 5 again (the helper is 3.1.1 in 4.3.1). Coming from 4.0, 4.1, 4.2 or 4.3: you
-    don't need to; the new helper starts by itself when the panel opens. An update never overwrites
-    your helper set-up (unless you switch that off in Settings, Updates). The note on your desktop
-    has fixes in 4.3.1 (it stays where you drag it; Desktop keys OFF lets go of the keys); it
-    gets them the next time the note starts.
+U5. Coming from 3.x: do PART 5 again (the helper is 3.1.1 in 5.0, the same as in 4.3.1). Coming from 4.x:
+    you don't need to; the helper starts by itself when the panel opens. An update never overwrites
+    your helper set-up (unless you switch that off in Settings, Updates). Coming from 4.3.0 or
+    earlier: the note on your desktop has the 4.3.1 fixes (it stays where you drag it; Desktop keys
+    OFF lets go of the keys); it gets them the next time the note starts.
 U6. Click the green "Prove it on this PC" button (PART 6).
-U7. Do the quick checks in PART 10 (5 minutes). They are how we know 4.3 works on YOUR PC.
+U7. Do the quick checks in PART 10 (5 minutes). They are how we know 5.0 works on YOUR PC.
 
 UPDATES FROM NOW ON: when you download a newer Spider zip into your Downloads folder, Spider
 shows a green bar: "Spider 2.x is in your Downloads... Install update". Click it. Spider checks
@@ -261,7 +285,7 @@ HELP AND UPDATES
 
 PART 1 - PUT THE FOLDER IN PLACE (1 minute)
 -------------------------------------------
-1. Right-click the file Spider4.3.1.zip and choose "Extract All...".
+1. Right-click the file Spider5.0.0.zip and choose "Extract All...".
 2. In the box that shows where to extract, delete what's there and type:   C:\
    (that's C, colon, backslash). Click "Extract".
 3. You now have a folder called C:\Spider2 with the folders "extension" and "helper" inside.
@@ -390,7 +414,7 @@ D2. Open the Spider panel (click the orange spider). Within a few seconds:
      - the Spider panel's log says: "Spider is on your desktop: Spider Desktop 1.2.2 answered in ... ms"
 D3. Read the four lines at the top of the note. They only say Connected when it is true:
        Desktop connection   Connected to the Spider helper 3.1.1
-       Browser connection   Connected: Spider 4.3.1 panel, heard 2s ago
+       Browser connection   Connected: Spider 5.0.0 panel, heard 2s ago
        Spider's brain       ChatGPT (chosen in Spider's settings)
        Current task         None
 D4. THE TEST: click in the box at the bottom of the note, type
@@ -517,7 +541,7 @@ Open it: click "Debug" at the bottom of Spider (or the DEBUG link on the Setting
  - The red STOP at the top right stops everything, like the one in the panel.
 
 
-PART 10 - CHECK 4.3 ON YOUR PC (5 minutes; this is how we know it works on the HP)
+PART 10 - CHECK 5.0 ON YOUR PC (8 minutes; this is how we know it works on the HP)
 -----------------------------------------------------------------------------------
 S1. Click "Settings" at the bottom of Spider. The top should say
        "Every protection is at its safest".
@@ -545,8 +569,22 @@ S9. Click "Prove it on this PC" (PART 6) once more. Prove it always tests with S
     settings, so it works whatever you chose.
 S10. Give Spider a small form to fill in (any site, with your OK). In the panel's list you should
     see "planned N steps at once", often "Finished in the same reply as the plan", and after a task
-    it has done before, "Finished without asking the AI". Then click "Report a problem", type
-    "4.3.1 checks", and send me the file (or tell me which step did not do what it says).
+    it has done before, "Finished without asking the AI".
+S11. (5.0) Give Spider a task with a click in it. Before you click Allow, the card says
+    "Goes to Browser", the box under the task shows a blue BROWSER chip, and a gold line under it
+    says why Spider is waiting (the setting that made it ask). Click Allow. When it is done, the list
+    in the box shows each step as DONE. Click "Evidence": the ledger opens with that task's lines.
+S12. (5.0) Click SPHERE, then the Python bubble. On the right it says what you can do there, or
+    "Set up first" with a button. Click the bubble of a task you did, then "Do it again": the
+    Spider panel's task box fills in with that task, and nothing runs until you press Go.
+S13. (5.0) Click MILLENNIUM, then any piece. Gold lines go to what it stands on, blue lines to what
+    stands on it, and the panel on the right lists "What blocks this piece". Press Escape.
+S14. (5.0) At the bottom of the Spider panel, open "Every setting" in the owner's bay. Find
+    "Only real clicks count" and switch it off: it asks you to type YES. Click Cancel. Then switch
+    Settings, "Look and feel", Theme to Light: the panel, SPHERE and MILLENNIUM all turn light.
+    Put it back to Dark.
+S15. Click "Prove it on this PC" once more (it now also proves the 5.0 pieces), then click "Report a
+    problem", type "5.0 checks", and send me the file (or tell me which step did not do what it says).
 
 
 THE OTHER BUTTONS

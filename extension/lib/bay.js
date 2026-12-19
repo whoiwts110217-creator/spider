@@ -1,0 +1,905 @@
+// bay.js -- the owner's bay at the bottom of the Spider panel (5.0).
+//
+// Everything an owner or a developer might want, in one place, each part explained:
+//   Map and key     every part of Spider and the programs around it (Mission Control,
+//                   Boba, the Auto Clicker, the helper...), how they connect, what each
+//                   is doing now, and a key to every colour, badge, icon and shortcut.
+//   Every setting   all of them, built from lib/settings.js, each with its words, what
+//                   it ships as, and a switch. Loosening a protection still asks.
+//   Quick checks    helper, ledger, storage, debug trail: one click, said in words.
+//   Developer tools (DEV) extension facts, storage, tabs, the live channels, CDP.
+//   Serial and fun  this Spider's serial, versions, counters, history, tips, credits.
+//
+// Removable: delete lib/bay.js and bay.css and the panel works the same.
+// Nothing here acts on a web page or your PC by itself. The one developer tool
+// that can (CDP) says so, needs your own click, and is written in the ledger.
+
+import * as SET from './settings.js';
+import * as R from './records.js';
+import * as B from './brain.js';
+import { STATE_WORD, drawSpider, hexA } from './emblem.js';
+import { palette } from './look.js';
+import { CHANNEL as DEBUG_CHANNEL, trail } from './debug.js';
+import { MEANING } from './status.js';
+
+let api = null;
+let root = null;
+const opened = new Set();
+const bornAt = Date.now();
+
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const kb = (n) => (n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : (n / 1024).toFixed(1) + ' KB');
+const ago = (ms) => { const s = Math.round(ms / 1000); return s < 60 ? s + ' s' : (s < 3600 ? Math.round(s / 60) + ' min' : (s / 3600).toFixed(1) + ' h'); };
+function calm() { return document.body.classList.contains('calm') || (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches); }
+
+// ---------------------------------------------------------------- the bay itself
+const SECTIONS = [
+  { id: 'map', title: 'Map and key', sub: 'Every part of Spider and around it, live', badge: 'MAP', fill: fillMap },
+  { id: 'set', title: 'Every setting', sub: '', badge: 'ALL', fill: fillSettings },
+  { id: 'chk', title: 'Quick checks', sub: 'One click each, said in words', badge: 'CHECK', fill: fillChecks },
+  { id: 'dev', title: 'Developer tools', sub: 'Extension, storage, tabs, channels, CDP', badge: 'DEV', fill: fillDev },
+  { id: 'fun', title: 'Serial and fun', sub: 'Serial, versions, history, tips, credits', badge: 'FUN', fill: fillFun },
+];
+
+export function mount(box, a) {
+  api = a;
+  root = box;
+  if (!root) return;
+  root.replaceChildren();
+  const head = el('div', 'bay-head');
+  const t = el('div', 'bay-title');
+  t.append(el('span', 'cf-display', 'Owner\'s bay'), el('span', 'cf-badge', 'DEV'));
+  head.append(t, el('p', 'bay-blurb', 'Tools, a map of everything, every setting with its words, and the fun stuff. Developer extras: a final version can leave this bay out (delete lib/bay.js and bay.css).'));
+  root.append(head);
+  root.append(tipBox());
+  const n = SET.SETTINGS.length, g = SET.GROUPS.length;
+  for (const s of SECTIONS) {
+    const d = el('details', 'bay-sec');
+    d.dataset.sec = s.id;
+    const sum = el('summary');
+    sum.append(el('span', 'bay-st', s.title), el('span', 'bay-sub', s.id === 'set' ? `${n} settings in ${g} groups, each explained` : s.sub), el('span', 'cf-badge', s.badge));
+    const body = el('div', 'bay-body');
+    d.append(sum, body);
+    d.addEventListener('toggle', () => {
+      if (!d.open) { if (s.id === 'map') stopMap(); return; }
+      if (!opened.has(s.id)) { opened.add(s.id); try { s.fill(body); } catch (e) { body.replaceChildren(el('p', 'bay-bad', 'This part could not open: ' + (e.message || e))); } }
+      else if (s.id === 'map') { refreshStatus().then(() => drawMap(0)); startMap(); }
+    });
+    root.append(d);
+  }
+  // the tip follows the mode you pick
+  document.addEventListener('click', (e) => { if (e.target && e.target.closest && e.target.closest('#modes button')) setTimeout(showTip, 0); });
+}
+
+// Open a section from a test or a curious Keeper (window.spiderBay.open('map')).
+function openSection(id) {
+  const d = root && root.querySelector(`details[data-sec="${id}"]`);
+  if (d && !d.open) d.open = true;
+  return !!d;
+}
+
+// ---------------------------------------------------------------- tips for what you are doing
+const TIPS = {
+  do: ['Say what finished looks like ("...until the cart shows 2 items"), so Spider and its AI can check the work.',
+    'Allow + trust this task (on a card) lets ordinary steps go ahead for the rest of this task. Steps set to "Always ask" still ask.',
+    'The route chip on a card says where the step goes before it runs: Browser, Windows, Clicker, Python or Tools.'],
+  ask: ['Tick two or more AIs and choose who compares them: Spider cross-checks the answers for you.',
+    'Spider shows you the plan first. Cancel costs nothing: nothing has been sent yet.'],
+  research: ['Research searches, reads the best pages, then has your AIs answer from them with sources.',
+    'You see the plan before anything opens. Fewer pages is faster; more pages is better sourced.'],
+  crawl: ['Read site stays on that one website and saves everything as one text file. No AI is involved.',
+    'Pages to read is the most pages Spider opens. It starts small on purpose.'],
+  loop: ['Start a Boba loop with a small run limit (3 or so) and watch the first runs.',
+    'Boba writes the work; Spider does it and reports back. Every step still asks the way your settings say.'],
+  tools: ['Find tools reads READMEs and SKILL.md files and records what it learned. It never installs or runs anything.',
+    'A tool climbs Found, Understood, Available, Tested, Reusable as it proves itself.'],
+  any: ['STOP stops everything at once. Pause waits for the next safe point; Resume carries on.',
+    'Evidence (on the task card) opens this task\'s lines in the silk ledger: every step, every yes and no.',
+    'Alt+Shift+S opens Spider from anywhere in Chrome. Ctrl+Enter runs the task you typed.',
+    'Practice mode (Debug page) lets you rehearse: Spider asks as usual but does nothing for real.',
+    'Settings, Look and feel: theme, text size and Reduce motion reach every Spider page, SPHERE and MILLENNIUM included.'],
+};
+let tipIx = 0;
+function tipBox() {
+  const b = el('div', 'bay-tip');
+  b.id = 'bay_tip';
+  const next = el('button', 'small', 'Next tip');
+  next.addEventListener('click', () => { tipIx++; showTip(); });
+  b.append(el('span', 'bay-tipword', 'Tip'), el('span', 'bay-tiptext'), next);
+  setTimeout(showTip, 0);
+  return b;
+}
+function showTip() {
+  const t = root && root.querySelector('.bay-tiptext');
+  if (!t) return;
+  const mode = (api.mode && api.mode()) || 'do';
+  const list = (TIPS[mode] || []).concat(TIPS.any);
+  t.textContent = list[tipIx % list.length];
+  root.querySelector('.bay-tipword').textContent = 'Tip · ' + ({ do: 'Do it', ask: 'Ask AIs', research: 'Research', crawl: 'Read site', loop: 'Boba loop', tools: 'Find tools' }[mode] || 'Spider');
+}
+
+// ================================================================ MAP AND KEY
+// Three lanes: the web, Spider (in Chrome), this PC. You at the top.
+const LANES = [{ id: 'web', word: 'THE WEB', x: 0.17 }, { id: 'spider', word: 'SPIDER IN CHROME', x: 0.5 }, { id: 'pc', word: 'THIS PC', x: 0.83 }];
+const NODES = [
+  { id: 'you', lane: 'spider', row: -1, word: 'You', color: 'gold', file: 'the Keeper',
+    what: 'You give the jobs and say yes or no. Nothing leaves the building without your yes: risky steps wait for your own click.', set: 'approvals' },
+  { id: 'panel', lane: 'spider', row: 0, word: 'Spider panel', color: 'blue', file: 'panel.html · lib/engine.js',
+    what: 'The engine lives here: it looks at the page, asks the brain AI for one step, checks your settings, asks you, does it, writes it down. Closing the panel is a full stop.', set: 'limits' },
+  { id: 'sw', lane: 'spider', row: 1, word: 'Background', color: 'gray', file: 'sw.js',
+    what: 'Tiny on purpose: it wakes Spider for your schedules and brings it forward when you click a notification. Nothing else runs when you are not using Spider.', set: 'notify' },
+  { id: 'silk', lane: 'spider', row: 2, word: 'Silk ledger', color: 'gold', file: 'lib/silk.js',
+    what: 'Every step, every yes and no, every result, hash-chained to the one before (byte-compatible with Python O.S.S. M0 silk). An edit breaks the chain.', set: 'protections' },
+  { id: 'store', lane: 'spider', row: 3, word: 'Browser storage', color: 'gray', file: 'chrome.storage.local',
+    what: 'Settings, skills, schedules, evidence, task history and the debug trail, kept in this browser profile.', set: 'sizes' },
+  { id: 'views', lane: 'spider', row: 4, word: 'SPHERE', color: 'violet', file: 'sphere.html · lib/graph.js',
+    what: 'The live map of your projects, tasks, tools, skills and AIs, with Spider in the middle. It follows the engine as it works: which part is busy, what waits for you, and what each bubble lets you do.', set: 'look' },
+  { id: 'mill', lane: 'spider', row: 5, word: 'MILLENNIUM', color: 'gold', file: 'millennium.html · lego.html',
+    what: 'MILLENNIUM shows what is proven on each PC, piece by piece (GREEN, YELLOW, RED, GRAY), what each piece needs and what it unlocks. LEGO shows how the code bricks fit together.', set: 'look' },
+  { id: 'pages2', lane: 'spider', row: 6, word: 'Settings · Debug', color: 'cyan', file: 'settings.html · debug.html',
+    what: 'Every setting with a switch and its words; health checks, the live log, practice and step-by-step modes, the report.', set: 'debug' },
+  { id: 'tabs', lane: 'web', row: 0, word: 'Your tabs', color: 'blue', file: 'chrome.debugger (CDP)',
+    what: 'Spider works in your own tabs with your own logins: it reads the page and sends real clicks and keys through Chrome\'s debugger. An orange outline shows what it points at.', set: 'abilities' },
+  { id: 'ais', lane: 'web', row: 1, word: 'AI websites', color: 'violet', file: 'lib/ai.js · adapters.json',
+    what: 'The brain: ChatGPT, Claude, Gemini and the others, used through their websites as you. No API keys. Spider types the question into the chat and reads the answer.', set: 'brain' },
+  { id: 'boba', lane: 'web', row: 2, word: 'Boba', color: 'pink', file: 'lib/engine-loop.js',
+    what: 'Your project dispatcher: in a Boba loop, Boba writes the next task, Spider does it and reports back, until Boba says there is nothing left or the run limit is reached.', set: 'loop' },
+  { id: 'github', lane: 'web', row: 3, word: 'GitHub', color: 'teal', file: 'Find tools · skills',
+    what: 'Find tools reads READMEs and SKILL.md files there, and skills can be added from a repo link. Nothing is installed or run.', set: 'learning' },
+  { id: 'site', lane: 'web', row: 4, word: 'SPHERE website', color: 'violet', file: 'sphere-bridge.js · lib/spin.js',
+    what: 'cavemanfocus.si and your local copy: the bridge passes only the SPHERE spin back and forth, so the website and Spider\'s SPHERE spin the same way.', set: 'look' },
+  { id: 'mc', lane: 'web', row: 5, word: 'Mission Control', color: 'amber', file: 'your local dashboard',
+    what: 'Your always-on local dashboard. Spider only checks that it answers (Debug page) and opens it for you; it never drives it.', set: 'connections' },
+  { id: 'helper', lane: 'pc', row: 0, word: 'Helper', color: 'amber', file: 'helper/spider_helper.py',
+    what: 'The small program on your PC (Python standard library only) that lets Spider run Python, use Windows, drive the Auto Clicker and prove itself on this PC. The browser only starts it for the extensions on its list.', set: 'python' },
+  { id: 'python', lane: 'pc', row: 1, word: 'Python', color: 'cyan', file: 'workbench · runs folder',
+    what: 'Python on this PC, run through the helper. Every script is shown to you before it runs.', set: 'python' },
+  { id: 'windows', lane: 'pc', row: 2, word: 'Windows desktop', color: 'amber', file: 'helper/winui.py',
+    what: 'Windows, keys, controls and screen text (Windows text recognition), through the helper. Windows does not let programs read password boxes.', set: 'desktop' },
+  { id: 'note', lane: 'pc', row: 3, word: 'Spider Desktop', color: 'blue', file: 'helper/spider_desktop.py',
+    what: 'The note on your Windows screen: what Spider is doing, its cards, Pause and STOP. Ctrl+Alt+Home brings it back; Ctrl+Alt+End stops Spider.', set: 'desktop' },
+  { id: 'clicker', lane: 'pc', row: 4, word: 'Auto Clicker', color: 'orchid', file: 'paired Clicker v1.5.25',
+    what: 'Your Auto Clicker, paired with Spider. Spider can check it, load a preset, run it within your limits and stop it.', set: 'clicker' },
+  { id: 'files', lane: 'pc', row: 5, word: 'Your files', color: 'gray', file: 'SpiderWorkspace',
+    what: 'Spider\'s own folder: skills you drop in, run folders, files Spider made and the helper\'s logs.', set: 'python' },
+];
+// kind: how they talk (the line style in the key)
+const EDGES = [
+  ['you', 'panel', 'you'], ['panel', 'tabs', 'cdp'], ['panel', 'ais', 'web'], ['panel', 'boba', 'web'], ['panel', 'github', 'web'],
+  ['panel', 'helper', 'native'], ['helper', 'python', 'local'], ['helper', 'windows', 'local'], ['helper', 'note', 'local'], ['helper', 'clicker', 'clicker'],
+  ['helper', 'files', 'local'], ['panel', 'silk', 'ledger'], ['panel', 'store', 'storage'], ['panel', 'views', 'bc'], ['panel', 'mill', 'bc'], ['sw', 'panel', 'storage'],
+  ['views', 'site', 'bridge'], ['pages2', 'mc', 'web'], ['pages2', 'store', 'storage'], ['you', 'note', 'you'],
+];
+const KINDS = {
+  you: { word: 'Your yes and no', color: 'gold', dash: [] },
+  cdp: { word: 'Chrome debugger (real clicks and keys in your tabs)', color: 'blue', dash: [] },
+  web: { word: 'The web, as you (AI chats, Boba, GitHub, checks)', color: 'violet', dash: [6, 4] },
+  native: { word: 'Native messaging (browser to helper, 1 MB per message)', color: 'amber', dash: [] },
+  local: { word: 'On this PC (helper to Python, Windows, the note, files)', color: 'cyan', dash: [2, 3] },
+  clicker: { word: 'Clicker pairing', color: 'orchid', dash: [] },
+  ledger: { word: 'Written in the silk ledger', color: 'gold', dash: [1, 4] },
+  storage: { word: 'Browser storage', color: 'gray', dash: [3, 3] },
+  bc: { word: 'Live state (BroadcastChannel "spider")', color: 'violet', dash: [1, 3] },
+  bridge: { word: 'SPHERE spin bridge', color: 'violet', dash: [8, 3, 2, 3] },
+};
+// which lines carry the work right now, from the engine's live state
+const LIVE_EDGES = {
+  thinking: [['panel', 'ais']], research: [['panel', 'ais'], ['panel', 'tabs']], browser: [['panel', 'tabs']],
+  desktop: [['panel', 'helper'], ['helper', 'windows']], python: [['panel', 'helper'], ['helper', 'python']], tools: [['panel', 'store']],
+  waiting: [['you', 'panel']], loop: [['panel', 'boba']],
+};
+
+let map = null;
+function fillMap(body) {
+  body.append(el('p', 'bay-p', 'Spider in the middle, the web on the left, this PC on the right, you at the top. Lines show how they talk; the line that moves is the one carrying the work right now. Click a part to read about it.'));
+  const wrap = el('div', 'bay-mapwrap');
+  const cv = el('canvas', 'bay-map');
+  cv.setAttribute('role', 'img');
+  cv.setAttribute('aria-label', 'Map of Spider and the programs around it. The list below says the same in words.');
+  wrap.append(cv);
+  const info = el('div', 'bay-mapinfo');
+  info.id = 'bay_mapinfo';
+  body.append(wrap, info);
+  const list = el('ul', 'bay-maplist');
+  list.id = 'bay_maplist';
+  body.append(el('h4', 'bay-h', 'Every part, in words'), list);
+  body.append(el('h4', 'bay-h', 'The key'), keyBlock());
+  map = { cv, ctx: cv.getContext('2d'), sel: 'panel', hover: null, raf: 0, pos: {}, status: {}, t0: performance.now() };
+  cv.addEventListener('mousemove', (e) => { const h = hitNode(e); if (h !== map.hover) { map.hover = h; cv.style.cursor = h ? 'pointer' : 'default'; drawMap(0); } });
+  cv.addEventListener('mouseleave', () => { map.hover = null; drawMap(0); });
+  cv.addEventListener('click', (e) => { const h = hitNode(e); if (h) { map.sel = h; showNode(h); drawMap(0); } });
+  if (typeof ResizeObserver === 'function') new ResizeObserver(() => { sizeMap(); drawMap(0); }).observe(wrap);
+  sizeMap();
+  refreshStatus().then(() => { showNode(map.sel); drawMap(0); });
+  // every 4 seconds, only while the map is open and the panel is on screen (the HP has 4 GB)
+  map.timer = setInterval(() => { if (mapShown()) refreshStatus().then(() => drawMap(0)); }, 4000);
+  startMap();
+}
+function sizeMap() {
+  const w = Math.max(280, Math.round(map.cv.parentElement.clientWidth || 360));
+  const h = Math.round(w * 1.02);
+  const dpr = Math.min(2, devicePixelRatio || 1);
+  map.cv.width = w * dpr; map.cv.height = h * dpr;
+  map.cv.style.width = w + 'px'; map.cv.style.height = h + 'px';
+  map.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  map.w = w; map.h = h;
+  const top = 0.16 * h, bottom = 0.95 * h;
+  for (const n of NODES) {
+    const lane = LANES.find((l) => l.id === n.lane);
+    const count = NODES.filter((x) => x.lane === n.lane && x.row >= 0).length;
+    map.pos[n.id] = n.row < 0 ? { x: w * 0.5, y: 0.045 * h } : { x: w * lane.x, y: top + (bottom - top) * (count > 1 ? n.row / (count - 1) : 0.5) };
+  }
+}
+function startMap() {
+  if (!map) return;
+  const loop = (t) => {
+    map.raf = 0;
+    const d = root.querySelector('details[data-sec="map"]');
+    if (!d || !d.open || document.hidden) return;
+    drawMap(t);
+    if (liveEdges().length && !calm()) map.raf = requestAnimationFrame(loop);
+  };
+  if (!map.raf) map.raf = requestAnimationFrame(loop);
+}
+function stopMap() { if (map && map.raf) { cancelAnimationFrame(map.raf); map.raf = 0; } }
+function mapShown() { const d = root.querySelector('details[data-sec="map"]'); return !!(d && d.open) && !document.hidden; }
+function liveState() { const e = api.engine && api.engine(); const l = e && e.live; return l && l.tid && (e.busy || e.looping) ? l.state : ''; }
+function liveEdges() {
+  const st = liveState();
+  const out = (LIVE_EDGES[st] || []).slice();
+  const e = api.engine && api.engine();
+  if (e && e.live && e.live.route === 'clicker' && (st === 'desktop' || st === 'waiting')) out.push(['helper', 'clicker']);
+  return out;
+}
+function hitNode(e) {
+  const r = map.cv.getBoundingClientRect();
+  const x = e.clientX - r.left, y = e.clientY - r.top;
+  for (const n of NODES) { const p = map.pos[n.id]; if (p && Math.abs(x - p.x) < map.w * 0.15 && Math.abs(y - p.y) < 15) return n.id; }
+  return null;
+}
+async function refreshStatus() {
+  const s = api.settings(), h = api.helper, info = (h && h.info) || {}, silk = api.silk && api.silk(), desk = api.desk && api.desk();
+  const st = {};
+  const set = (id, kind, word) => { st[id] = { kind, word }; };
+  const busy = liveState();
+  set('you', 'good', busy === 'waiting' ? 'Spider is waiting for you' : 'In charge');
+  set('panel', busy ? 'work' : 'good', busy ? (STATE_WORD[busy] || busy) : 'Ready');
+  set('sw', 'good', 'Ready for schedules');
+  set('silk', silk && silk.broken ? 'bad' : 'good', silk ? (silk.broken ? 'Damaged: see Silk' : `${silk.count} entries, chain intact`) : 'Starting');
+  let bytes = null;
+  try { bytes = await chrome.storage.local.getBytesInUse(null); } catch (e) { /* */ }
+  set('store', 'good', bytes == null ? 'Ready' : kb(bytes) + ' used');
+  set('views', 'good', 'Follows the engine live');
+  set('mill', 'good', 'Proof per PC');
+  set('pages2', 'good', 'Open from the buttons below');
+  set('tabs', busy === 'browser' ? 'work' : 'good', busy === 'browser' ? 'Spider is working in a tab' : 'Your logins, your tabs');
+  set('ais', (s.ais || []).length ? 'good' : 'warn', `${(s.ais || []).length} AI${(s.ais || []).length === 1 ? '' : 's'} · brain: ${s.brain || '?'}`);
+  set('boba', s.bobaUrl ? 'good' : 'off', s.bobaUrl ? 'Chat address set' : 'No Boba chat set (Boba loop tab)');
+  set('github', 'good', 'Read only');
+  set('site', 'good', 'Spin shared');
+  set('mc', s.missionControlCheck === false || !s.missionControlUrl ? 'off' : 'good', s.missionControlCheck === false || !s.missionControlUrl ? 'Not checked (Settings, Connected apps)' : 'Checked on the Debug page');
+  const ready = !!(h && h.ready);
+  set('helper', ready ? 'good' : 'warn', h ? h.summary() : 'Not started');
+  set('python', ready && s.usePython !== false ? 'good' : 'off', s.usePython === false ? 'Switched off (Settings)' : (ready ? 'Python ' + (info.python || '?') : 'Needs the helper'));
+  set('windows', ready && info.desktop && s.useDesktop !== false ? 'good' : 'off', s.useDesktop === false ? 'Switched off (Settings)' : (ready ? (info.desktop ? 'Desktop controls on' : 'Not on this PC: ' + (info.desktop_why || 'Windows only')) : 'Needs the helper'));
+  set('note', desk && desk.connected ? 'good' : 'off', s.desktop === false ? 'Switched off (Settings)' : (desk && desk.connected ? 'On your screen' : (ready ? 'Not open (Desktop button)' : 'Needs the helper')));
+  set('clicker', s.useClicker === false ? 'off' : (ready ? 'look' : 'off'), s.useClicker === false ? 'Switched off (Settings)' : (ready ? 'Paired? The Debug page checks it' : 'Needs the helper'));
+  set('files', ready ? 'good' : 'off', ready ? 'SpiderWorkspace' : 'Needs the helper');
+  map.status = st;
+  const list = root.querySelector('#bay_maplist');
+  if (list) list.replaceChildren(...NODES.map((n) => {
+    const li = el('li', 'k-' + (st[n.id] || {}).kind);
+    li.append(el('span', 'bay-dot'), el('b', '', n.word), el('span', 'bay-mw', ' · ' + ((st[n.id] || {}).word || '')));
+    li.addEventListener('click', () => { map.sel = n.id; showNode(n.id); drawMap(0); });
+    return li;
+  }));
+}
+const STATUS_COLOR = { good: 'green', work: 'blue', warn: 'yellow', bad: 'red', off: 'gray', look: 'yellow' };
+function drawMap(t) {
+  if (!map) return;
+  const P = palette(document.body), ctx = map.ctx, w = map.w, h = map.h;
+  const col = (name) => P[name] || P.gray;
+  ctx.clearRect(0, 0, w, h);
+  // lanes
+  for (const l of LANES) {
+    const x = w * l.x;
+    const g = ctx.createLinearGradient(0, 0.08 * h, 0, h);
+    g.addColorStop(0, hexA(P.blue, P.light ? 0.06 : 0.07)); g.addColorStop(1, hexA(P.blue, 0));
+    ctx.fillStyle = g;
+    roundRect(ctx, x - w * 0.155, 0.085 * h, w * 0.31, h * 0.9, 12); ctx.fill();
+    ctx.fillStyle = P.ink2; ctx.font = `700 ${Math.max(8, w * 0.024)}px Bahnschrift, "Segoe UI", sans-serif`;
+    ctx.textAlign = 'center'; ctx.fillText(l.word, x, 0.112 * h);
+  }
+  const live = liveEdges().map((e) => e.join('>'));
+  const rel = (id) => map.sel === id || map.hover === id;
+  // lines
+  for (const [a, b, kind] of EDGES) {
+    const p = map.pos[a], q = map.pos[b], K = KINDS[kind];
+    if (!p || !q) continue;
+    const on = live.includes(a + '>' + b);
+    const lit = on || rel(a) || rel(b);
+    ctx.save();
+    ctx.strokeStyle = hexA(col(K.color), lit ? 0.95 : (P.light ? 0.4 : 0.32));
+    ctx.lineWidth = on ? 2.4 : (lit ? 1.8 : 1.1);
+    ctx.setLineDash(K.dash);
+    if (on && !calm()) ctx.lineDashOffset = -((t || 0) / 40) % 30;
+    const pts = linePoints(a, b, kind);
+    ctx.beginPath(); ctx.moveTo(pts[0].x, pts[0].y);
+    if (pts.length === 3) ctx.quadraticCurveTo(pts[1].x, pts[1].y, pts[2].x, pts[2].y);
+    else for (const pt of pts.slice(1)) ctx.lineTo(pt.x, pt.y);
+    ctx.stroke();
+    if (on) {          // a packet travelling the line that carries the work now
+      const k = calm() ? 0.5 : (((t || 0) / 1100) % 1);
+      const pt = along(pts, k);
+      ctx.setLineDash([]); ctx.fillStyle = col(K.color);
+      ctx.beginPath(); ctx.arc(pt.x, pt.y, 3.4, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+  }
+  // parts
+  const fs = Math.max(9, Math.min(11.5, w * 0.027));
+  ctx.font = `600 ${fs}px "Segoe UI", system-ui, sans-serif`;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  for (const n of NODES) {
+    const p = map.pos[n.id];
+    const st = map.status[n.id] || { kind: 'off' };
+    const bw = Math.min(w * 0.315, ctx.measureText(n.word).width + 24), bh = fs + 12;
+    const sel = map.sel === n.id, hov = map.hover === n.id;
+    ctx.strokeStyle = sel || hov ? col(n.color) : hexA(col(n.color), 0.55);
+    ctx.lineWidth = sel ? 2 : 1;
+    if (sel && !P.light) { ctx.shadowColor = hexA(col(n.color), 0.6); ctx.shadowBlur = 14; }
+    roundRect(ctx, p.x - bw / 2, p.y - bh / 2, bw, bh, bh / 2);
+    ctx.fillStyle = P.light ? '#ffffff' : P.surface; ctx.fill();          // opaque, so lines never run through a word
+    ctx.shadowBlur = 0;
+    if (sel) { ctx.fillStyle = hexA(col(n.color), P.light ? 0.14 : 0.22); ctx.fill(); }
+    ctx.stroke();
+    ctx.fillStyle = col(STATUS_COLOR[st.kind] || 'gray');
+    ctx.beginPath(); ctx.arc(p.x - bw / 2 + 9, p.y, 3.6, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = P.ink;
+    ctx.fillText(n.word, p.x + 5, p.y + 0.5);
+  }
+}
+// The points a line follows: a gentle curve between lanes; inside one lane, down a
+// spine at the lane's left edge (each kind of line on its own track).
+const SPINE = { ledger: 0, storage: 1, bc: 2 };
+function linePoints(a, b, kind) {
+  const p = map.pos[a], q = map.pos[b];
+  const na = NODES.find((n) => n.id === a), nb = NODES.find((n) => n.id === b);
+  if (na.lane === nb.lane && na.row >= 0 && nb.row >= 0) {
+    const x = p.x - map.w * 0.145 + 4 * (SPINE[kind] || 0), half = map.w * 0.1;
+    return [{ x: p.x - half, y: p.y }, { x, y: p.y }, { x, y: q.y }, { x: q.x - half, y: q.y }];
+  }
+  return [{ x: p.x, y: p.y }, { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 + (p.y === q.y ? 0 : 0) }, { x: q.x, y: q.y }];
+}
+// a point part-way (0..1) along those points
+function along(pts, k) {
+  if (pts.length === 3) {
+    const [p, m, q] = pts;
+    return { x: (1 - k) * (1 - k) * p.x + 2 * (1 - k) * k * m.x + k * k * q.x, y: (1 - k) * (1 - k) * p.y + 2 * (1 - k) * k * m.y + k * k * q.y };
+  }
+  const seg = []; let total = 0;
+  for (let i = 1; i < pts.length; i++) { const d = Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y); seg.push(d); total += d; }
+  let goal = k * total;
+  for (let i = 1; i < pts.length; i++) {
+    if (goal <= seg[i - 1] || i === pts.length - 1) { const f = seg[i - 1] ? Math.min(1, goal / seg[i - 1]) : 0; return { x: pts[i - 1].x + (pts[i].x - pts[i - 1].x) * f, y: pts[i - 1].y + (pts[i].y - pts[i - 1].y) * f }; }
+    goal -= seg[i - 1];
+  }
+  return pts[pts.length - 1];
+}
+
+function roundRect(ctx, x, y, w, h, r) {
+  ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+}
+function showNode(id) {
+  const n = NODES.find((x) => x.id === id);
+  const box = root.querySelector('#bay_mapinfo');
+  if (!n || !box) return;
+  const st = map.status[id] || {};
+  box.replaceChildren();
+  const h = el('div', 'bay-mi-h');
+  h.append(el('b', '', n.word), el('span', 'bay-chip k-' + (st.kind || 'off'), st.word || ''), el('span', 'bay-file', n.file));
+  box.append(h, el('p', '', n.what));
+  const links = EDGES.filter((e) => e[0] === id || e[1] === id).map((e) => `${(NODES.find((x) => x.id === (e[0] === id ? e[1] : e[0])) || {}).word} (${KINDS[e[2]].word.split(' (')[0].toLowerCase()})`);
+  if (links.length) box.append(el('p', 'bay-muted', 'Talks to: ' + links.join(', ') + '.'));
+  const row = el('div', 'row');
+  const g = SET.GROUPS.find((x) => x.id === n.set);
+  if (g) { const b = el('button', 'small', `Its settings: ${g.title}`); b.onclick = () => api.openOwnPage('settings.html#' + g.id); row.append(b); }
+  if (id === 'silk') { const b = el('button', 'small', 'Open the ledger'); b.onclick = () => api.showEvidence(''); row.append(b); }
+  if (id === 'views' || id === 'mill') for (const [w, p] of (id === 'views' ? [['Open SPHERE', 'sphere.html']] : [['Open MILLENNIUM', 'millennium.html'], ['Open LEGO', 'lego.html']])) { const b = el('button', 'small', w); b.onclick = () => api.openView(p); row.append(b); }
+  if (id === 'pages2' || id === 'clicker' || id === 'mc') { const b = el('button', 'small', 'Debug page'); b.onclick = () => api.openOwnPage('debug.html'); row.append(b); }
+  box.append(row);
+}
+
+// the key: colours, routes, badges, icons, ledger kinds, keys
+function keyBlock() {
+  const k = el('div', 'bay-key');
+  const sec = (title, items) => {
+    const d = el('div', 'bay-keysec');
+    d.append(el('div', 'bay-keyh', title));
+    const ul = el('ul');
+    for (const it of items) { const li = el('li'); li.append(...it); ul.append(li); }
+    d.append(ul);
+    k.append(d);
+  };
+  const dot = (cls) => el('span', 'state-dot ' + cls);
+  sec('What Spider is doing (the emblem, the line under the header, SPHERE)', Object.keys(STATE_WORD).map((s) => [dot('st-' + s), el('span', '', STATE_WORD[s])]));
+  sec('Where a step goes (shown before it runs)', Object.entries(B.ROUTES).map(([r, x]) => [el('span', 'route ' + r, x.word), el('span', '', x.means)]));
+  sec('MILLENNIUM: is it proven on this PC?', Object.entries(MEANING).map(([c, m]) => [el('span', 'bay-sq s-' + c), el('b', '', c + ' '), el('span', '', m)]));
+  sec('Lines on the map', Object.values(KINDS).map((x) => [el('span', 'bay-line c-' + x.color + (x.dash.length ? ' dashed' : '')), el('span', '', x.word)]));
+  sec('Badges', [
+    [el('span', 'badge', 'AUTO'), el('span', '', 'Ordinary steps go ahead after the countdown (risky ones still wait).')],
+    [el('span', 'badge practice', 'PRACTICE'), el('span', '', 'Spider plans and asks, but does nothing for real.')],
+    [el('span', 'badge step', 'STEP'), el('span', '', 'Step by step: every step asks.')],
+    [el('span', 'bay-risk caution', 'Take care'), el('span', '', 'A setting loosened: one extra click to change it.')],
+    [el('span', 'bay-risk danger', 'Risky'), el('span', '', 'A protection off: you type YES to change it.')],
+  ]);
+  const icons = [['→', 'Spider proposes a step'], ['✓', 'A step worked'], ['✗', 'A step failed'], ['⛔', 'Blocked by a setting or a site rule'], ['↷', 'You skipped it'],
+    ['⏱', 'Auto-allowed after the countdown'], ['⏸', 'Paused'], ['■', 'Stopped'], ['▶', 'Started'], ['↻', 'Replaying saved steps or retrying'], ['✎', 'A setting changed'],
+    ['⚙', 'A note about your settings'], ['ℹ', 'Good to know'], ['⚠', 'Take care'], ['🔎', 'Checking something'], ['📚', 'Skills'], ['🎯', 'A guess (Spider keeps score)'], ['❓', 'Spider asks you']];
+  sec('Icons in the log', icons.map(([i, w]) => [el('span', 'bay-ico', i), el('span', '', w)]));
+  sec('Ledger kinds (Silk)', [['INTENT', 'What Spider is about to do'], ['DECISION', 'A yes, a no, a setting change: who decided'], ['RESULT', 'What happened'], ['NOTE', 'Something worth remembering'], ['SYSTEM', 'Start, stop, versions']]
+    .map(([s, w]) => [el('span', 'silkk sk-' + s, s), el('span', '', w)]));
+  sec('Keys', [['Alt+Shift+S', 'Open Spider (Chrome)'], ['Ctrl+Enter', 'Run the task you typed'], ['Ctrl+Alt+Home', 'Bring Spider\'s desktop note back (Windows)'], ['Ctrl+Alt+End', 'Stop Spider from anywhere (Windows)'], ['Tab, Enter, Space', 'Every button works from the keyboard']]
+    .map(([s, w]) => [el('kbd', '', s), el('span', '', w)]));
+  return k;
+}
+
+// ================================================================ EVERY SETTING
+function fillSettings(body) {
+  body.append(el('p', 'bay-p', 'All of Spider\'s settings, from the same list the Settings page is built from. Each says what it does, what it ships as and, for protections, what turning it off means. A change here is saved at once and written in the ledger. Loosening a protection still asks (your setting under Security checks).'));
+  const tools = el('div', 'bay-setbar');
+  const find = el('input');
+  find.type = 'search'; find.placeholder = 'Find a setting (words, or its key)...'; find.id = 'bay_setfind';
+  const only = el('label', 'bay-only');
+  const oc = el('input'); oc.type = 'checkbox'; oc.id = 'bay_changed';
+  only.append(oc, document.createTextNode(' Only the ones I changed'));
+  const page = el('button', 'small', 'Open the Settings page');
+  page.onclick = () => api.openOwnPage('settings.html');
+  tools.append(find, only, page);
+  body.append(tools);
+  const count = el('p', 'bay-muted'); count.id = 'bay_setcount';
+  body.append(count);
+  const groups = el('div', 'bay-groups');
+  body.append(groups);
+  for (const g of SET.GROUPS) {
+    const defs = SET.SETTINGS.filter((d) => d.group === g.id);
+    if (!defs.length) continue;
+    const d = el('details', 'bay-group');
+    d.dataset.group = g.id;
+    const sum = el('summary');
+    sum.append(el('b', '', g.title), el('span', 'gcount', String(defs.length)));
+    const inner = el('div', 'bay-gbody');
+    inner.append(el('p', 'bay-muted', g.blurb));
+    for (const def of defs) inner.append(settingRow(def));
+    d.append(sum, inner);
+    groups.append(d);
+  }
+  const how = el('details', 'bay-group');
+  const hs = el('summary'); hs.append(el('b', '', 'Facts, not settings'), el('span', 'gcount', String(SET.HOW_IT_WORKS.length + SET.NOT_BUILT.length)));
+  const hb = el('div', 'bay-gbody');
+  hb.append(el('p', 'bay-muted', 'Things that are true about browsers and Windows, and what is not built: no switch can change these.'));
+  for (const x of SET.HOW_IT_WORKS.concat(SET.NOT_BUILT)) { const p = el('p', 'bay-fact'); p.append(el('b', '', x.what + '. '), document.createTextNode(x.why)); hb.append(p); }
+  how.append(hs, hb);
+  groups.append(how);
+  const filter = () => {
+    const q = find.value.trim().toLowerCase();
+    const cur = api.settings();
+    let shown = 0;
+    for (const row of groups.querySelectorAll('.bay-set')) {
+      const def = SET.def(row.dataset.key);
+      const changed = !SET.same(cur[def.key], def.default);
+      const hit = (!q || row.dataset.words.includes(q)) && (!oc.checked || changed);
+      row.classList.toggle('hidden', !hit);
+      if (hit) shown++;
+    }
+    for (const gd of groups.querySelectorAll('.bay-group[data-group]')) {
+      const any = gd.querySelector('.bay-set:not(.hidden)');
+      gd.classList.toggle('hidden', !any);
+      if (q || oc.checked) gd.open = !!any;
+    }
+    count.textContent = q || oc.checked ? `${shown} of ${SET.SETTINGS.length} settings shown.` : `${SET.SETTINGS.length} settings in ${SET.GROUPS.length} groups. ${changedCount()} changed from how Spider ships.`;
+  };
+  find.addEventListener('input', filter);
+  oc.addEventListener('change', filter);
+  filter();
+  chrome.storage.onChanged.addListener((ch, area) => { if (area === 'local' && ch.settings) setTimeout(() => { refreshRows(); filter(); }, 50); });
+}
+function changedCount() { const cur = api.settings(); return SET.SETTINGS.filter((d) => !SET.same(cur[d.key], d.default)).length; }
+
+function settingRow(def) {
+  const row = el('div', 'bay-set');
+  row.dataset.key = def.key;
+  row.dataset.words = [def.key, def.label, def.help || '', def.offMeans || ''].join(' ').toLowerCase();
+  const top = el('div', 'bay-settop');
+  const lab = el('label', 'bay-setlabel', def.label);
+  lab.htmlFor = 'bay_s_' + def.key;
+  top.append(lab, el('span', 'bay-ctl'));
+  row.append(top);
+  if (def.help) row.append(el('div', 'bay-help', def.help));
+  if (def.offMeans) row.append(el('div', 'bay-off', 'Off means: ' + def.offMeans));
+  const meta = el('div', 'bay-meta');
+  meta.append(el('span', '', 'Ships as: ' + SET.show(def.key, def.default)), el('code', '', def.key));
+  row.append(meta);
+  fillControl(row, def);
+  return row;
+}
+function refreshRows() { for (const row of root.querySelectorAll('.bay-set')) fillControl(row, SET.def(row.dataset.key)); }
+
+function fillControl(row, def) {
+  const cur = api.settings();
+  const v = cur[def.key];
+  const box = row.querySelector('.bay-ctl');
+  box.replaceChildren();
+  const id = 'bay_s_' + def.key;
+  let c;
+  const opts = (list) => { for (const o of list) c.append(new Option(o.label, o.value, false, o.value === v)); };
+  switch (def.type) {
+    case 'toggle':
+      c = el('input'); c.type = 'checkbox'; c.checked = v === true;
+      c.addEventListener('change', () => change(row, def, c.checked));
+      break;
+    case 'choice':
+      c = el('select'); opts(def.options);
+      c.addEventListener('change', () => change(row, def, c.value));
+      break;
+    case 'ai':
+      c = el('select');
+      if (def.allowNone) c.append(new Option('nobody', '', false, v === ''));
+      opts((cur.ais || []).map((n) => ({ value: n, label: n })));
+      c.addEventListener('change', () => change(row, def, c.value));
+      break;
+    case 'number':
+      c = el('input'); c.type = 'number'; c.min = def.min; c.max = def.max; if (def.step) c.step = def.step; c.value = v;
+      c.addEventListener('change', () => change(row, def, c.value));
+      break;
+    case 'list': case 'ais':
+      c = el('input'); c.type = 'text'; c.value = Array.isArray(v) ? v.join(', ') : ''; c.placeholder = 'comma separated';
+      c.addEventListener('change', () => change(row, def, def.type === 'ais' ? c.value.split(/[\s,]+/).filter(Boolean) : c.value));
+      break;
+    case 'json':
+      c = el('input'); c.type = 'text'; c.value = v && Object.keys(v).length ? JSON.stringify(v) : ''; c.placeholder = '{ }';
+      c.addEventListener('change', () => change(row, def, c.value));
+      break;
+    default:
+      c = el('input'); c.type = def.secret ? 'password' : 'text'; c.value = v == null ? '' : v;
+      if (def.secret && v) c.placeholder = '(set, not shown)';
+      c.addEventListener('change', () => change(row, def, c.value));
+  }
+  c.id = id;
+  box.append(c);
+  if (def.unit && def.type === 'number') box.append(el('span', 'bay-unit', def.unit));
+  const r = SET.riskOf(def.key, v);
+  row.classList.toggle('changed', !SET.same(v, def.default));
+  const old = row.querySelector('.bay-risk');
+  if (old) old.remove();
+  if (r !== 'safe') row.querySelector('.bay-settop').append(el('span', 'bay-risk ' + r, r === 'danger' ? 'Risky' : 'Take care'));
+}
+
+async function change(row, def, raw) {
+  const r = SET.validate(def.key, raw);
+  if (!r.ok) { api.toast(r.error, 'warn'); fillControl(row, def); return; }
+  const cur = api.settings();
+  if (SET.same(cur[def.key], r.value)) return;
+  const need = SET.confirmFor(def.key, cur[def.key], r.value);
+  if (need && cur.confirmLoosening !== false) { askFirst(row, def, r.value, need); return; }
+  await save(row, def, r.value);
+}
+async function save(row, def, value) {
+  await api.save({ [def.key]: value });
+  api.toast(`Saved. ${def.label}: ${SET.show(def.key, value)}`);
+  fillControl(row, def);
+}
+// Loosening a protection: the same rule as the Settings page (one click, or type YES).
+function askFirst(row, def, value, need) {
+  const old = row.querySelector('.bay-ask');
+  if (old) old.remove();
+  const box = el('div', 'bay-ask');
+  box.append(el('p', '', `${def.label}: ${SET.show(def.key, api.settings()[def.key])} → ${SET.show(def.key, value)}. ` + (need === 'type' ? 'This loosens a protection.' : 'Take care with this change.')));
+  if (def.offMeans) box.append(el('p', 'bay-muted', 'What this means: ' + def.offMeans));
+  const word = el('input'); word.type = 'text'; word.placeholder = 'Type YES'; word.className = 'bay-yes';
+  const yes = el('button', 'small k-stop', 'Change it');
+  const no = el('button', 'small', 'Cancel');
+  const row2 = el('div', 'row');
+  if (need === 'type') row2.append(word);
+  row2.append(yes, no);
+  box.append(row2, el('p', 'bay-muted', 'You can switch it back at any time. The change is written in Spider\'s ledger.'));
+  row.append(box);
+  const done = () => { box.remove(); fillControl(row, def); };
+  no.onclick = done;
+  yes.onclick = async (ev) => {
+    if (!ev.isTrusted && api.settings().realClicksOnly !== false) return;     // only your own click (Security checks)
+    if (need === 'type' && word.value.trim().toUpperCase() !== 'YES') { word.focus(); api.toast('Type YES to change it, or Cancel.', 'warn'); return; }
+    box.remove();
+    await save(row, def, value);
+  };
+  (need === 'type' ? word : yes).focus();
+}
+
+// ================================================================ QUICK CHECKS
+function fillChecks(body) {
+  body.append(el('p', 'bay-p', 'Each check says what it found, in words. Nothing here changes anything. The Debug page has the full set (Mission Control, the Clicker, your AIs).'));
+  const out = el('ul', 'bay-checks');
+  out.id = 'bay_checks';
+  const row = el('div', 'row');
+  const run = el('button', 'small go', 'Run the checks');
+  const dbg = el('button', 'small', 'Open the Debug page');
+  dbg.onclick = () => api.openOwnPage('debug.html');
+  row.append(run, dbg);
+  body.append(row, out);
+  run.onclick = () => runChecks(out);
+  runChecks(out);
+}
+async function runChecks(out) {
+  out.replaceChildren(el('li', 'k-look', 'Checking...'));
+  const items = [];
+  const add = (kind, what, said) => { const li = el('li', 'k-' + kind); li.append(el('span', 'bay-dot'), el('b', '', what + ': '), el('span', '', said)); items.push(li); };
+  const h = api.helper;
+  if (h && h.ready) {
+    const t0 = performance.now();
+    try { await h.call('ping', {}, 5000); add('good', 'Helper', `${h.summary()} · answered in ${Math.round(performance.now() - t0)} ms`); } catch (e) { add('bad', 'Helper', 'Did not answer: ' + (e.message || e)); }
+  } else add('warn', 'Helper', (h ? h.summary() : 'Not started') + '. The Helper button below says how to set it up.');
+  const silk = api.silk && api.silk();
+  if (silk) {
+    try { const v = await silk.verify({ force: true }); add(v.ok ? 'good' : 'bad', 'Silk ledger', v.ok ? `Chain intact, ${v.count} entries` : (v.msg || 'The chain is broken')); } catch (e) { add('bad', 'Silk ledger', String(e.message || e)); }
+  }
+  try {
+    const used = await chrome.storage.local.getBytesInUse(null);
+    add(used > 50 * 1048576 ? 'warn' : 'good', 'Browser storage', `${kb(used)} used (unlimited storage is on, so Chrome does not cap it)`);
+  } catch (e) { add('warn', 'Browser storage', 'Could not measure: ' + (e.message || e)); }
+  const t = trail();
+  const errs = t.filter((x) => x.what === 'error' && Date.now() - x.at < 3600000);
+  add(errs.length ? 'warn' : 'good', 'Debug trail', `${t.length} events kept · ${errs.length} problem${errs.length === 1 ? '' : 's'} in the last hour` + (errs.length ? ` (last: ${errs[errs.length - 1].source})` : ''));
+  const s = api.settings();
+  const loose = SET.loosened(s).filter((x) => x.risk !== 'info');
+  add(loose.length ? (loose.some((x) => x.risk === 'danger') ? 'bad' : 'warn') : 'good', 'Protections', loose.length ? `${loose.length} loosened: ${loose.slice(0, 3).map((x) => x.label).join(', ')}${loose.length > 3 ? '...' : ''}` : 'All at their safest');
+  const e = api.engine && api.engine();
+  add('good', 'Engine', e && (e.busy || e.looping) ? `Working: ${STATE_WORD[(e.live || {}).state] || 'busy'}` : 'Idle and ready');
+  const mem = performance.memory;
+  if (mem) add(mem.usedJSHeapSize > 300 * 1048576 ? 'warn' : 'good', 'Panel memory', `${kb(mem.usedJSHeapSize)} in use · open ${ago(Date.now() - bornAt)}`);
+  out.replaceChildren(...items);
+}
+
+// ================================================================ DEVELOPER TOOLS
+function fillDev(body) {
+  body.append(el('p', 'bay-p', 'For finding problems and building Spider. Read-only, except the CDP console, which says so. Leave this bay out of a final version if you like.'));
+  // extension facts
+  const facts = el('dl', 'bay-facts');
+  const fact = (k, v) => facts.append(el('dt', '', k), el('dd', '', v));
+  const m = chrome.runtime.getManifest();
+  fact('Extension ID', chrome.runtime.id);
+  fact('Version', `${m.version} (manifest V${m.manifest_version}, Chrome ${m.minimum_chrome_version || '?'}+ needed)`);
+  fact('Browser', (navigator.userAgent.match(/(Chrome|Edg)\/[\d.]+/g) || ['?']).join(' · '));
+  fact('Permissions', (m.permissions || []).join(', '));
+  fact('Reaches', (m.host_permissions || []).join(', '));
+  fact('Settings schema', `${SET.SCHEMA} · ${SET.SETTINGS.length} settings`);
+  const copy = el('button', 'small', 'Copy the extension ID');
+  copy.onclick = () => navigator.clipboard.writeText(chrome.runtime.id).then(() => api.toast('Extension ID copied'));
+  body.append(el('h4', 'bay-h', 'This extension'), facts, copy);
+  // storage
+  body.append(el('h4', 'bay-h', 'Browser storage, by name'));
+  const sl = el('div', 'bay-list'); sl.id = 'bay_store';
+  const sv = el('pre', 'code hidden');
+  const srow = el('div', 'row');
+  const sr = el('button', 'small', 'Refresh');
+  srow.append(sr);
+  body.append(srow, sl, sv);
+  const showStore = async () => {
+    const all = await chrome.storage.local.get(null);
+    const keys = Object.keys(all).sort();
+    sl.replaceChildren(...keys.map((k) => {
+      const size = JSON.stringify(all[k] ?? null).length;
+      const d = el('button', 'bay-item');
+      d.append(el('span', 'bay-k', k), el('span', 'bay-v', kb(size)));
+      d.onclick = () => {
+        let v = all[k];
+        if (k === 'settings') v = SET.exportJson ? JSON.parse(SET.exportJson(v)) : v;      // secrets left out
+        sv.textContent = JSON.stringify(v, null, 2).slice(0, 20000);
+        sv.classList.remove('hidden');
+      };
+      return d;
+    }));
+  };
+  sr.onclick = showStore;
+  showStore().catch(() => {});
+  // tabs
+  body.append(el('h4', 'bay-h', 'Tabs'));
+  const tl = el('div', 'bay-list');
+  const trow = el('div', 'row');
+  const tr = el('button', 'small', 'Refresh');
+  trow.append(tr);
+  body.append(trow, tl);
+  const tabSel = el('select');
+  const showTabs = async () => {
+    const tabs = await chrome.tabs.query({});
+    const targets = await chrome.debugger.getTargets().catch(() => []);
+    const att = new Set(targets.filter((x) => x.attached && x.tabId).map((x) => x.tabId));
+    tl.replaceChildren(...tabs.map((t) => {
+      const d = el('div', 'bay-item');
+      let host = ''; try { host = new URL(t.url || '').host; } catch (e) { host = ''; }
+      d.append(el('span', 'bay-k', '#' + t.id), el('span', 'bay-v', `${(t.title || '').slice(0, 44)}${host ? ' · ' + host : ''}`), el('span', 'bay-chip ' + (att.has(t.id) ? 'k-work' : 'k-off'), att.has(t.id) ? 'debugger on' : 'free'));
+      return d;
+    }));
+    const web = tabs.filter((t) => /^https?:/.test(t.url || ''));
+    tabSel.replaceChildren(...(web.length ? web.map((t) => new Option(`#${t.id} ${(t.title || '').slice(0, 36)}`, t.id))
+      : [new Option('No web page open: open one, then Refresh', '')]));
+    tabSel.disabled = !web.length;
+  };
+  tr.onclick = showTabs;
+  showTabs().catch(() => {});
+  // live channels
+  body.append(el('h4', 'bay-h', 'Live channels'));
+  body.append(el('p', 'bay-muted', '"spider" carries what the engine is doing to SPHERE and MILLENNIUM; "spider-debug" carries the debug trail. Watching does not change anything.'));
+  const cl = el('div', 'bay-list bay-mono'); cl.id = 'bay_chan';
+  const crow = el('div', 'row');
+  const watch = el('label', 'bay-only');
+  const wc = el('input'); wc.type = 'checkbox';
+  watch.append(wc, document.createTextNode(' Watch both channels'));
+  const clr = el('button', 'small', 'Clear');
+  crow.append(watch, clr);
+  body.append(crow, cl);
+  let chans = [];
+  wc.addEventListener('change', () => {
+    for (const c of chans) c.close();
+    chans = [];
+    if (!wc.checked) return;
+    for (const name of ['spider', DEBUG_CHANNEL]) {
+      try {
+        const c = new BroadcastChannel(name);
+        c.onmessage = (ev) => {
+          const d = ev.data || {};
+          const line = el('div', 'bay-item');
+          line.append(el('span', 'bay-k', new Date().toTimeString().slice(0, 8)), el('span', 'bay-v', `${name} · ${d.type || d.t || d.what || '?'} · ${JSON.stringify(d).slice(0, 160)}`));
+          cl.prepend(line);
+          while (cl.children.length > 120) cl.lastChild.remove();
+        };
+        chans.push(c);
+      } catch (e) { /* not available */ }
+    }
+  });
+  clr.onclick = () => cl.replaceChildren();
+  // CDP console
+  body.append(el('h4', 'bay-h', 'CDP console'));
+  body.append(el('p', 'bay-warn', 'DEV: sends one Chrome DevTools Protocol command straight to a tab, without Spider\'s cards or your settings. Only while Spider is not working; only your own click; written in the ledger as your decision.'));
+  const method = el('input'); method.type = 'text'; method.placeholder = 'Method, e.g. Runtime.evaluate or Page.captureScreenshot'; method.className = 'bay-wide';
+  const params = el('input'); params.type = 'text'; params.placeholder = 'Params as JSON, e.g. {"expression":"document.title"}'; params.className = 'bay-wide';
+  const crow2 = el('div', 'row');
+  const send = el('button', 'small k-stop', 'Send');
+  crow2.append(tabSel, send);
+  const res = el('pre', 'code');
+  res.textContent = 'Nothing sent yet.';
+  body.append(method, params, crow2, res);
+  send.onclick = async (ev) => {
+    if (!ev.isTrusted) return;
+    const e = api.engine && api.engine();
+    if (e && (e.busy || e.looping)) { res.textContent = 'Spider is working: try again when it is idle (it shares the tab\'s debugger).'; return; }
+    const tabId = Number(tabSel.value), m2 = method.value.trim();
+    if (!tabId || !/^[A-Z][A-Za-z]+\.[a-zA-Z]+$/.test(m2)) { res.textContent = 'Pick a tab and type a method like Page.reload.'; return; }
+    let p = {};
+    try { p = JSON.parse(params.value.trim() || '{}'); } catch (err) { res.textContent = 'Params are not valid JSON: ' + err.message; return; }
+    // the warning above promises this is written down: when the ledger cannot take it, nothing is sent
+    const silk = api.silk && api.silk();
+    try {
+      if (!silk || !silk.writable()) throw new Error('the ledger is not writable');
+      await silk.append('KEEPER', 'DECISION', `DEV CDP ${m2} on tab ${tabId} (owner's bay)`);
+    } catch (err) { res.textContent = `Nothing sent: ${err.message || err}, and this console only works when its use is written in the ledger.`; return; }
+    let attached = false;
+    try {
+      try { await chrome.debugger.attach({ tabId }, '1.3'); attached = true; } catch (err) { if (!/already attached/i.test(String(err.message || err))) throw err; }
+      const r = await chrome.debugger.sendCommand({ tabId }, m2, p);
+      const txt = JSON.stringify(r, null, 2) || '(no result)';
+      res.textContent = txt.length > 20000 ? txt.slice(0, 20000) + '\n...(cut)' : txt;
+    } catch (err) { res.textContent = 'Error: ' + (err.message || err); }
+    finally { if (attached) await chrome.debugger.detach({ tabId }).catch(() => {}); }
+  };
+}
+
+// ================================================================ SERIAL AND FUN
+const HISTORY = [
+  ['5.0', 'Living Network: the living emblem, where each step goes before it runs, the step timeline and Evidence, this bay, SPHERE and MILLENNIUM upgrades, one look on every page'],
+  ['4.3.1', 'The five 4.0.1 fixes brought back onto 4.3'],
+  ['4.3', 'No fixed waits: Spider watches the page until it is still'],
+  ['4.2', 'Faster, and it checks its own work'],
+  ['4.1', 'Every security check has a switch too'],
+  ['4.0.1', 'Five fixes found by debugging (note snap-back, desktop keys, debug trail, Clicker, look-alike sites)'],
+  ['4.0', 'Every setting and limit, with a switch: the Settings and Debug pages'],
+  ['3.1', 'Spider on your desktop: the note'],
+  ['3.0', 'Rebuilt and perfected from 2.6.1: one Caveman Focus look'],
+  ['2.6', 'LEGO, and SPHERE spins with the website'],
+  ['2.5', 'Starter skills, whole-repo skills, guessing that learns'],
+  ['2.4', 'Self-learning skills, vision, desktop controls, schedules'],
+  ['2.3', 'SPIDER × SPHERE × MILLENNIUM'],
+  ['2.2', 'The Boba work loop and auto-allow'],
+];
+const SAYS = [
+  'I read the page before I touch it.',
+  'Every step goes in the silk. Even the boring ones.',
+  'Risky steps wait for your click. That is how I ship, and you can see every switch.',
+  'No fixed waits: I watch the page until it is still, then I move.',
+  'Passwords and card numbers? You type those. That is how I ship.',
+  'If I am guessing, I say so, and I keep score so my guesses get better.',
+  'Nothing leaves the building without your yes.',
+  'I learned that form. Next time I replay it, and you still say yes.',
+  'Built for 4 GB of RAM and a 1366×768 screen. If it works there, it works.',
+  'Eight legs, one panel, zero monthly bills.',
+];
+function fillFun(body) {
+  const plate = el('div', 'bay-plate');
+  const cv = el('canvas', 'bay-plate-emblem');
+  const ser = el('div', 'bay-serial', 'SPDR-····-····-····');
+  ser.id = 'bay_serial';
+  const who = el('div', 'bay-plate-sub', `Spider ${R.VERSION} · Caveman Focus`);
+  plate.append(cv, el('div', 'bay-plate-text'));
+  plate.lastChild.append(el('div', 'bay-plate-k', 'SERIAL'), ser, who);
+  body.append(plate);
+  drawPlate(cv, 0);
+  serialOf(chrome.runtime.id).then((s) => { ser.textContent = s; });
+  let clicks = 0;
+  ser.title = 'This Spider\'s serial, made from its extension ID. Not a secret, not a licence: a name for this copy.';
+  ser.addEventListener('click', () => { if (++clicks % 5 === 0) spin(cv); });
+  // versions and counters
+  const facts = el('dl', 'bay-facts');
+  facts.id = 'bay_counts';
+  body.append(el('h4', 'bay-h', 'This copy'), facts);
+  counters(facts);
+  body.append(el('h4', 'bay-h', 'How Spider grew'));
+  const hl = el('ol', 'bay-history');
+  for (const [v, w] of HISTORY) { const li = el('li', v === '5.0' ? 'now' : ''); li.append(el('b', '', v), el('span', '', w)); hl.append(li); }
+  body.append(hl);
+  body.append(el('h4', 'bay-h', 'Spider says'));
+  const q = el('blockquote', 'bay-quote', SAYS[Math.floor(Math.random() * SAYS.length)]);
+  const more = el('button', 'small', 'Another one');
+  let qi = 0;
+  more.onclick = () => { qi = (qi + 1) % SAYS.length; q.textContent = SAYS[qi]; };
+  body.append(q, more);
+  body.append(el('h4', 'bay-h', 'Credits'));
+  const cr = el('div', 'bay-credits');
+  cr.append(el('p', '', 'Caveman Focus (CF-0). Owner: David Smith.'), el('p', '', 'Kiara Lynn Rose Smith as designated owner and generational beneficiary.'),
+    el('p', 'bay-muted', 'Spider · SPHERE · MILLENNIUM · LEGO · Boba · Mission Control · Auto Clicker'),
+    el('p', 'bay-muted', 'Built for the HP: Windows 10, 4 GB of RAM, one 1366×768 screen, $0 a month. Fonts that Windows already has; nothing downloaded.'));
+  body.append(cr);
+}
+async function serialOf(id) {
+  try {
+    const h = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(id))));
+    const hex = [...h.slice(0, 6)].map((b) => b.toString(16).padStart(2, '0')).join('').toUpperCase();
+    const v = String(R.VERSION).split('.').concat(['0', '0']).slice(0, 2).join('');
+    return `SPDR-${v.padEnd(4, '0')}-${hex.slice(0, 4)}-${hex.slice(4, 8)}-${hex.slice(8, 12)}`;
+  } catch (e) { return 'SPDR-' + String(id).slice(0, 12).toUpperCase(); }
+}
+function drawPlate(cv, t, turn = 0) {
+  const s = 64, dpr = Math.min(2, devicePixelRatio || 1);
+  if (cv.width !== s * dpr) { cv.width = cv.height = s * dpr; cv.style.width = cv.style.height = s + 'px'; }
+  const ctx = cv.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, s, s);
+  const P = palette(document.body);
+  ctx.save(); ctx.translate(s / 2, s / 2); ctx.rotate(turn); ctx.translate(-s / 2, -s / 2);
+  drawSpider(ctx, s / 2, s / 2 + 1, s * 0.92, { color: P.blue, eye: P.gold, kind: turn ? 'work' : 'still', t, light: P.light });
+  ctx.restore();
+}
+function spin(cv) {
+  if (calm()) { api.toast('🕸 Spider waves (Calm is on, so it waves without moving).', 'info'); return; }
+  const t0 = performance.now();
+  const step = (t) => { const k = Math.min(1, (t - t0) / 1400); drawPlate(cv, t, k * Math.PI * 2); if (k < 1) requestAnimationFrame(step); else drawPlate(cv, 0); };
+  requestAnimationFrame(step);
+  api.toast('🕸 Wheee.', 'info');
+}
+async function counters(facts) {
+  const add = (k, v) => facts.append(el('dt', '', k), el('dd', '', v));
+  const h = api.helper, info = (h && h.info) || {};
+  add('Spider', R.VERSION);
+  add('Helper', h && h.ready ? `${info.version || '?'} · Python ${info.python || '?'} · ${info.os || info.platform || ''}` : (h ? h.summary() : '-'));
+  add('Spider Desktop', info.desknote ? 'Ready on this PC' : (h && h.ready ? 'Not on this PC (needs tkinter)' : '-'));
+  add('Settings', `${SET.SETTINGS.length} in ${SET.GROUPS.length} groups (schema ${SET.SCHEMA}) · ${changedCount()} changed`);
+  const silk = api.silk && api.silk();
+  if (silk) add('Silk ledger', `${silk.count} entries`);
+  try { const hist = await R.loadTaskHistory(); add('Tasks remembered', String(hist.length)); } catch (e) { /* */ }
+  try { const tools = await R.loadTools(); add('Tools Spider knows', String(Object.keys(tools || {}).length)); } catch (e) { /* */ }
+  const st = api.state();
+  add('This panel', `open ${ago(Date.now() - bornAt)} · ${st.log.length} log line${st.log.length === 1 ? '' : 's'}`);
+}
+
+// For tests and curious Keepers: window.spiderBay
+if (typeof window !== 'undefined') window.spiderBay = { open: openSection, sections: () => SECTIONS.map((s) => s.id), nodes: () => NODES.map((n) => n.id), status: () => (map ? map.status : null) };
+export { NODES, EDGES, KINDS, SECTIONS, TIPS, HISTORY, serialOf };

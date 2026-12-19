@@ -1,0 +1,201 @@
+/* theme.css -- the Living Network design system, shared by every Spider page.
+   One source for colour, type, motion and the shared pieces (chips, route badges,
+   state dots, the owner's bay). Deep space, electric blue, violet haze, gold for
+   what you selected or what waits for you, cyan for Python and data. Status
+   colours always come with a word, never colour alone. Light theme: "Daylight
+   Ops" (body.light). Calm (body.calm): no decorative motion, same information.
+   Fonts are the ones Windows 10 already has, so nothing is downloaded. */
+
+:root {
+  /* surfaces, deepest first */
+  --cf-bg-0: #05070f;
+  --cf-bg-1: #0a1024;
+  --cf-surface-1: #101935;
+  --cf-surface-2: #162246;
+  --cf-surface-3: #1d2c5a;
+  --cf-glass: rgba(16, 26, 56, .78);
+  --cf-ink: #eef3ff;
+  --cf-ink-2: #93a6ce;
+  --cf-ink-3: #6b7da3;
+  --cf-line: rgba(120, 160, 255, .20);
+  --cf-line-2: rgba(120, 160, 255, .36);
+
+  /* the palette */
+  --cf-blue: #4dabf7;
+  --cf-violet: #9775fa;
+  --cf-gold: #ffd43b;
+  --cf-cyan: #3bc9db;
+  --cf-teal: #20c997;
+  --cf-orange: #f76707;
+  --cf-amber: #ffa94d;
+  --cf-orchid: #e599f7;
+  --cf-pink: #f783ac;
+
+  /* MILLENNIUM status: always shown with its word */
+  --cf-green: #51cf66;
+  --cf-yellow: #fcc419;
+  --cf-red: #ff6b6b;
+  --cf-red-solid: #e03131;
+  --cf-gray: #868e96;
+
+  /* type: Bahnschrift and Segoe UI ship with Windows 10 */
+  --cf-font-display: Bahnschrift, "Bahnschrift SemiCondensed", "Big Shoulders Display", "DIN Alternate", "Segoe UI", system-ui, sans-serif;
+  --cf-font-body: "Segoe UI", "Atkinson Hyperlegible", system-ui, -apple-system, sans-serif;
+  --cf-font-mono: Consolas, "Cascadia Mono", Menlo, monospace;
+
+  --cf-radius-s: 7px;
+  --cf-radius-m: 10px;
+  --cf-radius-l: 14px;
+  --cf-shadow: 0 10px 34px rgba(0, 0, 0, .38);
+  --cf-glow-blue: 0 0 0 1px rgba(77, 171, 247, .45), 0 0 18px rgba(77, 171, 247, .22);
+  --cf-glow-gold: 0 0 0 1px rgba(255, 212, 59, .6), 0 0 18px rgba(255, 212, 59, .25);
+  --cf-ease: cubic-bezier(.2, .7, .2, 1);
+  --cf-fast: .14s;
+  --cf-slow: .6s;
+
+}
+
+/* Tokens made from the palette live on body, so they are worked out from the body's
+   own palette: Daylight Ops (body.light) reaches them too. */
+body {
+  /* where a step goes (shown before it runs) */
+  --route-browser: var(--cf-blue);
+  --route-windows: var(--cf-amber);
+  --route-clicker: var(--cf-orchid);
+  --route-python: var(--cf-cyan);
+  --route-tools: var(--cf-teal);
+  --route-ai: var(--cf-violet);
+
+  /* what Spider is doing now (the engine's live state) */
+  --state-idle: var(--cf-blue);
+  --state-thinking: var(--cf-violet);
+  --state-research: var(--cf-violet);
+  --state-browser: var(--cf-blue);
+  --state-desktop: var(--cf-amber);
+  --state-python: var(--cf-cyan);
+  --state-tools: var(--cf-teal);
+  --state-waiting: var(--cf-gold);
+  --state-paused: var(--cf-gold);
+  --state-done: var(--cf-green);
+  --state-error: var(--cf-red);
+  --state-loop: var(--cf-pink);
+
+  --cf-backdrop: radial-gradient(1100px 640px at 78% -12%, rgba(151, 117, 250, .16), transparent 60%),
+                 radial-gradient(900px 560px at -12% 108%, rgba(77, 171, 247, .11), transparent 55%),
+                 var(--cf-bg-0);
+
+  /* the names older Spider stylesheets use (panel.css, views.css) */
+  --bg: var(--cf-bg-0);
+  --bg2: var(--cf-bg-1);
+  --surface: var(--cf-surface-1);
+  --surface2: var(--cf-surface-2);
+  --panel: var(--cf-glass);
+  --ink: var(--cf-ink);
+  --white: var(--cf-ink);
+  --muted: var(--cf-ink-2);
+  --line: var(--cf-line);
+  --line-strong: var(--cf-line-2);
+  --blue: var(--cf-blue);
+  --violet: var(--cf-violet);
+  --gold: var(--cf-gold);
+  --cyan: var(--cf-cyan);
+  --orange: var(--cf-orange);
+  --orange-glow: rgba(247, 103, 7, .32);
+  --green: var(--cf-green);
+  --yellow: var(--cf-yellow);
+  --red: var(--cf-red);
+  --red-solid: var(--cf-red-solid);
+  --gray: var(--cf-gray);
+  --wait-bg: rgba(255, 212, 59, .10);
+  --risky-bg: rgba(255, 107, 107, .12);
+  --code-bg: #050914;
+  --code-ink: #b8f1ff;
+}
+
+/* Daylight Ops: the same system in daylight. Accents darkened for contrast on white. */
+body.light {
+  --cf-bg-0: #f3f5fa;
+  --cf-bg-1: #ffffff;
+  --cf-surface-1: #ffffff;
+  --cf-surface-2: #eef2fa;
+  --cf-surface-3: #e2e8f5;
+  --cf-glass: rgba(255, 255, 255, .9);
+  --cf-ink: #161922;
+  --cf-ink-2: #566079;
+  --cf-ink-3: #7b849a;
+  --cf-line: #dce2ee;
+  --cf-line-2: #bcc6da;
+  --cf-blue: #1c7ed6;
+  --cf-violet: #7048e8;
+  --cf-gold: #b07800;
+  --cf-cyan: #0c8599;
+  --cf-teal: #099268;
+  --cf-orange: #e8590c;
+  --cf-amber: #d9480f;
+  --cf-orchid: #ae3ec9;
+  --cf-pink: #c2255c;
+  --cf-green: #2b8a3e;
+  --cf-yellow: #d98200;
+  --cf-red: #c92a2a;
+  --cf-red-solid: #c92a2a;
+  --cf-gray: #6c757d;
+  --cf-shadow: 0 8px 26px rgba(25, 35, 70, .12);
+  --cf-glow-blue: 0 0 0 1px rgba(28, 126, 214, .5);
+  --cf-glow-gold: 0 0 0 1px rgba(176, 120, 0, .6);
+  --cf-backdrop: radial-gradient(900px 500px at 80% -10%, rgba(112, 72, 232, .06), transparent 60%), var(--cf-bg-0);
+  --orange-glow: rgba(232, 89, 12, .22);
+  --wait-bg: #fff8df;
+  --risky-bg: #fff0f0;
+  --code-bg: #0e1528;
+  --code-ink: #c9f1ff;
+}
+
+/* ---------------------------------------------------------------- shared pieces */
+.cf-display { font-family: var(--cf-font-display); letter-spacing: .08em; text-transform: uppercase; }
+.cf-mono { font-family: var(--cf-font-mono); }
+
+:focus-visible { outline: 2px solid var(--cf-gold); outline-offset: 2px; }
+
+/* where the next step goes: Browser, Windows, Clicker, Python, Tools, AI */
+.route {
+  display: inline-flex; align-items: center; gap: 5px; padding: 1px 8px 1px 6px; border-radius: 99px;
+  font: 700 10.5px/1.6 var(--cf-font-body); letter-spacing: .06em; text-transform: uppercase; white-space: nowrap;
+  color: var(--rc, var(--cf-blue)); background: color-mix(in srgb, var(--rc, var(--cf-blue)) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--rc, var(--cf-blue)) 45%, transparent);
+}
+.route::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: currentColor; flex: none; }
+.route.browser { --rc: var(--route-browser); }
+.route.windows { --rc: var(--route-windows); }
+.route.clicker { --rc: var(--route-clicker); }
+.route.python { --rc: var(--route-python); }
+.route.tools { --rc: var(--route-tools); }
+.route.ai { --rc: var(--route-ai); }
+
+/* what Spider is doing: a dot and a word */
+.state-dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; flex: none; background: var(--sc, var(--state-idle)); }
+.st-idle { --sc: var(--state-idle); } .st-thinking { --sc: var(--state-thinking); } .st-research { --sc: var(--state-research); }
+.st-browser { --sc: var(--state-browser); } .st-desktop { --sc: var(--state-desktop); } .st-python { --sc: var(--state-python); }
+.st-tools { --sc: var(--state-tools); } .st-waiting { --sc: var(--state-waiting); } .st-paused { --sc: var(--state-paused); }
+.st-done { --sc: var(--state-done); } .st-error { --sc: var(--state-error); } .st-loop { --sc: var(--state-loop); }
+.st-thinking .state-dot, .st-browser .state-dot, .st-python .state-dot, .st-desktop .state-dot, .st-tools .state-dot,
+.state-dot.st-thinking, .state-dot.st-browser, .state-dot.st-python, .state-dot.st-desktop, .state-dot.st-tools { animation: cf-pulse 1.4s var(--cf-ease) infinite; }
+.state-dot.st-waiting, .st-waiting .state-dot { animation: cf-pulse 1s var(--cf-ease) infinite; }
+
+/* a small badge: DEV, MAP, FULL, INFO */
+.cf-badge {
+  font: 800 9px/1.7 var(--cf-font-body); padding: 0 6px; border-radius: 99px; letter-spacing: .1em; vertical-align: middle;
+  color: var(--cf-orange); border: 1px solid color-mix(in srgb, var(--cf-orange) 45%, transparent);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--cf-orange) 18%, transparent), color-mix(in srgb, var(--cf-violet) 18%, transparent));
+}
+
+/* scrollbars that belong to the page */
+* { scrollbar-width: thin; scrollbar-color: var(--cf-line-2) transparent; }
+
+@keyframes cf-pulse { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--sc, var(--cf-blue)) 55%, transparent); } 50% { box-shadow: 0 0 0 5px transparent; } }
+@keyframes cf-flow { to { stroke-dashoffset: -18; } }
+@keyframes cf-shift { 0% { box-shadow: 0 0 0 0 var(--shift, var(--cf-gold)); } 100% { box-shadow: 0 0 0 14px transparent; } }
+@keyframes cf-sweep { from { background-position: -120% 0; } to { background-position: 220% 0; } }
+
+/* Calm: the owner's "Reduce motion" setting, the system setting, or a page's Calm button */
+body.calm *, body.calm *::before, body.calm *::after { animation: none !important; transition: none !important; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }

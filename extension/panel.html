@@ -4,37 +4,32 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Spider</title>
+<link rel="stylesheet" href="theme.css">
 <link rel="stylesheet" href="panel.css">
+<link rel="stylesheet" href="bay.css">
 </head>
 <body>
-<header>
-  <span class="logo">🕷</span><b>SPIDER</b><span class="ver" id="verbadge">4.0</span>
+<header id="top">
+  <canvas id="emblem" class="logo" width="34" height="34" role="img" aria-label="Spider: idle"></canvas>
+  <span class="brandword"><b>SPIDER</b><span class="ver" id="verbadge">5.0</span></span>
   <span id="autobadge" class="badge hidden" title="Auto-allow is on">AUTO</span>
   <span id="practicebadge" class="badge practice hidden" title="Practice mode: Spider plans and asks, but does nothing for real (Settings, Debug)">PRACTICE</span>
   <span id="stepbadge" class="badge step hidden" title="Step by step: every step asks (Settings, Debug)">STEP</span>
-  <span id="status" class="status idle">Starting</span>
+  <span id="status" class="status idle" role="status">Starting</span>
   <button id="themebtn" class="iconbtn" title="Switch dark / light theme" aria-label="Switch theme">☀</button>
   <button id="pausebtn" class="pausebtn" title="Pause at the next safe point (Resume carries on; STOP still stops)" disabled>Pause</button>
   <button id="stop" class="stopbtn" title="Stop everything Spider is doing">STOP</button>
+  <div id="statebar" class="statebar" aria-hidden="true"></div>
 </header>
 
 <div id="silkbad" class="banner bad hidden"></div>
 <div id="protbar" class="protbar hidden" role="status"></div>
 
-<nav id="modes">
-  <button data-mode="do" class="on">Do it</button>
-  <button data-mode="ask">Ask AIs</button>
-  <button data-mode="research">Research</button>
-  <button data-mode="crawl">Read site</button>
-  <button data-mode="loop">Boba loop</button>
-  <button data-mode="tools">Find tools</button>
-</nav>
-
 <nav id="views" title="See what Spider knows and what is proven to work">
-  <button data-view="sphere.html">SPHERE</button>
-  <button data-view="millennium.html">MILLENNIUM</button>
-  <button data-view="lego.html">LEGO</button>
-  <button data-view="workbench.html">Python</button>
+  <button data-view="sphere.html" class="view v-sphere"><span class="vglyph" aria-hidden="true">◍</span>SPHERE<small>live map</small></button>
+  <button data-view="millennium.html" class="view v-mill"><span class="vglyph" aria-hidden="true">▦</span>MILLENNIUM<small>what is proven</small></button>
+  <button data-view="lego.html" class="view v-lego"><span class="vglyph" aria-hidden="true">▣</span>LEGO<small>how it fits</small></button>
+  <button data-view="workbench.html" class="view v-py"><span class="vglyph" aria-hidden="true">⌘</span>Python<small>workbench</small></button>
   <button id="proveit" class="prove">Prove it on this PC</button>
 </nav>
 
@@ -43,6 +38,15 @@
 
 <div id="resume" class="banner hidden"><div id="resumetxt"></div>
   <div class="row"><button id="resumego" class="small go">Resume it</button><button id="resumeno" class="small">Dismiss</button></div></div>
+
+<nav id="modes" aria-label="What kind of job">
+  <button data-mode="do" class="on">Do it</button>
+  <button data-mode="ask">Ask AIs</button>
+  <button data-mode="research">Research</button>
+  <button data-mode="crawl">Read site</button>
+  <button data-mode="loop">Boba loop</button>
+  <button data-mode="tools">Find tools</button>
+</nav>
 
 <section id="compose">
   <div id="looprow" class="hidden">
@@ -69,41 +73,54 @@
   <p id="hint" class="hint"></p>
 </section>
 
-<section id="mission" class="hidden">
-  <div class="mh"><span id="m_tid"></span><span id="m_cap" class="cap"></span><span id="m_step"></span></div>
+<section id="mission" class="hidden" aria-live="polite" aria-label="The task Spider is doing now">
+  <div class="mh">
+    <span id="m_dot" class="state-dot" aria-hidden="true"></span>
+    <span id="m_cap" class="cap"></span>
+    <span id="m_route" class="route hidden" title="Where the next step goes, before it runs"></span>
+    <span id="m_step" class="mstep"></span>
+  </div>
+  <div class="mtid" id="m_tid"></div>
   <div class="mg" id="m_goal"></div>
-  <div class="mrow"><b>Now</b> <span id="m_next"></span></div>
+  <div class="mrow now"><b>Now</b> <span id="m_next"></span></div>
+  <div id="m_why" class="mwhy hidden"></div>
   <div class="mrow"><b>Last</b> <span id="m_last"></span></div>
   <div class="mrow hidden" id="m_maderow"><b>Made</b> <span id="m_made"></span></div>
+  <ol id="m_timeline" class="timeline" aria-label="Steps so far"></ol>
+  <div class="mbtns">
+    <button id="m_evidence" class="small" title="Open this task's lines in the silk ledger: every step, every yes and no, every result">Evidence</button>
+    <button id="m_sphere" class="small" title="See this task on the SPHERE map">See it in SPHERE</button>
+  </div>
 </section>
 
 <section id="waiting" class="hidden"></section>
 <section id="result" class="hidden"></section>
 
 <section id="logwrap">
-  <div class="loghead">What Spider is doing</div>
+  <div class="loghead"><span>What Spider is doing</span><span id="logcount" class="logcount"></span></div>
   <ol id="log"></ol>
 </section>
 
 <footer>
-  <div id="silkstat" class="silkstat"></div>
-  <div id="helperstat" class="silkstat"></div>
+  <div class="statline"><div id="silkstat" class="silkstat"></div><div id="helperstat" class="silkstat"></div></div>
   <div class="footbtns">
-    <button id="checkais">Check AIs</button>
-    <button id="helperbtn">Helper</button>
+    <button id="checkais" title="Check that your AI websites answer">Check AIs</button>
+    <button id="helperbtn" title="The small program on your PC for Python, Windows and the Clicker">Helper</button>
     <button id="silkbtn" title="Inspect, search and verify the silk ledger">Silk</button>
-    <button id="savesilk">Save silk</button>
+    <button id="savesilk" title="Save a copy of the silk ledger as a text file">Save silk</button>
     <button id="popout" title="Open Spider in its own window">Pop out</button>
     <button id="settingsbtn" title="Every setting and every limit, with a switch">Settings</button>
     <button id="debugbtn" title="Health checks, live log, practice and step-by-step modes">Debug</button>
-  </div>
-  <div class="footbtns">
-    <button id="skillsbtn">Skills</button>
-    <button id="schedbtn">Schedules</button>
+    <button id="skillsbtn" title="Procedures Spider can follow, and what it learned">Skills</button>
+    <button id="schedbtn" title="Jobs Spider runs by itself">Schedules</button>
     <button id="deskbtn" title="Show Spider's note on your desktop (Spider Desktop)">Desktop</button>
     <button id="reportbtn" title="Makes one file with what went wrong, ready to share for support">Report a problem</button>
   </div>
 </footer>
+
+<!-- The owner's bay: map and key, developer tools, every setting, serial and fun.
+     Built by lib/bay.js. To leave it out of a final version, delete lib/bay.js and bay.css. -->
+<section id="bay" class="bay" aria-label="Owner's bay"></section>
 
 <section id="helperbox" class="hidden sheet">
   <h3>Spider helper</h3>

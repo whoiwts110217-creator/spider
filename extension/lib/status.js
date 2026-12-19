@@ -70,4 +70,44 @@ export async function environments() {
   return envs;
 }
 
+// ---- 5.0: the chain behind a piece (MILLENNIUM draws it and lists what blocks it)
+const USERS = {};
+for (const b of BLOCKS) for (const d of b.deps) (USERS[d] = USERS[d] || []).push(b.id);
+export function usersOf(id) { return (USERS[id] || []).slice(); }
+
+// Every piece reachable one way, nearest first: [{ id, depth }].
+function walk(id, next) {
+  const out = [], depth = { [id]: 0 }, q = [id];
+  while (q.length) {
+    const x = q.shift();
+    for (const y of next(x) || []) if (!(y in depth)) { depth[y] = depth[x] + 1; out.push({ id: y, depth: depth[y] }); q.push(y); }
+  }
+  return out;
+}
+// What a piece stands on (up) and what stands on it (down).
+export function chainOf(id) {
+  if (!byId[id]) return { up: [], down: [] };
+  return { up: walk(id, (x) => (byId[x] ? byId[x].deps : [])), down: walk(id, (x) => USERS[x]) };
+}
+const RANK = { RED: 0, YELLOW: 1, GRAY: 2, GREEN: 3 };
+// The pieces under it that are not green in one environment's board: failing
+// first, then not proven, then not built; nearest first.
+export function blockersOf(id, bd) {
+  if (!bd) return [];
+  return chainOf(id).up.filter((x) => bd[x.id] && bd[x.id].color !== 'GREEN')
+    .map((x) => ({ id: x.id, depth: x.depth, color: bd[x.id].color, why: bd[x.id].why || '' }))
+    .sort((a, b) => RANK[a.color] - RANK[b.color] || a.depth - b.depth || a.id.localeCompare(b.id));
+}
+// The connections inside a piece's chain, each from the piece that is needed to the one that needs it.
+export function chainEdges(id) {
+  if (!byId[id]) return [];
+  const c = chainOf(id);
+  const up = new Set([id, ...c.up.map((x) => x.id)]);
+  const down = new Set([id, ...c.down.map((x) => x.id)]);
+  const out = [];
+  for (const x of up) for (const d of byId[x].deps) if (up.has(d)) out.push({ from: d, to: x, side: 'up', direct: x === id });
+  for (const x of down) for (const d of byId[x].deps) if (down.has(d)) out.push({ from: d, to: x, side: 'down', direct: d === id });
+  return out;
+}
+
 export { BLOCKS, byId };
