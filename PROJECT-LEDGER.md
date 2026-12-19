@@ -59,7 +59,9 @@ Clicker; say why a job waits. Done as 5.0 (see README): no rule, card or protect
   - `spider/4.3.1-five-fixes` = 4.3 + the five 4.0.1 fixes. Version 4.3.1, helper 3.1.1, Spider Desktop 1.2.2.
   - `spider/5.0-visual-overhaul` = 4.3.1 + the 5.0 look, routes, timeline, owner's bay, SPHERE "what you can do
     here" and MILLENNIUM chains. Version 5.0.0; helper 3.1.1 and Spider Desktop 1.2.2 unchanged.
-  - The 4.x and 5.0 branches are local to this session and the Drive bundles; none is on GitHub yet.
+  - On GitHub since 2026-12-19 (pushed with the owner's permission): `spider/5.0-visual-overhaul`. Its history
+    holds every 4.x commit (the 4.0.1 fixes as 4.3.1's cherry-pick). The 4.x branch names themselves are
+    only in this session, the Drive bundles and spider-5.0-visual-overhaul.bundle (sent to the owner).
   - `panel-expansion` (on GitHub, 44416f1) = 3.0.0 + an earlier Owner-panel expansion written into panel.html,
     panel.js and panel.css. 5.0's owner's bay (lib/bay.js) does that job on the 4.x line; do not merge
     `panel-expansion` into 5.0 (it is based on 3.0.0 and would duplicate the bay).

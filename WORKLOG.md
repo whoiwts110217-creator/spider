@@ -376,3 +376,6 @@ before it runs; say why a job waits). No rule, card or protection changed.
   passed except the 9 Windows-only desktop pieces, which are "not testable here" as before. Node:
   test_js_units 14/14, test_semantic_controls 12/12, test_settings 23/23, test_look 22/22;
   `make_lego.py --check` ok. Still Linux lab only: nothing has run on Windows or the HP.
+- Delivered (2026-12-19): Spider5.0.0.zip (git archive of b4060cc, prefix Spider2/) and a git bundle of 5.0
+  and the 4.x branches, both sent to the owner in the chat; a private preview page with screenshots; the
+  branch pushed to GitHub with the owner's permission.
