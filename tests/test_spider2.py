@@ -1800,6 +1800,66 @@ class Spider2(unittest.TestCase):
         finally:
             H.b.close_tab(site.id)
 
+    def test_65b_the_website_sees_what_spider_is_doing_only_after_your_yes(self):
+        # 5.1: the SPHERE website may show Spider's state word, step and next route,
+        # only after you turn on Settings, Connected apps, "Show what Spider is doing
+        # on the SPHERE website". Never the task, the page or anything typed. The
+        # bridge gets one yes/no and never reads your settings; off takes it back.
+        site = H.b.new_tab(H.base + "/sphere-site/index.html")
+        was = H.js("JSON.stringify(window.spider.engine.live || {})")
+        try:
+            def wait_for(page, expr, what):
+                for _ in range(60):
+                    try:
+                        v = page.js(expr)
+                        if v:
+                            return v
+                    except CDPError:
+                        pass
+                    time.sleep(0.25)
+                raise AssertionError("timed out waiting for " + what)
+            wait_for(site, "!!(window.sphereSite && window.sphereSite.spinState().linked)", "the website to find Spider")
+            site.js("""window.__got = []; addEventListener('message', (e) => { const m = e.data;
+                if (m && m.channel === 'spider-sphere' && m.from === 'spider') window.__got.push(JSON.parse(JSON.stringify(m))); });
+                window.postMessage({channel: 'spider-sphere', from: 'site', type: 'hello'}, location.origin); true""")
+            first = wait_for(site, "window.__got.find((m) => m.type === 'state')", "Spider to answer hello")
+            self.assertIs(first["sharing"], False, "off as Spider ships")
+            self.assertIsNone(first["live"])
+            self.assertEqual(first["version"], H.js("chrome.runtime.getManifest().version"))
+            self.assertEqual("Off", H.js("import('./lib/settings.js').then((S) => S.show('sphereSiteState', false))"))
+            self.assertEqual("caution", H.js("import('./lib/settings.js').then((S) => S.riskOf('sphereSiteState', true))"), "turning it on asks for one more click")
+
+            H.settings(sphereSiteState=True)                                          # your yes
+            wait_for(site, "window.__got.some((m) => m.sharing === true)", "the website to hear yes")
+            H.js("window.spider.engine.signal({state: 'browser', step: 4, next: 'Click Search', route: 'browser', "
+                 "task: 'Secret task words', last: 'Typed hunter2 into the box', cap: 'On example.com/private'}); true")
+            got = wait_for(site, "window.__got.filter((m) => m.live && m.live.step === 4).pop()", "the step to reach the website")
+            self.assertEqual(sorted(got["live"].keys()), ["at", "route", "state", "step"])
+            self.assertEqual((got["live"]["state"], got["live"]["route"]), ("browser", "browser"))
+            self.assertLessEqual(got["live"]["at"], int(time.time() * 1000) + 1000)
+            heard = site.js("JSON.stringify(window.__got)")
+            for words in ("Secret task", "hunter2", "example.com/private", "Click Search"):
+                self.assertNotIn(words, heard, "only the four coarse fields reach the website")
+            stored = H.js("chrome.storage.local.get(['sphereLive', 'sphereShare'])")
+            self.assertEqual(sorted(stored["sphereLive"].keys()), ["at", "route", "state", "step"])
+            self.assertIs(stored["sphereShare"], True)
+            H.js("window.spider.engine.signal({state: 'browser', step: 4}); true")    # nothing new: nothing is written
+            time.sleep(0.6)
+            self.assertEqual(stored["sphereLive"]["at"], H.js("chrome.storage.local.get('sphereLive').then((r) => r.sphereLive.at)"))
+
+            H.settings(sphereSiteState=False)                                         # switched off: taken back
+            wait_for(site, "(m => m && m.sharing === false && m.live === null)(window.__got[window.__got.length - 1])", "the website to hear no")
+            self.assertEqual({"sphereShare": False}, H.js("chrome.storage.local.get(['sphereLive', 'sphereShare'])"))
+            n = site.js("window.__got.length")
+            H.js("window.spider.engine.signal({state: 'python', step: 5, next: 'Run it', route: 'python'}); true")
+            time.sleep(0.8)
+            self.assertFalse(site.js("window.__got.slice(%d).some((m) => m.live)" % n), "nothing more is said after no")
+            self.assertNotIn('"python"', site.js("JSON.stringify(window.__got.slice(%d))" % n))
+        finally:
+            H.settings(sphereSiteState=False)
+            H.js("window.spider.engine.live = %s; true" % was)
+            H.b.close_tab(site.id)
+
     def test_66_a_send_the_page_ignored_goes_on_a_real_click(self):
         # "Claude did not accept the message": now Spider tries a real mouse click
         # on Send (and Enter at the end of the text) before it gives up.

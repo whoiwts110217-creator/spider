@@ -1,6 +1,38 @@
-# Spider 5.0: the browser extension, the helper, Spider Desktop, skills, SPHERE, MILLENNIUM, LEGO, Settings and Debug
+# Spider 5.1: the browser extension, the helper, Spider Desktop, skills, SPHERE, MILLENNIUM, LEGO, Settings and Debug
 
 **To install it, read INSTRUCTIONS.txt.** This file is for anyone looking under the hood.
+
+## What's new in Spider 5.1: the SPHERE website can show what Spider is doing, after your yes
+
+The SPHERE website's Revision L ("Living Network") puts Spider on the sphere, with a beacon at the top
+that can say what Spider is doing. 5.1 is the Spider half of that, and it is off as Spider ships.
+
+- **One new setting**, `sphereSiteState` (Settings, Connected apps, "Show what Spider is doing on the SPHERE
+  website"): a protection, off by default; turning it on asks for one more click. 149 settings now.
+- **What the website gets, and only on a yes:** four fields, `{ state, step, route, at }`: the state word
+  (`idle`, `thinking`, `research`, `browser`, `desktop`, `python`, `tools`, `waiting`, `paused`, `done`,
+  `error`, `loop`), the step number (0 to 999), where the next step goes (`browser`, `windows`, `clicker`,
+  `python`, `tools`, `ai`, `you`, or none) and when Spider said so. Never the task, the page, the next
+  step's words or anything typed. The engine writes them to `chrome.storage.local` "sphereLive" only when
+  one of the first three changes (`engine.shareSphere()`), and the panel writes `idle` when it closes.
+- **The bridge never reads your settings.** `sphere-bridge.js` runs in the website's own process, so it
+  gets one yes or no instead: "sphereShare", which the background (`sw.js`) keeps in step with the setting.
+  On a no it sends `sharing: false` and nothing else, and the background and the panel remove "sphereLive".
+  The bridge cleans the four fields again before it posts them, and posts only on that page's own origin.
+- **The protocol, for the website:** `state` messages now also carry `sharing: true | false` and
+  `live: {...} | null`, and a new `type: 'live'` message says when either changes. Websites that don't
+  know these fields ignore them, so older SPHERE websites still link for the spin.
+- **Where you see it:** the Debug page's Health list has a "SPHERE website" line, and the owner's bay map
+  says which way it is set, with a button to Connected apps.
+- **Tests:** lab test 65b (off as shipped; yes, then only the four fields reach the page, never the task,
+  the page or anything typed; nothing new means nothing written; no takes it back and nothing more is said).
+  Full lab suite on 5.1: 130 run in 616 s, OK, 3 skipped (the Spider Desktop note tests need tkinter); lab
+  evidence 5.1.0: 98 records, none failed, the 9 Windows-only pieces "not testable here" as before. Node
+  60/60; `make_lego.py --check` ok.
+  Also checked end to end, outside the lab suite, with the real extension and the real Rev L page: off,
+  yes, working in Windows step 3, waiting for you, off again, with no page errors.
+- Versions: Spider 5.1.0; the helper (3.1.1) and Spider Desktop (1.2.2) did not change. Not in 5.1: the
+  copy of the website in `site/` still only shares the spin; Rev L lives in the sphere-site repository.
 
 ## What's new in Spider 5.0: one place to ask, see the step, stop it and find the evidence
 
@@ -41,7 +73,7 @@ you are on. Nothing about what Spider may do changed: every rule, card and prote
     each with its state in words, refreshed every 4 seconds; the line carrying the work right now moves.
     The key covers the states, routes, MILLENNIUM colours, line kinds, badges, log icons, silk kinds and
     keys.
-  - *Every setting*: all 148, from the same registry as the Settings page, with search and "only the ones
+  - *Every setting*: all 149, from the same registry as the Settings page, with search and "only the ones
     I changed"; each shows what it does, what off means, how it ships and its key. A change is saved at
     once and written in silk (`SETTING ... (owner's bay)`). Loosening a protection still asks, the same
     rule as the Settings page: typed YES for the risky ones, and only your own click counts.
@@ -295,7 +327,7 @@ exactly what you see, with your logins.
 | Records | `lib/records.js` | Tool records, evidence, the task in progress (for resume), AI-check results, and live events on a `BroadcastChannel`. Silk stays the authoritative ledger. |
 | MILLENNIUM | `lib/blocks.js`, `lib/status.js`, `millennium.*` | 54 capability pieces with sources and dependencies. Colours come only from evidence, separately for each environment. |
 | SPHERE | `lib/graph.js`, `sphere.*` | A 3-D map built from silk, tool records, the helper's scripts and runs, and evidence. Every node opens its record, and the glow follows live engine state. |
-| SPHERE spin and website | `lib/spin.js`, `sphere-bridge.js`, `site/` | One spin record (`chrome.storage.local` "sphereSpin") shared by every SPHERE tab and the SPHERE website; the turn count comes from the clock, so every view counts the same. `sphere-bridge.js` is a content script that only wakes on a page with `<meta name="spider-sphere-site">` and only passes that record. |
+| SPHERE spin and website | `lib/spin.js`, `sphere-bridge.js`, `site/` | One spin record (`chrome.storage.local` "sphereSpin") shared by every SPHERE tab and the SPHERE website; the turn count comes from the clock, so every view counts the same. `sphere-bridge.js` is a content script that only wakes on a page with `<meta name="spider-sphere-site">` and passes that record; since 5.1 it also says whether the website may see what Spider is doing ("sphereShare", off as shipped) and, only on a yes, four coarse fields ("sphereLive": state, step, route, time). It never reads your settings. |
 | Spider Desktop | `helper/spider_desktop.py`, `lib/desktop.js` | The note on your screen and the little spider: you and Spider write to each other, with verified status lights and STOP. Its own program (tkinter), linked to the helper by a local pipe with a key handshake. See 3.1 below. |
 | Self-test | `lib/selftest.js` | "Prove it on this PC": 42 checks of the real code against helper-served pages, with independent checks (the page reports the click, Python re-verifies silk, the test window reports the keys). |
 

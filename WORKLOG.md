@@ -379,3 +379,34 @@ before it runs; say why a job waits). No rule, card or protection changed.
 - Delivered (2026-12-19): Spider5.0.0.zip (git archive of b4060cc, prefix Spider2/) and a git bundle of 5.0
   and the 4.x branches, both sent to the owner in the chat; a private preview page with screenshots; the
   branch pushed to GitHub with the owner's permission.
+
+## 2026-12-19: Spider 5.1, the SPHERE website can show what Spider is doing (after the owner's yes)
+
+- Why: the SPHERE website's Revision L ("Living Network", sphere-site repository, local branch
+  `sphere/rev-l-living-network`) puts Spider on the sphere, with a beacon that can say what Spider is doing.
+  5.1 is the Spider half of that. It is off as Spider ships.
+- New setting `sphereSiteState` (Connected apps, "Show what Spider is doing on the SPHERE website"): a
+  protection, off; turning it on asks for one more click, and the Careful preset turns it off again (like
+  phone details). 149 settings.
+- `engine.shareSphere()` writes `{ state, step, route, at }` to `chrome.storage.local` "sphereLive" only while
+  the setting is on, and only when the state, step or route changes. The route is given only when there is a
+  next step, as in the mission box. The panel removes the record when the setting goes off and writes idle
+  when it closes.
+- `sw.js` keeps "sphereShare" (one yes or no) in step with the setting, on every settings change and at
+  start. So `sphere-bridge.js`, which runs in the website's own process, never reads the settings. The
+  bridge cleans the four fields again (known words only, step 0 to 999, no time in the future) and adds
+  `sharing` and `live` to its `state` messages, plus a new `live` message when either changes.
+- Debug page Health has a "SPHERE website" line. In the owner's bay, the website's map entry says which way
+  it is set, and its settings button now opens Connected apps.
+- Found on the way: the website's list of routes lacked Spider's `you` route (a question for you), so it
+  would have shown no route. Fixed on the website side, with a check.
+- Tests: Node 60/60 (test_settings: the Careful preset turns it off; turning it on is "caution");
+  `make_lego.py --check` ok; new lab test 65b. Full lab suite: `python -W default -m unittest
+  tests.test_helper tests.test_spider2` = 130 run in 616 s, OK, 3 skipped (Spider Desktop note tests, no
+  tkinter). Lab evidence 5.1.0: 98 records, none failed, 9 Windows-only pieces "not testable here".
+  Also checked outside the suite, with the real extension and the real Rev L page in one Chromium: off as
+  shipped (a setup step that names the switch), yes, "Spider: working in Windows, step 3", "waiting for you,
+  step 4" with the route "you: a question, and nothing runs", then off again, with no page errors and none
+  of the task's words on the page.
+- Local branch `spider/5.1-sphere-live`, on top of `spider/5.0-visual-overhaul` (7ac5404). Not pushed: that
+  needs the owner's yes. Still Linux lab only.

@@ -62,17 +62,22 @@ Clicker; say why a job waits. Done as 5.0 (see README): no rule, card or protect
   - On GitHub since 2026-12-19 (pushed with the owner's permission): `spider/5.0-visual-overhaul`. Its history
     holds every 4.x commit (the 4.0.1 fixes as 4.3.1's cherry-pick). The 4.x branch names themselves are
     only in this session, the Drive bundles and spider-5.0-visual-overhaul.bundle (sent to the owner).
+  - `spider/5.1-sphere-live` (local only, not pushed) = 5.0 + the switch that lets the SPHERE website show
+    Spider's state word, step and next route (off as shipped). Version 5.1.0; helper and Spider Desktop unchanged.
   - `panel-expansion` (on GitHub, 44416f1) = 3.0.0 + an earlier Owner-panel expansion written into panel.html,
     panel.js and panel.css. 5.0's owner's bay (lib/bay.js) does that job on the 4.x line; do not merge
     `panel-expansion` into 5.0 (it is based on 3.0.0 and would duplicate the bay).
 - The owner's private Google Drive: release zips and checkpoint notes (Spider, Auto Clicker, Mission Control).
-- Install guide: INSTRUCTIONS.txt (PART 8 Settings, PART 9 Debug, PART 10 = the 5.0 check on the HP, S1-S15).
-  Architecture: README.md ("What's new in Spider 5.0", then 4.3.1, 4.3, 4.2, 4.1 and 4.0). Speed bench: tests/bench_speed.py
+- Install guide: INSTRUCTIONS.txt (PART 8 Settings, PART 9 Debug, PART 10 = the 5.1 check on the HP, S1-S16).
+  Architecture: README.md ("What's new in Spider 5.1", then 5.0, 4.3.1, 4.3, 4.2, 4.1 and 4.0). Speed bench: tests/bench_speed.py
   (`BENCH_AI=2000,20` makes the test AI behave more like a real AI website; `BENCH_WHERE=1` prints where the
   seconds went).
 
 ## Current checkpoint
-Spider 5.0.0 on branch `spider/5.0-visual-overhaul` (on top of 4.3.1 = `spider/4.3.1-five-fixes` 6aa7bca, see
+Spider 5.1.0 on local branch `spider/5.1-sphere-live` (5.0 + the SPHERE website switch; see WORKLOG), waiting
+for the owner's yes to push. The website half is the sphere-site repository's Rev L, local branch
+`sphere/rev-l-living-network`, also waiting (merging that to main publishes the site).
+Before it: Spider 5.0.0 on branch `spider/5.0-visual-overhaul` (on top of 4.3.1 = `spider/4.3.1-five-fixes` 6aa7bca, see
 WORKLOG). Install package Spider5.0.0.zip (git archive of the branch head). See "Verification evidence":
 Linux lab only.
 
@@ -168,6 +173,10 @@ Linux lab only.
   failure dump showed only older log lines. Dumps now show the newest lines; if it fails again, read them.
 
 ## Verification evidence (Linux lab only; nothing has run on Windows)
+- 5.1.0 on `spider/5.1-sphere-live`: `python -W default -m unittest tests.test_helper tests.test_spider2` = 130 run
+  in 616 s, OK, 3 skipped (no tkinter). New: test 65b (the website sees Spider's state only after the owner's yes,
+  only four coarse fields, taken back on no). Node 60/60; `make_lego.py --check` ok. Lab evidence 5.1.0: 98 records,
+  none failed; 9 Windows-only pieces "not testable here". End to end outside the suite with the real Rev L page.
 - 5.0.0, final run on d822458: `python -W default -m unittest tests.test_helper tests.test_spider2`
   = 129 run in 610 s, OK, 3 skipped (no tkinter in this lab). 35 helper + 94 browser (new: 93 route, why,
   timeline and Evidence; 94 owner's bay, MILLENNIUM chain and SPHERE actions). Node: test_js_units 14/14,
@@ -216,5 +225,6 @@ Linux lab only.
 - Nothing has run on Windows or the HP.
 
 ## Next executable step
-Owner: install Spider5.0.0.zip on the HP (U0-U7 in INSTRUCTIONS.txt), then PART 10 S1-S15, and send the
-"Report a problem" file. A session: if the HP becomes reachable, run PART 10 there and record results here.
+Owner: say yes (or no) to pushing `spider/5.1-sphere-live` and the website's `sphere/rev-l-living-network`.
+Then install the newest zip on the HP (Spider5.1.0.zip once 5.1 is delivered, else Spider5.0.0.zip; U0-U7 in
+INSTRUCTIONS.txt), then PART 10 (S1-S16 in 5.1, S1-S15 in 5.0), and send the "Report a problem" file. A session: if the HP becomes reachable, run PART 10 there and record results here.

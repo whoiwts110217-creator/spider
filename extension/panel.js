@@ -431,10 +431,19 @@ async function noteSettingChanges(changes, where) {
   }
 }
 
+// The SPHERE website sees Spider's state word, step and route only while you
+// allow it (Settings, Connected apps). Switched off, what it was told is taken back.
+function syncSphere() {
+  if (!settings) return;
+  if (settings.sphereSiteState === true) { if (engine) engine.shareSphere(true); }
+  else chrome.storage.local.remove('sphereLive').catch(() => {});
+}
+
 // Make every part of Spider follow the current settings.
 async function applySettings() {
   adapters = await loadAdapters(settings.adapterOverrides);
   if (engine) { engine.settings = settings; engine.adapters = adapters; }
+  syncSphere();
   configureDebug(settings);
   helper.trace = settings.traceHelper === true;
   if (silk) { silk.setTamperRule(settings.tamperLock); silk.setCheckRule(settings.ledgerCheck !== false); }
@@ -1388,6 +1397,11 @@ async function main() {
   await silk.init();
   listenForDebugPage();
   engine = new Engine({ silk, ui, settings, adapters, helper });
+  syncSphere();
+  // Closing the panel stops Spider's work here, so the website hears "idle" (if it may hear anything).
+  addEventListener('pagehide', () => {
+    if (settings && settings.sphereSiteState === true) chrome.storage.local.set({ sphereLive: { state: 'idle', step: 0, route: '', at: Date.now() } }).catch(() => {});
+  });
   desk = new Desktop({ helper, engine, silk, log, settings: () => settings, waiting: () => state.waiting, onStop: stopAll,
     onPause: (from, want) => pauseOrResume(from, want), press: pressFromDesktop, runTask: taskFromDesktop });
   helper.onEvent((kind, data) => { desk.onEvent(kind, data).catch((e) => log('ℹ', 'Spider Desktop: ' + String(e.message || e))); });

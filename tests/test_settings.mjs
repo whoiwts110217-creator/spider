@@ -122,6 +122,11 @@ test('every preset is made of real settings with valid values', () => {
   const loose = S.applyPatch(S.defaults(), { approveMoney: 'auto', ownPages: true, secretsTyping: 'auto' }).settings;
   const back = S.applyPatch(loose, careful.values).settings;
   assert.deepEqual(S.loosened(back), [], 'Careful puts every protection back');
+  const shared = S.applyPatch(S.defaults(), { sphereSiteState: true, phoneDetails: true }).settings;
+  assert.equal(S.riskOf('sphereSiteState', true), 'caution', '5.1: showing Spider on the SPHERE website asks for one more click');
+  const off = S.applyPatch(shared, careful.values).settings;
+  assert.equal(off.sphereSiteState, false, '5.1: Careful stops the SPHERE website seeing what Spider does');
+  assert.equal(off.phoneDetails, false);
   const hands = S.applyPatch(S.defaults(), S.PRESETS.find((p) => p.id === 'handsoff').values).settings;
   assert.equal(hands.approveMoney, 'always', 'Hands-off never stops asking about money');
 });

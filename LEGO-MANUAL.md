@@ -79,7 +79,7 @@ Talking to your web AIs in your own browser, and turning pages and answers into 
 
 The worker. It runs a task step by step: look, ask the AI, ask you, act, write it down, repeat.
 
-- `extension/lib/engine.js` (1135 lines): The Web: Spider's kernel, inside your browser.
+- `extension/lib/engine.js` (1152 lines): The Web: Spider's kernel, inside your browser.
   - snaps onto: `ai.js`, `brain.js`, `debug.js`, `engine-actions.js`, `engine-loop.js`, `engine-replay.js`, `engine-research.js`, `guess.js`, `policy.js`, `records.js`, `semantic-controls.js`, `skills.js`, `tab.js`, `util.js`
   - capabilities: BR-CLICK, BR-COMBO, BR-TYPE, BR-NAV, BR-NEWTAB, BR-OPERATE, POL-APPROVE, POL-RISKY, POL-CODEGATE, VIS-LOOK, AI-FAILOVER, AG-PLAN, AG-VERIFY, AG-MISSION, TL-REUSE, TL-GITHUB, SET-POLICY, SET-SITES, SET-PRACTICE, DBG-TRAIL, FAST-SETTLE, FAST-PLAN, FAST-EXPECT, SEC-PAGECLICK, UI-ROUTE, UI-WHY
 - `extension/lib/engine-replay.js` (244 lines): A brick of the Engine: Replay and guessing: same task again replays saved steps, a similar one is guessed from them, a renamed control is matched, and every guess is scored.
@@ -116,7 +116,7 @@ Schedules, page watchers and notifications. The browser wakes Spider at the righ
 - `extension/lib/notify.js` (29 lines): Tells you when Spider needs you or finished something: a Windows notification, and (if you set it up) a short alert on your phone through ntfy.sh.
   - snaps onto: `records.js`
   - capabilities: NOTE-SEND
-- `extension/sw.js` (95 lines): Background. Tiny on purpose: the real work happens in the Spider panel, so nothing runs (or uses memory) when you are not using Spider.
+- `extension/sw.js` (112 lines): Background. Tiny on purpose: the real work happens in the Spider panel, so nothing runs (or uses memory) when you are not using Spider.
   - snaps onto: `schedule.js`
   - capabilities: SCH-RUN
 
@@ -144,7 +144,7 @@ A small Python program the browser starts: Python runs, files, and the Windows d
 
 Every setting, limit and security check in one list, each with a switch; the rules that decide what may happen by itself; and the pages where you see and change them.
 
-- `extension/lib/settings.js` (806 lines): Every setting Spider has, in one place.
+- `extension/lib/settings.js` (810 lines): Every setting Spider has, in one place.
   - capabilities: SET-CENTER, SET-CONFIRM, SET-PRESET, SEC-SWITCH, SET-AUTONOMOUS
 - `extension/lib/policy.js` (169 lines): What Spider may do by itself, decided only by YOUR settings.
   - snaps onto: `brain.js`
@@ -161,7 +161,7 @@ Every setting, limit and security check in one list, each with a switch; the rul
   - capabilities: SET-CENTER, SET-CONFIRM, SET-PRESET, SET-AUTONOMOUS
 - `extension/debug.html` (104 lines): The page: Debug - Spider
   - snaps onto: `debug.js`
-- `extension/debug.js` (421 lines): Debug.js (the page) -- health checks, the live debug trail, what Spider is doing right now, quick modes, page tools, the ledger and storage.
+- `extension/debug.js` (424 lines): Debug.js (the page) -- health checks, the live debug trail, what Spider is doing right now, quick modes, page tools, the ledger and storage.
   - snaps onto: `brain.js`, `debug.js`, `records.js`, `settings-store.js`, `settings.js`, `tab.js`
   - capabilities: DBG-PAGE
 
@@ -198,7 +198,7 @@ The panel you work in, and the map, the board, the Python workbench and this Leg
 
 - `extension/panel.html` (209 lines): The page: Spider
   - snaps onto: `panel.js`
-- `extension/panel.js` (1612 lines): The Spider panel: where you give jobs, say yes or no, and see everything Spider does.
+- `extension/panel.js` (1626 lines): The Spider panel: where you give jobs, say yes or no, and see everything Spider does.
   - snaps onto: `ai.js`, `bay.js`, `brain.js`, `debug.js`, `desktop.js`, `dom.js`, `emblem.js`, `engine.js`, `guess.js`, `helper.js`, `look.js`, `notify.js`, `records.js`, `schedule.js`, `selftest.js`, `settings.js`, `silk.js`, `skills.js`, `status.js`, `steps.js`, `util.js`
   - capabilities: BR-TAB, POL-APPROVE, AG-MISSION, AG-RECOVER, TL-GITHUB, SKL-REPO, SCH-RUN, SCH-WATCH, REP-BUNDLE, UPD-APPLY, UI-SILK, SET-LEDGER, DBG-PAGE, SEC-LEDGERCHECK, UI-ROUTE, UI-STEPS, UI-WHY, UI-EVIDENCE, UI-DOHERE
 - `extension/sphere.html` (73 lines): The page: SPHERE - Caveman Focus
@@ -209,7 +209,7 @@ The panel you work in, and the map, the board, the Python workbench and this Leg
 - `extension/lib/graph.js` (222 lines): Builds SPHERE's map from Spider's real records: the silk ledger (tasks, loops, steps, sites, AIs, Python runs), the helper's scripts and runs, tool records, MILLENNIUM evidence and the live state.
   - snaps onto: `blocks.js`
 - `extension/lib/spin.js` (91 lines): The SPHERE spin: on or off, speed, direction and how many turns.
-- `extension/sphere-bridge.js` (43 lines): Connects the SPHERE website to Spider, so the spin you set on the website and the spin on Spider's SPHERE page stay the same.
+- `extension/sphere-bridge.js` (72 lines): Connects the SPHERE website to Spider, so the spin you set on the website and the spin on Spider's SPHERE page stay the same.
 - `site/index.html` (36 lines): The page: SPHERE website - Caveman Focus
   - snaps onto: `site.js`
 - `site/site.js` (198 lines): The SPHERE website: a sphere you can spin, and the same spin as Spider's SPHERE page.

@@ -1,7 +1,7 @@
 // sw.js -- background. Tiny on purpose: the real work happens in the Spider
 // panel, so nothing runs (or uses memory) when you are not using Spider.
-// It also wakes Spider for your schedules, and brings Spider forward when you
-// click one of its notifications.
+// It also wakes Spider for your schedules, brings Spider forward when you
+// click one of its notifications, and keeps the SPHERE website's one yes/no.
 import { loadSchedules, saveSchedules, nextRun } from './lib/schedule.js';
 
 const PANEL = 'panel.html';
@@ -80,6 +80,23 @@ chrome.alarms.onAlarm.addListener(async (al) => {
 chrome.storage.onChanged.addListener((ch, area) => { if (area === 'local' && ch.schedules) arm(); });
 chrome.runtime.onStartup.addListener(arm);
 chrome.runtime.onInstalled.addListener(arm);
+
+// ---------------------------------------------------------------- the SPHERE website
+// sphere-bridge.js runs on the SPHERE website, so it never reads your settings.
+// It gets one yes or no here ("sphereShare"): whether you let the website see
+// what Spider is doing (Settings, Connected apps). Switched off, what the
+// website was told ("sphereLive") is taken back.
+async function syncSphereShare(settings) {
+  try {
+    const on = !!(settings && settings.sphereSiteState === true);
+    if ((await chrome.storage.local.get('sphereShare')).sphereShare !== on) await chrome.storage.local.set({ sphereShare: on });
+    if (!on) await chrome.storage.local.remove('sphereLive');
+  } catch (e) { /* storage not available */ }
+}
+const syncSphereShareNow = async () => { try { await syncSphereShare((await chrome.storage.local.get('settings')).settings); } catch (e) { /* */ } };
+chrome.storage.onChanged.addListener((ch, area) => { if (area === 'local' && ch.settings) syncSphereShare(ch.settings.newValue); });
+chrome.runtime.onStartup.addListener(syncSphereShareNow);
+chrome.runtime.onInstalled.addListener(syncSphereShareNow);
 
 // A click on a Spider notification brings Spider forward.
 chrome.notifications.onClicked.addListener(async (nid) => {

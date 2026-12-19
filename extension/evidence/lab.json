@@ -7,16 +7,16 @@
   "hostname": "vm",
   "lab": true
  },
- "version": "5.0.0",
- "generated": "2026-12-19T02:27:43+00:00",
+ "version": "5.1.0",
+ "generated": "2026-12-19T03:56:01+00:00",
  "records": [
   {
    "block": "AG-MISSION",
    "test": "lab suite",
    "pass": true,
    "detail": "self-test agent: mission view showed \"find test: find the year of the twin span\", final state done",
-   "at": "2026-12-19T02:27:43+00:00",
-   "version": "5.0.0",
+   "at": "2026-12-19T03:56:01+00:00",
+   "version": "5.1.0",
    "env": "lab"
   },
   {
@@ -24,8 +24,8 @@
    "test": "lab suite",
    "pass": true,
    "detail": "self-test agent: DONE: found 1997",
-   "at": "2026-12-19T02:27:43+00:00",
-   "version": "5.0.0",
+   "at": "2026-12-19T03:56:01+00:00",
+   "version": "5.1.0",
    "env": "lab"
   },
   {
@@ -33,8 +33,8 @@
    "test": "lab suite",
    "pass": true,
    "detail": "self-test recover: the cut-off task and its steps come back, and the brain is told where it stopped; lab test_46_cut_off_task_resumes; lab test_70_a_closed_work_tab_is_opened_again_once",
-   "at": "2026-12-19T02:27:43+00:00",
-   "version": "5.0.0",
+   "at": "2026-12-19T03:56:01+00:00",
+   "version": "5.1.0",
    "env": "lab"
   },
   {
@@ -42,8 +42,8 @@
    "test": "lab suite",
    "pass": true,
    "detail": "self-test agent: DONE: found 1997; lab test_23_goto_that_goes_nowhere_is_reported_not_faked",
-   "at": "2026-12-19T02:27:43+00:00",
-   "version": "5.0.0",
+   "at": "2026-12-19T03:56:01+00:00",
+   "version": "5.1.0",
    "env": "lab"
   },
   {
@@ -51,8 +51,8 @@
    "test": "lab suite",
    "pass": true,
    "detail": "self-test aichat: OK: The Blue Water Bridge links Port Huron, Michigan and Sarnia, Ontario. The first span opene; lab test_07_hung_ai_fails_over_without_resending; lab test_66_a_send_the_page_ignored_goes_on_a_real_click; lab test_67_a_notice_that_may_mean_agreeing_is_asked_about_not_clicked; lab test_68_a_stop_button_that_never_goes_away_does_not_stall_spider",
-   "at": "2026-12-19T02:27:43+00:00",
-   "version": "5.0.0",
+   "at": "2026-12-19T03:56:01+00:00",
+   "version": "5.1.0",
    "env": "lab"
   },
   {
@@ -60,8 +60,8 @@
    "test": "lab suite",
    "pass": true,
    "detail": "lab test_09_ask_several_ais_and_cross_check",
-   "at": "2026-12-19T02:27:43+00:00",
-   "version": "5.0.0",
+   "at": "2026-12-19T03:56:01+00:00",
+   "version": "5.1.0",
    "env": "lab"
   },
   {
@@ -69,8 +69,8 @@
    "test": "lab suite",
    "pass": true,
    "detail": "lab test_06_login_pause_then_switch_to_another_ai; lab test_07_hung_ai_fails_over_without_resending",
-   "at": "2026-12-19T02:27:43+00:00",
-   "version": "5.0.0",
+   "at": "2026-12-19T03:56:01+00:00",
+   "version": "5.1.0",
    "env": "lab"
   },
   {
@@ -78,8 +78,8 @@
    "test": "lab suite",
    "pass": true,
    "detail": "self-test card: card shown: true; the page tried to press it 36 times; card answer before removal: none (good); lab test_01_newsletter_asks_then_acts_with_real_clicks; lab test_04_page_cannot_approve_for_you",
-   "at": "2026-12-19T02:27:43+00:00",
-   "version": "5.0.0",
+   "at": "2026-12-19T03:56:01+00:00",
+   "version": "5.1.0",
    "env": "lab"
   },
   {
@@ -87,8 +87,8 @@
    "test": "lab suite",
    "pass": true,
    "detail": "self-test click: the page says: \"pressed 1 trusted\"",
-   "at": "2026-12-19T02:27:43+00:00",
-   "version": "5.0.0",
+   "at": "2026-12-19T03:56:01+00:00",
+   "version": "5.1.0",
    "env": "lab"
   },
   {
@@ -96,8 +96,8 @@
    "test": "lab suite",
    "pass": true,
    "detail": "self-test find: found 1 time(s): ...Spider self-test / The secret test number is 4417. / Your na...; lab test_21_find_searches_the_whole_page",
-   "at": "2026-12-19T02:27:43+00:00",
-   "version": "5.0.0",
+   "at": "2026-12-19T03:56:01+00:00",
+   "version": "5.1.0",
    "env": "lab"
   },
   {
@@ -105,26 +105,26 @@
    "test": "lab suite",
    "pass": true,
    "detail": "self-test key: the page says: \"enter pressed with spider test 12\"",
-   "at": "2026-12-19T02:27:43+00:00",
-   "version": "5.0.0",
+   "at": "2026-12-19T03:56:01+00:00",
+   "version": "5.1.0",
    "env": "lab"
   },
   {
    "block": "BR-NAV",
    "test": "lab suite",
    "pass": true,
-   "detail": "self-test goto: opening page two: \"Opened http://127.0.0.1:46651/selftest/2. The page is now http://127.0\"; a link that goes nowhere: \"FAILED: the page did not change - this tab is still on http:\"; lab test_22_goto_moves_the_tab_spider_is_watching; lab test_23_goto_that_goes_nowhere_is_reported_not_faked; lab test_63_spider_opens_and_spins_its_own_sphere",
-   "at": "2026-12-19T02:27:43+00:00",
-   "version": "5.0.0",
+   "detail": "self-test goto: opening page two: \"Opened http://127.0.0.1:33739/selftest/2. The page is now http://127.0\"; a link that goes nowhere: \"FAILED: the page did not change - this tab is still on http:\"; lab test_22_goto_moves_the_tab_spider_is_watching; lab test_23_goto_that_goes_nowhere_is_reported_not_faked; lab test_63_spider_opens_and_spins_its_own_sphere",
+   "at": "2026-12-19T03:56:01+00:00",
+   "version": "5.1.0",
    "env": "lab"
   },
   {
    "block": "BR-NEWTAB",
    "test": "lab suite",
    "pass": true,
-   "detail": "self-test newtab: Clicked \"Open page three in a new tab\". -> http://127.0.0.1:46651/selftest/3; lab test_24_link_that_opens_a_new_tab_is_followed",
-   "at": "2026-12-19T02:27:43+00:00",
-   "version": "5.0.0",
+   "detail": "self-test newtab: Clicked \"Open page three in a new tab\". -> http://127.0.0.1:33739/selftest/3; lab test_24_link_that_opens_a_new_tab_is_followed",
+   "at": "2026-12-19T03:56:01+00:00",
+   "version": "5.1.0",
    "env": "lab"
   },
   {
@@ -132,8 +132,8 @@
    "test": "lab suite",
    "pass": true,
    "detail": "self-test approve: DONE: The blue widget costs $19 (2 click(s) of yours in silk); lab test_01_newsletter_asks_then_acts_with_real_clicks",
-   "at": "2026-12-19T02:27:43+00:00",
-   "version": "5.0.0",
+   "at": "2026-12-19T03:56:01+00:00",
+   "version": "5.1.0",
    "env": "lab"
   },
   {
@@ -141,8 +141,8 @@
    "test": "lab suite",
    "pass": true,
    "detail": "self-test read: 5 controls listed; \"Press me\" is [3]; sentinel text seen; lab test_20_read_never_goes_past_the_last_part_and_resets",
-   "at": "2026-12-19T02:27:43+00:00",
-   "version": "5.0.0",
+   "at": "2026-12-19T03:56:01+00:00",
+   "version": "5.1.0",
    "env": "lab"
   },
   {
@@ -150,17 +150,17 @@
    "test": "lab suite",
    "pass": true,
    "detail": "self-test scroll: now 8% down the page",
-   "at": "2026-12-19T02:27:43+00:00",
-   "version": "5.0.0",
+   "at": "2026-12-19T03:56:01+00:00",
+   "version": "5.1.0",
    "env": "lab"
   },
   {
    "block": "BR-TAB",
    "test": "lab suite",
    "pass": true,
-   "detail": "self-test tab: tab 1269478843 on http://127.0.0.1:46651/selftest; lab test_64_a_task_that_names_sphere_works_in_that_tab_and_can_drag",
-   "at": "2026-12-19T02:27:43+00:00",
-   "version": "5.0.0",
+   "detail": "self-test tab: tab 200277311 on http://127.0.0.1:33739/selftest; lab test_64_a_task_that_names_sphere_works_in_that_tab_and_can_drag",
+   "at": "2026-12-19T03:56:01+00:00",
+   "version": "5.1.0",
    "env": "lab"
   },
   {
@@ -168,8 +168,8 @@
    "test": "lab suite",
    "pass": true,
    "detail": "self-test type: the box holds \"spider test 12\"",
-   "at": "2026-12-19T02:27:43+00:00",
-   "version": "5.0.0",
+   "at": "2026-12-19T03:56:01+00:00",
+   "version": "5.1.0",
    "env": "lab"
   },
   {
@@ -177,8 +177,8 @@
    "test": "lab suite",
    "pass": true,
    "detail": "lab test_82_debug_page_checks_and_live_trail",
-   "at": "2026-12-19T02:27:43+00:00",
-   "version": "5.0.0",
+   "at": "2026-12-19T03:56:01+00:00",
+   "version": "5.1.0",
    "env": "lab"
   },
   {
@@ -186,8 +186,8 @@
    "test": "lab suite",
    "pass": true,
    "detail": "lab test_82_debug_page_checks_and_live_trail",
-   "at": "2026-12-19T02:27:43+00:00",
-   "version": "5.0.0",
+   "at": "2026-12-19T03:56:01+00:00",
+   "version": "5.1.0",
    "env": "lab"
   },
   {
@@ -195,8 +195,8 @@
    "test": "lab suite",
    "pass": true,
    "detail": "lab test_83_the_note_follows_its_settings",
-   "at": "2026-12-19T02:27:43+00:00",
-   "version": "5.0.0",
+   "at": "2026-12-19T03:56:01+00:00",
+   "version": "5.1.0",
    "env": "lab"
   },
   {
@@ -204,8 +204,8 @@
    "test": "lab suite",
    "pass": null,
    "detail": "self-test desktop: not testable here: desktop control is only built for Windows",
-   "at": "2026-12-19T02:27:43+00:00",
-   "version": "5.0.0",
+   "at": "2026-12-19T03:56:01+00:00",
+   "version": "5.1.0",
    "env": "lab"
   },
   {
@@ -213,8 +213,8 @@
    "test": "lab suite",
    "pass": null,
    "detail": "self-test desktop: not testable here: desktop control is only built for Windows",
-   "at": "2026-12-19T02:27:43+00:00",
-   "version": "5.0.0",
+   "at": "2026-12-19T03:56:01+00:00",
+   "version": "5.1.0",
    "env": "lab"
   },
   {
@@ -222,8 +222,8 @@
    "test": "lab suite",
    "pass": null,
    "detail": "self-test desktop: not testable here: desktop control is only built for Windows",
-   "at": "2026-12-19T02:27:43+00:00",
-   "version": "5.0.0",
+   "at": "2026-12-19T03:56:01+00:00",
+   "version": "5.1.0",
    "env": "lab"
   },
   {
@@ -231,8 +231,8 @@
    "test": "lab suite",
    "pass": null,
    "detail": "self-test desktop: not testable here: desktop control is only built for Windows",
-   "at": "2026-12-19T02:27:43+00:00",
-   "version": "5.0.0",
+   "at": "2026-12-19T03:56:01+00:00",
+   "version": "5.1.0",
    "env": "lab"
   },
   {
@@ -240,8 +240,8 @@
    "test": "lab suite",
    "pass": true,
    "detail": "lab test_71_spider_desktop_two_way_note; lab test_72_tasks_cards_and_pause_from_the_desktop",
-   "at": "2026-12-19T02:27:43+00:00",
-   "version": "5.0.0",
+   "at": "2026-12-19T03:56:01+00:00",
+   "version": "5.1.0",
    "env": "lab"
   },
   {
@@ -249,8 +249,8 @@
    "test": "lab suite",
    "pass": null,
    "detail": "self-test desktop: not testable here: desktop control is only built for Windows",
-   "at": "2026-12-19T02:27:43+00:00",
-   "version": "5.0.0",
+   "at": "2026-12-19T03:56:01+00:00",
+   "version": "5.1.0",
    "env": "lab"
   },
   {
@@ -258,8 +258,8 @@
    "test": "lab suite",
    "pass": null,
    "detail": "self-test desktop: not testable here: desktop control is only built for Windows",
-   "at": "2026-12-19T02:27:43+00:00",
-   "version": "5.0.0",
+   "at": "2026-12-19T03:56:01+00:00",
+   "version": "5.1.0",
    "env": "lab"
   },
   {
@@ -267,8 +267,8 @@
    "test": "lab suite",
    "pass": null,
    "detail": "self-test desktop: not testable here: desktop control is only built for Windows",
-   "at": "2026-12-19T02:27:43+00:00",
-   "version": "5.0.0",
+   "at": "2026-12-19T03:56:01+00:00",
+   "version": "5.1.0",
    "env": "lab"
   },
   {
@@ -276,8 +276,8 @@
    "test": "lab suite",
    "pass": null,
    "detail": "self-test desktop: not testable here: desktop control is only built for Windows",
-   "at": "2026-12-19T02:27:43+00:00",
-   "version": "5.0.0",
+   "at": "2026-12-19T03:56:01+00:00",
+   "version": "5.1.0",
    "env": "lab"
   },
   {
@@ -285,8 +285,8 @@
    "test": "lab suite",
    "pass": null,
    "detail": "self-test desktop: not testable here: desktop control is only built for Windows",
-   "at": "2026-12-19T02:27:43+00:00",
-   "version": "5.0.0",
+   "at": "2026-12-19T03:56:01+00:00",
+   "version": "5.1.0",
    "env": "lab"
   },
   {
@@ -294,8 +294,8 @@
    "test": "lab suite",
    "pass": true,
    "detail": "lab test_87_the_ai_plans_several_steps_and_spider_checks_each",
-   "at": "2026-12-19T02:27:43+00:00",
-   "version": "5.0.0",
+   "at": "2026-12-19T03:56:01+00:00",
+   "version": "5.1.0",
    "env": "lab"
   },
   {
@@ -303,8 +303,8 @@
    "test": "lab suite",
    "pass": true,
    "detail": "lab test_88_a_replay_finishes_without_the_ai_only_when_the_page_agrees",
-   "at": "2026-12-19T02:27:43+00:00",
-   "version": "5.0.0",
+   "at": "2026-12-19T03:56:01+00:00",
+   "version": "5.1.0",
    "env": "lab"
   },
   {
@@ -312,8 +312,8 @@
    "test": "lab suite",
    "pass": true,
    "detail": "lab test_87_the_ai_plans_several_steps_and_spider_checks_each; lab test_90_a_plan_can_finish_the_task_only_with_proof_on_the_page",
-   "at": "2026-12-19T02:27:43+00:00",
-   "version": "5.0.0",
+   "at": "2026-12-19T03:56:01+00:00",
+   "version": "5.1.0",
    "env": "lab"
   },
   {
@@ -321,8 +321,8 @@
    "test": "lab suite",
    "pass": true,
    "detail": "lab test_90_a_plan_can_finish_the_task_only_with_proof_on_the_page",
-   "at": "2026-12-19T02:27:43+00:00",
-   "version": "5.0.0",
+   "at": "2026-12-19T03:56:01+00:00",
+   "version": "5.1.0",
    "env": "lab"
   },
   {
@@ -330,8 +330,8 @@
    "test": "lab suite",
    "pass": true,
    "detail": "lab test_87_the_ai_plans_several_steps_and_spider_checks_each",
-   "at": "2026-12-19T02:27:43+00:00",
-   "version": "5.0.0",
+   "at": "2026-12-19T03:56:01+00:00",
+   "version": "5.1.0",
    "env": "lab"
   },
   {
@@ -339,8 +339,8 @@
    "test": "lab suite",
    "pass": true,
    "detail": "lab test_89_the_quick_page_check_waits_for_what_is_coming_and_no_longer",
-   "at": "2026-12-19T02:27:43+00:00",
-   "version": "5.0.0",
+   "at": "2026-12-19T03:56:01+00:00",
+   "version": "5.1.0",
    "env": "lab"
   },
   {
@@ -348,8 +348,8 @@
    "test": "lab suite",
    "pass": true,
    "detail": "self-test boba: 1 run(s): DONE found 1997 - ended: Boba says there is nothing to do: self-test complete; lab test_32_boba_loop_runs_tasks_back_to_back; lab test_38_project_questions_go_back_to_boba",
-   "at": "2026-12-19T02:27:43+00:00",
-   "version": "5.0.0",
+   "at": "2026-12-19T03:56:01+00:00",
+   "version": "5.1.0",
    "env": "lab"
   },
   {
@@ -357,8 +357,8 @@
    "test": "lab suite",
    "pass": true,
    "detail": "self-test watch: a notification went out: Spider: Self-test watch changed; lab test_55_a_schedule_runs_a_task_by_itself; lab test_56_a_watch_tells_you_when_a_page_changes",
-   "at": "2026-12-19T02:27:43+00:00",
-   "version": "5.0.0",
+   "at": "2026-12-19T03:56:01+00:00",
+   "version": "5.1.0",
    "env": "lab"
   },
   {
@@ -366,8 +366,8 @@
    "test": "lab suite",
    "pass": true,
    "detail": "self-test approve: DONE: The blue widget costs $19 (2 click(s) of yours in silk); lab test_01_newsletter_asks_then_acts_with_real_clicks; lab test_02_trust_this_task_skips_later_ok_clicks; lab test_72_tasks_cards_and_pause_from_the_desktop",
-   "at": "2026-12-19T02:27:43+00:00",
-   "version": "5.0.0",
+   "at": "2026-12-19T03:56:01+00:00",
+   "version": "5.1.0",
    "env": "lab"
   },
   {
@@ -375,8 +375,8 @@
    "test": "lab suite",
    "pass": true,
    "detail": "self-test policy: delete=risky, python=risky, open program=risky; with auto-allow on: risky countdown=null, ordinary=2s; lab test_41_python_step_shows_code_and_always_asks",
-   "at": "2026-12-19T02:27:43+00:00",
-   "version": "5.0.0",
+   "at": "2026-12-19T03:56:01+00:00",
+   "version": "5.1.0",
    "env": "lab"
   },
   {
@@ -384,8 +384,8 @@
    "test": "lab suite",
    "pass": true,
    "detail": "self-test policy: delete=risky, python=risky, open program=risky; with auto-allow on: risky countdown=null, ordinary=2s; lab test_14_risk_rules; lab test_27_auto_allow_ordinary_steps_but_never_risky_ones; lab test_76_a_risky_kind_follows_your_setting",
-   "at": "2026-12-19T02:27:43+00:00",
-   "version": "5.0.0",
+   "at": "2026-12-19T03:56:01+00:00",
+   "version": "5.1.0",
    "env": "lab"
   },
   {
@@ -393,17 +393,17 @@
    "test": "lab suite",
    "pass": true,
    "detail": "self-test secret: classified \"blocked\", focus refused (password), box empty: true; lab test_03_never_types_passwords_and_hands_login_to_you; lab test_81_secrets_follow_your_setting_and_stay_masked",
-   "at": "2026-12-19T02:27:43+00:00",
-   "version": "5.0.0",
+   "at": "2026-12-19T03:56:01+00:00",
+   "version": "5.1.0",
    "env": "lab"
   },
   {
    "block": "PY-ENV",
    "test": "lab suite",
    "pass": true,
-   "detail": "self-test helper: helper 3.1.1, Python 3.13.18 at /usr/local/bin/python3; workspace /tmp/tmpvevq6qk0/workspace",
-   "at": "2026-12-19T02:27:43+00:00",
-   "version": "5.0.0",
+   "detail": "self-test helper: helper 3.1.1, Python 3.13.18 at /usr/local/bin/python3; workspace /tmp/tmp69aiw41e/workspace",
+   "at": "2026-12-19T03:56:01+00:00",
+   "version": "5.1.0",
    "env": "lab"
   },
   {
@@ -411,8 +411,8 @@
    "test": "lab suite",
    "pass": true,
    "detail": "self-test py-err: exit 1; error shown: true",
-   "at": "2026-12-19T02:27:43+00:00",
-   "version": "5.0.0",
+   "at": "2026-12-19T03:56:01+00:00",
+   "version": "5.1.0",
    "env": "lab"
   },
   {
@@ -420,8 +420,8 @@
    "test": "lab suite",
    "pass": true,
    "detail": "self-test py-agent: DONE: Python says SUM=12; lab test_41_python_step_shows_code_and_always_asks",
-   "at": "2026-12-19T02:27:43+00:00",
-   "version": "5.0.0",
+   "at": "2026-12-19T03:56:01+00:00",
+   "version": "5.1.0",
    "env": "lab"
   },
   {
@@ -429,35 +429,35 @@
    "test": "lab suite",
    "pass": true,
    "detail": "self-test py-file: files: out.txt 12B",
-   "at": "2026-12-19T02:27:43+00:00",
-   "version": "5.0.0",
+   "at": "2026-12-19T03:56:01+00:00",
+   "version": "5.1.0",
    "env": "lab"
   },
   {
    "block": "PY-HELPER",
    "test": "lab suite",
    "pass": true,
-   "detail": "self-test helper: helper 3.1.1, Python 3.13.18 at /usr/local/bin/python3; workspace /tmp/tmpvevq6qk0/workspace",
-   "at": "2026-12-19T02:27:43+00:00",
-   "version": "5.0.0",
+   "detail": "self-test helper: helper 3.1.1, Python 3.13.18 at /usr/local/bin/python3; workspace /tmp/tmp69aiw41e/workspace",
+   "at": "2026-12-19T03:56:01+00:00",
+   "version": "5.1.0",
    "env": "lab"
   },
   {
    "block": "PY-OUT",
    "test": "lab suite",
    "pass": true,
-   "detail": "self-test py-run: run R-0003: exit 0, 0.01s; sum and sha256 match the browser's own numbers",
-   "at": "2026-12-19T02:27:43+00:00",
-   "version": "5.0.0",
+   "detail": "self-test py-run: run R-0003: exit 0, 0.02s; sum and sha256 match the browser's own numbers",
+   "at": "2026-12-19T03:56:01+00:00",
+   "version": "5.1.0",
    "env": "lab"
   },
   {
    "block": "PY-RUN",
    "test": "lab suite",
    "pass": true,
-   "detail": "self-test py-run: run R-0003: exit 0, 0.01s; sum and sha256 match the browser's own numbers",
-   "at": "2026-12-19T02:27:43+00:00",
-   "version": "5.0.0",
+   "detail": "self-test py-run: run R-0003: exit 0, 0.02s; sum and sha256 match the browser's own numbers",
+   "at": "2026-12-19T03:56:01+00:00",
+   "version": "5.1.0",
    "env": "lab"
   },
   {
@@ -465,8 +465,8 @@
    "test": "lab suite",
    "pass": true,
    "detail": "self-test py-save: kept v1; ran again by name with 10: TOTAL=55",
-   "at": "2026-12-19T02:27:43+00:00",
-   "version": "5.0.0",
+   "at": "2026-12-19T03:56:01+00:00",
+   "version": "5.1.0",
    "env": "lab"
   },
   {
@@ -474,17 +474,17 @@
    "test": "lab suite",
    "pass": true,
    "detail": "self-test py-timeout: stopped: true, after 2.0s",
-   "at": "2026-12-19T02:27:43+00:00",
-   "version": "5.0.0",
+   "at": "2026-12-19T03:56:01+00:00",
+   "version": "5.1.0",
    "env": "lab"
   },
   {
    "block": "REP-BUNDLE",
    "test": "lab suite",
    "pass": true,
-   "detail": "self-test report: 58350 characters, every section there; lab test_57_report_a_problem_makes_one_file",
-   "at": "2026-12-19T02:27:43+00:00",
-   "version": "5.0.0",
+   "detail": "self-test report: 58377 characters, every section there; lab test_57_report_a_problem_makes_one_file",
+   "at": "2026-12-19T03:56:01+00:00",
+   "version": "5.1.0",
    "env": "lab"
   },
   {
@@ -492,8 +492,8 @@
    "test": "lab suite",
    "pass": true,
    "detail": "self-test schedule: the alarm fired and the task ran: DONE found 1997; lab test_55_a_schedule_runs_a_task_by_itself",
-   "at": "2026-12-19T02:27:43+00:00",
-   "version": "5.0.0",
+   "at": "2026-12-19T03:56:01+00:00",
+   "version": "5.1.0",
    "env": "lab"
   },
   {
@@ -501,8 +501,8 @@
    "test": "lab suite",
    "pass": true,
    "detail": "self-test watch: CHANGED: Now: Blue widget price today: $17 - Was: Blue widget price today: $19; lab test_56_a_watch_tells_you_when_a_page_changes",
-   "at": "2026-12-19T02:27:43+00:00",
-   "version": "5.0.0",
+   "at": "2026-12-19T03:56:01+00:00",
+   "version": "5.1.0",
    "env": "lab"
   },
   {
@@ -510,8 +510,8 @@
    "test": "lab suite",
    "pass": true,
    "detail": "lab test_99zz_with_the_ledger_check_off_nothing_is_checked_until_you_ask",
-   "at": "2026-12-19T02:27:43+00:00",
-   "version": "5.0.0",
+   "at": "2026-12-19T03:56:01+00:00",
+   "version": "5.1.0",
    "env": "lab"
   },
   {
@@ -519,8 +519,8 @@
    "test": "lab suite",
    "pass": true,
    "detail": "lab test_85_with_real_clicks_only_off_a_page_can_press_allow",
-   "at": "2026-12-19T02:27:43+00:00",
-   "version": "5.0.0",
+   "at": "2026-12-19T03:56:01+00:00",
+   "version": "5.1.0",
    "env": "lab"
   },
   {
@@ -528,8 +528,8 @@
    "test": "lab suite",
    "pass": true,
    "detail": "lab test_85_with_real_clicks_only_off_a_page_can_press_allow; lab test_86_fully_autonomous_runs_a_risky_task_with_no_cards",
-   "at": "2026-12-19T02:27:43+00:00",
-   "version": "5.0.0",
+   "at": "2026-12-19T03:56:01+00:00",
+   "version": "5.1.0",
    "env": "lab"
   },
   {
@@ -537,8 +537,8 @@
    "test": "lab suite",
    "pass": true,
    "detail": "lab test_80_a_switched_off_ability_is_not_offered_or_run",
-   "at": "2026-12-19T02:27:43+00:00",
-   "version": "5.0.0",
+   "at": "2026-12-19T03:56:01+00:00",
+   "version": "5.1.0",
    "env": "lab"
   },
   {
@@ -546,8 +546,8 @@
    "test": "lab suite",
    "pass": true,
    "detail": "lab test_86_fully_autonomous_runs_a_risky_task_with_no_cards",
-   "at": "2026-12-19T02:27:43+00:00",
-   "version": "5.0.0",
+   "at": "2026-12-19T03:56:01+00:00",
+   "version": "5.1.0",
    "env": "lab"
   },
   {
@@ -555,8 +555,8 @@
    "test": "lab suite",
    "pass": true,
    "detail": "lab test_73_settings_page_lists_every_setting_with_a_switch",
-   "at": "2026-12-19T02:27:43+00:00",
-   "version": "5.0.0",
+   "at": "2026-12-19T03:56:01+00:00",
+   "version": "5.1.0",
    "env": "lab"
   },
   {
@@ -564,8 +564,8 @@
    "test": "lab suite",
    "pass": true,
    "detail": "lab test_74_loosening_a_protection_needs_your_typed_yes",
-   "at": "2026-12-19T02:27:43+00:00",
-   "version": "5.0.0",
+   "at": "2026-12-19T03:56:01+00:00",
+   "version": "5.1.0",
    "env": "lab"
   },
   {
@@ -573,8 +573,8 @@
    "test": "lab suite",
    "pass": true,
    "detail": "lab test_73_settings_page_lists_every_setting_with_a_switch; lab test_74_loosening_a_protection_needs_your_typed_yes",
-   "at": "2026-12-19T02:27:43+00:00",
-   "version": "5.0.0",
+   "at": "2026-12-19T03:56:01+00:00",
+   "version": "5.1.0",
    "env": "lab"
   },
   {
@@ -582,8 +582,8 @@
    "test": "lab suite",
    "pass": true,
    "detail": "lab test_76_a_risky_kind_follows_your_setting; lab test_81_secrets_follow_your_setting_and_stay_masked; lab test_84_own_control_pages_stay_off_limits_unless_you_allow; lab test_86_fully_autonomous_runs_a_risky_task_with_no_cards",
-   "at": "2026-12-19T02:27:43+00:00",
-   "version": "5.0.0",
+   "at": "2026-12-19T03:56:01+00:00",
+   "version": "5.1.0",
    "env": "lab"
   },
   {
@@ -591,8 +591,8 @@
    "test": "lab suite",
    "pass": true,
    "detail": "lab test_77_practice_mode_asks_but_does_nothing_for_real",
-   "at": "2026-12-19T02:27:43+00:00",
-   "version": "5.0.0",
+   "at": "2026-12-19T03:56:01+00:00",
+   "version": "5.1.0",
    "env": "lab"
   },
   {
@@ -600,8 +600,8 @@
    "test": "lab suite",
    "pass": true,
    "detail": "lab test_75_presets_show_every_change_before_applying",
-   "at": "2026-12-19T02:27:43+00:00",
-   "version": "5.0.0",
+   "at": "2026-12-19T03:56:01+00:00",
+   "version": "5.1.0",
    "env": "lab"
   },
   {
@@ -609,8 +609,8 @@
    "test": "lab suite",
    "pass": true,
    "detail": "lab test_79_sites_on_your_lists_are_not_read_or_touched",
-   "at": "2026-12-19T02:27:43+00:00",
-   "version": "5.0.0",
+   "at": "2026-12-19T03:56:01+00:00",
+   "version": "5.1.0",
    "env": "lab"
   },
   {
@@ -618,8 +618,8 @@
    "test": "lab suite",
    "pass": true,
    "detail": "lab test_78_step_by_step_asks_even_for_reading",
-   "at": "2026-12-19T02:27:43+00:00",
-   "version": "5.0.0",
+   "at": "2026-12-19T03:56:01+00:00",
+   "version": "5.1.0",
    "env": "lab"
   },
   {
@@ -627,8 +627,8 @@
    "test": "lab suite",
    "pass": true,
    "detail": "self-test silk: OK: 607 entries, chain intact (the browser holds 607); lab test_99_tampered_silk_locks_spider",
-   "at": "2026-12-19T02:27:43+00:00",
-   "version": "5.0.0",
+   "at": "2026-12-19T03:56:01+00:00",
+   "version": "5.1.0",
    "env": "lab"
   },
   {
@@ -636,8 +636,8 @@
    "test": "lab suite",
    "pass": true,
    "detail": "self-test silk: OK: 607 entries, chain intact (the browser holds 607); lab test_01_newsletter_asks_then_acts_with_real_clicks",
-   "at": "2026-12-19T02:27:43+00:00",
-   "version": "5.0.0",
+   "at": "2026-12-19T03:56:01+00:00",
+   "version": "5.1.0",
    "env": "lab"
   },
   {
@@ -645,8 +645,8 @@
    "test": "lab suite",
    "pass": true,
    "detail": "self-test tamper: browser: entry 2 was edited; Python: entry 2 was edited (its code does not match its contents); lab test_99_tampered_silk_locks_spider",
-   "at": "2026-12-19T02:27:43+00:00",
-   "version": "5.0.0",
+   "at": "2026-12-19T03:56:01+00:00",
+   "version": "5.1.0",
    "env": "lab"
   },
   {
@@ -654,26 +654,26 @@
    "test": "lab suite",
    "pass": true,
    "detail": "self-test skills: pasted skill: Available; dropped folder picked up; lab test_53_skills_added_on_the_fly",
-   "at": "2026-12-19T02:27:43+00:00",
-   "version": "5.0.0",
+   "at": "2026-12-19T03:56:01+00:00",
+   "version": "5.1.0",
    "env": "lab"
   },
   {
    "block": "SKL-GUESS",
    "test": "lab suite",
    "pass": true,
-   "detail": "self-test guess: DONE: The red widget costs $25; guessed from \"Find the price of the blue widget (self-test z0dm4g)\" (blue \u2192 red), 1 message(s) to the AI, the guess was scored right; lab test_59_spider_guesses_and_keeps_score",
-   "at": "2026-12-19T02:27:43+00:00",
-   "version": "5.0.0",
+   "detail": "self-test guess: DONE: The red widget costs $25; guessed from \"Find the price of the blue widget (self-test 21ps30)\" (blue \u2192 red), 1 message(s) to the AI, the guess was scored right; lab test_59_spider_guesses_and_keeps_score",
+   "at": "2026-12-19T03:56:01+00:00",
+   "version": "5.1.0",
    "env": "lab"
   },
   {
    "block": "SKL-LEARN",
    "test": "lab suite",
    "pass": true,
-   "detail": "self-test approve: learned \"Find the price of the blue widget (self-test z0dm4g)\" with 2 steps; lab test_52_learns_a_task_then_replays_it_without_asking_the_ai",
-   "at": "2026-12-19T02:27:43+00:00",
-   "version": "5.0.0",
+   "detail": "self-test approve: learned \"Find the price of the blue widget (self-test 21ps30)\" with 2 steps; lab test_52_learns_a_task_then_replays_it_without_asking_the_ai",
+   "at": "2026-12-19T03:56:01+00:00",
+   "version": "5.1.0",
    "env": "lab"
   },
   {
@@ -681,8 +681,8 @@
    "test": "lab suite",
    "pass": true,
    "detail": "self-test pack: 16 of 16 starter skills here; for a sweepstakes task the brain is offered sweepstakes-entry; lab test_60_starter_skills_come_with_spider",
-   "at": "2026-12-19T02:27:43+00:00",
-   "version": "5.0.0",
+   "at": "2026-12-19T03:56:01+00:00",
+   "version": "5.1.0",
    "env": "lab"
   },
   {
@@ -690,17 +690,17 @@
    "test": "lab suite",
    "pass": true,
    "detail": "self-test replay: DONE: The blue widget costs $19; replayed 2 saved steps, 0 message(s) to the AI (the page showed the same result as last time, so none); lab test_52_learns_a_task_then_replays_it_without_asking_the_ai; lab test_88_a_replay_finishes_without_the_ai_only_when_the_page_agrees",
-   "at": "2026-12-19T02:27:43+00:00",
-   "version": "5.0.0",
+   "at": "2026-12-19T03:56:01+00:00",
+   "version": "5.1.0",
    "env": "lab"
   },
   {
    "block": "SKL-REPO",
    "test": "lab suite",
    "pass": true,
-   "detail": "self-test repo: 2 skills from spider-selftest/skills-z0dm4g (st-sum-z0dm4g, st-notes-z0dm4g), 1 script saved next to its skill; lab test_61_a_repo_link_adds_every_skill_in_it",
-   "at": "2026-12-19T02:27:43+00:00",
-   "version": "5.0.0",
+   "detail": "self-test repo: 2 skills from spider-selftest/skills-21ps30 (st-sum-21ps30, st-notes-21ps30), 1 script saved next to its skill; lab test_61_a_repo_link_adds_every_skill_in_it",
+   "at": "2026-12-19T03:56:01+00:00",
+   "version": "5.1.0",
    "env": "lab"
   },
   {
@@ -708,17 +708,17 @@
    "test": "lab suite",
    "pass": true,
    "detail": "lab test_53_skills_added_on_the_fly; lab test_61_a_repo_link_adds_every_skill_in_it",
-   "at": "2026-12-19T02:27:43+00:00",
-   "version": "5.0.0",
+   "at": "2026-12-19T03:56:01+00:00",
+   "version": "5.1.0",
    "env": "lab"
   },
   {
    "block": "SKL-USE",
    "test": "lab suite",
    "pass": true,
-   "detail": "self-test skills: DONE: skill instructions received: SKILL \"selftest-csv-compare-z0dm4g\" (Available, worked 0 tim; lab test_53_skills_added_on_the_fly",
-   "at": "2026-12-19T02:27:43+00:00",
-   "version": "5.0.0",
+   "detail": "self-test skills: DONE: skill instructions received: SKILL \"selftest-csv-compare-21ps30\" (Available, worked 0 tim; lab test_53_skills_added_on_the_fly",
+   "at": "2026-12-19T03:56:01+00:00",
+   "version": "5.1.0",
    "env": "lab"
   },
   {
@@ -726,8 +726,8 @@
    "test": "lab suite",
    "pass": true,
    "detail": "lab test_53_skills_added_on_the_fly",
-   "at": "2026-12-19T02:27:43+00:00",
-   "version": "5.0.0",
+   "at": "2026-12-19T03:56:01+00:00",
+   "version": "5.1.0",
    "env": "lab"
   },
   {
@@ -735,8 +735,8 @@
    "test": "lab suite",
    "pass": true,
    "detail": "self-test tools: stages as it went: Understood > Available > Reusable; lab test_43_tool_goes_found_to_reusable_in_a_task",
-   "at": "2026-12-19T02:27:43+00:00",
-   "version": "5.0.0",
+   "at": "2026-12-19T03:56:01+00:00",
+   "version": "5.1.0",
    "env": "lab"
   },
   {
@@ -744,8 +744,8 @@
    "test": "lab suite",
    "pass": true,
    "detail": "self-test req: json: found; a made-up module: missing",
-   "at": "2026-12-19T02:27:43+00:00",
-   "version": "5.0.0",
+   "at": "2026-12-19T03:56:01+00:00",
+   "version": "5.1.0",
    "env": "lab"
   },
   {
@@ -753,8 +753,8 @@
    "test": "lab suite",
    "pass": true,
    "detail": "self-test tools: the brain is offered the tool for a matching task; lab test_44_known_tools_are_offered_to_the_brain",
-   "at": "2026-12-19T02:27:43+00:00",
-   "version": "5.0.0",
+   "at": "2026-12-19T03:56:01+00:00",
+   "version": "5.1.0",
    "env": "lab"
   },
   {
@@ -762,8 +762,8 @@
    "test": "lab suite",
    "pass": true,
    "detail": "self-test skillmd: recognised \"csv-compare\": Compare two CSV files and report the rows that changed.",
-   "at": "2026-12-19T02:27:43+00:00",
-   "version": "5.0.0",
+   "at": "2026-12-19T03:56:01+00:00",
+   "version": "5.1.0",
    "env": "lab"
   },
   {
@@ -771,17 +771,17 @@
    "test": "lab suite",
    "pass": true,
    "detail": "self-test tools: stages as it went: Understood > Available > Reusable; lab test_43_tool_goes_found_to_reusable_in_a_task",
-   "at": "2026-12-19T02:27:43+00:00",
-   "version": "5.0.0",
+   "at": "2026-12-19T03:56:01+00:00",
+   "version": "5.1.0",
    "env": "lab"
   },
   {
    "block": "UI-BAY",
    "test": "lab suite",
    "pass": true,
-   "detail": "self-test see: 148 of 148 settings listed, 148 explained; 20 of 20 parts on the map say how they are; lab test_94_the_owners_bay_millennium_chain_and_sphere_actions",
-   "at": "2026-12-19T02:27:43+00:00",
-   "version": "5.0.0",
+   "detail": "self-test see: 149 of 149 settings listed, 149 explained; 20 of 20 parts on the map say how they are; lab test_94_the_owners_bay_millennium_chain_and_sphere_actions",
+   "at": "2026-12-19T03:56:01+00:00",
+   "version": "5.1.0",
    "env": "lab"
   },
   {
@@ -789,8 +789,8 @@
    "test": "lab suite",
    "pass": true,
    "detail": "self-test views: BR-COMBO stands on BR-CLICK, BR-KEY, BR-READ, BR-TAB; not green yet: BR-KEY YELLOW, BR-READ YELLOW, BR-TAB YELLOW (the passed BR-CLICK is not listed); 5 chain line(s) drawn; lab test_94_the_owners_bay_millennium_chain_and_sphere_actions",
-   "at": "2026-12-19T02:27:43+00:00",
-   "version": "5.0.0",
+   "at": "2026-12-19T03:56:01+00:00",
+   "version": "5.1.0",
    "env": "lab"
   },
   {
@@ -798,8 +798,8 @@
    "test": "lab suite",
    "pass": true,
    "detail": "self-test views: 130 of 130 nodes lead somewhere (121 actions, 8 setup steps, 1 say what is missing); the task's node: WHAT YOU CAN DO HERE See every step, every yes and no, and every result in the ledger, or do the same task again.; lab test_94_the_owners_bay_millennium_chain_and_sphere_actions",
-   "at": "2026-12-19T02:27:43+00:00",
-   "version": "5.0.0",
+   "at": "2026-12-19T03:56:01+00:00",
+   "version": "5.1.0",
    "env": "lab"
   },
   {
@@ -807,8 +807,8 @@
    "test": "lab suite",
    "pass": true,
    "detail": "self-test see: Evidence opened the ledger at T-0042: 6 line(s), 6 of them that task's; lab test_93_each_step_says_where_it_goes_why_it_waits_and_how_it_ended",
-   "at": "2026-12-19T02:27:43+00:00",
-   "version": "5.0.0",
+   "at": "2026-12-19T03:56:01+00:00",
+   "version": "5.1.0",
    "env": "lab"
   },
   {
@@ -816,8 +816,8 @@
    "test": "lab suite",
    "pass": true,
    "detail": "self-test lego: 62 code bricks in 11 layers, 13 flow steps; lab test_62_lego_map_matches_the_code",
-   "at": "2026-12-19T02:27:43+00:00",
-   "version": "5.0.0",
+   "at": "2026-12-19T03:56:01+00:00",
+   "version": "5.1.0",
    "env": "lab"
   },
   {
@@ -825,8 +825,8 @@
    "test": "lab suite",
    "pass": true,
    "detail": "self-test see: 4 of 4 theme colours follow the light theme; the emblem shows \"done\"; lab test_94_the_owners_bay_millennium_chain_and_sphere_actions",
-   "at": "2026-12-19T02:27:43+00:00",
-   "version": "5.0.0",
+   "at": "2026-12-19T03:56:01+00:00",
+   "version": "5.1.0",
    "env": "lab"
   },
   {
@@ -834,8 +834,8 @@
    "test": "lab suite",
    "pass": true,
    "detail": "self-test views: with one pass and one failure recorded: BR-CLICK GREEN, BR-SCROLL RED, untested BR-TYPE YELLOW; lab test_48_millennium_shows_recorded_evidence_only",
-   "at": "2026-12-19T02:27:43+00:00",
-   "version": "5.0.0",
+   "at": "2026-12-19T03:56:01+00:00",
+   "version": "5.1.0",
    "env": "lab"
   },
   {
@@ -843,8 +843,8 @@
    "test": "lab suite",
    "pass": true,
    "detail": "self-test agent: each step said where it would go before it ran: browser, (the finish); lab test_93_each_step_says_where_it_goes_why_it_waits_and_how_it_ended",
-   "at": "2026-12-19T02:27:43+00:00",
-   "version": "5.0.0",
+   "at": "2026-12-19T03:56:01+00:00",
+   "version": "5.1.0",
    "env": "lab"
   },
   {
@@ -852,8 +852,8 @@
    "test": "lab suite",
    "pass": true,
    "detail": "self-test views: selecting T-0041 showed its task text and its 3 silk steps; self-test spin: typed 2 turns and pressed Spin on SPHERE; the website followed, and showed \"Not spinning.\" after Stop; lab test_49_sphere_nodes_open_the_real_records; lab test_63_spider_opens_and_spins_its_own_sphere; lab test_64_a_task_that_names_sphere_works_in_that_tab_and_can_drag; lab test_65_sphe",
-   "at": "2026-12-19T02:27:43+00:00",
-   "version": "5.0.0",
+   "at": "2026-12-19T03:56:01+00:00",
+   "version": "5.1.0",
    "env": "lab"
   },
   {
@@ -861,8 +861,8 @@
    "test": "lab suite",
    "pass": true,
    "detail": "self-test agent: the timeline showed 2 step(s): ok, ok; lab test_93_each_step_says_where_it_goes_why_it_waits_and_how_it_ended",
-   "at": "2026-12-19T02:27:43+00:00",
-   "version": "5.0.0",
+   "at": "2026-12-19T03:56:01+00:00",
+   "version": "5.1.0",
    "env": "lab"
   },
   {
@@ -870,8 +870,8 @@
    "test": "lab suite",
    "pass": true,
    "detail": "self-test approve: while it waited the panel said: Waiting for your click, because of your setting \"Ordinary steps\": Ask (Trust this task covers it).; lab test_93_each_step_says_where_it_goes_why_it_waits_and_how_it_ended",
-   "at": "2026-12-19T02:27:43+00:00",
-   "version": "5.0.0",
+   "at": "2026-12-19T03:56:01+00:00",
+   "version": "5.1.0",
    "env": "lab"
   },
   {
@@ -879,8 +879,8 @@
    "test": "lab suite",
    "pass": true,
    "detail": "lab test_58_update_from_downloads_with_one_click",
-   "at": "2026-12-19T02:27:43+00:00",
-   "version": "5.0.0",
+   "at": "2026-12-19T03:56:01+00:00",
+   "version": "5.1.0",
    "env": "lab"
   },
   {
@@ -888,8 +888,8 @@
    "test": "lab suite",
    "pass": true,
    "detail": "self-test vision: DONE: I saw a picture 780x380 (image/jpeg) (file); lab test_54_the_ai_sees_a_screenshot",
-   "at": "2026-12-19T02:27:43+00:00",
-   "version": "5.0.0",
+   "at": "2026-12-19T03:56:01+00:00",
+   "version": "5.1.0",
    "env": "lab"
   }
  ]

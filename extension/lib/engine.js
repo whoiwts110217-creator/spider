@@ -146,6 +146,23 @@ export class Engine {
     this.live = Object.assign({}, this.live, patch, { at: Date.now() });
     if (this.ui.mission) this.ui.mission(this.live);
     R.emit('state', { live: this.live });
+    this.shareSphere();
+  }
+
+  // The SPHERE website may show what Spider is doing, only if you turned that on
+  // (Settings, Connected apps; off as Spider ships). It gets four things: the
+  // state word, the step number, where the next step goes and when that was
+  // said. Never the task, the page or anything typed. sphere-bridge.js passes
+  // them to that website only; the panel takes them back when you switch it off.
+  shareSphere(again) {
+    if (!this.settings || this.settings.sphereSiteState !== true) { this.sphereSaid = ''; return; }
+    const l = this.live || {};
+    const rec = { state: l.state || 'idle', step: Math.min(999, Math.max(0, Math.floor(Number(l.step) || 0))),
+      route: l.next && B.ROUTES[l.route] ? l.route : '', at: l.at || Date.now() };
+    const said = rec.state + '|' + rec.step + '|' + rec.route;
+    if (said === this.sphereSaid && !again) return;        // nothing new to say
+    this.sphereSaid = said;
+    try { chrome.storage.local.set({ sphereLive: rec }).catch(() => {}); } catch (e) { /* not in Spider's panel */ }
   }
 
   // What the brain should know about this PC: Python, the desktop, and the

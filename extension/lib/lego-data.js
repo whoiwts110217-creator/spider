@@ -295,7 +295,7 @@ export const FILES = [
   "path": "extension/lib/engine.js",
   "name": "engine.js",
   "layer": "engine",
-  "lines": 1135,
+  "lines": 1152,
   "role": "The Web: Spider's kernel, inside your browser.",
   "snaps": [
    "extension/lib/ai.js",
@@ -535,7 +535,7 @@ export const FILES = [
   "path": "extension/sw.js",
   "name": "sw.js",
   "layer": "own",
-  "lines": 95,
+  "lines": 112,
   "role": "Background. Tiny on purpose: the real work happens in the Spider panel, so nothing runs (or uses memory) when you are not using Spider.",
   "snaps": [
    "extension/lib/schedule.js"
@@ -672,7 +672,7 @@ export const FILES = [
   "path": "extension/lib/settings.js",
   "name": "settings.js",
   "layer": "controls",
-  "lines": 806,
+  "lines": 810,
   "role": "Every setting Spider has, in one place.",
   "snaps": [],
   "holds": [
@@ -809,7 +809,7 @@ export const FILES = [
   "path": "extension/debug.js",
   "name": "debug.js",
   "layer": "controls",
-  "lines": 421,
+  "lines": 424,
   "role": "Debug.js (the page) -- health checks, the live debug trail, what Spider is doing right now, quick modes, page tools, the ledger and storage.",
   "snaps": [
    "extension/lib/brain.js",
@@ -1002,7 +1002,7 @@ export const FILES = [
   "path": "extension/panel.js",
   "name": "panel.js",
   "layer": "views",
-  "lines": 1612,
+  "lines": 1626,
   "role": "The Spider panel: where you give jobs, say yes or no, and see everything Spider does.",
   "snaps": [
    "extension/lib/ai.js",
@@ -1125,7 +1125,7 @@ export const FILES = [
   "path": "extension/sphere-bridge.js",
   "name": "sphere-bridge.js",
   "layer": "views",
-  "lines": 43,
+  "lines": 72,
   "role": "Connects the SPHERE website to Spider, so the spin you set on the website and the spin on Spider's SPHERE page stay the same.",
   "snaps": [],
   "holds": [],

@@ -1,9 +1,20 @@
-SPIDER 5.0 - START HERE
+SPIDER 5.1 - START HERE
 =======================
 
-Spider 5.0 lives inside your web browser (Microsoft Edge or Google Chrome) and uses the logins
+Spider 5.1 lives inside your web browser (Microsoft Edge or Google Chrome) and uses the logins
 you already have. A small helper program on your PC lets it run Python and use the Windows
 desktop. Spider can prove what works on your PC, and it learns skills as it goes.
+
+WHAT'S NEW IN 5.1: THE SPHERE WEBSITE CAN SHOW WHAT SPIDER IS DOING, IF YOU SAY YES
+ - A new switch: Settings, Connected apps, "Show what Spider is doing on the SPHERE website".
+   It is OFF as Spider ships, and turning it on asks for one more click.
+ - On: the SPHERE website (cavemanfocus.si, from its Revision L) shows Spider's state word, its
+   step number and where the next step goes, for example "Spider: working in Windows, step 3".
+   Never the task, the page or anything typed. It stays in this browser, and the website's part
+   of Spider never reads your settings: it only gets yes or no.
+ - Off again: the website goes back to sharing only the spin, and what it was told is taken back.
+ - The Debug page's Health list and the owner's bay say which way it is set.
+ - Everything else is 5.0, below.
 
 WHAT'S NEW IN 5.0: SEE EVERY STEP, WHERE IT GOES AND WHY IT WAITS
  - One place for the whole job: you ask in the panel, the box under it shows the step Spider is on,
@@ -23,7 +34,7 @@ WHAT'S NEW IN 5.0: SEE EVERY STEP, WHERE IT GOES AND WHY IT WAITS
  - MILLENNIUM: click a piece and it draws everything that piece stands on and everything that stands
    on it, and lists what is blocking it, worst first.
  - At the bottom of the panel: the owner's bay. A map of Spider and everything around it with a key,
-   every one of the 148 settings explained with its own switch, quick checks, developer tools, and
+   every one of the 149 settings explained with its own switch, quick checks, developer tools, and
    the serial and fun things. Tips there follow the tab you are on. Loosening a protection there still
    asks you to type YES. Its developer tools include a console that sends a command straight to a tab:
    it works only when you click it yourself while Spider is idle, and only if the ledger can record it.
@@ -140,22 +151,22 @@ ALREADY HAVE SPIDER 2.3 TO 4.3? UPDATE IT (5 minutes, keeps your silk, skills an
 ------------------------------------------------------------------------------------------------
 From 2.4 on, Spider offers new versions itself (see "UPDATES FROM NOW ON" below), but only when
 the bottom of Spider says "Helper ready". If it says "set up for another copy", update by hand
-with U1-U5, then do PART 5 again. You don't need any version in between: go straight to 5.0.
+with U1-U5, then do PART 5 again. You don't need any version in between: go straight to 5.1.
 U0. Keep a copy of the Spider you have now (for "GOING BACK" at the end of this file): in File
-    Explorer, right-click C:\Spider2, Copy, then Paste in C:\ and rename the copy  Spider2-before-5.0
-U1. Right-click Spider5.0.0.zip and choose "Extract All...". Type   C:\   and click Extract.
+    Explorer, right-click C:\Spider2, Copy, then Paste in C:\ and rename the copy  Spider2-before-5.1
+U1. Right-click Spider5.1.0.zip and choose "Extract All...". Type   C:\   and click Extract.
 U2. Windows says files already exist: choose "Replace the files in the destination".
 U3. In Edge, go to   edge://extensions , find Spider, and click its round Reload arrow.
     (Edge may say Spider wants new permissions, for notifications and timers. That's expected.)
 U4. Close the Spider panel and open it again (click the orange spider). The log may say
     "Your settings moved to the Spider 4 list": nothing you set was lost.
-U5. Coming from 3.x: do PART 5 again (the helper is 3.1.1 in 5.0, the same as in 4.3.1). Coming from 4.x:
+U5. Coming from 3.x: do PART 5 again (the helper is 3.1.1 in 5.1, the same as in 4.3.1). Coming from 4.x:
     you don't need to; the helper starts by itself when the panel opens. An update never overwrites
     your helper set-up (unless you switch that off in Settings, Updates). Coming from 4.3.0 or
     earlier: the note on your desktop has the 4.3.1 fixes (it stays where you drag it; Desktop keys
     OFF lets go of the keys); it gets them the next time the note starts.
 U6. Click the green "Prove it on this PC" button (PART 6).
-U7. Do the quick checks in PART 10 (5 minutes). They are how we know 5.0 works on YOUR PC.
+U7. Do the quick checks in PART 10 (5 minutes). They are how we know 5.1 works on YOUR PC.
 
 UPDATES FROM NOW ON: when you download a newer Spider zip into your Downloads folder, Spider
 shows a green bar: "Spider 2.x is in your Downloads... Install update". Click it. Spider checks
@@ -217,6 +228,8 @@ THE SPHERE WEBSITE (new in 2.6.1)
    add your address to "matches" in C:\Spider2\extension\manifest.json, next to
    "http://localhost/*" (for example "https://sphere.example.com/*"), then click Spider's
    Reload arrow in edge://extensions. Without that it still spins, just not linked.
+ - (5.1) cavemanfocus.si from Revision L can also show what Spider is doing, if you switch that
+   on (Settings, Connected apps). The copy in C:\Spider2\site only shares the spin.
 
 LEGO: LEARN SPIDER BRICK BY BRICK (new in 2.6)
  - Click "LEGO" at the bottom of Spider (next to SPHERE and MILLENNIUM). Every piece of
@@ -285,7 +298,7 @@ HELP AND UPDATES
 
 PART 1 - PUT THE FOLDER IN PLACE (1 minute)
 -------------------------------------------
-1. Right-click the file Spider5.0.0.zip and choose "Extract All...".
+1. Right-click the file Spider5.1.0.zip and choose "Extract All...".
 2. In the box that shows where to extract, delete what's there and type:   C:\
    (that's C, colon, backslash). Click "Extract".
 3. You now have a folder called C:\Spider2 with the folders "extension" and "helper" inside.
@@ -414,7 +427,7 @@ D2. Open the Spider panel (click the orange spider). Within a few seconds:
      - the Spider panel's log says: "Spider is on your desktop: Spider Desktop 1.2.2 answered in ... ms"
 D3. Read the four lines at the top of the note. They only say Connected when it is true:
        Desktop connection   Connected to the Spider helper 3.1.1
-       Browser connection   Connected: Spider 5.0.0 panel, heard 2s ago
+       Browser connection   Connected: Spider 5.1.0 panel, heard 2s ago
        Spider's brain       ChatGPT (chosen in Spider's settings)
        Current task         None
 D4. THE TEST: click in the box at the bottom of the note, type
@@ -541,7 +554,7 @@ Open it: click "Debug" at the bottom of Spider (or the DEBUG link on the Setting
  - The red STOP at the top right stops everything, like the one in the panel.
 
 
-PART 10 - CHECK 5.0 ON YOUR PC (8 minutes; this is how we know it works on the HP)
+PART 10 - CHECK 5.1 ON YOUR PC (9 minutes; this is how we know it works on the HP)
 -----------------------------------------------------------------------------------
 S1. Click "Settings" at the bottom of Spider. The top should say
        "Every protection is at its safest".
@@ -583,8 +596,14 @@ S14. (5.0) At the bottom of the Spider panel, open "Every setting" in the owner'
     "Only real clicks count" and switch it off: it asks you to type YES. Click Cancel. Then switch
     Settings, "Look and feel", Theme to Light: the panel, SPHERE and MILLENNIUM all turn light.
     Put it back to Dark.
-S15. Click "Prove it on this PC" once more (it now also proves the 5.0 pieces), then click "Report a
-    problem", type "5.0 checks", and send me the file (or tell me which step did not do what it says).
+S15. (5.1) Go to https://cavemanfocus.si (Revision L or newer: see the bottom of the page). The
+    spider emblem at the top says "Spider: linked", and Spider's card beside the sphere says sharing
+    is off. In Spider's Settings, Connected apps, switch on "Show what Spider is doing on the SPHERE
+    website" (it asks for one more click). Give Spider a small task: the emblem now says what Spider
+    is doing and its step, and never the task itself. Switch it off again: the website says sharing
+    is off. (Skip this step if the website still says an older revision.)
+S16. Click "Prove it on this PC" once more (it now also proves the 5.0 pieces), then click "Report a
+    problem", type "5.1 checks", and send me the file (or tell me which step did not do what it says).
 
 
 THE OTHER BUTTONS

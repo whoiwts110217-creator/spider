@@ -385,6 +385,10 @@ export const SETTINGS = [
     label: 'Mission Control address', help: 'Your local Mission Control dashboard. Spider only checks whether it answers, and opens it for you.' },
   { key: 'missionControlCheck', group: 'connections', kind: 'choice', type: 'toggle', default: true,
     label: 'Check Mission Control on the Debug page', help: 'Off: Spider never contacts it.' },
+  { key: 'sphereSiteState', group: 'connections', kind: 'protection', type: 'toggle', default: false, on: 'caution',
+    label: 'Show what Spider is doing on the SPHERE website',
+    help: 'Off: the SPHERE website (cavemanfocus.si, or your own copy on this PC) and Spider only share the spin. On: the website can also show Spider\'s state word, its step number and where the next step goes, never the task, the page or anything typed. It stays in this browser.',
+    offMeans: 'The SPHERE website could see when Spider is working, its step number and where the next step goes (never the task, the page or anything typed).' },
 
   // ------------------------------------------------------------ updates
   { key: 'updateBackups', group: 'updates', kind: 'limit', type: 'number', min: 0, max: 100, unit: 'backups', default: 3,
@@ -553,7 +557,7 @@ export const PRESETS = [
       'secretsOutOfRecords', 'pageInstructions', 'ownPages', 'tamperLock', 'agreeNotices', 'resendUnanswered', 'realClicksOnly', 'helperExtraIds',
       'noteNeedsKey', 'noteOwnerOnly', 'scriptFingerprint', 'updatesInFolder', 'ledgerCheck', 'confirmLoosening', 'clickerWatchWindow',
       'clickerReplacePresets', 'clickerAnyKey', 'clickerSameProgram', 'guessSensitive', 'crawlRobots', 'crawlSameSite', 'phoneDetails',
-      'practiceMode', 'stepMode']) },
+      'sphereSiteState', 'practiceMode', 'stepMode']) },
   { id: 'balanced', name: 'Balanced', blurb: 'Ordinary steps and plans go ahead after a 10-second countdown. Anything risky still waits for your click.',
     values: { approveOrdinary: 'countdown', approvePlans: 'countdown', approveDesktop: 'countdown', approveClickerDry: 'countdown', autoSecs: 10 } },
   { id: 'handsoff', name: 'Hands-off', blurb: 'Ordinary steps just happen. Sending, deleting, agreeing, risky keys, Python and live Clicker runs get a 30-second countdown you can stop. Spending money and opening programs still always ask.',

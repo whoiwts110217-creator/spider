@@ -113,6 +113,9 @@ async function runChecks() {
     const bytes = await chrome.storage.local.getBytesInUse(null);
     add('Browser storage', bytes > 50e6 ? 'warn' : 'good', `${(bytes / 1048576).toFixed(2)} MB used by Spider`);
   } catch (e) { add('Browser storage', 'warn', 'Could not be measured: ' + e.message); }
+  add('SPHERE website', cur.sphereSiteState === true ? 'good' : 'off', cur.sphereSiteState === true
+    ? 'Shares the spin, and Spider\'s state word, step and next route; never the task, the page or anything typed (Settings, Connected apps).'
+    : 'Shares the spin only (Settings, Connected apps).');
   if (cur.missionControlCheck === false || !cur.missionControlUrl) add('Mission Control', 'off', 'Not checked (Settings, Connected apps).');
   else {
     const r = await timedFetch(cur.missionControlUrl, 4000);

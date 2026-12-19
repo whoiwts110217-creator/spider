@@ -147,7 +147,7 @@ const NODES = [
   { id: 'github', lane: 'web', row: 3, word: 'GitHub', color: 'teal', file: 'Find tools · skills',
     what: 'Find tools reads READMEs and SKILL.md files there, and skills can be added from a repo link. Nothing is installed or run.', set: 'learning' },
   { id: 'site', lane: 'web', row: 4, word: 'SPHERE website', color: 'violet', file: 'sphere-bridge.js · lib/spin.js',
-    what: 'cavemanfocus.si and your local copy: the bridge passes only the SPHERE spin back and forth, so the website and Spider\'s SPHERE spin the same way.', set: 'look' },
+    what: 'cavemanfocus.si and your local copy: the bridge passes the SPHERE spin back and forth, so the website and Spider\'s SPHERE spin the same way. Since 5.1, if you turn it on (Connected apps), the website can also show Spider\'s state word, step and next route; never the task, the page or anything typed.', set: 'connections' },
   { id: 'mc', lane: 'web', row: 5, word: 'Mission Control', color: 'amber', file: 'your local dashboard',
     what: 'Your always-on local dashboard. Spider only checks that it answers (Debug page) and opens it for you; it never drives it.', set: 'connections' },
   { id: 'helper', lane: 'pc', row: 0, word: 'Helper', color: 'amber', file: 'helper/spider_helper.py',
@@ -276,7 +276,7 @@ async function refreshStatus() {
   set('ais', (s.ais || []).length ? 'good' : 'warn', `${(s.ais || []).length} AI${(s.ais || []).length === 1 ? '' : 's'} · brain: ${s.brain || '?'}`);
   set('boba', s.bobaUrl ? 'good' : 'off', s.bobaUrl ? 'Chat address set' : 'No Boba chat set (Boba loop tab)');
   set('github', 'good', 'Read only');
-  set('site', 'good', 'Spin shared');
+  set('site', 'good', s.sphereSiteState === true ? 'Spin and Spider\'s state shared' : 'Spin shared');
   set('mc', s.missionControlCheck === false || !s.missionControlUrl ? 'off' : 'good', s.missionControlCheck === false || !s.missionControlUrl ? 'Not checked (Settings, Connected apps)' : 'Checked on the Debug page');
   const ready = !!(h && h.ready);
   set('helper', ready ? 'good' : 'warn', h ? h.summary() : 'Not started');
