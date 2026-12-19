@@ -471,3 +471,7 @@ before it runs; say why a job waits). No rule, card or protection changed.
   records, none failed, 9 Windows-only pieces "not testable here"; UI-CRAWL GREEN. Still Linux lab only.
 - Branch `spider/5.2-page-spider`, on top of `spider/5.1-sphere-live` (056074a). Local only until the owner
   says to push it.
+- Delivered (2026-12-19): Spider5.2.0.zip (git archive of 967d00f, prefix Spider2/); a 26-second video recorded
+  from the real extension on the lab pages (the widget store at the Slow walk, the delivery form at Normal,
+  captions from Spider's own log); and a private demo page that runs the unchanged `crawler.js` on a made-up
+  shop with sample data, with the six Look and feel switches and an Allow card.

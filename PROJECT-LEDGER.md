@@ -84,7 +84,8 @@ card or protection changed.
 
 ## Current checkpoint
 Spider 5.2.0 on branch `spider/5.2-page-spider` (5.1 + the spider on the page; see WORKLOG), committed locally;
-pushing it waits for the owner's yes. Install package Spider5.2.0.zip (git archive of the 5.2 commit).
+pushing it waits for the owner's yes. Install package Spider5.2.0.zip (git archive of 967d00f, the 5.2 commit), a
+demo video from the real extension and a private demo page, all sent to the owner.
 Before it: Spider 5.1.0 on branch `spider/5.1-sphere-live` (5.0 + the SPHERE website switch; see WORKLOG), on GitHub since
 2026-12-19 with the owner's yes. Install package Spider5.1.0.zip (git archive of 702dcfe, the 5.1 commit), sent
 to the owner with backup bundles of both branches. The website half is the sphere-site repository's Rev L,
