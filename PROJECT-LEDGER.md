@@ -62,8 +62,9 @@ Clicker; say why a job waits. Done as 5.0 (see README): no rule, card or protect
   - On GitHub since 2026-12-19 (pushed with the owner's permission): `spider/5.0-visual-overhaul`. Its history
     holds every 4.x commit (the 4.0.1 fixes as 4.3.1's cherry-pick). The 4.x branch names themselves are
     only in this session, the Drive bundles and spider-5.0-visual-overhaul.bundle (sent to the owner).
-  - `spider/5.1-sphere-live` (local only, not pushed) = 5.0 + the switch that lets the SPHERE website show
-    Spider's state word, step and next route (off as shipped). Version 5.1.0; helper and Spider Desktop unchanged.
+  - `spider/5.1-sphere-live` (on GitHub since 2026-12-19, pushed with the owner's yes) = 5.0 + the switch
+    that lets the SPHERE website show Spider's state word, step and next route (off as shipped). Version 5.1.0;
+    helper and Spider Desktop unchanged.
   - `panel-expansion` (on GitHub, 44416f1) = 3.0.0 + an earlier Owner-panel expansion written into panel.html,
     panel.js and panel.css. 5.0's owner's bay (lib/bay.js) does that job on the 4.x line; do not merge
     `panel-expansion` into 5.0 (it is based on 3.0.0 and would duplicate the bay).
@@ -74,9 +75,11 @@ Clicker; say why a job waits. Done as 5.0 (see README): no rule, card or protect
   seconds went).
 
 ## Current checkpoint
-Spider 5.1.0 on local branch `spider/5.1-sphere-live` (5.0 + the SPHERE website switch; see WORKLOG), waiting
-for the owner's yes to push. The website half is the sphere-site repository's Rev L, local branch
-`sphere/rev-l-living-network`, also waiting (merging that to main publishes the site).
+Spider 5.1.0 on branch `spider/5.1-sphere-live` (5.0 + the SPHERE website switch; see WORKLOG), on GitHub since
+2026-12-19 with the owner's yes. Install package Spider5.1.0.zip (git archive of 702dcfe, the 5.1 commit), sent
+to the owner with backup bundles of both branches. The website half is the sphere-site repository's Rev L,
+branch `sphere/rev-l-living-network` (9efc28b), also on GitHub; merging it to main publishes the site and waits
+for the owner's word.
 Before it: Spider 5.0.0 on branch `spider/5.0-visual-overhaul` (on top of 4.3.1 = `spider/4.3.1-five-fixes` 6aa7bca, see
 WORKLOG). Install package Spider5.0.0.zip (git archive of the branch head). See "Verification evidence":
 Linux lab only.
@@ -225,6 +228,6 @@ Linux lab only.
 - Nothing has run on Windows or the HP.
 
 ## Next executable step
-Owner: say yes (or no) to pushing `spider/5.1-sphere-live` and the website's `sphere/rev-l-living-network`.
-Then install the newest zip on the HP (Spider5.1.0.zip once 5.1 is delivered, else Spider5.0.0.zip; U0-U7 in
-INSTRUCTIONS.txt), then PART 10 (S1-S16 in 5.1, S1-S15 in 5.0), and send the "Report a problem" file. A session: if the HP becomes reachable, run PART 10 there and record results here.
+Owner: install Spider5.1.0.zip on the HP (U0-U7 in INSTRUCTIONS.txt), then PART 10 (S1-S16; S15 needs Rev L
+live on cavemanfocus.si), and send the "Report a problem" file. Look at the website's
+`sphere/rev-l-living-network` and say when to merge it to main, which publishes cavemanfocus.si. A session: if the HP becomes reachable, run PART 10 there and record results here.

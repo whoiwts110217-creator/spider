@@ -382,7 +382,7 @@ before it runs; say why a job waits). No rule, card or protection changed.
 
 ## 2026-12-19: Spider 5.1, the SPHERE website can show what Spider is doing (after the owner's yes)
 
-- Why: the SPHERE website's Revision L ("Living Network", sphere-site repository, local branch
+- Why: the SPHERE website's Revision L ("Living Network", sphere-site repository, branch
   `sphere/rev-l-living-network`) puts Spider on the sphere, with a beacon that can say what Spider is doing.
   5.1 is the Spider half of that. It is off as Spider ships.
 - New setting `sphereSiteState` (Connected apps, "Show what Spider is doing on the SPHERE website"): a
@@ -408,5 +408,6 @@ before it runs; say why a job waits). No rule, card or protection changed.
   shipped (a setup step that names the switch), yes, "Spider: working in Windows, step 3", "waiting for you,
   step 4" with the route "you: a question, and nothing runs", then off again, with no page errors and none
   of the task's words on the page.
-- Local branch `spider/5.1-sphere-live`, on top of `spider/5.0-visual-overhaul` (7ac5404). Not pushed: that
-  needs the owner's yes. Still Linux lab only.
+- Branch `spider/5.1-sphere-live`, on top of `spider/5.0-visual-overhaul` (7ac5404). Pushed to GitHub on
+  2026-12-19 with the owner's yes, as was the website's `sphere/rev-l-living-network` (not merged: merging
+  publishes the site). Install package Spider5.1.0.zip sent to the owner. Still Linux lab only.
