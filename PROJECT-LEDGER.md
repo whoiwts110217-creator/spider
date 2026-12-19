@@ -166,7 +166,7 @@ Linux lab only.
   failure dump showed only older log lines. Dumps now show the newest lines; if it fails again, read them.
 
 ## Verification evidence (Linux lab only; nothing has run on Windows)
-- 5.0.0, final run on the tree of the 5.0 commit: `python -W default -m unittest tests.test_helper tests.test_spider2`
+- 5.0.0, final run on d822458: `python -W default -m unittest tests.test_helper tests.test_spider2`
   = 129 run in 610 s, OK, 3 skipped (no tkinter in this lab). 35 helper + 94 browser (new: 93 route, why,
   timeline and Evidence; 94 owner's bay, MILLENNIUM chain and SPHERE actions). Node: test_js_units 14/14,
   test_semantic_controls 12/12, test_settings 23/23, test_look 22/22 (new). `make_lego.py --check` ok.

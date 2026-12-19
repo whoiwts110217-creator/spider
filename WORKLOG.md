@@ -369,7 +369,7 @@ before it runs; say why a job waits). No rule, card or protection changed.
   leaves the board; the bay's map refreshes only while it is open and the panel is on screen; the CDP
   console says when no web page is open and sends nothing when its use cannot be written in the ledger
   (its warning promises that); the welcome page still said 4.3 and now reads the manifest's version.
-- Full lab suite, second run, on the tree of the 5.0 commit (Python 3.13 without tkinter, Chrome for
+- Full lab suite, second run, on d822458 (Python 3.13 without tkinter, Chrome for
   Testing 158, headless): `python -W default -m unittest tests.test_helper tests.test_spider2` = 129 run in
   610 s, OK, 3 skipped (the Spider Desktop note tests, which need tkinter). 35 helper + 94 browser; no
   failures, no errors; test_24 passed. Lab evidence 5.0.0: 98 records (90 + the 8 new pieces), all
