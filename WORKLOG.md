@@ -625,3 +625,11 @@ before it runs; say why a job waits). No rule, card or protection changed.
   the remote lock, fixed) and 138 of 140 (55 and 99zz: schedule ids and the lab's leftover swarm windows,
   fixed); the six tests involved then passed in order on their own (55, 56, 98u, 99, 99z, 99zz). The website
   half: sphere-site 3be59b8, its smoke test 269 passed, on GitHub (branch only).
+- Demo: a recording from the real extension in the lab (a swarm of two; the panel and SPHERE by Chrome's own
+  screencast; the phone's real live feed, a "screen" asked from the phone and both pictures back within about a
+  second, through the ntfy stand-in), made into a video (Spider6.1-live-demo.mp4, sent to the owner). Seen while
+  making it: with two workers the live wall's tiles take two of three columns (`auto-fill`), so each picture is
+  small; for the next version.
+- Delivered (2026-12-20): Spider6.1.0.zip (git archive of a468762) and Spider6.1-live-demo.mp4, sent to the
+  owner. The zip was unpacked and tested on its own: extension folder identical to the tested one, Node 109/109,
+  `make_lego.py --check` ok, helper 35/35, lab 01, 47, 98u, 98v, 98x.

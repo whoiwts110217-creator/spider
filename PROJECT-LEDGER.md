@@ -121,8 +121,10 @@ data, never instructions; nothing about the owner goes to it.
 
 ## Current checkpoint
 Spider 6.1.0 on branch `spider/6.1-live` (6.0 + live from afar and on every screen; see WORKLOG), committed
-locally; pushing it, and 6.0's branch under it, waits for the owner's yes. Its install package Spider6.1.0.zip is
-a git archive of the 6.1 commit. The website half is sphere-site 3be59b8 on `sphere/rev-l-living-network` (the
+locally; pushing it, and 6.0's branch under it, waits for the owner's yes. Install package Spider6.1.0.zip (git
+archive of a468762), checked unpacked (its extension folder identical to the tested one; Node 109/109, LEGO
+check, helper 35/35, lab 01, 47, 98u, 98v and 98x from the zip), and a demo video from the real extension
+(Spider6.1-live-demo.mp4), both sent to the owner. The website half is sphere-site 3be59b8 on `sphere/rev-l-living-network` (the
 swarm in numbers on the live line), on GitHub; merging that branch to main publishes cavemanfocus.si and waits for
 the owner's word.
 Before it: Spider 6.0.0 on branch `spider/6.0-swarm-brains-remote` (5.2 + the swarm, brains, remote control and the 6.0
