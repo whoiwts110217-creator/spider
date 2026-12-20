@@ -365,6 +365,33 @@ test('5.2 page spider: it stops just off what Spider uses, never on it or on the
   assert.ok(corner.x >= 0 && corner.x <= view.w && corner.y >= 0 && corner.y <= view.h, JSON.stringify(corner));
 });
 
+test('6.0 page spider: leaps only far away, never longer than the longest walk; keys get short names', async () => {
+  const { spiderCrawler } = await import('../extension/lib/crawler.js');
+  const L = spiderCrawler('lib');
+  for (const sp of ['quick', 'normal', 'show']) {
+    let prev = 0;
+    for (const d of [200, 300, 600, 1200, 3000, 9000]) {
+      const ms = L.leapMs(d, sp);
+      assert.ok(ms >= L.SPEED[sp].min && ms <= L.SPEED[sp].max, `${sp} leap ${d}px -> ${ms}`);
+      assert.ok(ms <= L.longestWalk(sp), 'Spider never waits longer for a leap than for the longest walk');
+      assert.ok(ms >= prev, 'a longer leap is never quicker');
+      prev = ms;
+    }
+  }
+  // past about a third of the screen (and never for a short hop)
+  assert.equal(L.leapsAt(22, { w: 1280, h: 800 }), 0.38 * 800);
+  assert.equal(L.leapsAt(22, { w: 300, h: 200 }), 9 * 22, 'on a small screen: still not for a short hop');
+  assert.equal(L.keyLabel('Enter'), '⏎ Enter');
+  assert.equal(L.keyLabel('Escape'), 'Esc');
+  assert.equal(L.keyLabel(' '), 'Space');
+  assert.equal(L.keyLabel('a'), 'A');
+  assert.equal(L.keyLabel('Control+A'), 'Ctrl+A');
+  assert.equal(L.keyLabel('Shift+Tab'), 'Shift+Tab');
+  assert.equal(L.keyLabel(''), '');
+  assert.equal(L.keyLabel(null), '');
+  assert.ok(L.keyLabel('x'.repeat(80)).length <= 18, 'a bubble stays small');
+});
+
 test('engine bricks: no brick replaces a method of another brick or of the Engine class itself', async () => {
   // 5.2 found this the hard way: the page spider's crawl() replaced "Read a site"'s crawl(), because
   // Object.assign lets the last brick win without a word. Every brick's method names must be its own.

@@ -1,7 +1,8 @@
 # Spider: project ledger (read this first)
 
-Updated 2026-12-19 by a Claude session (Spider 5.2: the spider you can watch on the page; built on 5.1, which is
-5.0 + the SPHERE website switch). Short on purpose: the history is in WORKLOG.md.
+Updated 2026-12-19 by a Claude session (Spider 6.0: the swarm, Spider's own brain and a local AI, remote control
+from the phone and the SPHERE website, and a switch for every limit; built on 5.2, the spider you can watch on the
+page). Short on purpose: the history is in WORKLOG.md.
 
 ## Objective and definition of done
 Spider is the owner's AI worker for Caveman Focus (CF-0): a browser extension that works in the owner's
@@ -47,6 +48,13 @@ really cool Webcrawler functionally running around doing things". Done as 5.2 (s
 the page Spider works on, walking to each thing before Spider uses it. Every move is a real step; no rule,
 card or protection changed.
 
+Owner request for 6.0 (2026-12-19): "Add more moves and functions try to perfect it and swarm capabilities and
+extra brains that can be default pre intelligence, capable of being set to chosen brain also capable of being
+controlled via phone/message/sphere and anything that has been restricted needs a toggle to un restrict with the
+extensive debug menu actively relaying updates as well as any other feature that I might've missed this thing
+needs to be fucking perfect". Done as 6.0 (see README): every new power is off or as safe as before until the
+owner switches it on, and each switch says what it loosens.
+
 ## Where things are
 - Code: github.com/whoiwts110217-creator/spider
   - `main` = Spider 3.0.0 (release). Not touched.
@@ -71,21 +79,33 @@ card or protection changed.
   - `spider/5.1-sphere-live` (on GitHub since 2026-12-19, pushed with the owner's yes) = 5.0 + the switch
     that lets the SPHERE website show Spider's state word, step and next route (off as shipped). Version 5.1.0;
     helper and Spider Desktop unchanged.
-  - `spider/5.2-page-spider` (local; not pushed) = 5.1 + the spider you can watch on the page (`lib/crawler.js`,
-    `lib/engine-crawl.js`, six Look and feel settings). Version 5.2.0; helper and Spider Desktop unchanged.
+  - `spider/5.2-page-spider` (on GitHub since 2026-12-19, pushed with the owner's yes, d1f0fc2) = 5.1 + the spider
+    you can watch on the page (`lib/crawler.js`, `lib/engine-crawl.js`, six Look and feel settings). Version 5.2.0;
+    helper and Spider Desktop unchanged.
+  - `spider/6.0-swarm-brains-remote` (local; pushing waits for the owner's yes) = 5.2 + the page spider's new moves,
+    Spider's own brain (`lib/instinct.js`), a local AI (`lib/local-ai.js`), the swarm (`lib/engine-swarm.js`),
+    remote control (`lib/remote.js`), the 6.0 switches (187 settings in 22 groups), the Debug page's live relay
+    and four "Prove it" tests. Version 6.0.0; helper program 3.1.1 and Spider Desktop 1.2.2 unchanged (the helper's
+    test pages gained the ntfy and local AI stand-ins).
   - `panel-expansion` (on GitHub, 44416f1) = 3.0.0 + an earlier Owner-panel expansion written into panel.html,
     panel.js and panel.css. 5.0's owner's bay (lib/bay.js) does that job on the 4.x line; do not merge
     `panel-expansion` into 5.0 (it is based on 3.0.0 and would duplicate the bay).
 - The owner's private Google Drive: release zips and checkpoint notes (Spider, Auto Clicker, Mission Control).
-- Install guide: INSTRUCTIONS.txt (PART 8 Settings, PART 9 Debug, PART 10 = the 5.2 check on the HP, S1-S17).
-  Architecture: README.md ("What's new in Spider 5.2", then 5.1, 5.0, 4.3.1, 4.3, 4.2, 4.1 and 4.0). Speed bench: tests/bench_speed.py
+- Install guide: INSTRUCTIONS.txt (PART 8 Settings, PART 9 Debug, PART 10 = the 6.0 check on the HP, S1-S22,
+  PART 11 = remote control from the phone, PART 12 = Spider's own brain, a local AI and the swarm).
+  Architecture: README.md ("What's new in Spider 6.0", then 5.2, 5.1, 5.0, 4.3.1, 4.3, 4.2, 4.1 and 4.0). Speed bench: tests/bench_speed.py
   (`BENCH_AI=2000,20` makes the test AI behave more like a real AI website; `BENCH_WHERE=1` prints where the
   seconds went).
 
 ## Current checkpoint
-Spider 5.2.0 on branch `spider/5.2-page-spider` (5.1 + the spider on the page; see WORKLOG), committed locally;
-pushing it waits for the owner's yes. Install package Spider5.2.0.zip (git archive of 967d00f, the 5.2 commit), a
-demo video from the real extension and a private demo page, all sent to the owner.
+Spider 6.0.0 on branch `spider/6.0-swarm-brains-remote` (5.2 + the swarm, brains, remote control and the 6.0
+switches; see WORKLOG), committed locally; pushing it waits for the owner's yes. The website half is two more
+commits on the sphere-site branch `sphere/rev-l-living-network`, on GitHub since 2026-12-19 (fddbded: Spider's
+Stop, Pause, Resume and Status buttons; a1a1cca: the task and next step line), each shown only when Spider says
+its owner allowed it. Merging that branch to main publishes cavemanfocus.si and waits for the owner's word.
+Spider 5.2.0 on branch `spider/5.2-page-spider` (5.1 + the spider on the page; see WORKLOG), on GitHub since
+2026-12-19 with the owner's yes (d1f0fc2). Install package Spider5.2.0.zip (git archive of 967d00f, the 5.2
+commit), a demo video from the real extension and a private demo page, all sent to the owner.
 Before it: Spider 5.1.0 on branch `spider/5.1-sphere-live` (5.0 + the SPHERE website switch; see WORKLOG), on GitHub since
 2026-12-19 with the owner's yes. Install package Spider5.1.0.zip (git archive of 702dcfe, the 5.1 commit), sent
 to the owner with backup bundles of both branches. The website half is the sphere-site repository's Rev L,
@@ -140,11 +160,25 @@ Linux lab only.
   `spider-crawler` port, six settings (155), Health row, bay map node, tip and Test walk, UI-CRAWL
   (109 pieces), lab test 95, four Node tests (one fails if an Engine brick replaces another's method).
 
+- 6.0: `lib/instinct.js` (Spider's own brain), `lib/local-ai.js` (`LocalChat`, `localTarget`), `brainChoices`,
+  `lib/engine-swarm.js` (Engine brick `Swarm`, `swarmTasks`, `tileFor`, `swarmCounts`), `lib/remote.js`
+  (`parseCommand`, `mayRun`, `statusText`, `helpText`, `RemoteLink`), the panel's Swarm mode and remote section,
+  `sphere-bridge.js`/`sw.js` (`sphereCommands`, `sphereDetails`), `notify.js` `replyHint`, the page spider's new
+  moves, 32 new settings (187 in 22 groups; Careful resets all of them), Debug Health rows Brains, Local AI, Swarm,
+  Remote control with live chips and tips, the bay's four new parts, MILLENNIUM AI-OWN, AI-LOCAL, AG-SWARM,
+  RC-REMOTE (113 pieces), "Prove it" tests swarm, remote and localai, lab tests 96, 97, 98, 98s, 98t, the lab's
+  ntfy and local AI stand-ins, Node tests test_brains and test_remote.
+
 ## Outstanding requirements
-1. Verify on the owner's HP (nothing 4.x or 5.x has run on Windows): install 5.2 (U0-U7), PART 5, PART 6,
-   PART 7 D1-D12 (still not done for 3.1 either), PART 10 S1-S17 (S11-S14 are the 5.0 checks, S15 the 5.1
-   check, S16 the page spider). The page spider's speed on the HP (a 4 GB machine) is unmeasured: if it
-   stutters, "Less motion" or Quick are the fixes, and a report says which.
+1. Verify on the owner's HP (nothing 4.x, 5.x or 6.x has run on Windows): install 6.0 (U0-U7), PART 5, PART 6,
+   PART 7 D1-D12 (still not done for 3.1 either), PART 10 S1-S22 (S11-S14 are the 5.0 checks, S15 the 5.1
+   check, S16 the page spider, S17-S21 the 6.0 checks), PART 11 with a real phone. The page spider's speed on
+   the HP (a 4 GB machine) is unmeasured: if it stutters, "Less motion" or Quick are the fixes, and a report says
+   which. How many swarm windows the HP takes is unmeasured too (2 or 3 is the guess in the help).
+1a. Remote control has only met the lab's ntfy stand-in, which follows ntfy.sh's documented JSON (`/json?poll=1`,
+   `since`, tags, Bearer tokens); the real ntfy.sh and the ntfy phone app are untested. The local AI has only met
+   the lab's stand-in in both APIs; a real Ollama or LM Studio is untested (Ollama needs OLLAMA_ORIGINS for an
+   extension; Spider says so on a 403).
 1b. Measure 4.3 with the owner's real free AIs (the lab's test AI is cooperative; whether real ones send good
    plans and plan-ending dones is untested). Next speed-ups to try: when the first AI is slow, also ask the
    next one and take the first valid step (costs the second AI's free messages only on slow answers); keep
@@ -174,7 +208,16 @@ Linux lab only.
 - CAPTCHA solving is not built, and Claude (the builder) declined to build it: those checks are how websites
   tell people from bots. This is Claude's decision, not the owner's; the owner disagrees and was told
   that the thumbs-down button sends that feedback to Anthropic. The Settings page says so in those words.
-- "Prove it on this PC" always runs under the shipped rules, whatever the owner's settings are.
+- "Prove it on this PC" always runs under the shipped rules, whatever the owner's settings are. (6.0: its swarm
+  test lets ordinary steps go ahead for that test only, and says so in its name.)
+- Remote control (6.0) is off as shipped and listens only while a Spider panel is open (an MV3 service worker
+  cannot be counted on to poll). Stop and help never need the PIN; watch, brake and control need no switch beyond
+  the channel's; answering cards and new work each have their own switch and a PIN; risky cards wait for the PC
+  unless typed-YES; a task from afar starts in a new tab unless switched; the SPHERE website gets task words only
+  with its own typed-YES switch; every command, done or refused, is a REMOTE ledger line, never the PIN or an
+  answer's words.
+- Spider's own brain never guesses: one plainly named step and exactly one thing on the page that fits, or it asks
+  the AI. It plans; it never answers in words.
 - Settings and Debug pages are Spider control pages: the AI cannot work on them unless the owner turns
   that on (typed YES).
 
@@ -202,6 +245,14 @@ Linux lab only.
   failure dump showed only older log lines. Dumps now show the newest lines; if it fails again, read them.
 
 ## Verification evidence (Linux lab only; nothing has run on Windows)
+- 6.0.0 on `spider/6.0-swarm-brains-remote`: `python -W default -m unittest tests.test_helper tests.test_spider2`
+  = 136 run in 838 s, OK, 3 skipped (no tkinter). New: tests 96 (the page spider's moves), 97 (Spider's own brain),
+  98 (a local AI), 98s (the swarm), 98t (remote control); 47, 65, 65b and 82 extended. Node 90/90 (new: test_brains,
+  test_remote; the 6.0 switches in test_settings); `make_lego.py --check` ok. Lab evidence 6.0.0: 103 records, none
+  failed; 9 Windows-only pieces "not testable here"; AG-SWARM, AI-OWN, RC-REMOTE, AI-LOCAL and UI-CRAWL GREEN. The
+  first two full runs passed 135 of 136 each: one real bug (a swarm task that names no page started on Spider's AI
+  chat page when that window was the last one used; fixed, test 98s sets that case up) and one race in test 65
+  (fixed in the test). Remote control has met only the lab's ntfy stand-in, the local AI only the lab's stand-ins.
 - 5.2.0 on `spider/5.2-page-spider`: `python -W default -m unittest tests.test_helper tests.test_spider2` = 131 run
   in 738 s, OK, 3 skipped (no tkinter). New: test 95 (the spider on the page). Node 64/64 (new: walk times, legs
   and gait, where it stands, no brick replacing another's method); `make_lego.py --check` ok. Lab evidence 5.2.0:
@@ -261,7 +312,9 @@ Linux lab only.
 - Nothing has run on Windows or the HP.
 
 ## Next executable step
-Owner: say whether to push `spider/5.2-page-spider` to GitHub. Install Spider5.2.0.zip on the HP (U0-U7 in
-INSTRUCTIONS.txt), then PART 10 (S1-S17; S15 needs Rev L live on cavemanfocus.si; S16 is the page spider), and
-send the "Report a problem" file. Look at the website's
-`sphere/rev-l-living-network` and say when to merge it to main, which publishes cavemanfocus.si. A session: if the HP becomes reachable, run PART 10 there and record results here.
+Owner: say whether to push `spider/6.0-swarm-brains-remote` to GitHub. Install Spider6.0.0.zip on the HP (U0-U7 in
+INSTRUCTIONS.txt), then PART 10 (S1-S22; S15 and S20 need Rev L live on cavemanfocus.si; S16 is the page spider;
+S17-S21 are the 6.0 checks), PART 11 with your phone, and send the "Report a problem" file. Look at the website's
+`sphere/rev-l-living-network` (now also Spider's Stop, Pause, Resume and Status buttons and the task line, each
+only when Spider allows them) and say when to merge it to main, which publishes cavemanfocus.si. A session: if the
+HP becomes reachable, run PART 10 there and record results here.

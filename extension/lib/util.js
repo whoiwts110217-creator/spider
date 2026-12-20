@@ -16,6 +16,10 @@ function timerWorker() {
   }
   return worker;
 }
+// One at a time, across every Spider page and every task (navigator.locks, by name): for work that
+// reads something, then writes what follows from it (a task number, a stored list).
+export const oneAtATime = (name, fn) => (globalThis.navigator && navigator.locks ? navigator.locks.request(name, fn) : fn());
+
 export const sleep = (ms) => new Promise((r) => {
   const w = typeof Worker !== 'undefined' ? timerWorker() : false;
   if (!w) { setTimeout(r, ms); return; }

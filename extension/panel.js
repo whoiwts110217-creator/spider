@@ -4,7 +4,7 @@
 
 import { Silk } from './lib/silk.js';
 import { Engine } from './lib/engine.js';
-import { loadAdapters } from './lib/ai.js';
+import { loadAdapters, brainChoices } from './lib/ai.js';
 import { download, isWebUrl, sleep, clean, workable, pageInTask, sameUrl, spiderPage } from './lib/util.js';
 import * as SC from './lib/schedule.js';
 import { notify } from './lib/notify.js';
@@ -18,6 +18,8 @@ import { Desktop } from './lib/desktop.js';
 import * as SET from './lib/settings.js';
 import { debug, debugError, configure as configureDebug, catchPageErrors, trail, CHANNEL as DEBUG_CHANNEL } from './lib/debug.js';
 import { setOwnPagesAllowed } from './lib/util.js';
+import { swarmTasks, swarmCounts } from './lib/engine-swarm.js';
+import * as RM from './lib/remote.js';
 import * as B from './lib/brain.js';
 import { Emblem, STATE_WORD } from './lib/emblem.js';
 import { prefersCalm } from './lib/look.js';
@@ -33,6 +35,8 @@ const HINTS = {
   research: 'Searches the web, reads the best pages, and has your AIs answer from them with sources. Spider shows you the plan first.',
   crawl: 'Reads one website (that site only) into a single text file you can save. No AI is involved.',
   tools: 'Spider looks for a tool, Python package or AI skill that fits what you describe: first in what it already knows, then on GitHub. It reads the README or SKILL.md and records what it learned (Found, Understood, Available). It does not install or run anything. Opening pages asks you like any other step.',
+  swarm: 'Several tasks at once, one per line. Each works in its own window with its own numbered spider; your Allow is asked for each step as usual, ' +
+    'one card at a time (each says whose it is), and STOP stops them all. A task that names a page starts there; the others start on the page you are looking at.',
   loop: 'Boba writes the work, Spider does it, back to back: Spider checks in with Boba, runs the task Boba hands back (with the brain you pick), reports the result, and asks for the next one, until Boba says there is nothing to do or the run limit is reached.',
 };
 const PLACEHOLDERS = {
@@ -41,6 +45,7 @@ const PLACEHOLDERS = {
   research: 'What should Spider research?',
   crawl: 'https://example.com',
   loop: 'Optional note for Boba, e.g. "today, focus on the signup page"',
+  swarm: 'One task per line, e.g.\nopen example.com, then click About\nFind the price of the blue widget on this site\nsearch for spiders on wikipedia.org',
   tools: 'What should the tool do? e.g. "compare two spreadsheets and list the changed rows"',
 };
 
@@ -55,7 +60,7 @@ let selftesting = false;
 let mode = 'do';
 let pending = null;            // the card waiting for you
 let cardSeq = 0;
-const state = { status: 'Starting', kind: 'idle', waiting: null, log: [], result: null };
+const state = { status: 'Starting', kind: 'idle', waiting: null, log: [], result: null, swarm: null };
 let emblem = null;             // the living emblem in the header (lib/emblem.js)
 const steps = TL.newTimeline();   // the mission card's timeline, built from the engine's live signals (lib/steps.js)
 const STATE_VAR = { idle: '--state-idle', thinking: '--state-thinking', research: '--state-research', browser: '--state-browser', desktop: '--state-desktop',
@@ -166,14 +171,14 @@ function card({ type, head, title, text, lines, risky, buttons, input, stopValue
   const autoLine = auto ? add('autoline', '') : null;
   if (note) add('wnote', note);
   const cid = 'c' + (++cardSeq) + '-' + Math.random().toString(36).slice(2, 7);     // this card, and only this card
-  state.waiting = { cid, type, title: title || head, text, buttons: buttons.map((b) => b.label), auto: !!auto, autoLeft: auto || 0, paused: false, code: code || '', route: rt ? route : '' };
+  state.waiting = { cid, type, title: title || head, text, buttons: buttons.map((b) => b.label), auto: !!auto, autoLeft: auto || 0, paused: false, code: code || '', route: rt ? route : '', risky: !!risky };
   if (!auto) tell('waiting', 'Spider needs you', title || head || 'A card is waiting', { tid: engine && engine.tid });
   R.emit('waiting', { title: title || head, type });
   if (desk) desk.beatSoon();                       // the note on your desktop shows Spider is waiting for you
   try { w.scrollIntoView({ block: 'nearest' }); } catch (e) { /* */ }
   if (box) setTimeout(() => box.focus(), 50);
   return new Promise((resolve) => {
-    const me = { resolve, stopValue, pause: null };
+    const me = { resolve, stopValue, pause: null, type, buttons, risky: !!risky };     // (buttons: for answers from afar, lib/remote.js)
     pending = me;
     for (const b of buttons) {
       const btn = document.createElement('button');
@@ -328,6 +333,34 @@ const ui = {
     state.mission = { tid: live.tid, state: live.state, cap: live.cap, goal: live.task, next: live.next || '', last: live.last || '',
       route: rt ? live.route : '', why, steps: steps.list.map((x) => ({ n: x.n, text: x.text, route: x.route, st: x.st })) };
   },
+  // The swarm board (6.0): one row per task, in its worker's colour. Clicking a row shows its window.
+  swarm(rows) {
+    state.swarm = rows;
+    const box = $('#swarm');
+    if (!box) return;
+    box.classList.toggle('hidden', !rows || !rows.length);
+    if (!rows || !rows.length) return;
+    const fin = rows.filter((r) => r.status).length;
+    $('#sw_sum').textContent = `${fin} of ${rows.length} finished`;
+    $('#sw_rows').replaceChildren(...rows.map((r) => {
+      const li = el('li', 'sw st-' + (STATE_VAR[r.state] ? r.state : 'idle') + (r.status ? ' end-' + r.status.toLowerCase() : ''));
+      const b = el('span', 'swbadge', String(r.n));
+      b.style.setProperty('--c', r.color);
+      const body = el('span', 'swbody');
+      body.append(el('span', 'swtask', r.task), el('span', 'swcap', r.result && r.status ? `${r.result.title}: ${clean(r.result.text || '', 140)}` :
+        [r.tid, r.cap || r.words, r.step ? 'step ' + r.step : ''].filter(Boolean).join(' · ')));
+      li.append(b, body);
+      li.title = r.task;
+      if (r.win != null || r.tab != null) {
+        li.classList.add('go');
+        li.onclick = () => {
+          if (r.win != null) chrome.windows.update(r.win, { focused: true }).catch(() => {});
+          if (r.tab != null) chrome.tabs.update(r.tab, { active: true }).catch(() => {});
+        };
+      }
+      return li;
+    }));
+  },
   result({ title, text, report, file, guess }) {
     state.result = { title, text, report: report || null, file: file ? file.name : null, guess: guess ? { id: guess.id, sure: guess.sure, said: null } : null };
     const r = $('#result');
@@ -400,7 +433,7 @@ async function loadSettings() {
   adapters = await loadAdapters(settings.adapterOverrides);
   settings.ais = settings.ais.filter((n) => adapters[n] && n !== 'boba');
   if (!settings.ais.length) settings.ais = DEFAULTS.ais.slice();
-  if (!settings.ais.includes(settings.brain)) settings.brain = settings.ais[0];
+  SET.fitBrains(settings);
   lastSaved = JSON.stringify(plain(settings));
   await chrome.storage.local.set({ settings: plain(settings), spiderMeta: meta });
 }
@@ -432,7 +465,8 @@ async function noteSettingChanges(changes, where) {
 }
 
 // The SPHERE website sees Spider's state word, step and route only while you
-// allow it (Settings, Connected apps). Switched off, what it was told is taken back.
+// allow it (Settings, Connected apps), and the task and next step only with a second
+// yes there. Switched off, what it was told is taken back.
 function syncSphere() {
   if (!settings) return;
   if (settings.sphereSiteState === true) { if (engine) engine.shareSphere(true); }
@@ -452,6 +486,7 @@ async function applySettings() {
   syncHelperIds().catch(() => {});
   applyLook();
   if ($('#brain')) fillSelectors();
+  if (remote) remote.poke();             // remote control follows its switches at once (lib/remote.js)
   if (document.querySelector('#autoallow')) showAuto();
   if ($('#project') && document.activeElement !== $('#project')) $('#project').value = settings.project || '';
   if ($('#loopruns') && document.activeElement !== $('#loopruns')) $('#loopruns').value = settings.loopRuns;
@@ -523,14 +558,18 @@ chrome.storage.onChanged.addListener(async (ch, area) => {
 
 function fillSelectors() {
   const label = (n) => (adapters[n] && adapters[n].label) || n;
-  const brain = $('#brain');
-  brain.replaceChildren(...settings.ais.map((n) => new Option(label(n), n, false, n === settings.brain)));
-  const judge = $('#judge');
-  judge.replaceChildren(new Option('nobody', ''), ...settings.ais.map((n) => new Option(label(n), n, false, n === settings.judge)));
+  const opts = (names, sel) => names.map((n) => new Option(label(n), n, false, n === sel));
+  const built = (names, sel) => { const g = document.createElement('optgroup'); g.label = 'Built into Spider'; g.append(...opts(names, sel)); return g; };
+  // the website AIs you ticked, then the brains built into Spider (6.0): a local AI on this PC,
+  // and Spider's own brain (plain steps only, so it plans tasks but answers no questions)
+  const p = brainChoices(adapters, settings.ais, 'plan');
+  $('#brain').replaceChildren(...opts(p.web, settings.brain), built(p.built, settings.brain));
+  const j = brainChoices(adapters, settings.ais, 'judge');
+  $('#judge').replaceChildren(new Option('nobody', ''), ...opts(j.web, settings.judge), built(j.built, settings.judge));
   const pick = $('#aipick');
-  pick.replaceChildren(...settings.ais.map((n) => {
+  pick.replaceChildren(...j.web.concat(j.built).map((n) => {
     const l = document.createElement('label');
-    const c = document.createElement('input'); c.type = 'checkbox'; c.value = n; c.checked = true;
+    const c = document.createElement('input'); c.type = 'checkbox'; c.value = n; c.checked = !adapters[n].builtin;   // a local AI only when you tick it
     l.append(c, document.createTextNode(label(n)));
     return l;
   }));
@@ -581,12 +620,23 @@ async function workTab(task) {
   } else if (want && /^chrome-extension:/i.test(want)) {
     log('ℹ', 'Spider can work in its own SPHERE and LEGO pages, but not in that extension page. Working in a website tab instead.');
   }
-  let [active] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
-  if (ok(active)) return active;
-  const tabs = (await chrome.tabs.query({})).filter((t) => ok(t) && isWebUrl(t.url)).sort(recent);
-  if (tabs[0]) return tabs[0];
+  const here = await lookingAt();
+  if (here) return here;
   log('ℹ', 'No website tab was open, so Spider opened a search page (DuckDuckGo) to start from.');
   return chrome.tabs.create({ url: 'https://duckduckgo.com/', active: true });
+}
+
+// The page you are looking at: the active tab of the window you used last, but never Spider's own
+// AI window (its chats, the swarm's too); if that is where you were, the website tab you used last.
+// Go and the swarm both start a task that names no page here. (6.0: the swarm took the AI window's
+// chat page when that window was the last one used; the full lab run found it.)
+async function lookingAt() {
+  const brain = engine.brainState || {};
+  const ok = (t) => t && workable(t.url) && t.windowId !== brain.win && t.id !== brain.tab;
+  const [active] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+  if (ok(active)) return active;
+  const recent = (a, b) => (b.lastAccessed || 0) - (a.lastAccessed || 0);
+  return (await chrome.tabs.query({})).filter((t) => ok(t) && isWebUrl(t.url)).sort(recent)[0] || null;
 }
 
 // ---------------------------------------------------------------- modes and Go
@@ -683,17 +733,19 @@ function setMode(m) {
   for (const b of document.querySelectorAll('#modes button')) b.classList.toggle('on', b.dataset.mode === m);
   $('#hint').textContent = hintFor(m);
   $('#task').placeholder = PLACEHOLDERS[m];
-  $('#brainrow').classList.toggle('hidden', !(m === 'do' || m === 'loop' || m === 'tools'));
+  $('#brainrow').classList.toggle('hidden', !(m === 'do' || m === 'loop' || m === 'tools' || m === 'swarm'));
   $('#looprow').classList.toggle('hidden', m !== 'loop');
   $('#go').textContent = m === 'loop' ? 'Start work loop' : 'Go';
   $('#aipick').classList.toggle('hidden', !(m === 'ask' || m === 'research'));
   $('#judgerow').classList.toggle('hidden', !(m === 'ask' || m === 'research'));
   $('#pagesrow').classList.toggle('hidden', m !== 'crawl');
-  $('#projrow').classList.toggle('hidden', !(m === 'do' || m === 'loop' || m === 'tools'));
+  $('#projrow').classList.toggle('hidden', !(m === 'do' || m === 'loop' || m === 'tools' || m === 'swarm'));
+  $('#task').rows = m === 'swarm' ? 6 : 3;
   renderRecent();
 }
 
-async function go() {
+async function go(opts = {}) {
+  const from = opts && opts.from ? opts.from : '';            // '' (this panel), or a remote channel (lib/remote.js)
   const text = $('#task').value.trim();
   if (!text && mode !== 'loop') { $('#task').focus(); log('✎', 'Type what you want first.'); return; }
   if (engine.busy || engine.looping || selftesting) return;
@@ -706,10 +758,25 @@ async function go() {
   try {
     if (mode === 'do') {
       await saveSettings({ brain: $('#brain').value || settings.brain, project: $('#project').value.trim() || settings.project });
-      const tab = await workTab(text);
-      log('▶', `Task: ${text}`);
-      log('🗂', `Working in: ${tab.title || tab.url}`);
-      await engine.runAgent(text, tab.id, { project: settings.project });
+      const tab = from && settings.remoteHere !== true ? await remoteTab(text) : await workTab(text);   // Settings, Remote control
+      log('▶', `${from ? 'Task from ' + (RM.CHANNELS[from] || from) : 'Task'}: ${text}`);
+      log('🗂', `Working in: ${tab.title || tab.url || tab.pendingUrl || 'a new tab'}`);
+      await engine.runAgent(text, tab.id, { project: settings.project, from: from || undefined });
+    } else if (mode === 'swarm') {
+      await saveSettings({ brain: $('#brain').value || settings.brain, project: $('#project').value.trim() || settings.project });
+      const lines = swarmTasks(text, 1000);
+      const max = Number(settings.swarmTasks) || 12;
+      if (lines.length > max) log('ℹ', `Only the first ${max} tasks run in one swarm (Settings, Swarm: "Tasks in one swarm"); ${lines.length - max} were left out.`);
+      // the page you are looking at, found the way Go finds it (from afar: none, so nothing you left
+      // open is used, unless Settings, Remote control, "Tasks from afar may use the tab you left open" is on)
+      const here = !from || settings.remoteHere === true ? await lookingAt() : null;
+      const start = here && isWebUrl(here.url) ? here.url : '';
+      const list = lines.slice(0, max).map((t) => {
+        const want = pageInTask(t);                 // the page the task names, else the page you are looking at
+        return { task: t, url: want && (isWebUrl(want) || spiderPage(want)) ? want : start };
+      });
+      log('▶', `Swarm: ${list.length} task${list.length === 1 ? '' : 's'}`);
+      await engine.runSwarm(list, { project: settings.project, brain: $('#brain').value || settings.brain });
     } else if (mode === 'ask' || mode === 'research') {
       const ais = chosenAIs();
       if (!ais.length) { log('✎', 'Tick at least one AI.'); setStatus('Idle'); return; }
@@ -817,7 +884,7 @@ async function proveIt(opts = {}) {
   $('#go').disabled = true;
   log('🧪', 'Self-test started.');
   try {
-    const t = new SelfTest({ engine, helper, ui, settings, hooks: { runSchedule, makeReport, notes: () => state.notes || [] } });
+    const t = new SelfTest({ engine, helper, ui, settings, hooks: { runSchedule, makeReport, notes: () => state.notes || [], remote: (text, ch) => runRemote(text, ch) } });
     const r = await t.run({ interactive: opts.interactive !== false, desktop: opts.desktop !== false, only: opts.only || null });
     const bad = r.records.filter((x) => x.pass === false);
     ui.result({ title: 'Self-test finished', text: `${r.env.label}\n${r.passed} passed, ${r.failed} failed, ${r.open} not run, in ${r.seconds}s.` +
@@ -1252,6 +1319,13 @@ function snapshot() {
       desktop: !!(helper.info && helper.info.desktop), trace: !!helper.trace },
     desktop: { wanted: settings.desktop !== false, connected: !!(desk && desk.connected) },
     brain: engine ? engine.order(settings.brain).slice(0, 3) : [],
+    // 6.0: the brains, the swarm board, remote control and the spiders on pages (the Debug page shows them live)
+    brains: { brain: settings.brain, brainLabel: engine ? engine.label(settings.brain) : settings.brain, judge: settings.judge || '',
+      judgeLabel: settings.judge ? (engine ? engine.label(settings.judge) : settings.judge) : '', pre: settings.preBrain !== false },
+    swarm: state.swarm && state.swarm.length ? Object.assign(swarmCounts(state.swarm),
+      { rows: state.swarm.map((r) => ({ n: r.n, state: r.state, tid: r.tid || '', step: r.step || 0, status: r.status || '', cap: String(r.cap || '').slice(0, 80) })) }) : null,
+    remote: remote ? Object.assign({}, remote.info, { holder: remoteHolder, locked: pinLocked(), lockedMins: pinLocked() ? Math.ceil((pinLockUntil - Date.now()) / 60000) : 0 }) : null,
+    pageSpiders: crawlPorts.size,
     loosened: SET.loosened(settings), notes: startNotes.slice(), log: state.log.slice(-40),
   };
 }
@@ -1344,6 +1418,229 @@ async function taskFromDesktop(text) {
   return Object.assign({ tid: engine.tid }, r);
 }
 
+// ---------------------------------------------------------------- remote control (6.0, lib/remote.js)
+// Your phone (an ntfy.sh topic), the SPHERE website and Spider's own SPHERE page send commands
+// here. Each goes through the same rules (Settings, Remote control), shows in the log with where
+// it came from, and goes in the silk ledger as REMOTE, done or refused.
+let remote = null;
+let remoteHolder = false;      // only one open panel listens (the first; another takes over when it closes)
+const pinMisses = [];          // when wrong PINs came
+let pinLockUntil = 0;
+const CHANNEL_ICON = { phone: '📱', sphere: '🌐', page: '🕸' };
+
+function remoteSnapshot() {
+  const live = (engine && engine.live) || {};
+  const busy = !!(engine && (engine.busy || engine.looping));
+  const w = state.waiting;
+  const rows = state.swarm || [];
+  const end = engine && engine.lastEnd;
+  return {
+    busy, state: live.state || '', tid: busy ? (engine.tid || live.tid || '') : '', step: live.step || 0, paused: !!(engine && engine.paused),
+    task: busy ? (live.task || '') : '',
+    card: w ? { type: w.type, risky: !!w.risky, title: w.title || '', buttons: (w.buttons || []).filter((b) => b !== 'Wait') } : null,
+    swarm: busy && rows.length ? swarmCounts(rows) : null,
+    brain: engine ? engine.label(settings.brain) : String(settings.brain || ''),
+    last: !busy && end && end.tid ? `${end.tid} ${end.status}` : '',
+  };
+}
+
+function pinLocked() { return Date.now() < pinLockUntil; }
+
+// A wrong PIN counts; too many in 10 minutes and remote commands lock (stop still works).
+async function notePin(c) {
+  if (!String(settings.remotePin || '').trim() || !c || !c.pinGiven || c.pinOk) return;
+  const now = Date.now();
+  const mins = Math.max(1, Number(settings.remotePinLock) || 10);         // Settings, Remote control
+  pinMisses.push(now);
+  while (pinMisses.length && now - pinMisses[0] > mins * 60000) pinMisses.shift();
+  const most = Math.max(1, Number(settings.remotePinTries) || 5);
+  if (pinMisses.length >= most && !pinLocked()) {
+    pinLockUntil = now + mins * 60000;
+    pinMisses.length = 0;
+    log('🔒', `Remote control: ${most} wrong PIN${most === 1 ? '' : 's'} in ${mins} minutes, so commands from afar are locked for ${mins} minutes (stop still works).`);
+    debug('remote', 'locked', { tries: most, minutes: mins }, 1);
+    await silkRemote(`LOCKED for ${mins} minutes after ${most} wrong PIN(s)`);
+  }
+}
+
+async function silkRemote(summary) {
+  try { if (silk && silk.writable()) await silk.append('REMOTE', 'DECISION', summary); } catch (e) { /* the ledger is locked: the log still says it */ }
+}
+
+// What came in, said safely: an answer's words are never written down, only how long it was.
+function remoteSaid(c) {
+  if (!c.cmd) return `"${clean(c.word, 30)}"`;
+  if (c.cmd === 'answer') return `answer (${c.arg.length} character${c.arg.length === 1 ? '' : 's'})`;
+  return c.arg ? `${c.cmd} "${clean(c.arg, 120)}"` : c.cmd;
+}
+
+async function runRemote(text, channel) {
+  const c = RM.parseCommand(text, channel === 'phone' ? settings.remotePin : '');
+  if (!c) return '';
+  const where = RM.CHANNELS[channel] || channel;
+  const w = state.waiting;
+  const verdict = RM.mayRun(c, { channel, settings, card: w ? { type: w.type, risky: !!w.risky } : null, locked: pinLocked() });
+  if (channel === 'phone') await notePin(c);
+  const said = remoteSaid(c);
+  if (!verdict.ok) {
+    const d = verdict.setting && SET.def(verdict.setting);
+    log('📵', `From ${where}: ${said} - not done: ${verdict.why}.`);
+    debug('remote', 'refused', { channel, cmd: c.cmd || c.word, why: verdict.why, setting: verdict.setting || '' }, 1);
+    await silkRemote(`REFUSED from ${channel}: ${said} :: ${verdict.why}`);
+    return `Not done: ${verdict.why}.` + (d ? ` (Settings, Remote control: "${d.label}")` : '');
+  }
+  let out;
+  try { out = await doRemote(c, channel); } catch (e) { out = 'Spider hit a problem with that: ' + String((e && e.message) || e); }
+  log(CHANNEL_ICON[channel] || '📱', `From ${where}: ${said} - ${out}`);
+  debug('remote', 'done', { channel, cmd: c.cmd, out: clean(out, 160) }, 1);
+  await silkRemote(`${c.cmd.toUpperCase()} from ${channel}${c.arg && c.cmd !== 'answer' ? ': ' + clean(c.arg, 160) : ''} :: ${clean(out, 200)}`);
+  return out;
+}
+
+// Task, card and brain details: your phone with "Put task details in phone alerts"; Spider's
+// own SPHERE page always (it is Spider's); the SPHERE website only with Settings, Connected
+// apps, "Also show the task and next step on the SPHERE website" (off as Spider ships).
+function remoteDetails(channel) {
+  if (channel === 'page') return true;
+  if (channel === 'phone') return settings.phoneDetails === true;
+  return channel === 'sphere' && settings.sphereSiteDetails === true;
+}
+
+async function doRemote(c, channel) {
+  const details = remoteDetails(channel);
+  const where = RM.CHANNELS[channel] || channel;
+  switch (c.cmd) {
+    case 'help': return RM.helpText(settings, channel);
+    case 'status': return RM.statusText(remoteSnapshot(), { details, brain: channel !== 'sphere' || details });
+    case 'stop': {
+      const was = !!(engine.busy || engine.looping || pending);
+      stopAll(where);
+      return was ? 'Stopping everything Spider was doing.' : 'Spider was not doing anything.';
+    }
+    case 'pause':
+      if (await pauseOrResume(where, 'pause')) return 'Pausing at the next safe point (resume carries on, stop still stops).';
+      return engine.paused ? 'Spider is already paused.' : 'Nothing to pause: Spider is idle.';
+    case 'resume':
+      if (await pauseOrResume(where, 'resume')) return 'Carrying on.';
+      return 'Nothing to resume: Spider is not paused.';
+    case 'allow': case 'skip': case 'pick': case 'answer': return answerFromAfar(c.cmd, c.arg, details);
+    case 'do': case 'swarm': return remoteStart(c.cmd, c.arg, channel, details);
+    case 'brain': return c.arg ? remoteBrain(c.arg, channel) : brainWords();
+    default: return 'Spider does not know that command (send help).';
+  }
+}
+
+// The card that waits, answered as if you pressed its button.
+function answerFromAfar(cmd, arg, details) {
+  const w = state.waiting, me = pending;
+  if (!w || !me) return 'No card is waiting.';
+  const press = (v) => { clearWaiting(); me.resolve(v); };
+  const choices = () => (me.buttons || []).map((b, i) => `${i + 1} ${b.label}`).join(', ');
+  if (cmd === 'allow') {
+    if (w.type === 'approve') { press('allow'); return `Allowed${details && w.title ? ': ' + clean(w.title, 120) : ''}.`; }
+    if (w.type === 'plan') { press(true); return 'Running the plan.'; }
+    if (w.type === 'choice') return `That card has choices: send pick <number>${details ? ' (' + choices() + ')' : ''}.`;
+    return 'That card asks you something: send answer <words>.';
+  }
+  if (cmd === 'skip') {
+    if (w.type === 'approve') { press('skip'); return 'Skipped that step.'; }
+    if (w.type === 'plan') { press(false); return 'Cancelled the plan.'; }
+    return w.type === 'ask' ? 'That card asks you something: send answer <words>, or stop.' : `That card has choices: send pick <number>, or stop${details ? ' (' + choices() + ')' : ''}.`;
+  }
+  if (cmd === 'pick') {
+    if (w.type !== 'choice') return 'Pick is for a card with choices; this one takes allow or skip' + (w.type === 'ask' ? ' (it asks you something: answer <words>)' : '') + '.';
+    const n = parseInt(String(arg || ''), 10);
+    const b = Number.isFinite(n) ? (me.buttons || [])[n - 1] : null;
+    if (!b) return `Send a number from 1 to ${(me.buttons || []).length}${details ? ' (' + choices() + ')' : ''}.`;
+    press(typeof b.value === 'function' ? b.value(null) : b.value);
+    return `Picked ${n}${details ? ' (' + b.label + ')' : ''}.`;
+  }
+  if (cmd === 'answer') {
+    if (w.type !== 'ask') return 'No card is asking you anything.';
+    if (!String(arg || '').trim()) return 'Answer what? Like: answer blue';
+    press(String(arg).trim());
+    return 'Answered.';
+  }
+  return 'Spider does not know that command (send help).';
+}
+
+// A task from afar: the same as Go here, but in a new tab (never the one you left open,
+// unless Settings, Remote control, "Tasks from afar may use the tab you left open" is on).
+function remoteStart(kind, text, channel, details) {
+  const lines = kind === 'swarm' ? RM.swarmLines(text) : [String(text || '').trim()].filter(Boolean);
+  if (!lines.length) return kind === 'swarm' ? 'Swarm what? Like: swarm find the price of milk ; find the price of eggs' : 'Do what? Like: do find the price of milk on example.com';
+  if (engine.busy || engine.looping || selftesting) return 'Spider is busy: send stop first, or wait until it finishes.';
+  if (!silk.writable()) return 'Spider will not act until its ledger is looked at (at the PC).';
+  setMode(kind);
+  $('#task').value = lines.join('\n');
+  go({ from: channel }).catch((e) => log('✗', String((e && e.message) || e)));    // the answer goes now; you hear again when it ends (Notifications)
+  return kind === 'swarm'
+    ? `Starting a swarm of ${lines.length} task${lines.length === 1 ? '' : 's'}${details ? ': ' + clean(lines.join(' · '), 200) : ''}. Each asks for your Allow as usual.`
+    : `Starting the task${details ? ': ' + clean(lines[0], 160) : ''}. ${settings.remoteHere === true ? 'It picks its tab the way Go does at the PC' : 'It works in a new tab'} and asks for your Allow as usual.`;
+}
+
+async function remoteTab(task) {
+  const want = pageInTask(task);
+  const url = want && (isWebUrl(want) || spiderPage(want)) ? want : 'https://duckduckgo.com/';
+  const brain = engine.brainState || {};
+  const wins = await chrome.windows.getAll({ windowTypes: ['normal'] }).catch(() => []);
+  const win = wins.find((x) => x.id !== brain.win && x.focused) || wins.find((x) => x.id !== brain.win);
+  return chrome.tabs.create(Object.assign({ url, active: true }, win ? { windowId: win.id } : {}));
+}
+
+function brainList() {
+  const p = brainChoices(adapters, settings.ais, 'plan');
+  return p.web.concat(p.built);
+}
+function brainWords() {
+  return `The brain is ${engine.label(settings.brain)}. Choices: ${brainList().map((n) => engine.label(n)).join(', ')}.`;
+}
+
+async function remoteBrain(arg, channel) {
+  const want = String(arg || '').trim().toLowerCase();
+  const all = brainList();
+  const alias = { own: 'spider', 'spider': 'spider', "spider's own brain": 'spider', 'no ai': 'spider', none: 'spider', local: 'local', 'local ai': 'local', 'this pc': 'local' };
+  const label = (n) => String(engine.label(n)).toLowerCase();
+  const pick = (alias[want] && all.includes(alias[want]) && alias[want])
+    || all.find((n) => n.toLowerCase() === want || label(n) === want)
+    || all.find((n) => n.toLowerCase().startsWith(want) || label(n).startsWith(want));
+  if (!pick) return `No brain called "${clean(arg, 30)}". Choices: ${all.map((n) => engine.label(n)).join(', ')}.`;
+  if (engine.busy || engine.looping) return 'Spider is busy: the brain changes between tasks (send stop first, or wait).';
+  if (pick === settings.brain) return `The brain is already ${engine.label(pick)}.`;
+  await saveSettings({ brain: pick }, { where: 'remote: ' + (RM.CHANNELS[channel] || channel) });
+  return `The brain is now ${engine.label(pick)}.`;
+}
+
+// Who sent a SPHERE command: Spider's own SPHERE page, or the bridge on the SPHERE website
+// (the addresses sphere-bridge.js runs on: this PC, and cavemanfocus.si). Nobody else.
+function sphereChannel(sender) {
+  if (!sender || sender.id !== chrome.runtime.id) return '';
+  const url = String(sender.url || (sender.tab && sender.tab.url) || '');
+  if (url.startsWith(chrome.runtime.getURL('sphere.html'))) return 'page';
+  try {
+    const u = new URL(url);
+    if (u.protocol === 'http:' && (u.hostname === 'localhost' || u.hostname === '127.0.0.1')) return 'sphere';
+    if (u.protocol === 'https:' && (u.hostname === 'cavemanfocus.si' || u.hostname === 'www.cavemanfocus.si')) return 'sphere';
+  } catch (e) { /* not a web page */ }
+  return '';
+}
+
+function startRemote() {
+  remote = new RM.RemoteLink({ settings: () => settings, onCommand: (text, ch) => runRemote(text, ch), log,
+    debug: (what, data, lvl) => debug('remote', what, data, lvl) });
+  const listen = () => { remoteHolder = true; remote.start(); return new Promise(() => {}); };     // held while this panel is open
+  if (globalThis.navigator && navigator.locks) navigator.locks.request('spider-remote-listener', listen).catch(() => {});
+  else listen();
+  chrome.runtime.onMessage.addListener((m, sender, reply) => {
+    if (!m || m.type !== 'sphere-command' || !remoteHolder) return undefined;
+    const ch = sphereChannel(sender);
+    if (!ch) return undefined;
+    runRemote(String(m.command || '').slice(0, 300), ch)
+      .then((text) => reply({ ok: true, text: text || '' }), (e) => reply({ ok: false, text: String((e && e.message) || e) }));
+    return true;                                   // the answer comes later
+  });
+}
+
 async function openDesktop(show) {
   try {
     const r = await desk.open(show);
@@ -1398,6 +1695,7 @@ async function main() {
   listenForDebugPage();
   engine = new Engine({ silk, ui, settings, adapters, helper });
   syncSphere();
+  startRemote();                       // your phone, messages and SPHERE (Settings, Remote control: all off as Spider ships)
   // Closing the panel stops Spider's work here, so the website hears "idle" (if it may hear anything).
   addEventListener('pagehide', () => {
     if (settings && settings.sphereSiteState === true) chrome.storage.local.set({ sphereLive: { state: 'idle', step: 0, route: '', at: Date.now() } }).catch(() => {});
@@ -1540,7 +1838,8 @@ async function main() {
   $('#checkais').addEventListener('click', async () => {
     if (engine.busy) return;
     log('🔎', 'Checking your AIs (nothing is sent)...');
-    await engine.checkAIs(settings.ais);
+    // your AIs, and a brain built into Spider when it is your brain or judge (6.0)
+    await engine.checkAIs([...new Set(settings.ais.concat([settings.brain, settings.judge].filter((n) => n && (adapters[n] || {}).builtin)))]);
   });
   $('#popout').addEventListener('click', () => chrome.windows.create({ url: chrome.runtime.getURL('panel.html'), type: 'popup', width: 440, height: 860 }));
   $('#settingsbtn').addEventListener('click', () => openSettingsPage());
@@ -1584,17 +1883,25 @@ async function main() {
 // Hooks for the automated tests (and for curious Keepers in DevTools).
 // The spider on the page (lib/crawler.js) holds a line to the panel that runs the task:
 // when this panel closes or Spider is reloaded, the line drops and it leaves the page at
-// once. A panel that is not running a task lets go of the line straight away.
+// once. A panel that is not running a task lets go of the line straight away. In a swarm the
+// workers run the tasks (each with its own spider), so a line is held while any of them is.
 const crawlPorts = new Set();
+const anyCrawling = () => !!engine && (!!engine.crawling || (engine.workers || []).some((w) => w && w.crawling));
 chrome.runtime.onConnect.addListener((port) => {
   if (!port || port.name !== 'spider-crawler') return;
-  if (!engine || !engine.crawling) { try { port.disconnect(); } catch (e) { /* gone */ } return; }
+  if (!anyCrawling()) {
+    debug('crawl', 'line refused', { tab: port.sender && port.sender.tab ? port.sender.tab.id : null, why: 'no task is running' });
+    try { port.disconnect(); } catch (e) { /* gone */ }
+    return;
+  }
   crawlPorts.add(port);
   port.onDisconnect.addListener(() => crawlPorts.delete(port));
 });
 
 window.spider = {
   state: () => JSON.parse(JSON.stringify(state)),
+  remote: () => (remote ? Object.assign(JSON.parse(JSON.stringify(remote.info)), { holder: remoteHolder, locked: pinLocked() }) : null),
+  remoteCommand: (text, channel = 'phone') => runRemote(String(text), channel),
   pageSpiders: () => crawlPorts.size,
   desktop: () => desk,
   openDesktop,

@@ -221,6 +221,29 @@ button.k-trust { background: color-mix(in srgb, var(--cf-green) 16%, transparent
 #mission .mbtns { display: flex; gap: .4rem; margin-top: .55rem; flex-wrap: wrap; }
 #mission .mbtns button { font-size: .8rem; padding: .28rem .6rem; background: color-mix(in srgb, var(--cf-surface-3) 70%, transparent); }
 #mission .mbtns button:first-child { border-color: color-mix(in srgb, var(--cf-gold) 50%, transparent); color: var(--cf-gold); }
+/* 6.0: the swarm board, one row per task in its worker's colour */
+#swarm {
+  margin: .6rem .85rem 0; padding: .55rem .7rem .6rem; border-radius: var(--cf-radius-l);
+  background: linear-gradient(160deg, var(--cf-surface-2), var(--cf-surface-1));
+  border: 1px solid var(--cf-line); box-shadow: var(--cf-shadow); font-size: .84rem;
+}
+#swarm .swh { display: flex; justify-content: space-between; align-items: baseline; font-weight: 700; margin-bottom: .3rem; }
+#swarm .swsum { font: 600 .74rem var(--cf-font-mono); color: var(--cf-ink-3); }
+#swarm .swrows { list-style: none; margin: 0; padding: 0; display: grid; gap: .3rem; }
+#swarm .sw { display: flex; gap: .5rem; align-items: flex-start; padding: .3rem .4rem; border-radius: var(--cf-radius-s);
+  border: 1px solid color-mix(in srgb, var(--sc, var(--cf-line)) 35%, transparent); background: color-mix(in srgb, var(--sc, var(--cf-blue)) 6%, transparent); }
+#swarm .sw.go { cursor: pointer; }
+#swarm .sw.go:hover { background: color-mix(in srgb, var(--sc, var(--cf-blue)) 14%, transparent); }
+#swarm .swbadge { flex: 0 0 auto; width: 1.45rem; height: 1.45rem; border-radius: 50%; display: grid; place-items: center;
+  font: 800 .78rem var(--cf-font-mono); color: #111; background: var(--c); box-shadow: 0 0 0 2px color-mix(in srgb, var(--c) 35%, transparent); }
+#swarm .swbody { display: grid; min-width: 0; }
+#swarm .swtask { font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#swarm .swcap { color: var(--cf-ink-2); font-size: .78rem; overflow-wrap: anywhere; }
+#swarm .sw.end-done .swcap { color: var(--cf-green); }
+#swarm .sw.end-failed .swcap, #swarm .sw.end-limit .swcap { color: var(--cf-red, #ff6b6b); }
+#swarm .sw.end-stopped .swcap { color: var(--cf-ink-3); }
+@media (prefers-reduced-motion: no-preference) { #swarm .sw.st-thinking .swbadge, #swarm .sw.st-browser .swbadge { animation: swpulse 1.6s ease-in-out infinite; } }
+@keyframes swpulse { 50% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--c) 18%, transparent); } }
 /* the state the mission card speaks for */
 #mission.st-idle, #mission.st-done { --sc: var(--cf-green); }
 #mission.st-thinking, #mission.st-research { --sc: var(--cf-violet); }

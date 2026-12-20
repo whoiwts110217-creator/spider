@@ -28,6 +28,7 @@ export const GROUPS = [
   { id: 'abilities', title: 'What Spider may use', blurb: 'Switch whole abilities on or off. A switched-off ability is not offered to the AI, and Spider refuses it if asked.' },
   { id: 'sites', title: 'Websites', blurb: 'Your own lists of sites Spider must never touch, or the only sites it may use.' },
   { id: 'brain', title: 'AI brain', blurb: 'Which AIs Spider uses, and how long it waits for them.' },
+  { id: 'swarm', title: 'Swarm', blurb: 'Several tasks at once, each with its own window and its own numbered spider.' },
   { id: 'limits', title: 'Limits and speed', blurb: 'How long tasks may run, how much of a page the AI sees, and how fast Spider goes.' },
   { id: 'python', title: 'Python', blurb: 'Running Python on your PC through the helper.' },
   { id: 'desktop', title: 'Spider on your desktop', blurb: 'The note on your Windows screen and its keys.' },
@@ -36,6 +37,7 @@ export const GROUPS = [
   { id: 'research', title: 'Research and reading sites', blurb: 'Searching the web and reading whole websites.' },
   { id: 'learning', title: 'Skills and learning', blurb: 'Learning from tasks that worked, replaying them, and guessing.' },
   { id: 'notify', title: 'Notifications', blurb: 'Telling you when Spider needs you or finishes.' },
+  { id: 'remote', title: 'Remote control', blurb: 'Your phone, any message and the SPHERE website: seeing, stopping and steering Spider from afar. All off as Spider ships; Spider listens only while its panel is open.' },
   { id: 'connections', title: 'Connected apps', blurb: 'Other Caveman Focus programs Spider can check on.' },
   { id: 'updates', title: 'Updates', blurb: 'Installing another Spider zip from your Downloads folder.' },
   { id: 'look', title: 'Look and feel', blurb: 'Theme, text size, motion, and the spider you can watch on the page.' },
@@ -224,9 +226,43 @@ export const SETTINGS = [
   { key: 'ais', group: 'brain', kind: 'choice', type: 'ais', default: ['chatgpt', 'claude', 'gemini'],
     label: 'Your AIs', help: 'Ticked AIs may be used, in this order. Spider uses your own logged-in AI websites, so nothing is paid for.' },
   { key: 'brain', group: 'brain', kind: 'choice', type: 'ai', default: 'chatgpt',
-    label: 'The AI that plans each step', help: 'If it is not ticked above, Spider uses the first ticked one.' },
+    label: 'The AI that plans each step', help: 'One of your AIs (if it is not ticked above, Spider uses the first ticked one), or one built into Spider: ' +
+      'Local AI (an AI program on this PC, set up below) or Spider\'s own brain (plain steps only, no AI at all: a task it cannot do as plain steps stops and says why).' },
   { key: 'judge', group: 'brain', kind: 'choice', type: 'ai', allowNone: true, default: '',
-    label: 'The AI that compares answers in Ask AIs', help: 'Nobody: Spider compares them itself, with plain math.' },
+    label: 'The AI that compares answers in Ask AIs', help: 'Nobody: Spider compares them itself, with plain math. Local AI (on this PC) can compare them too.' },
+  // 6.0: Spider's own brain (lib/instinct.js) and an AI program on this PC (lib/local-ai.js)
+  { key: 'preBrain', group: 'brain', kind: 'choice', type: 'choice', default: 'spider',
+    options: [{ value: 'spider', label: 'Spider\'s own brain does the plain steps first', risk: 'safe' }, { value: 'off', label: 'Off: the AI plans every step', risk: 'safe' }],
+    label: 'Spider\'s own brain goes first',
+    help: 'Spider reads the task itself first. Plain steps it is sure about (open a site, click or type into something the task names, search, choose in a list, press a key, ' +
+      'scroll, wait, find words) it does without asking any AI, through the same approvals and protections. The moment it is not sure, your AI takes over and is told ' +
+      'what was already done. A task made only of plain steps needs no AI at all. It never guesses: if two things on the page fit, the AI decides. ' +
+      'To use no AI at all, choose "Spider\'s own brain (no AI)" as the AI that plans each step (tick it in Your AIs first).' },
+  { key: 'localBrainUrl', group: 'brain', kind: 'choice', type: 'text', format: 'url-or-empty', default: 'http://127.0.0.1:11434',
+    label: 'Local AI: its address',
+    help: 'For "Local AI (on this PC)" in Your AIs: an AI program on this computer, so no website and no login. Ollama: http://127.0.0.1:11434 (start Ollama with ' +
+      'OLLAMA_ORIGINS=chrome-extension://* so it answers Spider). LM Studio: http://127.0.0.1:1234/v1. llama.cpp: http://127.0.0.1:8080/v1. ' +
+      'Spider only talks to an address on this PC unless you switch on "Local AI may be on another computer".' },
+  { key: 'localBrainKind', group: 'brain', kind: 'choice', type: 'choice', default: 'ollama',
+    options: [{ value: 'ollama', label: 'Ollama', risk: 'safe' }, { value: 'openai', label: 'OpenAI-style (LM Studio, llama.cpp, vLLM, others)', risk: 'safe' }],
+    label: 'Local AI: what kind of program it is', help: 'How Spider talks to it. Most local AI programs speak the OpenAI style; Ollama has its own.' },
+  { key: 'localBrainModel', group: 'brain', kind: 'choice', type: 'text', default: 'llama3.1',
+    label: 'Local AI: which model', help: 'The name the program knows the model by (Ollama: as "ollama list" shows it, like llama3.1 or qwen2.5). Bigger models plan better, smaller ones answer sooner.' },
+  { key: 'localBrainImages', group: 'brain', kind: 'choice', type: 'toggle', default: false,
+    label: 'Local AI: send it screenshots too', help: 'Only for a model that can see pictures (like llava or qwen2.5-vl). Off: it gets the page as text, which every model can read.' },
+  { key: 'localBrainRemote', group: 'brain', kind: 'protection', type: 'toggle', default: false, on: 'danger',
+    label: 'Local AI may be on another computer',
+    help: 'Off as Spider ships: the local AI must be on this PC (localhost or 127.0.0.1), so pages, tasks and screenshots it gets never leave the PC. ' +
+      'On: Spider also talks to an address on another computer, such as a server at home.',
+    offMeans: 'What Spider sends the local AI (your task, the page text, maybe screenshots) would go over the network to that computer.' },
+  // ------------------------------------------------------------ swarm (6.0, engine-swarm.js)
+  { key: 'swarmMax', group: 'swarm', kind: 'limit', type: 'number', min: 1, max: 16, step: 1, unit: 'tasks', default: 3,
+    label: 'Tasks at once', help: 'In the Swarm mode, this many tasks run at the same time; the others wait for a free worker. Each one that uses an AI website opens its own chat tab in the Spider window, and each window uses memory: on a 4 GB PC keep it at 3 or less. 1: one after another.' },
+  { key: 'swarmTasks', group: 'swarm', kind: 'limit', type: 'number', min: 1, max: 200, step: 1, unit: 'tasks', default: 12,
+    label: 'Tasks in one swarm', help: 'The most lines one swarm takes (one task per line). Lines past this are left out, and Spider says so.' },
+  { key: 'swarmWindows', group: 'swarm', kind: 'choice', type: 'choice', default: 'tile',
+    options: [{ value: 'tile', label: 'A window each, side by side (you can watch every spider)', risk: 'safe' }, { value: 'tabs', label: 'A tab each, in this window', risk: 'safe' }],
+    label: 'Where each task works', help: 'Windows side by side let you watch every task at once; they stay open afterwards so you can look at the results. A tab in the background is not drawn by the browser, so its spider only shows when you look at it.' },
   { key: 'answerTimeout', group: 'brain', kind: 'limit', type: 'number', min: 10, max: 7200, unit: 'seconds', default: 240,
     label: 'Longest wait for an AI\'s answer', help: 'After this Spider stops waiting and tells you, without sending again.' },
   { key: 'noStartSecs', group: 'brain', kind: 'limit', type: 'number', min: 10, max: 3600, unit: 'seconds', default: 30,
@@ -380,6 +416,64 @@ export const SETTINGS = [
     label: 'Put task details in phone alerts', help: 'Off: phone alerts only say what kind of thing happened and the task number.',
     offMeans: 'Your task text would go through the ntfy.sh service.' },
 
+  // ------------------------------------------------------------ remote control (6.0, lib/remote.js)
+  { key: 'remotePhone', group: 'remote', kind: 'protection', type: 'toggle', default: false, on: 'caution',
+    label: 'Take commands from your phone (ntfy.sh)',
+    help: 'Spider reads your command topic while its panel is open, and answers there. Send status, stop, pause or resume from the ntfy app, a browser, ' +
+      'an iPhone Shortcut ("Hey Siri, Spider stop"), Android Tasker or anything that can post to a web address; send help for the list. Answering cards ' +
+      'and starting tasks have their own switches below. Replies say only the state word, task number and step, unless "Put task details in phone alerts" is on.',
+    offMeans: 'Anyone who knows your command topic could see whether Spider is working, and stop, pause or resume it. Spider\'s replies (state word, task number, step) would go through ntfy.sh.' },
+  { key: 'remoteTopic', group: 'remote', kind: 'choice', type: 'text', format: 'url-or-empty', secret: true, default: '',
+    label: 'Command topic (an ntfy.sh address only you know)',
+    help: 'Like https://ntfy.sh/a-long-name-nobody-would-guess. Empty: your phone-alert address (Settings, Notifications). Anyone who knows it can read and send, so make it long and keep it secret.' },
+  { key: 'phoneToken', group: 'remote', kind: 'choice', type: 'text', secret: true, default: '',
+    label: 'ntfy access token (optional)',
+    help: 'For a protected topic (an ntfy account, or your own ntfy server): Spider sends it with every phone alert, reply and check, so only you can use the topic.' },
+  { key: 'remotePin', group: 'remote', kind: 'choice', type: 'text', format: 'pin-or-empty', secret: true, default: '',
+    label: 'PIN for remote commands',
+    help: '4 to 12 letters and digits, with at least one digit. Put it before a command: "1234 allow". Every command but stop and help needs it. It stops someone who can ' +
+      'send to your topic but has not read it; anyone who reads the topic sees it, so the topic itself must stay secret (or use an access token).' },
+  { key: 'remoteNoPin', group: 'remote', kind: 'protection', type: 'toggle', default: false, on: 'danger',
+    label: 'Let remote commands answer cards and start tasks without a PIN', help: 'Off: with no PIN set, your phone can only see, stop, pause and resume.',
+    offMeans: 'Anyone who can send to your command topic could answer Spider\'s cards or start tasks (if those are switched on), with no PIN.' },
+  { key: 'remotePinTries', group: 'remote', kind: 'limit', type: 'number', min: 1, max: 1000, step: 1, unit: 'tries', default: 5,
+    label: 'Wrong PINs before remote commands lock', help: 'Counts wrong PINs over the lock time below. While locked, only stop and help work from afar.' },
+  { key: 'remotePinLock', group: 'remote', kind: 'limit', type: 'number', min: 1, max: 1440, step: 1, unit: 'minutes', default: 10,
+    label: 'How long remote commands stay locked', help: 'After too many wrong PINs. Wrong PINs older than this are forgotten.' },
+  { key: 'remoteAnswers', group: 'remote', kind: 'protection', type: 'toggle', default: false, on: 'caution',
+    label: 'Answer Spider\'s cards from afar',
+    help: 'allow, skip, pick 2 and answer <words> answer the card that waits, as if you pressed its button. Risky cards need the next switch too. ' +
+      'To see what a card asks from your phone, switch on "Put task details in phone alerts" (Settings, Notifications).',
+    offMeans: 'Someone with your command topic (and PIN) could allow Spider\'s ordinary steps and plans, and answer its questions.' },
+  { key: 'remoteRed', group: 'remote', kind: 'protection', type: 'toggle', default: false, on: 'danger',
+    label: 'Risky cards too (send, pay, delete, agree, log in)', help: 'Off: a risky card waits for you at the PC; from afar you can only skip it or stop.',
+    offMeans: 'A risky step (sending, paying, deleting, agreeing or logging in) could be allowed from your phone, without you seeing the page.' },
+  { key: 'remoteTasks', group: 'remote', kind: 'protection', type: 'toggle', default: false, on: 'caution',
+    label: 'Start tasks from afar',
+    help: 'do <task>, swarm <task> ; <task> and brain <name>. A task from afar starts in a new tab, never in the one you left open (unless you turn on "Tasks from afar may use the tab you left open" below), and asks for your Allow as usual.',
+    offMeans: 'Someone with your command topic (and PIN) could start Spider tasks on this PC.' },
+  { key: 'remoteHere', group: 'remote', kind: 'protection', type: 'toggle', default: false, on: 'caution',
+    label: 'Tasks from afar may use the tab you left open',
+    help: 'Off: a task from afar always starts in a new tab, so it never works on a page you left open (your email, your bank, a form half filled in). On: it picks its tab the way Go does at the PC, which can be the tab you left open. A swarm from afar may then start on the page you left open too.',
+    offMeans: 'A task from afar could work in the tab you left open (your email, your bank, a form half filled in).' },
+  { key: 'remoteSphere', group: 'remote', kind: 'protection', type: 'toggle', default: false, on: 'caution',
+    label: 'Take commands from the SPHERE website',
+    help: 'Its Stop, Pause and Resume buttons (cavemanfocus.si, or your copy on this PC), in this browser. It is told only Spider\'s state word, never the task or the page. Spider\'s own SPHERE page always has these buttons.',
+    offMeans: 'The SPHERE website could stop, pause and resume Spider, and read its state word.' },
+  { key: 'remoteSphereAll', group: 'remote', kind: 'protection', type: 'toggle', default: false, on: 'danger',
+    label: 'Let SPHERE answer cards and start tasks too', help: 'Off: the SPHERE website and page can only see, stop, pause and resume. On: the same switches as your phone decide.',
+    offMeans: 'A page on the SPHERE website could answer Spider\'s cards or start tasks (if those are switched on).' },
+  { key: 'remoteEvery', group: 'remote', kind: 'limit', type: 'number', min: 2, max: 300, step: 1, unit: 'seconds', default: 10,
+    label: 'Check for commands every', help: 'How often Spider reads your command topic. Shorter answers sooner; each check is one small request to ntfy.sh.' },
+  { key: 'remoteMaxAge', group: 'remote', kind: 'limit', type: 'number', min: 10, max: 86400, step: 1, unit: 'seconds', default: 120,
+    label: 'Leave alone commands older than', help: 'A command sent while the panel was closed, or long ago, is not done: a "stop" from an hour ago must not stop a new task.' },
+  { key: 'remoteCatchUp', group: 'remote', kind: 'protection', type: 'toggle', default: false, on: 'caution',
+    label: 'Read commands sent while Spider was closed',
+    help: 'Off: Spider reads only the commands sent after its panel opened. On: when the panel opens it also reads the ones sent before, if they are younger than "Leave alone commands older than" above, so a status or a task you sent on the way home is done when you open Spider.',
+    offMeans: 'Commands sent while Spider was closed (younger than the age above) would be done when its panel opens.' },
+  { key: 'remoteRate', group: 'remote', kind: 'limit', type: 'number', min: 1, max: 600, step: 1, unit: 'a minute', default: 20,
+    label: 'Most commands a minute', help: 'More than this in one minute are left alone, so a flood of messages cannot keep Spider busy.' },
+
   // ------------------------------------------------------------ connected apps
   { key: 'missionControlUrl', group: 'connections', kind: 'choice', type: 'text', format: 'local-url-or-empty', default: 'http://127.0.0.1:8765/',
     label: 'Mission Control address', help: 'Your local Mission Control dashboard. Spider only checks whether it answers, and opens it for you.' },
@@ -389,6 +483,10 @@ export const SETTINGS = [
     label: 'Show what Spider is doing on the SPHERE website',
     help: 'Off: the SPHERE website (cavemanfocus.si, or your own copy on this PC) and Spider only share the spin. On: the website can also show Spider\'s state word, its step number and where the next step goes, never the task, the page or anything typed. It stays in this browser.',
     offMeans: 'The SPHERE website could see when Spider is working, its step number and where the next step goes (never the task, the page or anything typed).' },
+  { key: 'sphereSiteDetails', group: 'connections', kind: 'protection', type: 'toggle', default: false, on: 'danger',
+    label: 'Also show the task and next step on the SPHERE website',
+    help: 'Off: the website gets the four coarse things above at most, and its Status button never says the task, the card or the brain. On: with "Show what Spider is doing" on, the website also shows the task\'s words and the next step (each cut to 120 characters, card numbers and words after "password" or "PIN" hidden); with "Take commands from the SPHERE website" on (Remote control), its Status answer says the task, the card and the brain. Any page on that website can read what it shows.',
+    offMeans: 'Pages on the SPHERE website could read your task\'s words, Spider\'s next step, the card waiting for you and the brain.' },
 
   // ------------------------------------------------------------ updates
   { key: 'updateBackups', group: 'updates', kind: 'limit', type: 'number', min: 0, max: 100, unit: 'backups', default: 3,
@@ -431,6 +529,26 @@ export const SETTINGS = [
     label: 'Keep the page spider still when the computer asks for less motion',
     help: 'Windows can ask apps for less motion (Settings, Accessibility, Visual effects: Animation effects off). On: the page spider then appears at each step without walking, ' +
       'like the panel emblem. Off: it walks anyway. Spider\'s own "Less motion" always keeps it still.' },
+  // 6.0: more moves (lib/crawler.js)
+  { key: 'pageSpiderLeap', group: 'look', kind: 'choice', type: 'toggle', default: true,
+    label: 'The page spider leaps across long distances',
+    help: 'When the next thing is far away (more than about a third of the screen), it crouches, jumps and lands beside it instead of walking. ' +
+      'A leap never takes longer than the longest walk, so it does not slow Spider down. Off: it always walks.' },
+  { key: 'pageSpiderBubbles', group: 'look', kind: 'choice', type: 'toggle', default: true,
+    label: 'The page spider shows small bubbles',
+    help: 'Three dots while Spider thinks, a question mark while it waits for you or when a step did not work, two bars while paused, the name of a key Spider presses ' +
+      '(Enter, Tab, Esc), and what Spider chose in a list. Only on your screen: the bubbles hide with the spider for the screenshots an AI sees. Never what Spider types.' },
+  { key: 'pageSpiderAside', group: 'look', kind: 'choice', type: 'toggle', default: true,
+    label: 'The page spider steps off the result when the task is done',
+    help: 'If it is standing on text, a picture or a button when the task ends (often the result), it walks to the nearest clear spot before it celebrates and climbs away, ' +
+      'so you can read what the page says. Off: it celebrates where it stands.' },
+  { key: 'pageSpiderIdleMins', group: 'look', kind: 'limit', type: 'number', min: 0, max: 240, step: 1, unit: 'minutes', default: 10,
+    label: 'The page spider leaves a quiet page after',
+    help: 'A safety net: if it hears nothing from Spider for this long, it climbs away by itself (a task that ends always sends it away at once). 0: it only leaves when Spider tells it to, ' +
+      'or when the Spider panel closes.' },
+  { key: 'pageSpiderTourCount', group: 'look', kind: 'limit', type: 'number', min: 1, max: 40, step: 1, unit: 'things', default: 4,
+    label: 'How many things the developer bay\'s Test walk visits',
+    help: 'The Test walk (Debug, developer bay) shows the spider on the page you are looking at: it walks to this many links, buttons or boxes and taps the air above them. Nothing is clicked.' },
 
   // ------------------------------------------------------------ debug
   { key: 'practiceMode', group: 'debug', kind: 'choice', type: 'toggle', default: false,
@@ -568,7 +686,8 @@ export const PRESETS = [
       'It types the secrets your task gives it, clicks agree notices on AI websites, sends unanswered messages again, keeps working if the ledger ' +
       'is broken, may work on its own pages, and runs up to 500 steps per task and 10,000 Boba tasks per loop. ' +
       'Not changed (each has its own switch): whether web pages can give Spider orders, hiding secrets from the AI and the ledger, ' +
-      'your site lists, robots.txt, the Clicker\'s window checks, and which other extensions may use the helper.',
+      'your site lists, robots.txt, the Clicker\'s window checks, which other extensions may use the helper, remote control from your phone ' +
+      'or the SPHERE website, what the SPHERE website sees, and a local AI on another computer.',
     values: Object.assign({}, ALL_AUTO, {
       secretsTyping: 'auto', agreeNotices: 'click', resendUnanswered: 'auto', tamperLock: 'off', ownPages: true, loopAskTask: false,
       stepMode: false, practiceMode: false, realClicksOnly: false, noteNeedsKey: false, noteOwnerOnly: false, scriptFingerprint: false,
@@ -580,7 +699,8 @@ export const PRESETS = [
       'secretsOutOfRecords', 'pageInstructions', 'ownPages', 'tamperLock', 'agreeNotices', 'resendUnanswered', 'realClicksOnly', 'helperExtraIds',
       'noteNeedsKey', 'noteOwnerOnly', 'scriptFingerprint', 'updatesInFolder', 'ledgerCheck', 'confirmLoosening', 'clickerWatchWindow',
       'clickerReplacePresets', 'clickerAnyKey', 'clickerSameProgram', 'guessSensitive', 'crawlRobots', 'crawlSameSite', 'phoneDetails',
-      'sphereSiteState', 'practiceMode', 'stepMode']) },
+      'sphereSiteState', 'sphereSiteDetails', 'localBrainRemote', 'remotePhone', 'remoteNoPin', 'remoteAnswers', 'remoteRed', 'remoteTasks',
+      'remoteHere', 'remoteCatchUp', 'remoteSphere', 'remoteSphereAll', 'practiceMode', 'stepMode']) },
   { id: 'balanced', name: 'Balanced', blurb: 'Ordinary steps and plans go ahead after a 10-second countdown. Anything risky still waits for your click.',
     values: { approveOrdinary: 'countdown', approvePlans: 'countdown', approveDesktop: 'countdown', approveClickerDry: 'countdown', autoSecs: 10 } },
   { id: 'handsoff', name: 'Hands-off', blurb: 'Ordinary steps just happen. Sending, deleting, agreeing, risky keys, Python and live Clicker runs get a 30-second countdown you can stop. Spending money and opening programs still always ask.',
@@ -647,6 +767,7 @@ export function validate(key, value) {
       if (d.format === 'url-or-empty' && t && !/^https?:\/\/\S+$/i.test(t)) return bad('must start with http:// or https:// (or be empty)');
       if (d.format === 'local-url-or-empty' && t && !/^https?:\/\/(127\.0\.0\.1|localhost|\[::1\])(:\d+)?(\/\S*)?$/i.test(t)) return bad('must be a local address like http://127.0.0.1:8765/ (or empty)');
       if (d.format === 'search' && (!/^https?:\/\/\S+$/i.test(t) || !t.includes('{q}'))) return bad('must be a web address with {q} where the words go');
+      if (d.format === 'pin-or-empty' && t && !/^(?=.*\d)[A-Za-z0-9]{4,12}$/.test(t)) return bad('must be 4 to 12 letters and digits, with at least one digit (or empty)');
       if (t.length > 2000) return bad('is too long');
       return { ok: true, value: t };
     }
@@ -703,9 +824,17 @@ export function resolve(stored) {
     if (r.ok) out[k] = r.value; else problems.push({ key: k, why: r.error + ' (using the default)' });
   }
   for (const [k, v] of Object.entries(src)) if (ALIASES[k]) ALIASES[k](v, out, out);
-  if (!out.ais.includes(out.brain)) out.brain = out.ais[0];
-  if (out.judge && !out.ais.includes(out.judge)) out.judge = '';
+  fitBrains(out);
   return { settings: out, problems };
+}
+
+// The brain and the judge are one of your ticked AIs, or one built into Spider (6.0): Local AI
+// (an AI program on this PC) for either, Spider's own brain (plain steps, no AI) as the brain only.
+export const BUILT_IN_BRAIN_NAMES = ['local', 'spider'];
+export function fitBrains(s) {
+  if (!s.ais.includes(s.brain) && !BUILT_IN_BRAIN_NAMES.includes(s.brain)) s.brain = s.ais[0];
+  if (s.judge && !s.ais.includes(s.judge) && s.judge !== 'local') s.judge = '';
+  return s;
 }
 
 // Apply a patch of changes to a complete settings object. Returns the new
@@ -723,8 +852,7 @@ export function applyPatch(cur, patch) {
     if (!r.ok) { errors.push({ key: k, error: r.error }); continue; }
     next[k] = r.value;
   }
-  if (!next.ais.includes(next.brain)) next.brain = next.ais[0];
-  if (next.judge && !next.ais.includes(next.judge)) next.judge = '';
+  fitBrains(next);
   return { settings: next, changes: diff(cur, next), errors };
 }
 

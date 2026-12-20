@@ -15,8 +15,10 @@
 
 import { Tab, onUserCancel } from './tab.js';
 import { AIChat } from './ai.js';
+import { LocalChat } from './local-ai.js';
+import * as I from './instinct.js';
 import * as B from './brain.js';
-import { sleep, norm, clean, StopError, isWebUrl, host, sameUrl, sha256hex, spiderPage, workable } from './util.js';
+import { sleep, norm, clean, StopError, isWebUrl, host, sameUrl, sha256hex, spiderPage, workable, oneAtATime } from './util.js';
 import * as R from './records.js';
 import * as S from './skills.js';
 import * as G from './guess.js';
@@ -25,6 +27,7 @@ import { Actions } from './engine-actions.js';
 import { Loop } from './engine-loop.js';
 import { Research } from './engine-research.js';
 import { Crawl } from './engine-crawl.js';
+import { Swarm } from './engine-swarm.js';
 import { resolveControl, targetFrom } from './semantic-controls.js';
 import * as P from './policy.js';
 import { debug } from './debug.js';
@@ -34,8 +37,20 @@ import { debug } from './debug.js';
 const OPENS_TABS = new Set(['click', 'double_click', 'key', 'select', 'type']);
 const WATCHED = new Set(['click', 'double_click', 'right_click', 'type', 'drag', 'key', 'select']);
 
+// Words for the SPHERE website (6.0, only with "Also show the task and next step"):
+// one line, at most 120 characters, card numbers and whatever follows "password",
+// "PIN" or "code" hidden.
+export function siteWords(text) {
+  let t = String(text || '').replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!t) return '';
+  t = t.replace(/\b(?:\d[ -]?){13,19}\b/g, '••••');
+  t = t.replace(/\b(pass(?:word|code|phrase)?|pin|cvv|cvc|code|otp|token|secret)\b(\s*(?:is|:|=)?\s*)(\S+)/gi, (m, w, gap) => `${w}${gap || ' '}••••`);
+  return t.length > 120 ? t.slice(0, 119) + '…' : t;
+}
+
 export class Engine {
-  constructor({ silk, ui, settings, adapters, helper }) {
+  // worker: a swarm worker (engine-swarm.js), { n, color, host }: one of several tasks at once
+  constructor({ silk, ui, settings, adapters, helper, worker }) {
     this.helper = helper || null;                 // the Python helper on this PC (may be missing)
     this.pyToken = null;                          // the Python run going on right now
     this.live = { state: 'idle' };                // what Spider is doing, for the panel, SPHERE and MILLENNIUM
@@ -50,32 +65,49 @@ export class Engine {
     this.spawned = [];                            // new tabs opened by the work tab
     this.robots = new Map();
     this.lastFetch = new Map();
-    onUserCancel(() => {
-      if (this.busy) { this.ui.log('■', 'You pressed Cancel on the browser bar - stopping.'); this.stop(); }
-    });
+    this.worker = worker || null;
+    if (!this.worker) {                           // (a worker is stopped by the Spider that started it)
+      onUserCancel(() => {
+        if (this.busy) { this.ui.log('■', 'You pressed Cancel on the browser bar - stopping.'); this.stop(); }
+      });
+    }
     // A link that opens a NEW tab: remember it, so Spider can follow it.
-    chrome.tabs.onCreated.addListener((t) => {
+    this.onTabCreated = (t) => {
       if (this.busy && this.work && t.openerTabId === this.work.id) this.spawned.push(t.id);
-    });
+    };
     // The browser sometimes swaps a tab for a new one (prerender, sleeping tabs).
-    chrome.tabs.onReplaced.addListener((added, removed) => {
+    this.onTabReplaced = (added, removed) => {
       if (this.work && this.work.id === removed) this.work.id = added;
       if (this.brainState.tab === removed) { this.brainState.tab = added; this.saveBrain(); }
-    });
+    };
+    chrome.tabs.onCreated.addListener(this.onTabCreated);
+    chrome.tabs.onReplaced.addListener(this.onTabReplaced);
+  }
+
+  // A swarm worker lets go of the browser's events when its task is over.
+  dispose() {
+    try { chrome.tabs.onCreated.removeListener(this.onTabCreated); chrome.tabs.onReplaced.removeListener(this.onTabReplaced); } catch (e) { /* gone */ }
   }
 
   // ---------------------------------------------------------------- the brain window
   // Made once, then reused for every task and every AI. Remembered for the
   // whole browser session, so reopening the Spider panel finds it again.
   async loadBrain() {
+    if (this.worker) return;                      // a worker has a tab of its own in that window
     try { const s = await chrome.storage.session.get('brain'); if (s && s.brain) this.brainState = s.brain; } catch (e) { /* not available */ }
   }
 
   async saveBrain() {
+    if (this.worker) return;
     try { await chrome.storage.session.set({ brain: this.brainState }); } catch (e) { /* not available */ }
   }
 
   async brainHost() {
+    if (this.worker) {                            // a swarm worker: its own tab in the Spider window (engine-swarm.js)
+      const h = await this.worker.host();
+      this.brainState = { win: h.win, tab: h.tab };
+      return h;
+    }
     let { win } = this.brainState;
     let tab = null;
     if (win != null) {
@@ -110,6 +142,7 @@ export class Engine {
     if (!(this.busy || this.looping) || this.paused) return false;
     this.paused = true;
     this.pausedFrom = from || 'panel';
+    for (const w of this.workers || []) w.pauseTask(from);    // a swarm: every worker pauses at its next safe point
     this.signal({ paused: true });
     return true;
   }
@@ -117,6 +150,7 @@ export class Engine {
   resumeTask() {
     if (!this.paused) return false;
     this.paused = false;
+    for (const w of this.workers || []) w.resumeTask();
     this.signal({ paused: false });
     return true;
   }
@@ -137,6 +171,7 @@ export class Engine {
   stop() {
     this.paused = false;
     this.stopped = true;
+    for (const w of this.workers || []) w.stop();   // a swarm: STOP stops every worker
     if (this.ui.cancelWaiting) this.ui.cancelWaiting();
     if (this.pyToken && this.helper) this.helper.call('python.stop', { token: this.pyToken }, 5000).catch(() => {});
     if (this.clickerRunning && this.helper) this.helper.call('clicker.stop', {}, 15000).catch(() => {});
@@ -144,24 +179,31 @@ export class Engine {
 
   // Tell the panel, SPHERE and MILLENNIUM what Spider is really doing now.
   signal(patch) {
-    this.live = Object.assign({}, this.live, patch, { at: Date.now() });
+    this.live = Object.assign({}, this.live, patch, { at: Date.now() }, this.worker ? { worker: this.worker.n } : {});
     if (this.ui.mission) this.ui.mission(this.live);
     R.emit('state', { live: this.live });
-    this.shareSphere();
+    if (!this.worker) this.shareSphere();         // (the SPHERE website hears the swarm as one Spider)
     this.crawlState();                            // the spider on the page (engine-crawl.js), during a task
   }
 
   // The SPHERE website may show what Spider is doing, only if you turned that on
   // (Settings, Connected apps; off as Spider ships). It gets four things: the
   // state word, the step number, where the next step goes and when that was
-  // said. Never the task, the page or anything typed. sphere-bridge.js passes
-  // them to that website only; the panel takes them back when you switch it off.
+  // said. Never the page or anything typed, and the task and next step only
+  // with a second yes ("Also show the task and next step", 6.0; off as Spider
+  // ships), cut short with card numbers and passwords hidden. sphere-bridge.js
+  // passes them to that website only; the panel takes them back when you switch it off.
   shareSphere(again) {
     if (!this.settings || this.settings.sphereSiteState !== true) { this.sphereSaid = ''; return; }
     const l = this.live || {};
     const rec = { state: l.state || 'idle', step: Math.min(999, Math.max(0, Math.floor(Number(l.step) || 0))),
       route: l.next && B.ROUTES[l.route] ? l.route : '', at: l.at || Date.now() };
-    const said = rec.state + '|' + rec.step + '|' + rec.route;
+    if (this.settings.sphereSiteDetails === true) {
+      const task = siteWords(l.task), next = siteWords(l.next);
+      if (task) rec.task = task;
+      if (next) rec.next = next;
+    }
+    const said = rec.state + '|' + rec.step + '|' + rec.route + '|' + (rec.task || '') + '|' + (rec.next || '');
     if (said === this.sphereSaid && !again) return;        // nothing new to say
     this.sphereSaid = said;
     try { chrome.storage.local.set({ sphereLive: rec }).catch(() => {}); } catch (e) { /* not in Spider's panel */ }
@@ -219,6 +261,12 @@ export class Engine {
   }
 
   async closeWindow() {
+    if (this.worker) {                            // a worker closes its own tab, never the Spider window
+      const { tab } = this.brainState;
+      this.brainState = { win: null, tab: null };
+      if (tab != null) { try { await chrome.tabs.remove(tab); } catch (e) { /* closed */ } }
+      return;
+    }
     const { win } = this.brainState;
     this.brainState = { win: null, tab: null };
     await this.saveBrain();
@@ -249,8 +297,12 @@ export class Engine {
     if (!this.looping) { this.stopped = false; this.paused = false; }
     this.trusted = false;
     try {
-      this.tid = await this.nextTaskId();
-      await this.silk.append('SPIDER', 'INTENT', `TASK ${this.tid} START mode=${mode}${extra ? ' ' + extra : ''} :: ${clean(text, 250)}`);
+      // the number and the START line together, one task at a time: two tasks starting at once
+      // (a swarm) never get the same number
+      await oneAtATime('spider-task-id', async () => {
+        this.tid = await this.nextTaskId();
+        await this.silk.append('SPIDER', 'INTENT', `TASK ${this.tid} START mode=${mode}${extra ? ' ' + extra : ''} :: ${clean(text, 250)}`);
+      });
     } catch (e) { this.busy = false; throw e; }
     return this.tid;
   }
@@ -264,12 +316,12 @@ export class Engine {
   async markInterrupted() {
     const open = new Map();
     for (const e of await this.silk.entries()) {
-      const m = /^(?:TASK|LOOP) ([TL]-\d+) (START|DONE|STOPPED|FAILED|LIMIT|ASK|END|INTERRUPTED)\b/.exec(e.summary);
+      const m = /^(?:TASK|LOOP|SWARM) ([TLS]-\d+) (START|DONE|STOPPED|FAILED|LIMIT|ASK|END|INTERRUPTED)\b/.exec(e.summary);
       if (!m) continue;
       if (m[2] === 'START') open.set(m[1], e); else open.delete(m[1]);
     }
     for (const id of open.keys()) {
-      await this.silk.append('SPIDER', 'SYSTEM', `${id.startsWith('L-') ? 'LOOP' : 'TASK'} ${id} INTERRUPTED (Spider was closed while working)`);
+      await this.silk.append('SPIDER', 'SYSTEM', `${id.startsWith('L-') ? 'LOOP' : (id.startsWith('S-') ? 'SWARM' : 'TASK')} ${id} INTERRUPTED (Spider was closed while working)`);
     }
     return [...open.keys()];
   }
@@ -287,6 +339,7 @@ export class Engine {
   finish(status) {
     const map = { DONE: ['Done', 'idle'], STOPPED: ['Stopped', 'stop'], FAILED: ['Problem', 'error'], LIMIT: ['Step limit', 'idle'], ASK: ['Needs an answer', 'idle'] };
     const [t, k] = map[status] || ['Idle', 'idle'];
+    this.lastEnd = { tid: this.tid || '', status: status || '', at: Date.now() };   // (for "status" from afar: lib/remote.js)
     this.ui.status(t, k);
   }
 
@@ -297,11 +350,33 @@ export class Engine {
     return names;
   }
 
+  // The chat for a brain: an AI website in the Spider window (AIChat), or an AI program on
+  // this PC (LocalChat). Spider's own brain is not a chat: null.
+  makeChat(name, env) {
+    const ad = this.adapters[name] || {};
+    if (ad.builtin === 'spider') return null;
+    if (ad.builtin === 'local') return new LocalChat(name, ad, env || this.env(), this.settings);
+    return new AIChat(name, ad, env || this.env());
+  }
+
   // Open an AI chat in the Spider window. If it needs a login, pause and let
   // YOU log in (in your own browser), instead of hitting a wall.
   async openChat(name) {
-    const chat = new AIChat(name, this.adapters[name], this.env());
+    const chat = this.makeChat(name);
+    if (!chat) { this.ui.log('ℹ', `${this.label(name)} cannot answer questions in words: it only does plain steps on a page.`); return null; }
     let ok = await chat.open();
+    if (chat instanceof LocalChat) {
+      this.ui.log('🧠', ok ? `Using ${chat.label()} (an AI program on this PC; no website)` : `${chat.label()} is not ready: ${chat.why}`);
+      while (!ok) {
+        const pick = await this.ui.choice(`${chat.label()} is not answering`,
+          `Spider could not use the AI program on this PC: ${chat.why}. Start it (or fix the address in Settings, AI brain), then click "Try again".`,
+          [{ id: 'retry', label: 'Try again', kind: 'go' }, { id: 'skip', label: 'Use another AI' }, { id: 'stop', label: 'Stop', kind: 'stop' }]);
+        if (pick === 'stop') throw new StopError();
+        if (pick === 'skip') { this.ui.log('↷', `Skipped ${chat.label()}`); return null; }
+        ok = await chat.reload();
+      }
+      return chat;
+    }
     this.ui.log('🧠', chat.created ? `Opened ${chat.label()} in the Spider window` : `Using ${chat.label()} (same Spider window)`);
     while (!ok) {
       await chat.show();
@@ -337,6 +412,7 @@ export class Engine {
     if (ctx.chat) { try { await ctx.chat.release(); } catch (e) { /* gone */ } ctx.chat = null; }
     while (++ctx.idx < ctx.order.length) {
       this.check();
+      if ((this.adapters[ctx.order[ctx.idx]] || {}).builtin === 'spider') continue;   // Spider's own brain is not a chat (instinct.js)
       const c = await this.openChat(ctx.order[ctx.idx]);
       if (c) {
         ctx.chat = c;
@@ -362,7 +438,7 @@ export class Engine {
       if (r.status === 'OK') {
         const name = ctx.chat.label();
         if (r.notes && r.notes.length) this.ui.log('ℹ', `${name}: ${r.notes.join('; ')}`);
-        if (r.sentBy && !['button', 'enter'].includes(r.sentBy)) this.ui.log('ℹ', `${name} only took the message on a later try (${r.sentBy}).`);
+        if (r.sentBy && !['button', 'enter', 'local'].includes(r.sentBy)) this.ui.log('ℹ', `${name} only took the message on a later try (${r.sentBy}).`);
         if (r.stuckBusy) this.ui.log('ℹ', `${name}'s "still writing" sign never went away, so Spider took the answer once it stopped changing.`);
         return r.text;
       }
@@ -395,21 +471,21 @@ export class Engine {
   // opts (work loop): { loop: 'L-0001', run: 3, startUrl, source: 'Boba' }
   // opts.resume: { tid, steps } for a task that was cut off; opts.selftest: a self-test run
   async runAgent(task, tabId, opts = {}) {
-    await this.begin('do', task, `brain=${this.order(this.settings.brain)[0] || '-'}` + (opts.from ? ` from=${opts.from}` : '') +
+    await this.begin('do', task, `brain=${this.order(opts.brain || this.settings.brain)[0] || '-'}` + (opts.from ? ` from=${opts.from}` : '') +
       (opts.loop ? ` loop=${opts.loop} run=${opts.run} from=${(opts.source || '').toLowerCase()}` : '') +
       (opts.resume ? ` resumes=${opts.resume.tid}` : '') + (opts.selftest ? ' selftest=1' : '') +
       (/^(Schedule|Watch) S-\d+/.test(opts.source || '') ? ` sched=${opts.source.split(' ')[1]}` : '') +
-      (opts.project ? ` project=${clean(opts.project, 40).replace(/\s+/g, '_')}` : ''));
+      (opts.project ? ` project=${clean(opts.project, 40).replace(/\s+/g, '_')}` : '') + (opts.swarm ? ` swarm=${opts.swarm}` : ''));
     this.work = new Tab(tabId);
     this.spawned = [];
     this.crawlStart();                            // the spider on the page follows this task's steps (Settings, Look and feel)
-    const ctx = { task, order: this.order(this.settings.brain), idx: -1, chat: null, history: [], pageText: '', started: false,
+    const ctx = { task, order: this.order(opts.brain || this.settings.brain), idx: -1, chat: null, history: [], pageText: '', started: false,
       read: { part: 1, show: false }, obs: null, source: opts.source || '', made: [], silkNote: '',
       trace: [], aiTurns: 0, recipe: null, replayedLines: [], usedSkills: new Set(), desk: null, image: null,
       site: '', selftest: !!opts.selftest, aiGuess: null, stepGuess: null, openGuesses: [], recipeGuess: null, controlGuess: null, recipeDone: false,
       queue: [], planFrom: null, planStop: '', finishTried: false, finishMarks: null, t0: Date.now() };
     let status = 'DONE', note = '', question = '', byUser = false;
-    const remember = (url) => (opts.selftest ? null : R.saveCurrent({ tid: this.tid, task, source: ctx.source, loop: opts.loop || '',
+    const remember = (url) => (opts.selftest || this.worker ? null : R.saveCurrent({ tid: this.tid, task, source: ctx.source, loop: opts.loop || '',
       url: url || '', steps: (opts.resume ? opts.resume.steps : []).concat(ctx.history).slice(-(Number(this.settings.historySteps) || 12)), at: new Date().toISOString() }));
     this.signal({ state: 'thinking', tid: this.tid, task, step: 0, cap: 'Starting', next: '', last: '', made: [], route: '', waitWhy: '', waitSetting: '', source: ctx.source, selftest: !!opts.selftest });
     try {
@@ -419,8 +495,11 @@ export class Engine {
       const startUrl = spiderPage(opts.startUrl) || (isWebUrl(opts.startUrl) ? opts.startUrl : '');
       // A task Spider has done before can finish without the AI (Skills and learning): then the AI's
       // page is only opened if the replay ends up needing it.
-      const lazyBrain = this.settings.replay !== false && this.settings.replayFinish !== false && !opts.noReplay &&
-        !!(await S.recipeFor(task, startUrl || (await this.work.info().catch(() => ({ url: '' }))).url).catch(() => null));
+      // Spider's own brain (instinct.js) takes the plain steps first; a task it understands all
+      // the way through (or with no AI chosen at all) opens no AI unless it turns out to need one.
+      ctx.own = this.ownBrain(task, ctx.order, opts);
+      const lazyBrain = (ctx.own && (ctx.own.all || ctx.own.only)) || (this.settings.replay !== false && this.settings.replayFinish !== false && !opts.noReplay &&
+        !!(await S.recipeFor(task, startUrl || (await this.work.info().catch(() => ({ url: '' }))).url).catch(() => null)));
       // With the quick page check on, the start page loads while the AI's page opens (both take a moment).
       const startP = startUrl && this.settings.quickSettle !== false ? this.loadStartPage(startUrl).then(() => null, (e) => e || new Error('start page')) : null;
       if (!lazyBrain) {
@@ -499,6 +578,13 @@ export class Engine {
           const m = this.recipeNext(ctx, obs, info);
           if (m.action) { action = m.action; replaying = true; if (m.guess) await this.noteControlGuess(ctx, m.guess); }
           else await this.stopRecipe(ctx, m.fail);
+        }
+        // Spider's own brain: the task's plain steps, without the AI, until it is not sure.
+        if (!action && ctx.own && !ctx.own.off && !ctx.recipeKey && !ctx.queue.length && ctx.aiTurns === 0) {   // (not after a saved skill ran)
+          const n = I.next(ctx.own, obs, ctx.own.n ? result : '');
+          if (n.action) { action = n.action; replaying = true; ctx.own.n++; debug('brain', 'own-step', { step, action: n.action.action }); }
+          else if (n.done) { action = { action: 'done', summary: I.summary(ctx.history.slice(ctx.own.from)), why: 'every step the task named is done' }; replaying = true; }
+          else await this.ownHandoff(ctx, n.handoff);
         }
         // The rest of a plan the AI sent: each step is checked against the page as it is now.
         if (!action && ctx.queue.length) {
@@ -751,6 +837,7 @@ export class Engine {
           }
         }
         debug('engine', 'act', { step, action: action.action, kind, ms: Date.now() - tAct, ok: !/^(FAILED|BLOCKED|NOT )/.test(result) });
+        if (/^FAILED/.test(result) && !off) this.crawlTell('oops');   // the step did not work: the spider flinches
         if (action.action !== 'read') ctx.read = { part: 1, show: false };   // anything but read: show the screen again
         const tNew = Date.now();
         const canOpen = OPENS_TABS.has(action.action) && (action.action !== 'type' || !!action.submit);
@@ -795,10 +882,41 @@ export class Engine {
       this.finish(status);
       await this.settleAtEnd(ctx, status).catch(() => {});
       await this.learnFrom(ctx, task, status, note, opts);
-      if (!opts.selftest) await R.clearCurrent(this.tid);
+      if (!opts.selftest && !this.worker) await R.clearCurrent(this.tid);
     }
     const info = await this.work.info().catch(() => ({ url: '', title: '' }));
     return { status, note, question, byUser, tabId: this.work.id, url: info.url, title: info.title, history: ctx.history.slice(-(Number(this.settings.historySteps) || 12)) };
+  }
+
+  // Spider's own brain (instinct.js) for this task: null when it is switched off (Settings,
+  // AI brain), when it understands nothing of the task, or for a task that resumes. When it
+  // is the brain itself ("Spider's own brain (no AI)"), no AI is used at all.
+  ownBrain(task, order, opts) {
+    const only = (this.adapters[order[0]] || {}).builtin === 'spider';
+    if (!only && (this.settings.preBrain === 'off' || opts.noOwnBrain || opts.resume)) return null;
+    const u = I.understand(task);
+    if (!u.steps.length && !only) return null;
+    debug('brain', 'own', { steps: u.steps.length, all: u.all, only }, 1);
+    return Object.assign({ i: 0, n: 0, from: 0, off: false, only }, u);
+  }
+
+  // Spider's own brain is not sure: the AI takes over, told what was already done and why it stopped.
+  async ownHandoff(ctx, why) {
+    const o = ctx.own;
+    o.off = true;
+    debug('brain', 'handoff', { steps: o.n, why }, 1);
+    if (o.only) {
+      throw new Error(`Spider's own brain could not go on: ${why}. It does plain steps only (open a site, click, type, search, choose, press a key, scroll, wait, find). ` +
+        'Choose an AI as the brain (Settings, AI brain), or say the task as plain steps');
+    }
+    // the AI already open for this task, else the next one in your list (it opens when it is first needed)
+    const next = (ctx.chat && ctx.chat.name) || ctx.order.find((n, i) => i > ctx.idx && (this.adapters[n] || {}).builtin !== 'spider') || '';
+    const who = next ? this.label(next) : 'the AI';
+    ctx.extras = Object.assign({}, ctx.extras, { ownSteps: ctx.history.slice(o.from), ownWhy: why });
+    if (!o.n) { this.ui.log('🧠', `Spider's own brain is not sure (${why}), so ${who} plans this task.`); return; }
+    this.ui.log('🧠', `Spider's own brain did ${o.n} step${o.n === 1 ? '' : 's'} without an AI, then stopped: ${why}. ${who} takes over from here.`);
+    this.crawlTell('say', { text: '→ ' + who, ms: 2200 });
+    await this.silk.append('SPIDER', 'NOTE', `TASK ${this.tid} OWN BRAIN did ${o.n} step${o.n === 1 ? '' : 's'}, then ${next || 'the AI'} :: ${clean(why, 150)}`);
   }
 
   loopHint(sigs) {
@@ -1001,20 +1119,21 @@ export class Engine {
       case 'double_click': {
         const r = await this.crawlBefore(tab, await tab.dom('rect', { id: action.id }), action, 'click', so);
         if (!r || !r.ok) return 'FAILED: ' + (r ? r.why : 'could not find it');
-        await this.crawlTap(r);
+        await this.crawlTap(r, 'double');
         await tab.doubleClick(r.x, r.y);
         return after(`Double-clicked ${name}`.trim());
       }
       case 'right_click': {
         const r = await this.crawlBefore(tab, await tab.dom('rect', { id: action.id }), action, 'click', so);
         if (!r || !r.ok) return 'FAILED: ' + (r ? r.why : 'could not find it');
-        await this.crawlTap(r);
+        await this.crawlTap(r, 'right');
         await tab.rightClick(r.x, r.y);
         return after(`Right-clicked ${name}`.trim());
       }
       case 'hover': {
         const r = await this.crawlBefore(tab, await tab.dom('rect', { id: action.id }), action, 'hover', so);
         if (!r || !r.ok) return 'FAILED: ' + (r ? r.why : 'could not find it');
+        this.crawlTell('feel', { x: r.x, y: r.y });   // its front legs reach over it
         await tab.hover(r.x, r.y);
         await sleep(300);
         return `Hovered over ${name || `[${action.id}]`}.`;
@@ -1054,10 +1173,11 @@ export class Engine {
         if (this.crawlOn()) await this.crawlTap(await this.crawlBefore(tab, await tab.dom('rect', { id: action.id }).catch(() => null), action, 'click', so));
         const r = await tab.dom('select', { id: action.id, option: action.option });
         if (!r || !r.ok) return 'FAILED: ' + (r ? r.why : 'could not choose');
+        this.crawlTell('say', { text: '▾ ' + r.chose, ms: 1600 });   // what it chose, in a bubble on your screen
         return after(`Chose "${r.chose}" in ${name}`);
       }
       case 'key': {
-        this.crawlTell('type', { n: 2 });
+        await this.crawlKey(action.key);              // it stomps, with the key's name
         try { await tab.key(action.key); } catch (e) { return `FAILED: Spider doesn't know the key "${action.key}"`; }
         return after(`Pressed ${action.key}`);
       }
@@ -1079,7 +1199,7 @@ export class Engine {
         return after(`Dragged ${name || `[${action.id}]`}${onto || ` by ${Math.round(x2 - r.x)}, ${Math.round(y2 - r.y)} pixels`}`);
       }
       case 'scroll': {
-        this.crawlTell('scroll');                    // it holds on while the page moves under it
+        this.crawlTell('scroll', { dir: action.direction });   // it holds on while the page moves under it
         const r = await tab.dom('scroll', { dir: action.direction });
         if (so.quick) await tab.settle(1500, () => this.check(), Object.assign({}, so, { from: Date.now(), still: Math.min(so.still, 250) }));
         else await sleep(400);
@@ -1095,6 +1215,7 @@ export class Engine {
             '. Browsers keep extensions off other extensions\' pages, and Spider never works on its own panel. Use ask_user if the user must do something there.';
         } else if (!isWebUrl(url)) url = /^[\w-]+(\.[\w-]+)+/.test(url) ? 'https://' + url : '';
         if (!url) return 'FAILED: that is not a web address. Use a full address like https://example.com';
+        await this.crawlClimb();                       // it climbs out, and drops onto the new page
         if (sameUrl(url, before)) {
           await chrome.tabs.reload(tab.id);
           await tab.waitLoad(this.loadMs());
@@ -1111,7 +1232,8 @@ export class Engine {
         return `Opened ${url}. The page is now ${now}`;
       }
       case 'back': {
-        try { await chrome.tabs.goBack(tab.id); } catch (e) { return 'FAILED: there is no page to go back to'; }
+        await this.crawlClimb();
+        if (!(await tab.back())) return 'FAILED: there is no page to go back to';
         await tab.waitLoad(15000);
         return after('Went back a page');
       }
@@ -1140,6 +1262,7 @@ export class Engine {
       case 'wait': {                                   // Settings, Limits: longest wait in one step (STOP still stops it)
         const most = Number(this.settings.waitMaxSecs) || 10;
         const secs = Math.max(0, Math.min(most, Number(action.seconds) || 3));
+        this.crawlTell('wait', { ms: secs * 1000 });  // a ring fills around it until the wait is over
         await this.waitChecked(secs * 1000);
         return Number(action.seconds) > most ? `Waited ${most}s (the most for one step in Settings).` : 'Waited.';
       }
@@ -1172,4 +1295,4 @@ export class Engine {
 }
 
 // The Engine's other bricks snap on here (each file says what it does).
-Object.assign(Engine.prototype, Replay, Actions, Loop, Research, Crawl);
+Object.assign(Engine.prototype, Replay, Actions, Loop, Research, Crawl, Swarm);

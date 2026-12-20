@@ -64,11 +64,26 @@ function showLink(version) {
     : 'Spider not found here: the spin stays in this browser (see the README to link it)';
 }
 
+// ---------------------------------------------------------------- Spider's buttons (Spider 6.0)
+// Stop, Pause, Resume and Status, shown only when you said yes in Spider (Settings, Remote
+// control). Spider checks every press against your settings again and answers in one line.
+let cmdSeq = 0, lastReply = '';
+function showCommands(on) { $('#remotecard').classList.toggle('hidden', !on); }
+function sendCommand(cmd) {
+  const id = 'c' + (++cmdSeq);
+  $('#rc_reply').textContent = `Sent "${cmd}" to Spider...`;
+  window.postMessage({ channel: CH, from: 'site', type: 'command', command: String(cmd), id }, location.origin);
+  return id;
+}
+document.querySelectorAll('#remotecard [data-cmd]').forEach((b) => { b.onclick = () => sendCommand(b.dataset.cmd); });
+
 // Spider's bridge (sphere-bridge.js) talks to this page with window messages.
 window.addEventListener('message', (e) => {
   const m = e.data;
   if (e.source !== window || !m || m.channel !== CH || m.from !== 'spider') return;
   if (m.type === 'ready') { post('hello'); return; }
+  if ('commands' in m) showCommands(m.commands === true);
+  if (m.type === 'reply') { lastReply = String(m.text || ''); $('#rc_reply').textContent = lastReply; return; }
   if (m.type === 'state') {
     const first = !linked;
     linked = true;
@@ -188,6 +203,9 @@ window.sphereSite = {
   spin: (o = {}) => setSpin({ on: true, restart: true, target: SP.parseTurns(o.turns), ...(o.rpm ? { rpm: o.rpm } : {}), ...(o.dir ? { dir: o.dir } : {}) }),
   stopSpin: () => setSpin({ on: false }),
   spinState: () => Object.assign(SP.normSpin(spin), { turns: SP.turnsDone(spin), text: SP.describeSpin(spin), linked, yaw }),
+  command: (cmd) => sendCommand(cmd),
+  commandsShown: () => !$('#remotecard').classList.contains('hidden'),
+  lastReply: () => lastReply,
 };
 
 resize();

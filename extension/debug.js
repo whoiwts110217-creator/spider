@@ -12,6 +12,8 @@ import * as R from './lib/records.js';
 import { SettingsStore } from './lib/settings-store.js';
 import { CHANNEL, LEVELS, savedTrail, catchPageErrors } from './lib/debug.js';
 import { Tab } from './lib/tab.js';
+import { LocalChat, localTarget } from './lib/local-ai.js';
+import { topicUrl } from './lib/remote.js';
 
 const $ = (s) => document.querySelector(s);
 const store = new SettingsStore();
@@ -124,9 +126,54 @@ async function runChecks() {
       : `On: it walks to each link, button or box before Spider uses it (${speed} walks, ${Number(cur.pageSpiderSize) || 100}%, ${cur.pageSpiderLook || 'living'} look` +
         `${cur.pageSpiderSilk === false ? '' : ', with silk'}).${still} Try it: the owner's bay in the panel, Developer tools, Test walk.`);
   }
-  add('SPHERE website', cur.sphereSiteState === true ? 'good' : 'off', cur.sphereSiteState === true
-    ? 'Shares the spin, and Spider\'s state word, step and next route; never the task, the page or anything typed (Settings, Connected apps).'
-    : 'Shares the spin only (Settings, Connected apps).');
+  // ---- 6.0: brains, the local AI, the swarm and remote control
+  {
+    const b = panelState && panelState.brains;
+    const name = (n) => ({ spider: 'Spider\'s own brain (no AI)', local: 'Local AI (on this PC)' })[n] || n;
+    add('Brains', 'good', `Plans with ${b ? b.brainLabel : name(cur.brain)}${(b ? b.judgeLabel : cur.judge) ? ', compared by ' + (b ? b.judgeLabel : name(cur.judge)) : ''}` +
+      ` · Spider's own brain first: ${cur.preBrain === false ? 'off (every step goes to the AI)' : 'on (plain steps without any AI; the AI takes over when it is not sure)'}`);
+    const usesLocal = cur.brain === 'local' || cur.judge === 'local' || (cur.ais || []).includes('local');
+    if (!usesLocal) add('Local AI', 'off', 'Not chosen as the brain or the judge (Settings, AI brain; or tick it in the panel).');
+    else {
+      const t = localTarget(cur);
+      const c = new LocalChat('local', { label: 'Local AI' }, {}, cur);
+      const ok = t.ok ? await c.ready(4000) : false;
+      add('Local AI', ok ? 'good' : 'bad', ok ? `Answers at ${t.host} · ${t.kind === 'ollama' ? 'Ollama' : 'OpenAI-style'} · model ${t.model}${(c.models || []).length ? ' · it has ' + c.models.slice(0, 5).join(', ') : ''}`
+        : `Not ready: ${t.ok ? c.why : t.why}.`);
+    }
+    const sw = panelState && panelState.swarm;
+    add('Swarm', 'good', `${cur.swarmMax} at once, up to ${cur.swarmTasks} tasks in one swarm, ${cur.swarmWindows === 'tabs' ? 'a tab each' : 'a window each, side by side'}` +
+      (sw ? ` · now: ${sw.working} working, ${sw.waiting} waiting for you, ${sw.done} of ${sw.total} finished` : ' · none running'));
+    const r = panelState && panelState.remote;
+    if (cur.remotePhone !== true && cur.remoteSphere !== true) {
+      add('Remote control', 'off', 'Off: no commands from your phone or the SPHERE website (Settings, Remote control). Spider\'s own SPHERE page always has Stop, Pause and Resume.');
+    } else {
+      const bits = [];
+      let st = 'good';
+      if (cur.remotePhone === true) {
+        if (!topicUrl(cur)) { st = 'bad'; bits.push('Phone: on, but there is no command topic (set "Command topic", or your phone-alert address)'); }
+        else if (!r) { st = 'warn'; bits.push('Phone: on, but the panel is not open, so nothing listens'); }
+        else {
+          bits.push(`Phone: ${r.holder ? 'listening' : 'another open panel listens'} · ${r.polls} checks, ${r.handled} commands, ${r.ignored} left alone, ${r.replies} replies` +
+            `${r.error ? ' · last problem: ' + r.error : ''}${r.locked ? ` · LOCKED after wrong PINs (${r.lockedMins} min left; stop still works)` : ''}`);
+          if (r.error || r.locked) st = 'warn';
+        }
+      }
+      if (cur.remoteSphere === true) bits.push('SPHERE website: Stop, Pause, Resume and Status buttons on');
+      bits.push(`Cards from afar: ${cur.remoteAnswers === true ? (cur.remoteRed === true ? 'on, risky ones too' : 'on (risky ones wait for you)') : 'off'}`);
+      bits.push(`Tasks from afar: ${cur.remoteTasks === true ? (cur.remoteHere === true ? 'on, may use the tab you left open' : 'on, in a new tab') : 'off'}`);
+      if (cur.remoteCatchUp === true) bits.push(`reads commands sent while Spider was closed (up to ${cur.remoteMaxAge} seconds old)`);
+      bits.push(String(cur.remotePin || '').trim() ? 'PIN set' : (cur.remoteNoPin === true ? 'no PIN needed (loosened)' : 'no PIN: only status, stop, pause and resume'));
+      if (st === 'good' && (cur.remoteRed === true || cur.remoteNoPin === true || cur.remoteSphereAll === true)) st = 'warn';
+      add('Remote control', st, bits.join(' · '));
+    }
+  }
+  const siteDetails = cur.sphereSiteDetails === true;
+  add('SPHERE website', cur.sphereSiteState === true ? (siteDetails ? 'warn' : 'good') : 'off', cur.sphereSiteState === true
+    ? (siteDetails
+      ? 'Shares the spin, Spider\'s state word, step and next route, and the task and next step (loosened: "Also show the task and next step"; card numbers and passwords hidden; never the page or anything typed).'
+      : 'Shares the spin, and Spider\'s state word, step and next route; never the task, the page or anything typed (Settings, Connected apps).')
+    : 'Shares the spin only (Settings, Connected apps).' + (siteDetails ? ' "Also show the task and next step" is on, but does nothing while sharing is off.' : ''));
   if (cur.missionControlCheck === false || !cur.missionControlUrl) add('Mission Control', 'off', 'Not checked (Settings, Connected apps).');
   else {
     const r = await timedFetch(cur.missionControlUrl, 4000);
@@ -169,8 +216,29 @@ function addEvents(list) {
   events.sort((a, b) => a.at - b.at || a.n - b.n);
   const keep = Math.max(100, Number(cur && cur.debugKeep) || 2000);
   if (events.length > keep) events = events.slice(-keep);
+  renderChips();
   if (!livePaused) renderLive();
 }
+// The parts that recorded something, with how many lines each: click one to see only it (again: all).
+let chipsTimer = null;
+function renderChips() {
+  clearTimeout(chipsTimer);
+  chipsTimer = setTimeout(() => {
+    const box = $('#livechips');
+    if (!box) return;
+    const counts = {};
+    for (const e of events) counts[e.source] = (counts[e.source] || 0) + 1;
+    const on = $('#fsource').value;
+    box.replaceChildren(...Object.keys(counts).sort().map((k) => {
+      const b = el('button', k === on ? 'on' : '', k);
+      b.append(el('b', '', String(counts[k])));
+      b.title = `${counts[k]} line(s) from ${k}: click to see only these`;
+      b.onclick = () => { $('#fsource').value = k === on ? '' : k; renderLive(); renderChips(); };
+      return b;
+    }));
+  }, 150);
+}
+
 function details(d) {
   if (d == null) return '';
   if (typeof d !== 'object') return String(d);
@@ -208,9 +276,46 @@ async function renderNow() {
     ['Silk', `${s.silk.count} entries${s.silk.broken ? ' · ' + s.silk.broken : (s.silk.unchecked ? ' · not checked when the panel opened (your setting)' : ' · chain intact')}` +
       `${s.silk.missed ? ` · ${s.silk.missed} step(s) not written down` : ''}${s.silk.pending ? ` · ${s.silk.pending} unanswered AI message(s)` : ''}`],
     ['Protections loosened', s.loosened.filter((x) => x.risk !== 'info').length || 'none'],
+    // 6.0
+    ['Brains', s.brains ? `${s.brains.brainLabel}${s.brains.judgeLabel ? ' · judge ' + s.brains.judgeLabel : ''} · own brain first: ${s.brains.pre ? 'on' : 'off'}` : '?'],
+    ['Swarm', s.swarm ? `${s.swarm.working} working, ${s.swarm.waiting} waiting for you, ${s.swarm.done} of ${s.swarm.total} finished` : 'none running'],
+    ...(s.swarm ? s.swarm.rows.map((w) => [`  Worker #${w.n}`, `${w.status || w.state}${w.tid ? ' · ' + w.tid : ''}${w.step ? ' step ' + w.step : ''}${w.cap ? ' · ' + w.cap : ''}`]) : []),
+    ['Spiders on pages', String(s.pageSpiders == null ? '?' : s.pageSpiders)],
+    ['Remote control', s.remote ? (s.remote.on ? `listening${s.remote.holder ? '' : ' (another panel)'} · ${s.remote.polls} checks · ${s.remote.handled} commands` +
+      `${s.remote.last ? ` · last: "${s.remote.last}" ${String(s.remote.lastAt).slice(11, 19)}` : ''}${s.remote.error ? ' · problem: ' + s.remote.error : ''}${s.remote.locked ? ' · LOCKED' : ''}`
+      : 'phone off') : '?'],
   ];
   dl.replaceChildren(...facts.flatMap(([k, v]) => [el('dt', '', k), el('dd', '', String(v))]));
   $('#nowlog').replaceChildren(...(s.log || []).slice().reverse().map((l) => el('li', '', typeof l === 'string' ? l : `${l.icon || ''} ${l.text || JSON.stringify(l)}`)));
+}
+
+// ---------------------------------------------------------------- tips under each tab (6.0)
+const TIPS = {
+  health: ['OK, LOOK, PROBLEM and OFF are in words beside each part: OFF only means you switched it off (or it is not set up).',
+    'Nothing on this tab changes anything. "Run all checks again" after you change a setting or start the helper.',
+    'Remote control (6.0): send help to your command topic for the list; stop always works, even without the PIN.',
+    'Local AI: Ollama must be started with OLLAMA_ORIGINS=chrome-extension://* or it refuses Spider (403).'],
+  live: ['Click a part (a chip above the log) to see only its lines: remote, swarm, brain and crawl are new in 6.0.',
+    'More detail: Modes, "How much to record" to verbose or trace. Lines are kept in this browser only.',
+    'Pause freezes the view while lines keep arriving; "Save to a file" keeps everything you can see.',
+    'Never in the log: page text, typed text, AI answers, your PIN or your topic address.'],
+  now: ['This refreshes every 2 seconds while you look at it.', 'A swarm lists each worker with its number, task number, step and words.',
+    '"Spiders on pages" counts the page spiders holding a line to the panel: one per working tab.',
+    'Remote control shows the last command that came in and when, and LOCKED after too many wrong PINs.'],
+  modes: ['Practice mode plans and asks as usual but does nothing for real.', 'Step by step makes every step ask, even ones you set to just happen.',
+    'Each switch here is written in the ledger, like on the Settings page.'],
+  page: ['"Show what the AI sees" reads the tab exactly the way a task would, without doing anything.',
+    'A CSS selector outlines what it matches for 3 seconds: a quick way to check a site changed.'],
+  ledger: ['Every step, every yes and no, and every remote command (REMOTE) is in the ledger, chained so an edit shows.',
+    'An unanswered AI message is never sent again by itself: allow it here if you are sure.'],
+  storage: ['Secrets (your phone address, command topic, access token and PIN) show as "(set, not shown)".',
+    'Deleting an item needs a typed YES and cannot be undone.'],
+  report: ['The report holds what Spider was doing, its log, the ledger and errors; never passwords or your secrets.',
+    'With the panel closed, this page makes a shorter report on its own.'],
+};
+function renderTips(name) {
+  const ul = $('#tiplist');
+  if (ul) ul.replaceChildren(...(TIPS[name] || []).map((t) => el('li', '', t)));
 }
 
 // ---------------------------------------------------------------- modes
@@ -316,7 +421,8 @@ async function renderLedger() {
 }
 
 // ---------------------------------------------------------------- storage
-const SECRET_KEYS = { settings: ['phoneUrl'] };
+// every setting marked secret (phone address, command topic, access token, PIN) is never shown here
+const SECRET_KEYS = { settings: SET.SETTINGS.filter((d) => d.secret).map((d) => d.key) };
 async function renderStorage() {
   const all = await chrome.storage.local.get(null);
   const rows = Object.keys(all).sort().map((k) => [k, new Blob([JSON.stringify(all[k])]).size]);
@@ -367,12 +473,13 @@ function showTab(name) {
   for (const b of document.querySelectorAll('#tabs button')) b.classList.toggle('on', b.dataset.tab === name);
   for (const s of document.querySelectorAll('.tab')) s.classList.toggle('hidden', s.id !== 't-' + name);
   history.replaceState(null, '', '#' + name);
+  renderTips(name);
   if (name === 'now') renderNow();
   if (name === 'ledger') renderLedger();
   if (name === 'storage') renderStorage();
   if (name === 'page') fillTabs();
   if (name === 'modes') renderModes();
-  if (name === 'live') renderLive();
+  if (name === 'live') { renderLive(); renderChips(); }
 }
 
 async function main() {
@@ -427,7 +534,7 @@ async function main() {
   const first = (location.hash || '#health').slice(1);
   showTab(['health', 'live', 'now', 'modes', 'page', 'ledger', 'storage', 'report'].includes(first) ? first : 'health');
   await runChecks();
-  window.spiderDebug = { runChecks, events: () => events.slice(), ask, setMode, renderLedger, observeTab, testSelector };     // for the tests
+  window.spiderDebug = { runChecks, events: () => events.slice(), ask, setMode, renderLedger, observeTab, testSelector, renderNow };     // for the tests
   document.body.dataset.ready = '1';
 }
 

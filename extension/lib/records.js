@@ -8,7 +8,7 @@
 // Silk stays the authoritative ledger; these are the working records it
 // points to. All in chrome.storage.local (this PC only).
 
-export const VERSION = (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.getManifest) ? chrome.runtime.getManifest().version : '5.2.0';
+export const VERSION = (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.getManifest) ? chrome.runtime.getManifest().version : '6.0.0';
 
 // ---------------------------------------------------------------- live events
 let bus = null;
@@ -26,6 +26,9 @@ async function get(key, dflt) {
   try { const s = await chrome.storage.local.get(key); return s[key] == null ? dflt : s[key]; } catch (e) { return dflt; }
 }
 async function put(key, value) { await chrome.storage.local.set({ [key]: value }); }
+// A stored list is read, changed and written back one change at a time, even with several
+// tasks at once (a swarm, 6.0) or another Spider page writing too: none is lost.
+const one = (fn) => (globalThis.navigator && navigator.locks ? navigator.locks.request('spider-records', fn) : fn());
 
 // ---------------------------------------------------------------- environment
 // "Simulator GREEN is not Windows HP GREEN": every piece of evidence says where it came from.
@@ -52,15 +55,17 @@ export function envFrom(helperInfo, labRun) {
 export async function loadEvidence() { return get('evidence', {}); }
 
 export async function addEvidence(env, records) {
-  const all = await loadEvidence();
-  const slot = all[env.id] || { env, records: [] };
-  slot.env = env;
-  slot.records = slot.records.concat(records.map((r) => Object.assign({ at: new Date().toISOString(), version: VERSION, env: env.id }, r)));
-  if (slot.records.length > 600) slot.records = slot.records.slice(-600);
-  all[env.id] = slot;
-  await put('evidence', all);
-  emit('record', { kind: 'evidence', env: env.id });
-  return slot;
+  return one(async () => {
+    const all = await loadEvidence();
+    const slot = all[env.id] || { env, records: [] };
+    slot.env = env;
+    slot.records = slot.records.concat(records.map((r) => Object.assign({ at: new Date().toISOString(), version: VERSION, env: env.id }, r)));
+    if (slot.records.length > 600) slot.records = slot.records.slice(-600);
+    all[env.id] = slot;
+    await put('evidence', all);
+    emit('record', { kind: 'evidence', env: env.id });
+    return slot;
+  });
 }
 
 export async function labEvidence() {
@@ -107,73 +112,85 @@ export function toolStage(rec) {
 const FIELDS = ['source', 'purpose', 'type', 'invocation', 'procedure', 'notes', 'script'];
 
 export async function rememberTool(input, task, helper) {
-  const key = toolKey(input.name);
-  if (!key) throw new Error('a tool needs a name');
-  const tools = await loadTools();
-  const created = !tools[key];
-  const rec = tools[key] || { key, name: String(input.name).slice(0, 80), found: new Date().toISOString(), evidence: [], missions: [] };
-  for (const f of FIELDS) if (input[f] != null && String(input[f]).trim()) rec[f] = String(input[f]).trim().slice(0, f === 'procedure' || f === 'notes' ? 1500 : 400);
-  const req = input.requirements || {};
-  const list = (x) => (Array.isArray(x) ? x : (x ? String(x).split(/[,\s]+/) : [])).map((v) => String(v).trim()).filter(Boolean).slice(0, 20);
-  if (req.python || req.commands || Array.isArray(req)) {
-    rec.requirements = { python: list(Array.isArray(req) ? req : req.python), commands: list(req.commands) };
-  } else if (!rec.requirements) rec.requirements = { python: [], commands: [] };
-  if (task && !rec.missions.includes(task)) rec.missions.push(task);
-  rec.updated = new Date().toISOString();
-  rec.evidence.push({ kind: 'noted', at: rec.updated, task: task || '', text: created ? 'recorded' : 'updated' });
-  if (rec.evidence.length > 40) rec.evidence = rec.evidence.slice(-40);
-  tools[key] = rec;
-  await saveTools(tools, helper);
-  return { rec, created };
+  return one(async () => {
+    const key = toolKey(input.name);
+    if (!key) throw new Error('a tool needs a name');
+    const tools = await loadTools();
+    const created = !tools[key];
+    const rec = tools[key] || { key, name: String(input.name).slice(0, 80), found: new Date().toISOString(), evidence: [], missions: [] };
+    for (const f of FIELDS) if (input[f] != null && String(input[f]).trim()) rec[f] = String(input[f]).trim().slice(0, f === 'procedure' || f === 'notes' ? 1500 : 400);
+    const req = input.requirements || {};
+    const list = (x) => (Array.isArray(x) ? x : (x ? String(x).split(/[,\s]+/) : [])).map((v) => String(v).trim()).filter(Boolean).slice(0, 20);
+    if (req.python || req.commands || Array.isArray(req)) {
+      rec.requirements = { python: list(Array.isArray(req) ? req : req.python), commands: list(req.commands) };
+    } else if (!rec.requirements) rec.requirements = { python: [], commands: [] };
+    if (task && !rec.missions.includes(task)) rec.missions.push(task);
+    rec.updated = new Date().toISOString();
+    rec.evidence.push({ kind: 'noted', at: rec.updated, task: task || '', text: created ? 'recorded' : 'updated' });
+    if (rec.evidence.length > 40) rec.evidence = rec.evidence.slice(-40);
+    tools[key] = rec;
+    await saveTools(tools, helper);
+    return { rec, created };
+  });
 }
 
 export async function toolEvidence(name, ev, helper) {
-  const key = toolKey(name);
-  const tools = await loadTools();
-  const rec = tools[key];
-  if (!rec) return null;
-  rec.evidence.push(Object.assign({ at: new Date().toISOString() }, ev));
-  if (rec.evidence.length > 40) rec.evidence = rec.evidence.slice(-40);
-  if (ev.task && !rec.missions.includes(ev.task)) rec.missions.push(ev.task);
-  if (ev.script) rec.script = ev.script;
-  rec.updated = new Date().toISOString();
-  tools[key] = rec;
-  await saveTools(tools, helper);
-  return rec;
+  return one(async () => {
+    const key = toolKey(name);
+    const tools = await loadTools();
+    const rec = tools[key];
+    if (!rec) return null;
+    rec.evidence.push(Object.assign({ at: new Date().toISOString() }, ev));
+    if (rec.evidence.length > 40) rec.evidence = rec.evidence.slice(-40);
+    if (ev.task && !rec.missions.includes(ev.task)) rec.missions.push(ev.task);
+    if (ev.script) rec.script = ev.script;
+    rec.updated = new Date().toISOString();
+    tools[key] = rec;
+    await saveTools(tools, helper);
+    return rec;
+  });
 }
 
 export async function forgetTool(name, helper) {
-  const tools = await loadTools();
-  delete tools[toolKey(name)];
-  await saveTools(tools, helper);
+  return one(async () => {
+    const tools = await loadTools();
+    delete tools[toolKey(name)];
+    await saveTools(tools, helper);
+  });
 }
 
 // ---------------------------------------------------------------- the task in progress
 export async function saveCurrent(cur) { try { await put('current', cur); } catch (e) { /* best effort */ } }
 export async function loadCurrent() { return get('current', null); }
 export async function clearCurrent(tid) {
-  const cur = await loadCurrent();
-  if (cur && (!tid || cur.tid === tid)) { try { await chrome.storage.local.remove('current'); } catch (e) { /* */ } }
+  return one(async () => {
+    const cur = await loadCurrent();
+    if (cur && (!tid || cur.tid === tid)) { try { await chrome.storage.local.remove('current'); } catch (e) { /* */ } }
+  });
 }
 
 // ---------------------------------------------------------------- AI site checks
 export async function saveAiChecks(env, results) {
-  const all = await get('aiChecks', {});
-  all[env.id] = { env, at: new Date().toISOString(), results };
-  await put('aiChecks', all);
-  emit('record', { kind: 'aichecks' });
+  return one(async () => {
+    const all = await get('aiChecks', {});
+    all[env.id] = { env, at: new Date().toISOString(), results };
+    await put('aiChecks', all);
+    emit('record', { kind: 'aichecks' });
+  });
 }
 export async function loadAiChecks() { return get('aiChecks', {}); }
 
 // ---------------------------------------------------------------- recent task history (for 1-click recall)
 export async function loadTaskHistory() { return get('taskHistory', []); }
 export async function addTaskHistory(mode, text) {
-  const cleanText = String(text || '').trim().slice(0, 400);
-  if (!cleanText) return [];
-  const list = (await loadTaskHistory()).filter((x) => !(x.mode === mode && x.text === cleanText));
-  list.unshift({ mode, text: cleanText, at: new Date().toISOString() });
-  const next = list.slice(0, 20);
-  await put('taskHistory', next);
-  return next;
+  return one(async () => {
+    const cleanText = String(text || '').trim().slice(0, 400);
+    if (!cleanText) return [];
+    const list = (await loadTaskHistory()).filter((x) => !(x.mode === mode && x.text === cleanText));
+    list.unshift({ mode, text: cleanText, at: new Date().toISOString() });
+    const next = list.slice(0, 20);
+    await put('taskHistory', next);
+    return next;
+  });
 }
 export async function clearTaskHistory() { await put('taskHistory', []); }

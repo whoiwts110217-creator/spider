@@ -46,6 +46,21 @@ document.getElementById('sub').addEventListener('click', (e) => {
 });
 </script></body></html>""",
 
+    # 6.0: the page spider's moves, each on a real step (lab test 96)
+    "/moves": """<html><head><title>Moves</title></head><body>
+<h1>Moves</h1><p>Practice page for the spider's moves.</p>
+<p><button id=dbl>Open twice</button></p>
+<p><span id=menu role=button tabindex=0>Right here</span></p>
+<p><label for=q>Search</label> <input id=q></p>
+<p id=out>Done:</p>
+<p><a href="/store">Widget Store</a></p>
+<script>
+const out = (w) => { document.getElementById('out').textContent += ' ' + w; };
+document.getElementById('dbl').addEventListener('dblclick', (e) => { if (e.isTrusted) out('DOUBLE'); });
+document.getElementById('menu').addEventListener('contextmenu', (e) => { e.preventDefault(); if (e.isTrusted) out('MENU'); });
+document.getElementById('q').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.isTrusted) out('ENTER'); });
+</script></body></html>""",
+
     "/address": """<html><head><title>Delivery details</title></head><body>
 <h1>Delivery details</h1>
 <p><label for=name>Name</label> <input id=name></p>
@@ -372,6 +387,18 @@ function plan(q) {
     if (/Found "twin span" \d+ time/.test(q)) return J({action: 'done', summary: /1997/.test(q) ? 'found 1997' : 'found, no year'});
     return J({action: 'find', text: 'twin span', why: 'look for the twin span'});
   }
+  if (/moves test/i.test(t)) {                 // 6.0: every move of the page spider, on real steps
+    const lastR = (q.match(/RESULT OF (?:YOUR LAST ACTION|THE LAST STEP): ([^\n]*)/) || [])[1] || '';
+    if (/\/store/.test(urlLine)) return J({action: 'back', why: 'back to the practice page'});
+    if (!window.__movesWent) { window.__movesWent = true; return J({action: 'goto', url: origin + '/store', why: 'look at the store first'}); }
+    if (!/DOUBLE/.test(page)) { const b = find(/open twice/i, 'button'); if (b) return J({action: 'double_click', id: b.id, why: 'it opens on a double-click'}); }
+    if (!/MENU/.test(page)) { const b = find(/right here/i); if (b) return J({action: 'right_click', id: b.id, why: 'open its menu'}); }
+    const box = find(/search/i, 'textbox');
+    if (box && box.rest.indexOf('value="spiders"') < 0) return J({action: 'type', id: box.id, text: 'spiders', why: 'search for spiders'});
+    if (!/ENTER/.test(page)) return J({action: 'key', key: 'Enter', why: 'send the search'});
+    if (!/^Waited/.test(lastR) && !window.__movesWaited) { window.__movesWaited = true; return J({action: 'wait', seconds: 1, why: 'let it settle'}); }
+    return J({action: 'done', summary: 'moves: ' + (page.match(/Done:[^\n"]*/) || ['?'])[0]});
+  }
   if (/goto test/i.test(t)) {
     if (/\/store/.test(urlLine)) return J({action: 'done', summary: 'at the store'});
     return J({action: 'goto', url: origin + '/store', why: 'open the store'});
@@ -563,7 +590,99 @@ ADAPTERS = {
 }
 
 
-STATE = {"products_v2": False, "watch": {}, "ntfy": []}
+STATE = {"products_v2": False, "watch": {}, "ntfy": [], "local_ai": [], "ntfy_topics": {}, "ntfy_polls": []}
+NTFY_SEQ = [0]
+
+
+def ntfy_store(path, body, headers):
+    """A stand-in for an ntfy.sh topic: what is posted to it becomes a message a poll returns.
+    X-Test-Age (lab only) makes a message that many seconds old."""
+    NTFY_SEQ[0] += 1
+    age = int(headers.get("X-Test-Age") or 0)
+    msg = {"id": "m%06d" % NTFY_SEQ[0], "time": int(time.time()) - age, "event": "message",
+           "topic": path.rstrip("/").split("/")[-1], "message": body}
+    if headers.get("Title"):
+        msg["title"] = headers.get("Title")
+    tags = [t.strip() for t in (headers.get("Tags") or "").split(",") if t.strip()]
+    if tags:
+        msg["tags"] = tags
+    STATE["ntfy_topics"].setdefault(path.rstrip("/"), []).append(msg)
+    return msg
+
+
+def ntfy_poll(path, qs, headers):
+    """GET <topic>/json?poll=1&since=<all | unix time | message id>: the messages since then, one JSON per line."""
+    topic = path[:-len("/json")].rstrip("/")
+    since = qs.get("since", ["all"])[0]
+    msgs = STATE["ntfy_topics"].get(topic, [])
+    STATE["ntfy_polls"].append({"topic": topic, "since": since, "auth": headers.get("Authorization", "")})
+    if since == "all":
+        out = msgs
+    elif since.isdigit():
+        out = [m for m in msgs if m["time"] >= int(since)]
+    else:
+        ids = [m["id"] for m in msgs]
+        out = msgs[ids.index(since) + 1:] if since in ids else msgs
+    return "".join(json.dumps(m) + "\n" for m in out).encode()
+
+
+# --- a stand-in for an AI program on this PC (Spider 6.0, Settings, AI brain: Local AI) ---------
+# Ollama's API (/api/tags, /api/chat) and the OpenAI-style one (/v1/models, /v1/chat/completions),
+# with a small planner of its own, so the lab can run a task with "Local AI" as the brain.
+LOCAL_MODELS = ["llama3.1:latest", "tiny-test:1b"]
+
+
+def local_plan(messages):
+    import re
+    said = [m.get("content") for m in messages if m.get("role") == "user"]
+    said = [c if isinstance(c, str) else " ".join(p.get("text", "") for p in c if isinstance(p, dict)) for c in said]
+    first, last = (said[0] if said else ""), (said[-1] if said else "")
+    tm = re.search(r"TASK FROM THE USER[^:\n]*:([\s\S]*?)\n\nEach turn I send", first)
+    task = tm.group(1) if tm else ""
+    i = last.rfind("PAGE (turn")
+    page = last[i:] if i >= 0 else ""
+    els = [{"id": int(m.group(1)), "role": m.group(2), "label": m.group(3), "rest": m.group(4)}
+           for m in re.finditer(r'\[(\d+)\] ([\w-]+) "([^"]*)"([^\n]*)', page)]
+
+    def find(rx, role=None):
+        return next((e for e in els if re.search(rx, e["label"], re.I) and (not role or e["role"] == role)), None)
+
+    def J(o):
+        return "```json\n" + json.dumps(o) + "\n```"
+    if re.search(r"newsletter", task, re.I):
+        if "Thanks for subscribing" in page:
+            return J({"action": "done", "summary": "Subscribed bob@example.com to the newsletter (the local AI planned it)"})
+        email, sub = find(r"email", "textbox"), find(r"subscribe", "button")
+        if email and 'value="bob@example.com"' in email["rest"] and sub:
+            return J({"action": "click", "id": sub["id"], "why": "send the form"})
+        if email:
+            return J({"action": "type", "id": email["id"], "text": "bob@example.com", "why": "fill in the email"})
+    return J({"action": "done", "summary": "The local AI stand-in has no plan for this task", "failed": True})
+
+
+def local_ai(path, body):
+    """(status, json) for the local AI stand-in, or None when the path is not one of its own."""
+    if path in ("/api/tags",):
+        return 200, {"models": [{"name": n, "model": n} for n in LOCAL_MODELS]}
+    if path in ("/v1/models",):
+        return 200, {"object": "list", "data": [{"id": n.split(":")[0], "object": "model"} for n in LOCAL_MODELS]}
+    if path in ("/api/chat", "/v1/chat/completions"):
+        try:
+            req = json.loads(body or "{}")
+        except ValueError:
+            return 400, {"error": "not JSON"}
+        msgs = req.get("messages") or []
+        STATE["local_ai"].append({"path": path, "model": req.get("model"), "n": len(msgs), "stream": req.get("stream"),
+                                  "images": sum(len(m.get("images") or []) for m in msgs if isinstance(m, dict)),
+                                  "first": str((msgs[0] or {}).get("content", ""))[:4000] if msgs else ""})
+        if not any(req.get("model") in (n, n.split(":")[0]) for n in LOCAL_MODELS):
+            return 404, {"error": "model '%s' not found" % req.get("model")}
+        text = local_plan(msgs)
+        if path == "/api/chat":
+            return 200, {"model": req.get("model"), "message": {"role": "assistant", "content": text}, "done": True}
+        return 200, {"id": "local-1", "object": "chat.completion", "model": req.get("model"),
+                     "choices": [{"index": 0, "message": {"role": "assistant", "content": text}, "finish_reason": "stop"}]}
+    return None
 
 
 def github_standin(path, qs):
@@ -595,13 +714,32 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def log_message(self, *a):
         pass
 
-    def do_POST(self):                        # a stand-in for ntfy.sh (phone alerts)
+    def send_json(self, code, obj):
+        data = json.dumps(obj).encode()
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def do_POST(self):                        # a stand-in for ntfy.sh (phone alerts), and for a local AI
         n = int(self.headers.get("Content-Length") or 0)
         body = self.rfile.read(n).decode("utf-8", "replace")
-        STATE["ntfy"].append({"path": self.path, "title": self.headers.get("Title", ""), "body": body})
+        u = urllib.parse.urlsplit(self.path)
+        got = local_ai(u.path, body)
+        if got is not None:
+            self.send_json(*got)
+            return
+        STATE["ntfy"].append({"path": self.path, "title": self.headers.get("Title", ""), "body": body,
+                              "tags": self.headers.get("Tags", ""), "auth": self.headers.get("Authorization", "")})
+        msg = ntfy_store(u.path, body, self.headers)
+        data = json.dumps(msg).encode()
         self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(data)))
         self.end_headers()
-        self.wfile.write(b"{}")
+        self.wfile.write(data)
 
     def do_GET(self):
         u = urllib.parse.urlsplit(self.path)
@@ -623,6 +761,21 @@ class Handler(http.server.BaseHTTPRequestHandler):
             k = qs.get("id", [""])[0]
             STATE["watch"][k] = STATE["watch"].get(k, 0) + 1
             self.send_response(200); self.end_headers(); self.wfile.write(b"ok")
+            return
+        got = local_ai(u.path, "")
+        if got is not None and u.path in ("/api/tags", "/v1/models"):
+            self.send_json(*got)
+            return
+        if u.path == "/local-ai-log":
+            self.send_json(200, STATE["local_ai"])
+            return
+        if u.path.endswith("/json") and qs.get("poll") == ["1"]:     # an ntfy.sh topic, read by Spider (remote control)
+            data = ntfy_poll(u.path, qs, self.headers)
+            self.send_response(200); self.send_header("Content-Type", "application/x-ndjson"); self.send_header("Cache-Control", "no-store")
+            self.send_header("Content-Length", str(len(data))); self.end_headers(); self.wfile.write(data)
+            return
+        if u.path == "/ntfy-polls":
+            self.send_json(200, STATE["ntfy_polls"][-50:])
             return
         if u.path == "/ntfy-log":
             data = json.dumps(STATE["ntfy"]).encode()

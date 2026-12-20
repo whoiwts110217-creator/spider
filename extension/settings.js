@@ -9,7 +9,7 @@
 
 import * as SET from './lib/settings.js';
 import { SettingsStore } from './lib/settings-store.js';
-import { loadAdapters } from './lib/ai.js';
+import { loadAdapters, brainChoices } from './lib/ai.js';
 import { catchPageErrors } from './lib/debug.js';
 
 const $ = (s) => document.querySelector(s);
@@ -369,7 +369,13 @@ function control(d, v) {
       const s = document.createElement('select');
       s.id = id; s.setAttribute('aria-label', d.label);
       if (d.allowNone) s.append(new Option('Nobody (Spider compares them itself)', '', false, !v));
-      for (const n of cur.ais) s.append(new Option(label(n), n, false, n === v));
+      const c = brainChoices(adapters, cur.ais, d.key === 'brain' ? 'plan' : 'judge');
+      for (const n of c.web) s.append(new Option(label(n), n, false, n === v));
+      if (c.built.length) {                       // 6.0: the brains built into Spider
+        const g = document.createElement('optgroup'); g.label = 'Built into Spider';
+        for (const n of c.built) g.append(new Option(label(n), n, false, n === v));
+        s.append(g);
+      }
       s.onchange = () => change(d.key, s.value);
       return s;
     }
@@ -381,7 +387,8 @@ function label(n) { return (adapters[n] && adapters[n].label) || n; }
 
 function aiList(d, v) {
   const box = el('div', 'ailist');
-  const all = v.concat(Object.keys(adapters).filter((n) => !v.includes(n) && n !== 'boba' && !n.startsWith('_')));
+  // Spider's own brain is not an AI to fall back on (it is chosen as the brain, below), so it is not listed here
+  const all = v.concat(Object.keys(adapters).filter((n) => !v.includes(n) && n !== 'boba' && !n.startsWith('_') && (adapters[n] || {}).builtin !== 'spider'));
   const order = all.slice();
   const save = () => change(d.key, order.filter((n) => box.querySelector(`input[value="${n}"]`).checked));
   order.forEach((n, i) => {

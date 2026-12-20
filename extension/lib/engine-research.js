@@ -3,7 +3,6 @@
 // every method here works exactly as if it were written inside the class.
 
 import { Tab } from './tab.js';
-import { AIChat } from './ai.js';
 import * as B from './brain.js';
 import * as R from './records.js';
 import { sleep, norm, clean, StopError, isWebUrl, host } from './util.js';
@@ -414,21 +413,27 @@ export const Research = {
     try {
       for (const n of names) {
         this.check();
-        const chat = new AIChat(n, this.adapters[n], Object.assign(this.env(), { loginWait: 12000 }));
+        const chat = this.makeChat(n, Object.assign(this.env(), { loginWait: 12000 }));
+        if (!chat) {                                   // Spider's own brain: always there, nothing to open
+          out.push({ ai: n, label: this.label(n), ready: true, builtin: true });
+          this.ui.log('✓', `${this.label(n)}: ready (it is part of Spider)`);
+          continue;
+        }
         this.ui.status(`Checking ${chat.label()}`, 'work');
         const ok = await chat.open();
-        out.push({ ai: n, label: chat.label(), ready: ok });
-        this.ui.log(ok ? '✓' : '✗', `${chat.label()}: ${ok ? 'ready' : 'needs you to log in'}`);
+        const local = (this.adapters[n] || {}).builtin === 'local';
+        out.push({ ai: n, label: chat.label(), ready: ok, builtin: local });
+        this.ui.log(ok ? '✓' : '✗', `${chat.label()}: ${ok ? 'ready' : (local ? 'not ready: ' + chat.why : 'needs you to log in')}`);
         await chat.release();
       }
-      await this.silk.append('SPIDER', 'SYSTEM', 'CHECK ' + out.map((r) => `${r.ai}=${r.ready ? 'ready' : 'login'}`).join(' '));
+      await this.silk.append('SPIDER', 'SYSTEM', 'CHECK ' + out.map((r) => `${r.ai}=${r.ready ? 'ready' : (r.builtin ? 'off' : 'login')}`).join(' '));
       try {
         const env = R.envFrom(this.helper && this.helper.info, this.settings.labRun);
         await R.saveAiChecks(env, out);
         await R.addEvidence(env, [{ block: 'AI-SITES', test: 'check-ais', pass: out.some((r) => r.ready) ? true : null,
-          detail: out.map((r) => `${r.label}: ${r.ready ? 'ready' : 'needs a login'}`).join('; ') }]);
+          detail: out.map((r) => `${r.label}: ${r.ready ? 'ready' : (r.builtin ? 'not ready' : 'needs a login')}`).join('; ') }]);
       } catch (e) { /* records are best effort */ }
-      const first = out.find((r) => !r.ready);
+      const first = out.find((r) => !r.ready && !r.builtin);   // (a website AI: show it in the Spider window to log in)
       if (first) {
         const t = new Tab((await this.brainHost()).tab);
         await t.navigate(this.adapters[first.ai].url, 40000);

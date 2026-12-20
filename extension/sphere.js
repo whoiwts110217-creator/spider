@@ -738,6 +738,18 @@ function renderMission() {
   $('#m_last').textContent = live.result || live.last || '-';
 }
 
+// Stop, Pause and Resume from here (6.0): the same as the panel's buttons. They go to Spider's
+// panel, which says what it did in the line under them and writes it in the ledger (REMOTE).
+for (const b of document.querySelectorAll('#mission [data-cmd]')) {
+  b.addEventListener('click', async () => {
+    const out = $('#m_reply');
+    out.textContent = '...';
+    let r = null;
+    try { r = await chrome.runtime.sendMessage({ type: 'sphere-command', command: b.dataset.cmd }); } catch (e) { r = null; }
+    out.textContent = r ? String(r.text || '') : 'Spider\'s panel is not open, so nothing heard that.';
+  });
+}
+
 // ---------------------------------------------------------------- spin
 // One spin for every SPHERE tab, the SPHERE website and Spider: chrome.storage
 // holds it (lib/spin.js), and whichever view changes it, all of them follow.

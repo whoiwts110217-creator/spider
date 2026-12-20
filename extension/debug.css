@@ -22,3 +22,11 @@ dl.facts dt { color: var(--muted); }
 dl.facts dd { margin: 0; word-break: break-word; }
 #modes .set { grid-template-columns: 1fr minmax(200px, 280px); }
 @media (max-width: 900px) { .grid2 { grid-template-columns: 1fr; } }
+
+/* 6.0: the live log's part chips, and the tips under each tab */
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+.chips button { font-size: 11px; padding: 2px 9px; border-radius: 99px; }
+.chips button.on { outline: 2px solid var(--cf-gold, #ffd43b); }
+.chips button b { margin-left: 5px; font-weight: 700; opacity: .8; }
+.tips h3 { margin: 0 0 6px; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; opacity: .8; }
+.tips ul { margin: 0; padding-left: 18px; font-size: 12.5px; line-height: 1.5; }

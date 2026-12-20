@@ -15,6 +15,7 @@
 </header>
 <main class="stage">
   <canvas id="globe" aria-label="The sphere. Drag it to turn it, or use the Spin controls."></canvas>
+  <div class="side">
   <section class="card" id="spincard" aria-label="Spin the sphere">
     <h4>Spin</h4>
     <div class="spinrow">
@@ -29,6 +30,18 @@
     <div id="spinby" class="spinby"></div>
     <button id="spinreset" class="small" title="Back to the starting settings">Reset</button>
   </section>
+  <!-- Shown only when you said yes in Spider (Settings, Remote control: "Take commands from the SPHERE website"). -->
+  <section class="card hidden" id="remotecard" aria-label="Control Spider">
+    <h4>Spider</h4>
+    <div class="spinrow">
+      <button data-cmd="stop" title="Stop everything Spider is doing">■ Stop</button>
+      <button data-cmd="pause" title="Pause at the next safe point">⏸ Pause</button>
+      <button data-cmd="resume" title="Carry on after a pause">▶ Resume</button>
+      <button data-cmd="status" title="What is Spider doing?">? Status</button>
+    </div>
+    <div id="rc_reply" class="spinby" role="status"></div>
+  </section>
+  </div>
 </main>
 <script type="module" src="site.js"></script>
 </body>

@@ -14,9 +14,28 @@ import { Tab } from './tab.js';
 import { sleep, norm, sha256hex, clean } from './util.js';
 import { debug } from './debug.js';
 
+// Brains that are not websites (6.0): an AI program on this PC (lib/local-ai.js), and
+// Spider's own brain (lib/instinct.js), which needs no AI at all. They are listed with
+// the AI websites, so every place that offers a choice of AI offers them too.
+export const BUILT_IN_BRAINS = {
+  local: { label: 'Local AI (on this PC)', builtin: 'local' },
+  spider: { label: 'Spider\'s own brain (no AI)', builtin: 'spider' },
+};
+
+// The brains a picker offers (6.0): the website AIs you ticked, then the ones built into Spider.
+// Spider's own brain only does plain steps, so it can plan a task ('plan') but cannot answer in
+// words (it is not offered to compare answers or to be asked a question).
+export function brainChoices(adapters, ais, role) {
+  const a = adapters || {};
+  const web = (ais || []).filter((n) => a[n] && !a[n].builtin);
+  const built = Object.keys(BUILT_IN_BRAINS).filter((n) => a[n] && a[n].builtin && (role === 'plan' || a[n].builtin !== 'spider'));
+  return { web, built };
+}
+
 export async function loadAdapters(override) {
   const base = await (await fetch(chrome.runtime.getURL('adapters.json'))).json();
   delete base._readme;
+  for (const [k, v] of Object.entries(BUILT_IN_BRAINS)) if (!base[k]) base[k] = Object.assign({}, v);
   if (override && typeof override === 'object') Object.assign(base, override);
   return base;
 }

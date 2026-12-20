@@ -86,11 +86,25 @@ chrome.runtime.onInstalled.addListener(arm);
 // It gets one yes or no here ("sphereShare"): whether you let the website see
 // what Spider is doing (Settings, Connected apps). Switched off, what the
 // website was told ("sphereLive") is taken back.
+// Since 6.0 a second yes or no ("sphereCommands"): whether the website's Stop, Pause,
+// Resume and Status buttons reach Spider (Settings, Remote control). The panel checks
+// every command against your settings again; this only tells the website to show them.
+// And a third ("sphereDetails", Settings, Connected apps): whether the task's words and
+// the next step may pass too. Switched off, they are taken out of what the website was told.
 async function syncSphereShare(settings) {
   try {
     const on = !!(settings && settings.sphereSiteState === true);
-    if ((await chrome.storage.local.get('sphereShare')).sphereShare !== on) await chrome.storage.local.set({ sphereShare: on });
+    const cmds = !!(settings && settings.remoteSphere === true);
+    const details = on && settings.sphereSiteDetails === true;
+    const got = await chrome.storage.local.get(['sphereShare', 'sphereCommands', 'sphereDetails', 'sphereLive']);
+    if (got.sphereShare !== on) await chrome.storage.local.set({ sphereShare: on });
+    if (got.sphereCommands !== cmds) await chrome.storage.local.set({ sphereCommands: cmds });
+    if (got.sphereDetails !== details) await chrome.storage.local.set({ sphereDetails: details });
     if (!on) await chrome.storage.local.remove('sphereLive');
+    else if (!details && got.sphereLive && (got.sphereLive.task || got.sphereLive.next)) {
+      const { task, next, ...rest } = got.sphereLive;
+      await chrome.storage.local.set({ sphereLive: rest });
+    }
   } catch (e) { /* storage not available */ }
 }
 const syncSphereShareNow = async () => { try { await syncSphereShare((await chrome.storage.local.get('settings')).settings); } catch (e) { /* */ } };

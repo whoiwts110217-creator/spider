@@ -41,6 +41,7 @@
 
 <nav id="modes" aria-label="What kind of job">
   <button data-mode="do" class="on">Do it</button>
+  <button data-mode="swarm" title="Several tasks at once, one per line">Swarm</button>
   <button data-mode="ask">Ask AIs</button>
   <button data-mode="research">Research</button>
   <button data-mode="crawl">Read site</button>
@@ -91,6 +92,11 @@
     <button id="m_evidence" class="small" title="Open this task's lines in the silk ledger: every step, every yes and no, every result">Evidence</button>
     <button id="m_sphere" class="small" title="See this task on the SPHERE map">See it in SPHERE</button>
   </div>
+</section>
+
+<section id="swarm" class="hidden" aria-live="polite" aria-label="The swarm: several tasks at once">
+  <div class="swh"><span>Swarm</span><span id="sw_sum" class="swsum"></span></div>
+  <ol id="sw_rows" class="swrows"></ol>
 </section>
 
 <section id="waiting" class="hidden"></section>

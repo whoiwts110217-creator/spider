@@ -37,6 +37,13 @@
       <div class="kv"><b>Goes to</b><span id="m_route">-</span></div>
       <div id="m_why" class="why hidden"></div>
       <div class="kv"><b>Last</b><span id="m_last">-</span></div>
+      <!-- 6.0: the same as the panel's buttons; Spider's panel answers in the line below. -->
+      <div class="ctl" role="group" aria-label="Control Spider">
+        <button data-cmd="stop" title="Stop everything Spider is doing (every swarm worker too)">■ Stop</button>
+        <button data-cmd="pause" title="Pause at the next safe point">⏸ Pause</button>
+        <button data-cmd="resume" title="Carry on after a pause">▶ Resume</button>
+      </div>
+      <div id="m_reply" class="reply" role="status"></div>
     </section>
     <section class="card" id="spincard" aria-label="Spin the sphere">
       <h4>Spin</h4>

@@ -14,7 +14,7 @@ export const LAYERS = [
  {
   "id": "brains",
   "name": "Brains",
-  "about": "Talking to your web AIs in your own browser, and turning pages and answers into one clear step at a time."
+  "about": "Talking to your web AIs in your own browser, and turning pages and answers into one clear step at a time. Since 6.0 also Spider's own brain (no AI) and an AI program on this PC."
  },
  {
   "id": "engine",
@@ -29,7 +29,7 @@ export const LAYERS = [
  {
   "id": "own",
   "name": "Runs on its own",
-  "about": "Schedules, page watchers and notifications. The browser wakes Spider at the right time."
+  "about": "Schedules, page watchers and notifications. The browser wakes Spider at the right time. Since 6.0 your phone and the SPHERE website can reach it too, through your switches."
  },
  {
   "id": "helper",
@@ -63,7 +63,7 @@ export const FILES = [
   "path": "extension/lib/util.js",
   "name": "util.js",
   "layer": "foundation",
-  "lines": 136,
+  "lines": 140,
   "role": "Small shared helpers.",
   "snaps": [],
   "holds": [
@@ -75,7 +75,10 @@ export const FILES = [
    "extension/lib/engine-loop.js",
    "extension/lib/engine-replay.js",
    "extension/lib/engine-research.js",
+   "extension/lib/engine-swarm.js",
    "extension/lib/engine.js",
+   "extension/lib/local-ai.js",
+   "extension/lib/remote.js",
    "extension/lib/selftest.js",
    "extension/lib/silk.js",
    "extension/lib/skills.js",
@@ -121,7 +124,7 @@ export const FILES = [
   "path": "extension/lib/records.js",
   "name": "records.js",
   "layer": "foundation",
-  "lines": 180,
+  "lines": 197,
   "role": "What Spider keeps on this PC besides silk: * tool records: tools and skills Spider found, how to run them, and the proof that they worked (Found -> Understood -> Available -> Tested -> Reusable) * evidence: which capabil",
   "snaps": [],
   "holds": [
@@ -152,7 +155,7 @@ export const FILES = [
   "path": "extension/lib/tab.js",
   "name": "tab.js",
   "layer": "hands",
-  "lines": 346,
+  "lines": 360,
   "role": "One browser tab, driven the way a person drives it.",
   "snaps": [
    "extension/lib/crawler.js",
@@ -222,7 +225,7 @@ export const FILES = [
   "path": "extension/lib/crawler.js",
   "name": "crawler.js",
   "layer": "hands",
-  "lines": 833,
+  "lines": 1094,
   "role": "The spider you can watch on the page while Spider works.",
   "snaps": [],
   "holds": [
@@ -237,7 +240,7 @@ export const FILES = [
   "path": "extension/lib/ai.js",
   "name": "ai.js",
   "layer": "brains",
-  "lines": 378,
+  "lines": 397,
   "role": "Talking to web AIs (ChatGPT, Claude, Gemini, Copilot, Perplexity, DeepSeek, Grok, Mistral, or any site described in adapters.json) in YOUR browser, with YOUR logins.",
   "snaps": [
    "extension/lib/debug.js",
@@ -246,8 +249,8 @@ export const FILES = [
   ],
   "holds": [
    "extension/lib/engine-loop.js",
-   "extension/lib/engine-research.js",
    "extension/lib/engine.js",
+   "extension/lib/local-ai.js",
    "extension/lib/selftest.js",
    "extension/panel.js",
    "extension/settings.js",
@@ -256,6 +259,7 @@ export const FILES = [
   "bricks": [
    "AI-CHAT",
    "VIS-LOOK",
+   "AI-LOCAL",
    "FAST-QUICK"
   ]
  },
@@ -263,7 +267,7 @@ export const FILES = [
   "path": "extension/lib/brain.js",
   "name": "brain.js",
   "layer": "brains",
-  "lines": 709,
+  "lines": 711,
   "role": "How Spider thinks, cheaply.",
   "snaps": [
    "extension/lib/semantic-controls.js",
@@ -310,10 +314,44 @@ export const FILES = [
   ]
  },
  {
+  "path": "extension/lib/instinct.js",
+  "name": "instinct.js",
+  "layer": "brains",
+  "lines": 233,
+  "role": "Spider's own brain: plain steps, done without any AI.",
+  "snaps": [],
+  "holds": [
+   "extension/lib/engine.js"
+  ],
+  "bricks": [
+   "AI-OWN"
+  ]
+ },
+ {
+  "path": "extension/lib/local-ai.js",
+  "name": "local-ai.js",
+  "layer": "brains",
+  "lines": 152,
+  "role": "An AI program on this PC as Spider's brain (6.0): Ollama, LM Studio, llama.cpp's server, or anything that speaks the OpenAI chat API.",
+  "snaps": [
+   "extension/lib/ai.js",
+   "extension/lib/debug.js",
+   "extension/lib/util.js"
+  ],
+  "holds": [
+   "extension/debug.js",
+   "extension/lib/engine.js",
+   "extension/lib/selftest.js"
+  ],
+  "bricks": [
+   "AI-LOCAL"
+  ]
+ },
+ {
   "path": "extension/lib/engine.js",
   "name": "engine.js",
   "layer": "engine",
-  "lines": 1176,
+  "lines": 1299,
   "role": "The Web: Spider's kernel, inside your browser.",
   "snaps": [
    "extension/lib/ai.js",
@@ -324,7 +362,10 @@ export const FILES = [
    "extension/lib/engine-loop.js",
    "extension/lib/engine-replay.js",
    "extension/lib/engine-research.js",
+   "extension/lib/engine-swarm.js",
    "extension/lib/guess.js",
+   "extension/lib/instinct.js",
+   "extension/lib/local-ai.js",
    "extension/lib/policy.js",
    "extension/lib/records.js",
    "extension/lib/semantic-controls.js",
@@ -347,6 +388,7 @@ export const FILES = [
    "POL-CODEGATE",
    "VIS-LOOK",
    "AI-FAILOVER",
+   "AI-OWN",
    "AG-PLAN",
    "AG-VERIFY",
    "AG-MISSION",
@@ -436,10 +478,9 @@ export const FILES = [
   "path": "extension/lib/engine-research.js",
   "name": "engine-research.js",
   "layer": "engine",
-  "lines": 447,
+  "lines": 452,
   "role": "A brick of the Engine: Ask AIs, Research and Read a site: the same question to several AIs, web research with sources, reading one site politely (robots.txt), and checking which AIs are ready.",
   "snaps": [
-   "extension/lib/ai.js",
    "extension/lib/brain.js",
    "extension/lib/policy.js",
    "extension/lib/records.js",
@@ -460,7 +501,7 @@ export const FILES = [
   "path": "extension/lib/engine-crawl.js",
   "name": "engine-crawl.js",
   "layer": "engine",
-  "lines": 172,
+  "lines": 201,
   "role": "A brick of the Engine: the spider you can watch on the page.",
   "snaps": [
    "extension/lib/crawler.js",
@@ -475,6 +516,25 @@ export const FILES = [
   ],
   "bricks": [
    "UI-CRAWL"
+  ]
+ },
+ {
+  "path": "extension/lib/engine-swarm.js",
+  "name": "engine-swarm.js",
+  "layer": "engine",
+  "lines": 284,
+  "role": "A brick of the Engine: the swarm (6.0), several tasks at once.",
+  "snaps": [
+   "extension/lib/debug.js",
+   "extension/lib/settings.js",
+   "extension/lib/util.js"
+  ],
+  "holds": [
+   "extension/lib/engine.js",
+   "extension/panel.js"
+  ],
+  "bricks": [
+   "AG-SWARM"
   ]
  },
  {
@@ -559,10 +619,11 @@ export const FILES = [
   "path": "extension/lib/notify.js",
   "name": "notify.js",
   "layer": "own",
-  "lines": 29,
+  "lines": 39,
   "role": "Tells you when Spider needs you or finished something: a Windows notification, and (if you set it up) a short alert on your phone through ntfy.sh.",
   "snaps": [
-   "extension/lib/records.js"
+   "extension/lib/records.js",
+   "extension/lib/remote.js"
   ],
   "holds": [
    "extension/panel.js"
@@ -575,7 +636,7 @@ export const FILES = [
   "path": "extension/sw.js",
   "name": "sw.js",
   "layer": "own",
-  "lines": 112,
+  "lines": 126,
   "role": "Background. Tiny on purpose: the real work happens in the Spider panel, so nothing runs (or uses memory) when you are not using Spider.",
   "snaps": [
    "extension/lib/schedule.js"
@@ -583,6 +644,25 @@ export const FILES = [
   "holds": [],
   "bricks": [
    "SCH-RUN"
+  ]
+ },
+ {
+  "path": "extension/lib/remote.js",
+  "name": "remote.js",
+  "layer": "own",
+  "lines": 313,
+  "role": "Remote control (6.0): your phone, any message, and the SPHERE website.",
+  "snaps": [
+   "extension/lib/util.js"
+  ],
+  "holds": [
+   "extension/debug.js",
+   "extension/lib/notify.js",
+   "extension/lib/selftest.js",
+   "extension/panel.js"
+  ],
+  "bricks": [
+   "RC-REMOTE"
   ]
  },
  {
@@ -712,7 +792,7 @@ export const FILES = [
   "path": "extension/lib/settings.js",
   "name": "settings.js",
   "layer": "controls",
-  "lines": 833,
+  "lines": 961,
   "role": "Every setting Spider has, in one place.",
   "snaps": [],
   "holds": [
@@ -721,6 +801,7 @@ export const FILES = [
    "extension/lib/engine-actions.js",
    "extension/lib/engine-loop.js",
    "extension/lib/engine-research.js",
+   "extension/lib/engine-swarm.js",
    "extension/lib/selftest.js",
    "extension/lib/settings-store.js",
    "extension/panel.js",
@@ -790,8 +871,10 @@ export const FILES = [
    "extension/lib/ai.js",
    "extension/lib/bay.js",
    "extension/lib/engine-crawl.js",
+   "extension/lib/engine-swarm.js",
    "extension/lib/engine.js",
    "extension/lib/helper.js",
+   "extension/lib/local-ai.js",
    "extension/lib/settings-store.js",
    "extension/panel.js",
    "extension/settings.js"
@@ -816,7 +899,7 @@ export const FILES = [
   "path": "extension/settings.js",
   "name": "settings.js",
   "layer": "controls",
-  "lines": 502,
+  "lines": 509,
   "role": "Settings.js (the page) -- every Spider setting and limit, each with a switch.",
   "snaps": [
    "extension/lib/ai.js",
@@ -838,7 +921,7 @@ export const FILES = [
   "path": "extension/debug.html",
   "name": "debug.html",
   "layer": "controls",
-  "lines": 104,
+  "lines": 107,
   "role": "The page: Debug - Spider",
   "snaps": [
    "extension/debug.js"
@@ -850,12 +933,14 @@ export const FILES = [
   "path": "extension/debug.js",
   "name": "debug.js",
   "layer": "controls",
-  "lines": 435,
+  "lines": 542,
   "role": "Debug.js (the page) -- health checks, the live debug trail, what Spider is doing right now, quick modes, page tools, the ledger and storage.",
   "snaps": [
    "extension/lib/brain.js",
    "extension/lib/debug.js",
+   "extension/lib/local-ai.js",
    "extension/lib/records.js",
+   "extension/lib/remote.js",
    "extension/lib/settings-store.js",
    "extension/lib/settings.js",
    "extension/lib/tab.js"
@@ -871,7 +956,7 @@ export const FILES = [
   "path": "extension/lib/selftest.js",
   "name": "selftest.js",
   "layer": "proof",
-  "lines": 889,
+  "lines": 981,
   "role": "\"Prove it on this PC\".",
   "snaps": [
    "extension/lib/ai.js",
@@ -879,8 +964,10 @@ export const FILES = [
    "extension/lib/brain.js",
    "extension/lib/guess.js",
    "extension/lib/lego-data.js",
+   "extension/lib/local-ai.js",
    "extension/lib/policy.js",
    "extension/lib/records.js",
+   "extension/lib/remote.js",
    "extension/lib/schedule.js",
    "extension/lib/settings.js",
    "extension/lib/silk.js",
@@ -897,7 +984,7 @@ export const FILES = [
   "path": "extension/lib/blocks.js",
   "name": "blocks.js",
   "layer": "proof",
-  "lines": 205,
+  "lines": 214,
   "role": "MILLENNIUM: Spider's capabilities as pieces you can inspect.",
   "snaps": [],
   "holds": [
@@ -936,7 +1023,7 @@ export const FILES = [
   "path": "helper/selftest_fixtures.py",
   "name": "selftest_fixtures.py",
   "layer": "proof",
-  "lines": 718,
+  "lines": 871,
   "role": "A tiny fake internet for testing Spider 2, served on 127.0.0.1 only: - websites: a shop with a newsletter form, a store with products, a members login page, a hostile page that tries to trick and auto-approve Spider, a l",
   "snaps": [],
   "holds": [
@@ -1011,7 +1098,7 @@ export const FILES = [
   "path": "extension/lib/bay.js",
   "name": "bay.js",
   "layer": "look",
-  "lines": 937,
+  "lines": 968,
   "role": "The owner's bay at the bottom of the Spider panel (5.0).",
   "snaps": [
    "extension/lib/brain.js",
@@ -1033,7 +1120,7 @@ export const FILES = [
   "path": "extension/panel.html",
   "name": "panel.html",
   "layer": "views",
-  "lines": 209,
+  "lines": 215,
   "role": "The page: Spider",
   "snaps": [
    "extension/panel.js"
@@ -1045,7 +1132,7 @@ export const FILES = [
   "path": "extension/panel.js",
   "name": "panel.js",
   "layer": "views",
-  "lines": 1638,
+  "lines": 1945,
   "role": "The Spider panel: where you give jobs, say yes or no, and see everything Spider does.",
   "snaps": [
    "extension/lib/ai.js",
@@ -1055,12 +1142,14 @@ export const FILES = [
    "extension/lib/desktop.js",
    "extension/lib/dom.js",
    "extension/lib/emblem.js",
+   "extension/lib/engine-swarm.js",
    "extension/lib/engine.js",
    "extension/lib/guess.js",
    "extension/lib/helper.js",
    "extension/lib/look.js",
    "extension/lib/notify.js",
    "extension/lib/records.js",
+   "extension/lib/remote.js",
    "extension/lib/schedule.js",
    "extension/lib/selftest.js",
    "extension/lib/settings.js",
@@ -1076,12 +1165,14 @@ export const FILES = [
   "bricks": [
    "BR-TAB",
    "POL-APPROVE",
+   "AG-SWARM",
    "AG-MISSION",
    "AG-RECOVER",
    "TL-GITHUB",
    "SKL-REPO",
    "SCH-RUN",
    "SCH-WATCH",
+   "RC-REMOTE",
    "REP-BUNDLE",
    "UPD-APPLY",
    "UI-SILK",
@@ -1099,7 +1190,7 @@ export const FILES = [
   "path": "extension/sphere.html",
   "name": "sphere.html",
   "layer": "views",
-  "lines": 73,
+  "lines": 80,
   "role": "The page: SPHERE - Caveman Focus",
   "snaps": [
    "extension/sphere.js"
@@ -1111,7 +1202,7 @@ export const FILES = [
   "path": "extension/sphere.js",
   "name": "sphere.js",
   "layer": "views",
-  "lines": 888,
+  "lines": 900,
   "role": "SPHERE: the navigable map of Caveman Focus, drawn only from Spider's real records.",
   "snaps": [
    "extension/lib/ai.js",
@@ -1133,6 +1224,7 @@ export const FILES = [
    "extension/sphere.html"
   ],
   "bricks": [
+   "RC-REMOTE",
    "UI-SPHERE",
    "UI-EVIDENCE",
    "UI-DOHERE"
@@ -1168,17 +1260,19 @@ export const FILES = [
   "path": "extension/sphere-bridge.js",
   "name": "sphere-bridge.js",
   "layer": "views",
-  "lines": 72,
+  "lines": 106,
   "role": "Connects the SPHERE website to Spider, so the spin you set on the website and the spin on Spider's SPHERE page stay the same.",
   "snaps": [],
   "holds": [],
-  "bricks": []
+  "bricks": [
+   "RC-REMOTE"
+  ]
  },
  {
   "path": "site/index.html",
   "name": "index.html",
   "layer": "views",
-  "lines": 36,
+  "lines": 49,
   "role": "The page: SPHERE website - Caveman Focus",
   "snaps": [
    "site/site.js"
@@ -1190,7 +1284,7 @@ export const FILES = [
   "path": "site/site.js",
   "name": "site.js",
   "layer": "views",
-  "lines": 198,
+  "lines": 216,
   "role": "The SPHERE website: a sphere you can spin, and the same spin as Spider's SPHERE page.",
   "snaps": [],
   "holds": [
@@ -1295,7 +1389,7 @@ export const FILES = [
   "path": "extension/lib/lego-data.js",
   "name": "lego-data.js",
   "layer": "views",
-  "lines": 1496,
+  "lines": 1594,
   "role": "Made by tools/make_lego.py from the real code.",
   "snaps": [],
   "holds": [
@@ -1379,15 +1473,19 @@ export const FLOW = [
   ]
  },
  {
-  "title": "It asks an AI for ONE step",
-  "text": "Your web AI (ChatGPT, Claude...) gets the page and the task and answers with one action. It can ask for a screenshot.",
+  "title": "It thinks of ONE step",
+  "text": "A plain step the task names, Spider's own brain does without any AI. Otherwise your web AI (ChatGPT, Claude...) or an AI on this PC gets the page and the task and answers with one action. It can ask for a screenshot.",
   "bricks": [
+   "AI-OWN",
    "AI-CHAT",
+   "AI-LOCAL",
    "AG-PLAN",
    "VIS-LOOK"
   ],
   "files": [
+   "extension/lib/instinct.js",
    "extension/lib/ai.js",
+   "extension/lib/local-ai.js",
    "extension/lib/brain.js"
   ]
  },

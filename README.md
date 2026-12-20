@@ -1,6 +1,105 @@
-# Spider 5.2: the browser extension, the helper, Spider Desktop, skills, SPHERE, MILLENNIUM, LEGO, Settings and Debug
+# Spider 6.0: the browser extension, the helper, Spider Desktop, skills, SPHERE, MILLENNIUM, LEGO, Settings and Debug
 
 **To install it, read INSTRUCTIONS.txt.** This file is for anyone looking under the hood.
+
+## What's new in Spider 6.0: the swarm, more brains, remote control, and a switch for every limit
+
+The owner's ask after 5.2: "more moves and functions", "swarm capabilities and extra brains that can be
+default pre intelligence, capable of being set to chosen brain", "controlled via phone/message/sphere",
+"anything that has been restricted needs a toggle to un restrict", and "the extensive debug menu actively
+relaying updates". 6.0 is all of it on top of 5.2. Every approval, protection and ledger rule works as
+before: nothing new is looser than Spider was unless the owner switches it on.
+
+- **Spider's own brain** (`lib/instinct.js`, pure, Node-tested). Before the brain AI is asked, Spider reads
+  the task and does the plain steps it names: open a site, click or type into something the task names,
+  search, choose in a list, press a key, scroll, wait, find words. It never guesses: a step is taken only
+  when the task names it plainly and exactly one thing on the page fits (two things with the same name
+  go to the AI). Its steps go through the same approvals, protections, page spider and ledger as the AI's
+  (the card's why says "Spider's own brain (no AI): the task says ..."), and the AI it hands over to is told
+  exactly what was already done. `preBrain` (on as shipped) puts it in front of any brain; choosing
+  "Spider's own brain (no AI)" as the brain (`brain: 'spider'`) runs whole tasks with no AI, or says why it
+  stops. It is offered to plan, never to answer in words (`brainChoices(adapters, ais, role)` in `ai.js`).
+- **A local AI** (`lib/local-ai.js`): Ollama's API or any OpenAI-style server (LM Studio, llama.cpp) as the
+  brain or the judge, through `LocalChat`, which has AIChat's methods so the rest of Spider treats it as one
+  more chat. No website and no window. Every send is in the ledger first with the same fingerprint a website
+  send gets (`SEND fp=... ai=local ... to=this-pc`), so an unanswered message is never resent by itself.
+  `localTarget()` refuses any address that is not this PC unless `localBrainRemote` is on (typed YES), and
+  any address with a name or password in it. Pictures only with `localBrainImages`. Ollama refusing an
+  extension (403) says how to start it (`OLLAMA_ORIGINS=chrome-extension://*`).
+- **The swarm** (`lib/engine-swarm.js`, Engine brick `Swarm`): a "Swarm" mode in the panel, one task per line.
+  Each task gets a worker, `new this.constructor({..., worker: { n, color, host }})`, with its own work tab
+  (a window each, tiled with `tileFor()` around the panel, or background tabs: `swarmWindows`), its own
+  numbered spider in its own colour on the page, and its own AI chat tab in the Spider window (Spider's own
+  brain and a local AI need none). Workers read the panel's settings live. `swarmMax` run at once (3 as
+  shipped, up to 16) out of `swarmTasks` (12, up to 200). Nothing is looser in a swarm: the panel shows one
+  card at a time, so the workers' cards take turns and each says whose it is; STOP stops every worker, Pause
+  pauses each at its next safe point. The ledger has `SWARM S-n START`/`END` lines around each task's own
+  `TASK` lines (`swarm=S-n#k`). The panel's swarm board shows each row (`swarmCounts()`: working, waiting for
+  you, queued, done). A task that names no page starts on the page you are looking at, found the way Go finds
+  it (`lookingAt()` in `panel.js`: never Spider's AI window, then the website tab you used last); the first
+  full lab run caught the swarm starting such a task on the AI's chat page.
+- **Remote control** (`lib/remote.js`, the panel's remote section, `sphere-bridge.js`, `sw.js`). Three
+  channels: your phone (an ntfy.sh topic: `RemoteLink` polls `<topic>/json?poll=1&since=...` every
+  `remoteEvery` seconds while a panel is open, held by the lock `spider-remote-listener` so only one panel
+  listens, and answers on the same topic tagged `spider`, which it never reads back as a command), the SPHERE
+  website (its bridge relays a button press with `chrome.runtime.sendMessage({type: 'sphere-command'})`; the
+  panel accepts it only from the bridge's own addresses) and Spider's own SPHERE page (Stop, Pause, Resume).
+  Commands (`COMMANDS`): help, status, stop, pause, resume (watch, brake, control); allow, skip, pick N,
+  answer words (cards); do, swarm, brain (new work). `mayRun()` decides every one against the settings:
+  answering cards needs `remoteAnswers`, new work `remoteTasks`, both a PIN first (`remotePin`, or
+  `remoteNoPin`, typed YES); a risky card waits for the PC unless `remoteRed` (typed YES), and skip always
+  works; the SPHERE channels may only watch, brake and control unless `remoteSphereAll` (typed YES); stop
+  and help never need the PIN. Wrong PINs lock remote commands after `remotePinTries` within `remotePinLock`
+  minutes (stop still works). Commands older than `remoteMaxAge` seconds, past `remoteRate` a minute, or sent
+  before Spider listened (unless `remoteCatchUp`) are left alone. A task from afar starts in a new tab unless
+  `remoteHere`. Answers are coarse: task, card and brain details only with `phoneDetails` (your phone),
+  always on Spider's own page, and on the website only with `sphereSiteDetails` (typed YES). Every command,
+  done or refused, is a silk line by the new actor `REMOTE` (`STATUS from phone :: ...`, `REFUSED from
+  sphere: allow :: ...`, `LOCKED for 10 minutes after 5 wrong PIN(s)`); an answer's words and the PIN never
+  are. A waiting card's phone alert says how to answer it (`notify.js replyHint`). The access token
+  (`phoneToken`) goes with every check, alert and answer.
+- **The page spider's new moves** (`lib/crawler.js`, `lib/engine-crawl.js`): a double tap for a double-click,
+  a held leg for a right-click, a stomp with the key's name for a key press, a reach for a hover, a leap
+  across long distances (`pageSpiderLeap`; never longer than the longest walk), a climb up its thread before
+  `goto` and `back` and a drop onto the new page, a ring that fills while Spider waits, a flinch when a step
+  fails, bubbles for thinking, asking and paused (`pageSpiderBubbles`), a free spot to drop in on, a step off
+  the result when the task ends (`pageSpiderAside`), a quiet-page safety net (`pageSpiderIdleMins`), the Test
+  walk's count (`pageSpiderTourCount`), and each swarm worker's number on its spider. Every move is still a
+  real step. Fixed on the way: the panel refused a swarm worker's page spider (its port was only kept while
+  the coordinator itself crawled, which it never does); now `anyCrawling()` counts the workers.
+- **A switch for every limit.** New settings with safe defaults, each asking before it loosens (one more click
+  for caution, typed YES for danger): `remotePhone`, `remoteNoPin`, `remoteAnswers`, `remoteRed`, `remoteTasks`,
+  `remoteHere`, `remoteCatchUp`, `remoteSphere`, `remoteSphereAll`, `localBrainRemote`, `sphereSiteDetails`
+  (the SPHERE website may also show the task and next step: `siteWords()` cuts them to 120 characters and
+  hides card numbers and what follows "password", "PIN" or "code"; the bridge passes them only on its own
+  `sphereDetails` yes, and the website keeps them only then), plus limits that were built in: swarm sizes,
+  PIN tries and lock time, how often to check, how old a command may be, how many a minute. "Careful
+  (recommended)" now also puts every 6.0 switch back (a Node test loosens every protection at once and
+  checks Careful leaves `loosened()` empty); "Fully autonomous" leaves who may command Spider alone and says
+  so. 187 settings in 22 groups (new groups: Swarm, Remote control).
+- **The Debug page relays it live** (`debug.js`): Health rows Brains, Local AI (asks it with
+  `LocalChat.ready()` when it is used), Swarm and Remote control (listening, checks, commands, left alone,
+  replies, last problem, LOCKED, which switches are on; the SPHERE row says when details are shared); "What
+  Spider is doing" lists the brains, every swarm worker and the page spiders; live chips count each source's
+  events (click one to filter the log); tips at the bottom of every tab. `SECRET_KEYS` now come from the
+  registry (`secret: true`), so the PIN, topic and token never reach the Debug page or a report.
+- **The owner's bay**: four new parts on the map (Spider's own brain, Swarm, Your phone, Local AI) with four
+  new line kinds in the key and live status; the map grows taller with the lanes; 6.0 in the version
+  history, three more "Spider says", Swarm tips.
+- **Proof**: MILLENNIUM pieces AI-OWN, AI-LOCAL, AG-SWARM and RC-REMOTE (113 pieces). "Prove it on this PC"
+  proves them on any PC with stand-ins the helper serves (a swarm of two done by Spider's own brain; the
+  panel's remote path from Spider's SPHERE page into the ledger, and the real listener reading a local
+  command topic under the shipped rules; a local AI stand-in answering in Ollama's API). Lab tests 96 to 98t
+  (moves; own brain; local AI in both APIs; the swarm with badges, card turns and STOP; remote control from
+  the phone, the website and the SPHERE page, the PIN lock, old commands, the ledger and the Debug page);
+  test 65b checks the website details switch; test 82 the new Debug rows. Node: tests/test_brains.mjs and
+  tests/test_remote.mjs (commands, PIN rules, the rules matrix, status and help words, ntfy parsing, the link
+  with a fake ntfy, backoff, catch-up, website words, reply hints), and the settings test above. The website
+  half is the sphere-site repository's Rev L: Spider's buttons and the details line, each shown only when
+  Spider says its owner allowed them.
+- Versions: Spider 6.0.0. The helper program (3.1.1) and Spider Desktop (1.2.2) did not change; the helper's
+  test pages (`helper/selftest_fixtures.py`) gained the ntfy and local AI stand-ins that "Prove it" and the lab
+  use, so install the helper folder from the 6.0 zip too.
 
 ## What's new in Spider 5.2: the spider you can watch on the page
 

@@ -61,6 +61,8 @@ export function introPrompt(task, page, history, job, source, extras) {
     x.skills && x.skills.length ? '\nSKILLS SPIDER HAS THAT MAY FIT (use_skill shows the full instructions; replay repeats saved steps):\n' + x.skills.join('\n') : '',
     x.skillIndex ? '\nALL OF SPIDER\'S SKILLS (open one with use_skill when it fits the task): ' + x.skillIndex : '',
     x.replayed && x.replayed.length ? '\nSTEPS ALREADY DONE by replaying a saved skill (no AI was asked for these):\n' + x.replayed.join('\n') + '\nLook at the page now and finish the task (or carry on if something is missing).' : '',
+    x.ownSteps && x.ownSteps.length ? '\nSTEPS ALREADY DONE by Spider\'s own brain (plain steps from the task; no AI was asked for these):\n' + x.ownSteps.join('\n') +
+      (x.ownWhy ? `\nIt stopped there because ${x.ownWhy}.` : '') + '\nLook at the page now and carry on with the rest of the task.' : '',
     x.last ? '\nRESULT OF THE LAST STEP: ' + x.last : '',
     x.resumed && x.resumed.length ? '\nTHIS TASK WAS CUT OFF BEFORE (the browser or Spider closed). Steps already done then:\n' + x.resumed.slice(-(x.historySteps || 12)).join('\n') + '\nCheck the page, then carry on from where it stopped.' : '',
     history && history.length ? '\nSTEPS ALREADY TAKEN (by another assistant):\n' + history.slice(-(x.historySteps || 12)).join('\n') : '',

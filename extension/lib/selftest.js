@@ -18,6 +18,9 @@ import * as G from './guess.js';
 import * as B2 from './blocks.js';
 import * as SET from './settings.js';
 import * as P from './policy.js';
+import * as RM from './remote.js';
+import { LocalChat } from './local-ai.js';
+import { BUILT_IN_BRAINS } from './ai.js';
 
 const evaluate = async (tab, expr) => {
   const r = await tab.send('Runtime.evaluate', { expression: expr, returnByValue: true });
@@ -70,6 +73,9 @@ export const TESTS = [
   { id: 'schedule', kind: 'auto', blocks: ['SCH-RUN'], name: "A schedule wakes Spider through the browser's alarm and runs a task" },
   { id: 'watch', kind: 'auto', blocks: ['SCH-WATCH', 'NOTE-SEND'], name: 'A page watch notices a change and tells you' },
   { id: 'report', kind: 'auto', blocks: ['REP-BUNDLE'], name: '"Report a problem" makes one complete file' },
+  { id: 'swarm', kind: 'auto', blocks: ['AG-SWARM', 'AI-OWN'], name: "A swarm: two tasks at once, each in its own tab with its own numbered spider, and Spider's own brain does their plain steps with no AI (for this test only, ordinary steps go ahead without asking)" },
+  { id: 'remote', kind: 'auto', blocks: ['RC-REMOTE'], name: "Remote control: Spider's SPHERE page asks for the status and it goes in the ledger; a command topic (the helper's stand-in for ntfy.sh, on this PC) is read and answered under the rules Spider ships with" },
+  { id: 'localai', kind: 'auto', blocks: ['AI-LOCAL'], name: 'A local AI: Spider talks to an AI program on this PC (the helper\'s stand-in for Ollama) and gets an answer, written in the ledger first' },
   { id: 'approve', kind: 'click', blocks: ['POL-APPROVE', 'BR-OPERATE', 'SKL-LEARN', 'UI-WHY', 'UI-CRAWL'], name: 'A task with clicks: you press Allow on Spider\'s cards (and Spider learns it); the panel says why it waits; the spider on the page walks to each thing first' },
   { id: 'replay', kind: 'click', blocks: ['SKL-REPLAY'], name: 'The same task again: saved steps replay without asking the AI (press Allow + trust once)' },
   { id: 'guess', kind: 'click', blocks: ['SKL-GUESS'], name: 'A similar task (the red widget): Spider guesses from the saved steps and keeps score (press Allow + trust once)' },
@@ -600,8 +606,10 @@ export class SelfTest {
     const t = await this.hooks.makeReport('self-test report');
     const parts = ['SPIDER PROBLEM REPORT', 'self-test report', '== Panel log', '== Silk (last 250 entries) ==', '== Helper log', '== Settings =='];
     const miss = parts.filter((x) => !t.includes(x));
-    const leak = this.settings.phoneUrl && t.includes(this.settings.phoneUrl);
-    return [!miss.length && !leak, miss.length ? 'missing: ' + miss.join(', ') : `${t.length} characters, every section there${leak ? ', BUT the phone address leaked' : ''}`];
+    // no secret setting (phone address, command topic, access token, PIN) may be in the report
+    const leaks = SET.SETTINGS.filter((d) => d.secret && String(this.settings[d.key] || '').length >= 4 && t.includes(String(this.settings[d.key]))).map((d) => d.key);
+    const leak = leaks.length > 0;
+    return [!miss.length && !leak, miss.length ? 'missing: ' + miss.join(', ') : `${t.length} characters, every section there${leak ? ', BUT these secrets leaked: ' + leaks.join(', ') : ''}`];
   }
 
   async t_recover() {
@@ -824,6 +832,90 @@ export class SelfTest {
   }
 
   // ---------------------------------------------------------------- run them all
+  // 6.0: a swarm of two, done by Spider's own brain (no AI needed, so it works on any PC)
+  async t_swarm() {
+    const e = this.engine;
+    const was = e.settings;
+    e.settings = Object.assign({}, was, { brain: 'spider', preBrain: 'spider', approveOrdinary: 'auto', swarmMax: 2, swarmTasks: 12, swarmWindows: 'tabs',
+      learn: false, replay: false, guess: false });
+    try {
+      const list = [
+        { task: `open ${this.base}/store?st=${this.nonce}1, then click Products`, url: '' },
+        { task: `open ${this.base}/products?st=${this.nonce}2, then click Red widget`, url: '' },
+      ];
+      const r = await e.runSwarm(list, { project: 'Self-test', brain: 'spider' });
+      const rows = e.swarmRows || [];
+      for (const row of rows) if (row.tab != null && !this.tabs.includes(row.tab)) this.tabs.push(row.tab);
+      const own = r.results.filter((x) => x.status === 'DONE' && /^Done by Spider's own brain/.test(x.note || ''));
+      const tids = new Set(r.results.map((x) => x.tid).filter(Boolean));
+      const tail = (await e.silk.exportText()).split('\n').slice(-80).join('\n');
+      const lines = new RegExp(`\\|SWARM ${r.sid} END done=2 failed=0 stopped=0`).test(tail);
+      const ok = r.status === 'DONE' && own.length === 2 && tids.size === 2 && lines;
+      return [ok, `${r.sid}: ${r.results.map((x) => `#${x.n} ${x.tid || '-'} ${x.status}`).join(', ')}; ${own.length} of 2 done by Spider's own brain; ` +
+        `the ledger ${lines ? 'has' : 'is missing'} the SWARM END line`];
+    } finally { e.settings = was; }
+  }
+
+  // 6.0: remote control, without the internet: the panel's own path (Spider's SPHERE page), then the
+  // real listener reading a command topic served by the helper, under the rules Spider ships with.
+  async t_remote() {
+    const bits = [];
+    let ok = true;
+    if (this.hooks.remote) {
+      const said = String(await this.hooks.remote('status', 'page') || '');
+      const tail = (await this.engine.silk.exportText()).split('\n').slice(-8).join('\n');
+      const kept = /\|REMOTE\|DECISION\|STATUS from page :: Spider is /.test(tail);
+      ok = ok && /^Spider is /.test(said) && kept;
+      bits.push(`SPHERE page: "${said.slice(0, 50)}"${kept ? ', in the ledger' : ', NOT in the ledger'}`);
+    }
+    const topic = `${this.base}/ntfy/selftest-${this.nonce}`;
+    const s = Object.assign({}, this.engine.settings, { remotePhone: true, remoteTopic: topic, phoneToken: '', remotePin: '', remoteEvery: 2, remoteRate: 600 });
+    const heard = [];
+    const link = new RM.RemoteLink({ settings: () => s, log: () => {}, debug: () => {},
+      onCommand: async (text, ch) => {
+        const c = RM.parseCommand(text, s.remotePin);
+        if (!c) return '';
+        heard.push(c.cmd || c.word);
+        const v = RM.mayRun(c, { channel: ch, settings: s, card: null, locked: false });
+        if (!v.ok) return `Not done: ${v.why}.`;
+        return c.cmd === 'status' ? RM.statusText({ busy: false }, {}) : RM.helpText(s, ch);
+      } });
+    try {
+      await link.poll();                                                  // listening from now on
+      for (const cmd of ['status', 'allow', 'do open example.com']) await fetch(topic, { method: 'POST', body: cmd });
+      await link.poll();
+      await sleep(300);
+      await link.poll();                                                  // its own answers come back: never read as commands
+      const all = RM.parseNtfy(await (await fetch(`${topic}/json?poll=1&since=all`, { cache: 'no-store' })).text());
+      const answers = all.filter((m) => m.own).map((m) => m.text);
+      const good = answers[0] === 'Spider is idle.' && answers.length === 3 && answers.slice(1).every((a) => /^Not done: set a PIN first/.test(a))
+        && heard.join(',') === 'status,allow,do' && link.info.handled === 3;
+      ok = ok && good;
+      bits.push(`command topic: ${heard.length} commands heard, answers: ${answers.map((a) => `"${a.slice(0, 40)}"`).join(', ') || 'none'}`);
+    } catch (err) {
+      ok = false;
+      bits.push('command topic: ' + String((err && err.message) || err));
+    } finally { link.stopListening(); }
+    return [ok, bits.join('; ')];
+  }
+
+  // 6.0: an AI program on this PC (here the helper's stand-in for Ollama); your own local AI, if you chose one, is only reported
+  async t_localai() {
+    const s = Object.assign({}, this.engine.settings, { localBrainUrl: this.base, localBrainKind: 'ollama', localBrainModel: 'llama3.1', localBrainRemote: false });
+    const chat = new LocalChat('local', BUILT_IN_BRAINS.local, this.engine.env(), s);
+    if (!(await chat.open())) return [false, 'the stand-in did not answer: ' + chat.why];
+    const r = await chat.send(`Self-test ${this.nonce}: answer with one JSON action.`);
+    const tail = (await this.engine.silk.exportText()).split('\n').slice(-6).join('\n');
+    const sent = new RegExp(`\\|SEND fp=${r.fp} ai=local [^|]*to=this-pc\\|`).test(tail);
+    let mine = '';
+    const own = this.settings || {};
+    if (own.brain === 'local' || own.judge === 'local' || (own.ais || []).includes('local')) {
+      const real = new LocalChat('local', BUILT_IN_BRAINS.local, this.engine.env(), own);
+      mine = (await real.ready(4000)) ? '; your own local AI answers too' : `; your own local AI does not answer right now (${real.why})`;
+    }
+    return [r.status === 'OK' && /"action"/.test(r.text || '') && sent, `${r.status}: ${String(r.text || r.error || '').replace(/\s+/g, ' ').slice(0, 80)}${sent ? '; written in the ledger first' : '; NOT in the ledger'}${mine}`];
+  }
+
   async run({ interactive = true, desktop = true, only = null } = {}) {
     const e = this.engine;
     if (e.busy || e.looping) throw new Error('Spider is busy');

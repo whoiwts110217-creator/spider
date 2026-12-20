@@ -1,9 +1,55 @@
-SPIDER 5.2 - START HERE
+SPIDER 6.0 - START HERE
 =======================
 
-Spider 5.2 lives inside your web browser (Microsoft Edge or Google Chrome) and uses the logins
+Spider 6.0 lives inside your web browser (Microsoft Edge or Google Chrome) and uses the logins
 you already have. A small helper program on your PC lets it run Python and use the Windows
 desktop. Spider can prove what works on your PC, and it learns skills as it goes.
+
+WHAT'S NEW IN 6.0: A SWARM, MORE BRAINS, REMOTE CONTROL, AND A SWITCH FOR EVERY LIMIT
+ - Spider's own brain. Plain steps your task names ("open example.com", "click Products", "type
+   bob@example.com into Email", "press Enter", "wait 5 seconds") Spider now does by itself, with
+   no AI, and hands the rest to the AI you chose, telling it what was already done. It never
+   guesses: if two things on the page fit, it asks the AI. It is quicker, and those steps never
+   go to an AI website. You can even choose "Spider's own brain (no AI)" as the brain itself.
+   Settings, AI brain: "Spider's own brain goes first" (on as Spider ships).
+ - A local AI. An AI program on your PC (Ollama, LM Studio, llama.cpp) can be the brain or the
+   judge, like ChatGPT or Claude, with no website and no window (PART 12). It only talks to this
+   PC unless you switch that on (type YES).
+ - Pick the brain for each job: the brain that plans steps, the judge that compares answers,
+   and Spider's own brain in front of both. Your phone can switch the brain too.
+ - The Swarm: a new mode beside "Do it". Write several tasks, one per line, and Spider runs them
+   at the same time, each in its own window with its own numbered spider in its own colour. Every
+   task still asks for your Allow (the cards take turns in the panel, each saying whose it is),
+   every task goes in the ledger, and STOP stops them all. Settings, Swarm: how many at once (3 as
+   Spider ships, up to 16) and how many in one swarm (12, up to 200).
+ - Remote control (PART 11). From your phone, with the free ntfy app: send "status" and Spider
+   answers there; "stop", "pause" and "resume" work too. With their own switches and your PIN,
+   your phone can also press Allow or Skip on a card, answer a question, start a task ("do find
+   the price of milk") or a swarm, and change the brain. A risky card (send, pay, delete, agree,
+   log in) still waits for you at the PC unless you allow that too (type YES). The SPHERE website
+   can get Stop, Pause, Resume and "What's it doing?" buttons. Everything is OFF as Spider ships,
+   Spider only listens while its panel is open, and every command, done or refused, is written in
+   the ledger (never your PIN).
+ - The page spider has more moves, each one a real step: a double tap for a double-click, a held
+   leg for a right-click, a stomp with the key's name when Spider presses a key, a reach for a
+   hover, a leap across long distances, a climb up its thread before Spider opens another page and
+   a drop onto the new one, a ring that fills while Spider waits for you, a flinch when a step
+   fails, little bubbles for thinking, asking and paused, and at the end it steps off the result
+   so you can read it. In a swarm each spider wears its number.
+ - Every limit has a switch. Anything Spider holds back on now has a setting with a safe default,
+   and loosening it asks first (one more click, or type YES for the risky ones): commands from your
+   phone, risky cards from afar, commands without a PIN, how many wrong PINs before it locks and for
+   how long, commands sent while Spider was closed, tasks from afar using the tab you left open, what
+   the SPHERE website may see (now also the task and next step, if you say so), a local AI on another
+   computer, and how many swarm tasks run at once. "Careful (recommended)" puts every one back.
+   187 settings now, in 22 groups.
+ - The Debug page relays it all live: new Health lines (Brains, Local AI, Swarm, Remote control),
+   live chips that count what each part says (click one to see only that part), what every swarm
+   worker is doing, and tips at the bottom of every tab. The owner's bay map has the new parts too:
+   Spider's own brain, the Swarm, your phone and the local AI.
+ - "Prove it on this PC" also proves the swarm, Spider's own brain, remote control and the local AI
+   (with stand-ins the helper serves on your PC: nothing goes to the internet).
+ - Everything else is 5.2, 5.1 and 5.0, below.
 
 WHAT'S NEW IN 5.2: WATCH THE SPIDER WORK ON THE PAGE
  - While Spider works in a web page, a small spider walks on that page to each link, box or
@@ -410,7 +456,7 @@ Your Python work lives in   C:\Users\<you>\SpiderWorkspace :
     evidence\  the results of "Prove it on this PC"
 
 
-PART 6 - PROVE IT ON THIS PC (about 4 minutes)
+PART 6 - PROVE IT ON THIS PC (about 5 minutes)
 ----------------------------------------------
 24. In Spider, click the green "Prove it on this PC" button (under the mode buttons).
 25. Spider shows what it will test. Click "Run".
@@ -538,7 +584,9 @@ Open it: click "Settings" at the bottom of Spider. A new tab opens.
    is broken, work on its own pages, and run up to 500 steps per task and 10,000 Boba tasks per
    loop. It does NOT change (each has its own switch): whether web pages can give Spider
    orders, hiding secrets from the AI and the ledger, your site lists, robots.txt, the
-   Clicker's window checks, and which other extensions may use the helper.
+   Clicker's window checks, which other extensions may use the helper, remote control from
+   your phone or the SPHERE website, what the SPHERE website sees, and a local AI on another
+   computer.
    Heads-up, said once: with all of that off, a web page Spider reads could steer it into
    spending money, sending messages, deleting things or running code on your PC, and nothing
    would stop it. "Careful (recommended)" puts every protection back in one go.
@@ -549,9 +597,9 @@ Open it: click "Settings" at the bottom of Spider. A new tab opens.
    Protections ("Let Spider's AI work on Spider's own control pages").
 
 The groups: Asking you first, Protections, Security checks, What Spider may use, Websites,
-AI brain, Limits and speed, Python, Spider on your desktop, Auto Clicker, Boba work loop,
-Research and reading sites, Skills and learning, Notifications, Connected apps, Updates,
-Look and feel, Debug and testing, Sizes and amounts, Advanced.
+AI brain, Swarm, Limits and speed, Python, Spider on your desktop, Auto Clicker, Boba work loop,
+Research and reading sites, Skills and learning, Notifications, Remote control, Connected apps,
+Updates, Look and feel, Debug and testing, Sizes and amounts, Advanced.
 
 
 PART 9 - DEBUG (when something is not right)
@@ -559,7 +607,13 @@ PART 9 - DEBUG (when something is not right)
 Open it: click "Debug" at the bottom of Spider (or the DEBUG link on the Settings page).
  - Health: each part says OK, LOOK, PROBLEM or OFF, in words: the Spider panel, the helper,
    the note on your desktop, the Auto Clicker, the silk ledger, your protections, storage,
-   Mission Control (at the address in Settings, Connected apps) and your AI websites.
+   Mission Control (at the address in Settings, Connected apps) and your AI websites. Since 6.0
+   also Brains (which brain plans, judges and goes first), Local AI (whether it answers), Swarm
+   (how many at once, and what is running) and Remote control (listening or not, how many checks
+   and commands, LOCKED after too many wrong PINs, which switches are on).
+ - Live log: since 6.0 the chips above it count what each part said (remote, swarm, brain,
+   crawl...). Click a chip to see only that part; click it again for everything. Tips for the tab
+   you are on are at the bottom of the page.
  - Live log: timings and decisions as they happen. Never page text, typed text or AI answers.
    How much it records: Settings, Debug and testing (or the Modes tab).
  - What Spider is doing: the task, the step, the card waiting for you, the brain order.
@@ -575,8 +629,8 @@ Open it: click "Debug" at the bottom of Spider (or the DEBUG link on the Setting
  - The red STOP at the top right stops everything, like the one in the panel.
 
 
-PART 10 - CHECK 5.2 ON YOUR PC (11 minutes; this is how we know it works on the HP)
-------------------------------------------------------------------------------------
+PART 10 - CHECK 6.0 ON YOUR PC (about 25 minutes; this is how we know it works on the HP)
+------------------------------------------------------------------------------------------
 S1. Click "Settings" at the bottom of Spider. The top should say
        "Every protection is at its safest".
 S2. Find "Notifications" (type notif in "Find a setting..."), switch it off, then on again.
@@ -633,9 +687,107 @@ S16. (5.2) Settings, Look and feel: set "How fast the page spider walks" to "Slo
     links and taps them, and the page does not change. Switch "Show the spider on the page while
     Spider works" off and do the same task again: it works the same, with no spider. Switch it back
     on and the speed back to Normal.
-S17. Click "Prove it on this PC" once more (it now also proves the 5.0 and 5.2 pieces), then click
-    "Report a problem", type "5.2 checks", and send me the file (or tell me which step did not do
-    what it says).
+S17. (6.0) Settings, AI brain: "Spider's own brain goes first" is on. Go to a shop page and give
+    Spider "click <the name of a link on that page>". The card says the step comes from "Spider's
+    own brain (no AI)", and no AI window opens for it. Allow it.
+S18. (6.0) In the panel, choose the "Swarm" mode and write two small tasks, one per line, on pages
+    you trust (for example "open example.com, then wait 5 seconds" and "open example.org, then wait
+    5 seconds"). Press Go. Two windows open side by side, each with a spider wearing its number (1
+    and 2). The panel shows a row for each task, and every card says whose it is. When both are done
+    the result says "Swarm done". Run it again and press STOP while they work: both stop.
+S19. (6.0) Do PART 11 (your phone). Send "status": Spider answers on your phone within about 10
+    seconds. Send "help": it lists what it understands. Give Spider a long task at the PC
+    ("wait 40 seconds"), send "pause" from your phone (the panel pauses), "resume", then "stop".
+    In Settings, Remote control, switch on "Answer Spider's cards from afar" (one more click). Give
+    Spider a task with a click; when the card shows, send "<your PIN> allow" from your phone: the
+    card is pressed. Send "1111 allow" (a wrong PIN): "Not done: that PIN is wrong". Then click
+    "Debug": Health says "Remote control" with how many commands came, and the ledger (Evidence) has
+    a REMOTE line for each one, without your PIN.
+S20. (6.0) On https://cavemanfocus.si, open the Spider tab. In Spider, Settings, Remote control,
+    switch on "Take commands from the SPHERE website" (one more click). The website now shows Stop,
+    Pause, Resume and "What's it doing?". Give Spider a long task ("wait 40 seconds") and press
+    Pause, then "What's it doing?" (it says "Spider is paused ...", never the task), then Resume,
+    then Stop. Switch it off again: the buttons go away. (Skip this if the website does not show
+    the buttons yet.)
+S21. (6.0, only if you use Ollama or LM Studio) Settings, AI brain: choose "Local AI (on this PC)"
+    as the brain, check its address and model, and give Spider a small task. The log says "Using
+    Local AI (on this PC)", and no AI window opens. Click Debug: Health says "Local AI OK".
+S22. Click "Prove it on this PC" once more (it now also proves the 5.0, 5.2 and 6.0 pieces), then
+    click "Report a problem", type "6.0 checks", and send me the file (or tell me which step did
+    not do what it says).
+
+
+PART 11 - CONTROL SPIDER FROM YOUR PHONE (6.0, once, 5 minutes)
+----------------------------------------------------------------
+Spider listens to an ntfy.sh "topic": a private mailbox with a name only you know. You send a
+short message to it from your phone, Spider reads it (only while its panel is open on the PC),
+does it if your switches allow it, and answers in the same topic.
+
+P1. On your phone, install the free "ntfy" app (App Store or Google Play).
+P2. Make up a long topic name nobody could guess, like  spider-cmd-7Kq2xW9fRm  (letters and
+    numbers; the name is the only lock, unless you use an ntfy account with a token: P6).
+P3. In the ntfy app, tap +, type that topic name, and subscribe.
+P4. On the PC: Spider, Settings, Remote control:
+      - "Command topic": https://ntfy.sh/<your topic name>
+      - "PIN for remote commands": 4 to 12 letters and numbers, with at least one number.
+      - "Take commands from your phone (ntfy.sh)": on (it asks for one more click).
+P5. In the ntfy app, send:  status
+    Within about 10 seconds Spider answers "Spider is idle" (or what it is doing). Send  help
+    for the whole list.
+P6. (Optional) With an ntfy account, put your access token in "ntfy access token". Spider sends
+    it with every check and answer, and the topic can then be locked to you on ntfy.sh.
+
+What your phone can say (put your PIN first where it is needed, like:  4321 allow):
+   status          what Spider is doing now (task details only with "Put task details in
+                   phone alerts" in Notifications)
+   help            the list, saying which parts are switched off
+   stop            stops everything, every swarm worker too (no PIN needed, ever)
+   pause, resume   pauses at the next safe point, and carries on
+   allow, skip     presses Allow (or Run) or Skip (or Cancel) on the card that waits
+   pick 2          presses the 2nd button on a card with choices
+   answer <words>  answers a card that asks you something
+   do <task>       starts a task (in a new tab, never the one you left open)
+   swarm <task> ; <task>   starts several tasks at once
+   brain           says which brain plans; "brain spider", "brain local" or "brain claude"
+                   changes it (between tasks)
+
+The switches (Settings, Remote control), all off as Spider ships:
+   "Answer Spider's cards from afar" (allow, skip, pick, answer), "Risky cards too" (type YES:
+   without it a card that sends, pays, deletes, agrees or logs in waits for you at the PC; skip
+   and stop still work), "Start tasks from afar" (do, swarm, brain), "Tasks from afar may use
+   the tab you left open", "Let remote commands answer cards and start tasks without a PIN"
+   (type YES), "Read commands sent while Spider was closed", "Take commands from the SPHERE
+   website" and "Let SPHERE answer cards and start tasks too" (type YES). Also how often Spider
+   checks (10 seconds), how old a command may be (120 seconds), how many commands a minute (20),
+   and how many wrong PINs lock it (5) and for how long (10 minutes). While locked, only stop
+   and help work.
+
+When a card waits and you are away, the phone alert (Notifications, "Phone alerts") says how to
+answer it from there, if answering from afar is on.
+
+
+PART 12 - SPIDER'S OWN BRAIN, A LOCAL AI AND THE SWARM (6.0)
+-------------------------------------------------------------
+Spider's own brain: on as Spider ships (Settings, AI brain, "Spider's own brain goes first").
+   It reads your task first and does the plain steps it names, then hands over to the brain you
+   chose, saying what it already did. Choose "Spider's own brain (no AI)" as the brain and it
+   does the whole task alone, or says plainly why it stops.
+A local AI on this PC (Ollama is the easiest):
+   L1. Install Ollama from ollama.com, then in a command window:  ollama pull llama3.1
+   L2. Ollama only answers browser extensions it is told about. Start it with the setting
+       OLLAMA_ORIGINS=chrome-extension://*  (Spider says so if Ollama refuses it).
+   L3. Spider, Settings, AI brain: "Local AI: its address" http://127.0.0.1:11434, "what kind of
+       program it is" Ollama, "which model" llama3.1. For LM Studio: http://127.0.0.1:1234/v1 and
+       "OpenAI-style server".
+   L4. Choose "Local AI (on this PC)" as the brain, or as the judge in Ask AIs. Debug, Health
+       says whether it answers. "Send it screenshots too" only for a model that can see pictures.
+   A local AI on another computer needs "Local AI may be on another computer" (type YES): then
+   your task and the page text go over your network to that address.
+The Swarm (the "Swarm" mode): one task per line (or split them with ;). Lines starting with # are
+   left out. Settings, Swarm: "Tasks at once" (each one is a browser window: a 4 GB PC likes 2 or
+   3), "Tasks in one swarm", and "Where each task works" (windows side by side, or background
+   tabs). Each task has its own spider number and colour, its own card turn, its own ledger lines;
+   STOP stops them all and Pause pauses them all.
 
 
 THE OTHER BUTTONS
@@ -643,6 +795,7 @@ THE OTHER BUTTONS
 Ask AIs      Sends the same question to ChatGPT, Claude and Gemini, then compares the answers.
 Research     Searches the web, reads the best pages, and has the AIs answer with sources.
 Read site    Reads one website into a single text file you can save. No AI is used.
+Swarm        Several tasks at once, one per line, each with its own spider (PART 12).
 Boba loop    Continuous work with Boba as the dispatcher (see below).
 Find tools   Finds a tool or skill for a job and records what it learned (see What's new).
 SPHERE       The map of everything connected, with the Spin card.

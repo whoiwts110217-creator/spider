@@ -95,6 +95,11 @@ LAB_BLOCKS = {
     "test_93_each_step_says_where_it_goes_why_it_waits_and_how_it_ended": ["UI-ROUTE", "UI-WHY", "UI-STEPS", "UI-EVIDENCE"],
     "test_94_the_owners_bay_millennium_chain_and_sphere_actions": ["UI-BAY", "UI-CHAIN", "UI-DOHERE", "UI-LOOK"],
     "test_95_the_spider_on_the_page_walks_to_each_thing_before_spider_uses_it": ["UI-CRAWL"],
+    "test_96_the_page_spiders_moves_each_follow_a_real_step": ["UI-CRAWL"],
+    "test_97_spiders_own_brain_does_plain_steps_and_hands_the_rest_to_the_ai": ["AI-OWN", "AG-PLAN"],
+    "test_98_a_local_ai_on_this_pc_can_be_the_brain": ["AI-LOCAL", "AI-FAILOVER"],
+    "test_98s_a_swarm_runs_several_tasks_at_once_each_with_its_own_spider": ["AG-SWARM"],
+    "test_98t_remote_control_from_your_phone_messages_and_the_sphere_website": ["RC-REMOTE", "NOTE-SEND", "POL-RISKY"],
 }
 
 CHROME = shutil.which("google-chrome") or shutil.which("chromium") or find_browser()
@@ -1139,7 +1144,8 @@ class Spider2(unittest.TestCase):
                   "VIS-LOOK", "SKL-ADD", "SKL-USE", "SKL-LEARN", "SKL-REPLAY", "SCH-RUN", "SCH-WATCH", "REP-BUNDLE",
                   "SKL-PACK", "SKL-REPO", "SKL-GUESS", "UI-LEGO",
                   "UI-ROUTE", "UI-STEPS", "UI-WHY", "UI-EVIDENCE", "UI-DOHERE", "UI-CHAIN", "UI-BAY", "UI-LOOK",     # 5.0
-                  "UI-CRAWL"):                                                                                          # 5.2
+                  "UI-CRAWL",                                                                                           # 5.2
+                  "AG-SWARM", "AI-OWN", "RC-REMOTE", "AI-LOCAL"):                                                       # 6.0
             self.assertIn(b, passed)
         desk = [x for x in r["records"] if x["block"].startswith("DK-") and x["block"] != "DK-NOTE"]
         self.assertTrue(desk and all(x["pass"] is None for x in desk), "off Windows the desktop pieces are 'not testable here', not passed")
@@ -1797,8 +1803,14 @@ class Spider2(unittest.TestCase):
             wait_for(site, "(s => s.on && s.target === 2 && s.rpm === 60 && s.by === 'SPHERE')(window.sphereSite.spinState())",
                      "the website to follow SPHERE")
             wait_for(site, "(s => !s.on && s.base === 2)(window.sphereSite.spinState())", "2 turns at 60 a minute to finish")
-            self.assertIn("Done: spun 2 of 2 turns.", sp.js("document.getElementById('spinstate').textContent"))
-            self.assertIn("Done: spun 2 of 2 turns.", site.js("document.getElementById('spinstate').textContent"))
+            # A SPHERE tab in the background draws nothing: its line changes on its own one-second check, so
+            # wait for it (the second full 6.0 lab run read it the moment the website finished: "0 of 2").
+            for page, who in ((sp, "SPHERE"), (site, "the website")):
+                try:
+                    wait_for(page, "document.getElementById('spinstate').textContent.includes('Done: spun 2 of 2 turns.')",
+                             who + " to say it spun 2 of 2")
+                except AssertionError:
+                    self.fail("%s says %r" % (who, page.js("document.getElementById('spinstate').textContent")))
         finally:
             H.b.close_tab(site.id)
 
@@ -1848,6 +1860,23 @@ class Spider2(unittest.TestCase):
             H.js("window.spider.engine.signal({state: 'browser', step: 4}); true")    # nothing new: nothing is written
             time.sleep(0.6)
             self.assertEqual(stored["sphereLive"]["at"], H.js("chrome.storage.local.get('sphereLive').then((r) => r.sphereLive.at)"))
+            # 6.0: a second yes, "Also show the task and next step on the SPHERE website" (off as Spider ships):
+            # then the task and the next step pass too, one short line each, card numbers and passwords hidden
+            self.assertEqual("danger", H.js("import('./lib/settings.js').then((S) => S.riskOf('sphereSiteDetails', true))"), "a typed YES")
+            H.settings(sphereSiteState=True, sphereSiteDetails=True)
+            wait_for(site, "window.__got.some((m) => m.details === true)", "the website to hear the second yes")
+            H.js("window.spider.engine.signal({state: 'browser', step: 6, next: 'Type password hunter2 into [Login]', route: 'browser', "
+                 "task: 'Log in with password hunter2 and pay 4111 1111 1111 1111', last: 'Typed hunter2', cap: 'On example.com/private'}); true")
+            got = wait_for(site, "window.__got.filter((m) => m.live && m.live.step === 6).pop()", "the details to reach the website")
+            self.assertEqual(sorted(got["live"].keys()), ["at", "next", "route", "state", "step", "task"])
+            self.assertEqual(got["live"]["task"], "Log in with password •••• and pay ••••")
+            self.assertEqual(got["live"]["next"], "Type password •••• into [Login]")
+            heard = site.js("JSON.stringify(window.__got)")
+            for words in ("hunter2", "4111", "example.com/private"):
+                self.assertNotIn(words, heard, "no secrets, no page address")
+            H.settings(sphereSiteState=True, sphereSiteDetails=False)                # the second yes taken back
+            wait_for(site, "(m => m && m.details === false && m.live && !('task' in m.live))(window.__got[window.__got.length - 1])", "the website to hear no details")
+            self.assertEqual(sorted(H.js("chrome.storage.local.get('sphereLive').then((r) => Object.keys(r.sphereLive))")), ["at", "route", "state", "step"])
 
             H.settings(sphereSiteState=False)                                         # switched off: taken back
             wait_for(site, "(m => m && m.sharing === false && m.live === null)(window.__got[window.__got.length - 1])", "the website to hear no")
@@ -1858,7 +1887,7 @@ class Spider2(unittest.TestCase):
             self.assertFalse(site.js("window.__got.slice(%d).some((m) => m.live)" % n), "nothing more is said after no")
             self.assertNotIn('"python"', site.js("JSON.stringify(window.__got.slice(%d))" % n))
         finally:
-            H.settings(sphereSiteState=False)
+            H.settings(sphereSiteState=False, sphereSiteDetails=False)
             H.js("window.spider.engine.live = %s; true" % was)
             H.b.close_tab(site.id)
 
@@ -2374,6 +2403,13 @@ class Spider2(unittest.TestCase):
             self.assertIn("Helper (Python and desktop) OK", joined)
             self.assertRegex(joined, r"Silk ledger (OK|PROBLEM)")
             self.assertIn("Protections OK Every protection is at its safest", joined)
+            # 6.0: the brains, the local AI, the swarm and remote control each have a row
+            self.assertIn("Brains OK Plans with Planner", joined)
+            self.assertIn("Spider's own brain first: on", joined)
+            self.assertIn("Local AI OFF Not chosen as the brain or the judge", joined)
+            self.assertIn("Swarm OK 3 at once, up to 12 tasks in one swarm", joined)
+            self.assertIn("Remote control OFF Off: no commands from your phone or the SPHERE website", joined)
+            self.assertGreater(dp.js("document.querySelectorAll('#tiplist li').length"), 2, "tips under the tab")
             for _ in range(40):
                 ev = dp.js("window.spiderDebug.events().filter((e) => e.source === 'engine' && e.what === 'act').length")
                 if ev:
@@ -2381,9 +2417,21 @@ class Spider2(unittest.TestCase):
                 time.sleep(0.25)
             self.assertGreater(ev, 0)                                        # the step timings reached the Debug page
             self.assertFalse(dp.js("JSON.stringify(window.spiderDebug.events()).includes('Blue widget price')"))   # never page text
+            dp.js("document.querySelector('[data-tab=live]').click(); true")
+            time.sleep(0.6)
+            chips = dp.js("[...document.querySelectorAll('#livechips button')].map((b) => b.textContent)")
+            self.assertTrue(any(c.startswith("engine") for c in chips), chips)      # each part that recorded something, with its count
+            dp.js("[...document.querySelectorAll('#livechips button')].find((b) => b.textContent.startsWith('engine')).click(); true")
+            time.sleep(0.4)
+            self.assertEqual(dp.js("document.getElementById('fsource').value"), "engine", "a chip shows only its part")
+            parts = dp.js("[...new Set([...document.querySelectorAll('#livebody tr td:nth-child(2)')].map((t) => t.textContent))]")
+            self.assertEqual(parts, ["engine"], parts)
             dp.js("document.querySelector('[data-tab=now]').click(); true")
             time.sleep(1.2)
-            self.assertIn("Status", dp.js("document.querySelector('#nowfacts').innerText"))
+            now = dp.js("document.querySelector('#nowfacts').innerText")
+            self.assertIn("Status", now)
+            for k in ("Brains", "Swarm", "Spiders on pages", "Remote control"):
+                self.assertIn(k, now)
             dp.js("document.querySelector('[data-tab=storage]').click(); true")
             time.sleep(0.8)
             self.assertIn("settings", dp.js("document.querySelector('#storelist').innerText"))
@@ -2885,8 +2933,63 @@ class Spider2(unittest.TestCase):
         url = page.js("location.href")
         return H.js("chrome.tabs.query({}).then((ts) => { const t = ts.find((x) => x.url === %s); if (!t) return { err: 'no tab' };"
                     " return chrome.scripting.executeScript({ target: { tabId: t.id }, func: () => { const C = globalThis.__spiderCrawler;"
-                    " return { c: C ? C.where() : null, host: !!document.getElementById('spider-crawler-host') }; } }).then((r) => r[0].result); })"
+                    " return { c: C ? C.where() : null, clear: C && C.clearHere ? C.clearHere() : null,"
+                    " host: !!document.getElementById('spider-crawler-host') }; } }).then((r) => r[0].result); })"
                     ".catch((e) => ({ err: String(e) }))" % json.dumps(url)) or {}
+
+    def test_96_the_page_spiders_moves_each_follow_a_real_step(self):
+        """6.0: a double tap, a held right tap, a key stomp (with the key's name), a ring while Spider waits,
+        a climb out before goto and back and a drop onto the new page; at the end it never celebrates
+        on top of the result."""
+        auto = {"approve" + k: "auto" for k in ("Ordinary", "Send", "Money", "Agree")}
+        H.reset_settings(learn=False, replay=False, logLevel="verbose", **auto)
+        top = max([e.get("n", 0) for e in H.js("window.spider.debugTrail()")] or [0])
+        page = self.work("/moves")
+        H.go("do", "moves test: try every move on the practice page")
+        modes, says, urls, party = set(), set(), set(), []
+        end = time.time() + 150
+        while True:
+            st = H.state()
+            if time.time() > end:
+                self.fail("the moves test did not finish: %r" % (([l["text"] for l in st.get("log", [])][-14:], st.get("waiting")),))
+            if (st.get("waiting") or {}).get("type") == "approve":     # Enter may send a form: it asks, and you allow it
+                H.press("Allow")
+            w = self.crawler_where(page)
+            c = w.get("c") or {}
+            if c:
+                modes.add(c.get("mode"))
+                if c.get("say"):
+                    says.add(c["say"])
+                if c.get("mode") == "happy":   # what is under it while it celebrates: never the result
+                    party.append("clear" if w.get("clear") else "covers something")
+            try:
+                urls.add(page.js("location.pathname"))
+            except Exception:
+                pass
+            if st["result"] is not None and not H.busy():
+                break
+            time.sleep(0.08)
+        self.assertRegex(st["result"]["text"], r"DOUBLE MENU ENTER", st["result"])
+        trail = [e for e in H.js("window.spider.debugTrail()") if e.get("n", 0) > top and e.get("source") == "crawl"]
+        climbs = [e for e in trail if e.get("what") == "climb"]
+        self.assertEqual(len(climbs), 2, "it climbed out before goto and before back: %r" % climbs)
+        self.assertTrue(all(c["data"]["ms"] < 1500 for c in climbs), climbs)
+        self.assertTrue({"tap", "stomp", "wait"} <= modes, modes)
+        self.assertIn("⏎ Enter", says)
+        self.assertIn("/store", urls)
+        # it steps off what the page shows, celebrates where it covers nothing, and leaves
+        asides = 0
+        for _ in range(80):
+            w = self.crawler_where(page) or {}
+            c = w.get("c") or {}
+            asides = max(asides, c.get("asides") or 0)
+            if c.get("mode") == "happy":
+                party.append("clear" if w.get("clear") else "covers something")
+            if not w.get("host"):
+                break
+            time.sleep(0.08)
+        self.assertTrue(party and all(p == "clear" for p in party), (party, asides))
+        self.assertEqual(H.js("window.spider.pageSpiders()"), 0)
 
     def test_95_the_spider_on_the_page_walks_to_each_thing_before_spider_uses_it(self):
         auto = {"approve" + k: "auto" for k in ("Ordinary", "Send", "Money", "Agree")}
@@ -2992,6 +3095,463 @@ class Spider2(unittest.TestCase):
             self.assertFalse(self.crawler_where(page).get("host"), "it left after the test walk")
         finally:
             H.reset_settings(learn=False, replay=False)
+
+    def test_97_spiders_own_brain_does_plain_steps_and_hands_the_rest_to_the_ai(self):
+        """6.0: Spider's own brain (no AI) does a plain task by itself, through the same approvals;
+        hands what it is not sure about to the AI and tells it what was already done; as the only
+        brain it stops and says why; switched off, the AI plans every step again."""
+        H.reset_settings(learn=False, replay=False, logLevel="verbose")
+        top = max([e.get("n", 0) for e in H.js("window.spider.debugTrail()")] or [0])
+        # 1. a plain task: no AI at all, and its click still asks you first (Settings, Approvals)
+        page = self.work("/shop")
+        H.go("do", "open %s/store?own=1, then click Products" % H.base)
+        c = H.wait_card("approve")
+        self.assertEqual(c["waiting"]["title"], "Open %s/store?own=1" % H.base)
+        H.press("Allow")
+        c = H.wait(lambda s: s["waiting"] and s["waiting"]["type"] == "approve" and "Products" in s["waiting"]["title"], 60, "the click's card")
+        H.press("Allow")
+        st = H.wait(lambda s: s["result"] is not None, 90, "the own brain's result")
+        H.wait_idle()
+        self.assertEqual(st["result"]["title"], "Done")
+        self.assertTrue(st["result"]["text"].startswith("Done by Spider's own brain (no AI)"), st["result"])
+        self.assertEqual(self.ai_messages_in_last_task(), 0, "nothing went to an AI")
+        self.assertEqual(page.js("location.pathname"), "/products")
+        trail = [e for e in H.js("window.spider.debugTrail()") if e.get("n", 0) > top and e.get("source") == "brain"]
+        self.assertEqual([e["data"]["action"] for e in trail if e.get("what") == "own-step"], ["goto", "click"])
+        # 2. what it is not sure about goes to the AI, which is told what was already done
+        H.settings(approveOrdinary="auto")
+        page = self.work("/shop")
+        n0 = len(H.silk_lines())
+        H.go("do", "open %s/store?own=2, then tell me the price of the red widget" % H.base)
+        st = H.wait(lambda s: s["result"] is not None, 120, "the AI's result")
+        H.wait_idle()
+        self.assertIn("The red widget costs $25", st["result"]["text"])
+        new = H.silk_lines()[n0:]
+        self.assertTrue(any("OWN BRAIN did 1 step, then planner :: it is not sure what to do for" in l for l in new), new[-12:])
+        tg = [t for t in H.b._http("/json/list") if "/ai/planner" in t.get("url", "")][0]
+        intro = [q for q in Page(H.b, tg).js("window.received") if "store?own=2" in q and "TASK FROM THE USER" in q][-1]
+        self.assertIn("STEPS ALREADY DONE by Spider's own brain", intro)
+        self.assertIn('It stopped there because it is not sure what to do for "tell me the price of the red widget"', intro)
+        log = "\n".join(e["text"] for e in st["log"])
+        self.assertIn("Spider's own brain did 1 step without an AI, then stopped", log)
+        # 3. as the only brain: no AI is opened; it stops and says why
+        H.settings(brain="spider", approveOrdinary="auto")      # (the lab's autoAllow=False would ask again)
+        self.work("/shop")
+        H.go("do", "open %s/store?own=3, then tell me the price of the red widget" % H.base)
+        st = H.wait(lambda s: s["result"] is not None, 90, "the only-brain result")
+        H.wait_idle()
+        self.assertIn("Spider's own brain could not go on", st["result"]["text"])
+        self.assertIn("Choose an AI as the brain", st["result"]["text"])
+        self.assertEqual(self.ai_messages_in_last_task(), 0)
+        # 4. switched off: the AI plans every step, even plain ones
+        H.settings(brain="planner", preBrain="off", approveOrdinary="auto")
+        self.work("/shop")
+        top = max([e.get("n", 0) for e in H.js("window.spider.debugTrail()")] or [0])
+        H.go("do", "open %s/store?own=4, then click Products" % H.base)
+        H.wait(lambda s: s["result"] is not None, 90, "a result")
+        H.wait_idle()
+        self.assertGreaterEqual(self.ai_messages_in_last_task(), 1)
+        trail = [e for e in H.js("window.spider.debugTrail()") if e.get("n", 0) > top and e.get("source") == "brain"]
+        self.assertFalse([e for e in trail if e.get("what") in ("own", "own-step")], trail)
+        H.reset_settings()
+
+    def test_98_a_local_ai_on_this_pc_can_be_the_brain(self):
+        """6.0: Local AI (an AI program on this PC, like Ollama or LM Studio) plans a task with no
+        website and no window; every send goes in the ledger first; an address that is not this PC
+        is refused until you switch that on; a local AI that is not running asks you what to do."""
+        auto = {"approve" + k: "auto" for k in ("Ordinary", "Send", "Money", "Agree")}
+        task = "Sign me up for the newsletter with bob@example.com"
+        for kind, url, path in (("ollama", H.base, "/api/chat"), ("openai", H.base + "/v1", "/v1/chat/completions")):
+            H.reset_settings(learn=False, replay=False, brain="local", localBrainUrl=url, localBrainKind=kind, localBrainModel="llama3.1", **auto)
+            page = self.work("/shop")
+            n0 = len(H.silk_lines())
+            H.go("do", task)
+            st = H.wait(lambda s: s["result"] is not None, 90, "the local AI's result (%s)" % kind)
+            H.wait_idle()
+            self.assertIn("(the local AI planned it)", st["result"]["text"], kind)
+            self.assertIn("Thanks for subscribing, bob@example.com", page.js("document.body.innerText"))
+            new = H.silk_lines()[n0:]
+            sends = [l for l in new if "|SEND fp=" in l]
+            self.assertTrue(sends and all(" ai=local " in l and " to=this-pc|" in l for l in sends), sends)
+            self.assertEqual(sum(1 for l in new if "|GOT fp=" in l and " via=local|" in l), len(sends))
+            log = "\n".join(e["text"] for e in st["log"])
+            self.assertIn("Using Local AI (on this PC) (llama3.1) (an AI program on this PC; no website)", log)
+            self.assertNotIn("only took the message on a later try", log)
+            calls = json.loads(urllib.request.urlopen(H.base + "/local-ai-log").read())
+            mine = [c for c in calls if c["path"] == path]
+            self.assertGreaterEqual(len(mine), len(sends), kind)
+            self.assertTrue(all(c["model"] == "llama3.1" and c["stream"] is False and c["images"] == 0 for c in mine), mine[-3:])
+        # an address that is not this PC: refused, said plainly, and you choose what happens
+        H.reset_settings(learn=False, replay=False, brain="local", localBrainUrl="http://192.0.2.1:11434", **auto)
+        self.work("/shop")
+        H.go("do", task)
+        c = H.wait_card("choice")
+        self.assertIn("is not answering", c["waiting"]["title"])
+        self.assertIn("192.0.2.1:11434 is not this PC", str(c["waiting"]["text"]))
+        H.press("Use another AI")
+        st = H.wait(lambda s: s["result"] is not None, 120, "the next AI's result")
+        H.wait_idle()
+        self.assertIn("Subscribed bob@example.com", st["result"]["text"])
+        self.assertNotIn("(the local AI planned it)", st["result"]["text"])
+        self.assertIn("Skipped Local AI (on this PC)", "\n".join(e["text"] for e in st["log"]))
+        # not running: the same card, and Stop stops
+        H.settings(brain="local", localBrainUrl="http://127.0.0.1:9", **auto)      # (the lab's own settings name Planner as the brain)
+        self.work("/shop")
+        H.go("do", task)
+        c = H.wait_card("choice")
+        self.assertIn("nothing answers at 127.0.0.1:9", str(c["waiting"]["text"]))
+        H.press("Stop")
+        H.wait_idle()
+        H.reset_settings()
+
+    def crawler_on_tab(self, tab_id):
+        """The page spider in one tab (by its id), asked in Spider's own copy of the page's scripts."""
+        return H.js("chrome.scripting.executeScript({ target: { tabId: %d }, func: () => { const C = globalThis.__spiderCrawler;"
+                    " return C ? C.where() : null; } }).then((r) => r[0].result).catch(() => null)" % tab_id)
+
+    def close_swarm_windows(self, rows):
+        for w in sorted({r.get("win") for r in rows or [] if r.get("win") is not None}):
+            H.js("chrome.windows.remove(%d).then(() => true, () => true)" % w)
+
+    def test_98s_a_swarm_runs_several_tasks_at_once_each_with_its_own_spider(self):
+        """6.0: several tasks at once, one per line: each in a window of its own with its own numbered
+        spider, its own task in the ledger, Spider's own brain and an AI side by side; the cards take
+        turns in the panel, each saying whose it is; STOP stops every worker."""
+        auto = {"approve" + k: "auto" for k in ("Ordinary", "Send", "Money", "Agree")}
+        H.reset_settings(learn=False, replay=False, logLevel="verbose", swarmMax=3, **auto)
+        self.work("/shop")                       # the page you are looking at: where a task that names no page starts
+        # ...even when Spider's own AI window was the last window used, showing the AI's chat page (a
+        # website too): the full lab run found the third task starting on the AI's page ("Nothing to do")
+        ai = H.js("window.spider.engine.brainHost().then((h) => chrome.tabs.update(h.tab, {url: %s}).then(() => h))"
+                  % json.dumps(H.base + "/ai/planner"))
+        H.js("chrome.windows.update(%d, {focused: true}).then(() => true)" % ai["win"])
+        end = time.time() + 10
+        while H.js("chrome.windows.getLastFocused().then((w) => w.id)") != ai["win"]:
+            if time.time() > end:
+                self.fail("could not make Spider's AI window the last one used")
+            time.sleep(0.1)
+        tasks = ["open %s/store?sw=1, then click Products, then wait 3 seconds" % H.base,      # (the wait: time to look at its spider)
+                 "open %s/products?sw=2, then click Red widget, then wait 3 seconds" % H.base,
+                 "Sign me up for the newsletter with bob@example.com"]
+        n0 = len(H.silk_lines())
+        H.go("swarm", "\n".join(tasks))
+        busy_at_once, badges, end = 0, set(), time.time() + 150
+        while True:
+            st = H.state()
+            rows = st.get("swarm") or []
+            busy_at_once = max(busy_at_once, sum(1 for r in rows if r.get("tid") and not r.get("status")))
+            for r in rows:
+                if r.get("tab") is not None:
+                    c = self.crawler_on_tab(r["tab"]) or {}
+                    if c.get("badge"):
+                        badges.add((r["n"], c["badge"]))
+            if st["result"] is not None and not H.busy():
+                break
+            if time.time() > end:
+                self.fail("the swarm did not finish: %s" % H.brief(st))
+            time.sleep(0.05)
+        try:
+            self.assertEqual(st["result"]["title"], "Swarm done", st["result"])
+            self.assertEqual([r["status"] for r in rows], ["DONE", "DONE", "DONE"], rows)
+            self.assertEqual(len({r["tid"] for r in rows}), 3, "three tasks, three numbers")
+            self.assertGreaterEqual(busy_at_once, 2, "they ran at the same time")
+            self.assertTrue(len(badges) >= 2 and all(n == b for n, b in badges), "each spider wears its worker's number: %r" % badges)
+            self.assertTrue(rows[0]["result"]["text"].startswith("Done by Spider's own brain"), rows[0])
+            self.assertIn("Subscribed bob@example.com", rows[2]["result"]["text"])
+            new = H.silk_lines()[n0:]
+            text = "\n".join(new)
+            sid = re.search(r"\|SWARM (S-\d+) START n=3 at_once=3\b[^|]* :: open ", text).group(1)
+            starts = [i for i, l in enumerate(new) if re.search(r"\|TASK T-\d+ START mode=do .* swarm=%s#\d" % sid, l)]
+            dones = [i for i, l in enumerate(new) if re.search(r"\|TASK (%s) DONE" % "|".join(r["tid"] for r in rows), l)]
+            self.assertEqual(len(starts), 3)
+            self.assertLess(max(starts), min(dones), "all three started before any finished")
+            self.assertRegex(text, r"\|SWARM %s END done=3 failed=0 stopped=0 :: #1 T-\d+ DONE, #2 T-\d+ DONE, #3 T-\d+ DONE" % sid)
+            log = "\n".join(e["text"] for e in st["log"])
+            self.assertIn('#1 Click [1] link "Products" - Spider\'s own brain (no AI)', log)
+            self.assertIn("#3 Opened Planner in the Spider window", log)
+            self.assertNotIn("That page was already open", log)        # the page it starts on is not opened twice
+        finally:
+            self.close_swarm_windows(rows)
+        # the cards take turns, each saying whose it is (ordinary steps ask, as Spider ships)
+        H.reset_settings(learn=False, replay=False, swarmMax=2)
+        self.work("/shop")
+        H.go("swarm", "open %s/store?sw=5, then click Products, then click Red widget\n"
+                      "open %s/store?sw=6, then click Products, then click Red widget" % (H.base, H.base))
+        seen, end = [], time.time() + 120
+        while True:
+            st = H.state()
+            w = st.get("waiting")
+            if w and w["type"] == "approve":
+                seen.append(w["title"])
+                H.press("Allow")
+                time.sleep(0.2)
+            if st["result"] is not None and not H.busy():
+                break
+            if time.time() > end:
+                self.fail("the cards did not all come: %r %s" % (seen, H.brief(st)))
+            time.sleep(0.1)
+        rows = st.get("swarm") or []
+        try:
+            self.assertEqual(st["result"]["title"], "Swarm done", st["result"])
+            self.assertEqual(sorted(t[:5] for t in seen), ["#1 · ", "#1 · ", "#2 · ", "#2 · "], seen)
+        finally:
+            self.close_swarm_windows(rows)
+        # STOP stops every worker at once
+        H.reset_settings(learn=False, replay=False, swarmMax=3, **auto)
+        self.work("/shop")
+        H.go("swarm", "wait 40 seconds\nwait 40 seconds\nwait 40 seconds\nwait 40 seconds")
+        H.wait(lambda s: sum(1 for r in (s.get("swarm") or []) if r.get("tid")) >= 3, 60, "three workers going")
+        time.sleep(1.0)
+        t0 = time.time()
+        H.js("window.spider.engine.stop(); true")
+        st = H.wait(lambda s: s["result"] is not None, 30, "the swarm to stop")
+        H.wait_idle(30)
+        rows = st.get("swarm") or []
+        try:
+            self.assertLess(time.time() - t0, 12)
+            self.assertEqual(st["result"]["title"], "Swarm stopped")
+            self.assertEqual([r["status"] for r in rows][:3], ["STOPPED"] * 3, rows)
+            self.assertIn("Not started", rows[3]["cap"])
+            self.assertRegex("\n".join(H.silk_lines()[-6:]), r"\|SWARM S-\d+ END done=0 failed=0 stopped=4")
+        finally:
+            self.close_swarm_windows(rows)
+        H.reset_settings()
+
+    # ------------------------------------------------------------ remote control (6.0)
+    def phone_send(self, topic, text, age=0):
+        """Send a message to the lab's ntfy topic, the way the ntfy app on your phone would."""
+        req = urllib.request.Request(H.srv.base + topic, data=text.encode("utf-8"), method="POST",
+                                     headers={"X-Test-Age": str(age)} if age else {})
+        return json.loads(urllib.request.urlopen(req, timeout=5).read())
+
+    def phone_replies(self, topic):
+        log = json.loads(urllib.request.urlopen(H.srv.base + "/ntfy-log", timeout=5).read())
+        return [x for x in log if x["path"] == topic and "spider" in (x.get("tags") or "")]
+
+    def phone_ask(self, topic, text, timeout=25):
+        """Send a command and wait for Spider's answer on the topic."""
+        n = len(self.phone_replies(topic))
+        self.phone_send(topic, text)
+        end = time.time() + timeout
+        while time.time() < end:
+            got = self.phone_replies(topic)
+            if len(got) > n:
+                self.assertEqual(got[n]["title"], "Spider")
+                return got[n]["body"]
+            time.sleep(0.2)
+        self.fail("no answer to %r on the topic: %s" % (text, H.brief(H.state())))
+
+    @staticmethod
+    def wait_page(page, expr, what, timeout=20):
+        end = time.time() + timeout
+        while time.time() < end:
+            try:
+                if page.js(expr):
+                    return
+            except CDPError:
+                pass
+            time.sleep(0.25)
+        raise AssertionError("timed out waiting for " + what)
+
+    def test_98t_remote_control_from_your_phone_messages_and_the_sphere_website(self):
+        """6.0: commands from afar. Your phone (an ntfy.sh topic, here the lab's stand-in) and the
+        SPHERE website can see, stop, pause and resume Spider once you switch that on; answering
+        cards and starting tasks each need their own switch and a PIN; a risky card waits for you
+        at the PC; a task from afar works in a new tab; every command, done or refused, is in the
+        ledger as REMOTE, and the PIN never is."""
+        topic = "/ntfy/rc-%d" % int(time.time() * 1000)
+        url = H.srv.base + topic
+        H.reset_settings(learn=False, replay=False)
+        n0 = len(H.silk_lines())
+        try:
+            # off as Spider ships: Spider does not even read the topic
+            self.phone_send(topic, "status")
+            time.sleep(2.5)
+            self.assertEqual(self.phone_replies(topic), [])
+            info = H.js("window.spider.remote()")
+            self.assertFalse(info["on"])
+            self.assertTrue(info["holder"], "this panel is the one that listens")
+            H.settings(remotePhone=True, remoteTopic=url, remoteEvery=2, remoteRate=600)    # (the lab sends many; the flood limit has its unit test)
+            time.sleep(3)
+            self.assertEqual(self.phone_replies(topic), [], "what was sent before Spider listened is never done")
+            self.assertRegex(self.phone_ask(topic, "status"), r"^Spider is idle")
+            self.assertIn("Spider understands: help · status · stop · pause · resume", self.phone_ask(topic, "help"))
+            self.assertIn("Not done: set a PIN first", self.phone_ask(topic, "allow"))
+            self.assertIn("Not done: Spider does not know", self.phone_ask(topic, "hello there"))
+            # a card waits: your phone hears what kind, not what (task details are off as Spider ships)
+            self.work("/shop")
+            H.go("do", "open %s/store?rc=1, then click Products" % H.base)
+            first = H.wait_card("approve")["waiting"]["title"]
+            st = self.phone_ask(topic, "status")
+            self.assertIn("A card waits for you: a step to allow or skip", st)
+            self.assertNotIn("store", st)
+            self.assertNotIn("Products", st)
+            # answering from afar: its own switch, then the PIN
+            H.settings(remotePin="4321")
+            self.assertIn("Not done: answering cards from afar is off", self.phone_ask(topic, "4321 allow"))
+            H.settings(remoteAnswers=True)
+            self.assertIn("that needs your PIN first", self.phone_ask(topic, "allow"))
+            self.assertIn("that PIN is wrong", self.phone_ask(topic, "1111 allow"))
+            self.assertEqual(H.state()["waiting"]["title"], first, "a refused command presses nothing")
+            self.assertEqual(self.phone_ask(topic, "4321 allow"), "Allowed.")
+            H.wait(lambda s: s["waiting"] and s["waiting"]["title"] != first, 60, "the next card")
+            self.assertEqual(self.phone_ask(topic, "4321 yes"), "Allowed.")
+            st = H.wait(lambda s: s["result"] is not None, 90, "the task to finish")
+            H.wait_idle()
+            self.assertRegex(self.phone_ask(topic, "4321 status"), r"^Spider is idle \(last: T-\d+ DONE\)")
+            # a risky card (Subscribe sends your address) waits for you at the PC; skip and stop still work from afar
+            self.work("/shop")
+            H.go("do", "Sign me up for the newsletter with bob@example.com")
+            H.wait_card("approve")
+            self.assertEqual(self.phone_ask(topic, "4321 allow"), "Allowed.")
+            c = H.wait(lambda s: s["waiting"] and "Subscribe" in (s["waiting"]["title"] or ""), 60, "the risky step")
+            self.assertTrue(c["waiting"]["risky"])
+            self.assertIn("A card waits for you: a risky step", self.phone_ask(topic, "4321 status"))
+            self.assertIn("Not done: that card is a risky step", self.phone_ask(topic, "4321 allow"))
+            self.assertIn("Subscribe", H.state()["waiting"]["title"], "it still waits for you")
+            self.assertEqual(self.phone_ask(topic, "4321 skip"), "Skipped that step.")
+            self.assertRegex(self.phone_ask(topic, "stop"), r"^(Stopping everything|Spider was not doing anything)")
+            H.wait_idle(30)
+            # a task from afar: its own switch; it works in a new tab, never the one you left open
+            self.assertIn("Not done: starting tasks from afar is off", self.phone_ask(topic, "4321 do open %s/store?rc=2" % H.base))
+            H.settings(remoteTasks=True)
+            left = self.work("/shop?rc=left")
+            reply = self.phone_ask(topic, "4321 do open %s/store?rc=3, then click Products" % H.base)
+            self.assertTrue(reply.startswith("Starting the task. It works in a new tab"), reply)
+            self.assertNotIn("store", reply, "task details are off")
+            c = H.wait_card("approve")
+            self.assertIn('Click [', c["waiting"]["title"], "the new tab already shows the store: no Open step")
+            self.assertEqual(self.phone_ask(topic, "4321 allow"), "Allowed.")
+            H.wait(lambda s: s["result"] is not None, 60, "the task from afar")
+            H.wait_idle()
+            self.assertIn("/shop?rc=left", left.js("location.href"), "the tab you left open was never used")
+            log = "\n".join(e["text"] for e in H.state()["log"])
+            self.assertIn("Task from your phone: open %s/store?rc=3" % H.base, log)
+            # "Tasks from afar may use the tab you left open" (its own switch, off as Spider ships): it picks its tab like Go
+            H.settings(remoteHere=True)
+            here = self.work("/store?rc=here")
+            reply = self.phone_ask(topic, "4321 do click Products")
+            self.assertTrue(reply.startswith("Starting the task. It picks its tab the way Go does at the PC"), reply)
+            H.wait_card("approve")
+            self.assertEqual(self.phone_ask(topic, "4321 allow"), "Allowed.")
+            H.wait(lambda s: s["result"] is not None, 60, "the task in the tab you left open")
+            H.wait_idle()
+            self.assertEqual(here.js("location.pathname"), "/products", "with the switch on, the tab you left open is used")
+            H.settings(remoteHere=False)
+            # the brain, from afar
+            self.assertEqual(self.phone_ask(topic, "4321 brain spider"), "The brain is now Spider's own brain (no AI).")
+            self.assertEqual(H.js("window.spider.getSettings().brain"), "spider")
+            self.assertIn("The brain is Spider's own brain (no AI). Choices:", self.phone_ask(topic, "4321 brain"))
+            self.assertIn("No brain called", self.phone_ask(topic, "4321 brain nonsense"))
+            H.settings()                                                    # (the lab's brain again)
+            # pause, resume and stop a running task from your phone
+            H.settings(approveOrdinary="auto")
+            self.work("/shop")
+            H.go("do", "wait 40 seconds")
+            H.wait(lambda s: (s.get("status") or "") not in ("Idle", "Starting"), 20, "the task to start")
+            self.assertIn("Pausing at the next safe point", self.phone_ask(topic, "4321 pause"))
+            self.assertTrue(H.js("window.spider.engine.paused"))
+            self.assertRegex(self.phone_ask(topic, "4321 status"), r"^Spider is paused on T-\d+")
+            self.assertEqual(self.phone_ask(topic, "4321 resume"), "Carrying on.")
+            t0 = time.time()
+            self.assertEqual(self.phone_ask(topic, "stop"), "Stopping everything Spider was doing.")
+            H.wait_idle(15)
+            self.assertLess(time.time() - t0, 15)
+            # an old command (sent while the panel was closed) is left alone
+            n = len(self.phone_replies(topic))
+            self.phone_send(topic, "4321 status", age=600)
+            time.sleep(4)
+            self.assertEqual(len(self.phone_replies(topic)), n)
+            self.assertIn("was left alone (older than 120 seconds", H.js("document.getElementById('log').textContent"))
+            # too many wrong PINs lock commands from afar for 10 minutes; stop still works
+            H.settings(remotePinTries=2)
+            for _ in range(3):
+                self.phone_ask(topic, "1111 status")
+                if H.js("window.spider.remote().locked"):
+                    break
+            self.assertTrue(H.js("window.spider.remote().locked"))
+            self.assertIn("too many wrong PINs", self.phone_ask(topic, "4321 status"))
+            self.assertEqual(self.phone_ask(topic, "stop"), "Spider was not doing anything.")
+            new = "\n".join(H.silk_lines()[n0:])
+            self.assertRegex(new, r"\|REMOTE\|DECISION\|STATUS from phone :: Spider is idle")
+            self.assertRegex(new, r"\|REMOTE\|DECISION\|REFUSED from phone: allow :: set a PIN first")
+            self.assertRegex(new, r"\|REMOTE\|DECISION\|ALLOW from phone :: Allowed\.")
+            self.assertRegex(new, r"\|REMOTE\|DECISION\|REFUSED from phone: allow :: that card is a risky step")
+            self.assertRegex(new, r"\|REMOTE\|DECISION\|DO from phone: open .*store\?rc=3")
+            self.assertRegex(new, r"\|REMOTE\|DECISION\|LOCKED for 10 minutes after 2 wrong PIN")
+            self.assertRegex(new, r"\|KEEPER\|DECISION\|SETTING remotePin: \(not set\) -> \(set, not shown\)|\|KEEPER\|DECISION\|SETTING remotePin: [^|]*-> \(set, not shown\)")
+            self.assertNotIn("4321", new, "the PIN is never written down")
+            # the Debug page relays it: a Remote control row, and the remote lines in the live log
+            dp = H.own_page("debug.html")
+            try:
+                rows = "\n".join(dp.js("[...document.querySelectorAll('#checks tr')].map((r) => r.innerText.replace(/\\s+/g, ' '))"))
+                self.assertRegex(rows, r"Remote control LOOK Phone: listening · \d+ checks, \d+ commands")
+                self.assertIn("LOCKED after wrong PINs", rows)
+                self.assertIn("Cards from afar: on (risky ones wait for you)", rows)
+                self.assertIn("PIN set", rows)
+                whats = dp.js("[...new Set(window.spiderDebug.events().filter((e) => e.source === 'remote').map((e) => e.what))]")
+                for w in ("done", "refused", "locked"):
+                    self.assertIn(w, whats)
+                self.assertNotIn("4321", dp.js("JSON.stringify(window.spiderDebug.events())"), "never the PIN")
+                self.assertNotIn(topic, dp.js("JSON.stringify(window.spiderDebug.events())"), "never the topic")
+            finally:
+                dp.close()
+        finally:
+            H.reset_settings(learn=False, replay=False)
+        # the SPHERE website: off, then on (Stop, Pause, Resume, Status), never more without its own switch
+        site = H.b.new_tab(H.base + "/sphere-site/index.html")
+        try:
+            self.wait_page(site, "!!(window.sphereSite && window.sphereSite.spinState().linked)", "the website to find Spider")
+            self.assertFalse(site.js("window.sphereSite.commandsShown()"), "no buttons while it is off")
+            site.js("window.sphereSite.command('stop'); true")
+            self.wait_page(site, "window.sphereSite.lastReply().includes('are off')", "the website to hear no")
+            H.settings(remoteSphere=True, approveOrdinary="auto")
+            self.wait_page(site, "window.sphereSite.commandsShown()", "the buttons to show")
+            self.work("/shop")
+            H.go("do", "wait 40 seconds")
+            H.wait(lambda s: (s.get("status") or "") not in ("Idle", "Starting"), 20, "the task to start")
+            site.js("window.sphereSite.command('pause'); true")
+            self.wait_page(site, "window.sphereSite.lastReply().startsWith('Pausing')", "pause from the website")
+            self.assertTrue(H.js("window.spider.engine.paused"))
+            site.js("window.sphereSite.command('status'); true")
+            self.wait_page(site, "window.sphereSite.lastReply().startsWith('Spider is paused')", "status on the website")
+            said = site.js("window.sphereSite.lastReply()")
+            self.assertNotIn("wait 40", said, "the website never hears the task")
+            self.assertNotIn("Brain", said)
+            # unless you turn on Settings, Connected apps, "Also show the task and next step on the SPHERE website"
+            H.settings(remoteSphere=True, approveOrdinary="auto", sphereSiteDetails=True)
+            site.js("window.sphereSite.command('status'); true")
+            self.wait_page(site, "window.sphereSite.lastReply().includes('Task: wait 40 seconds')", "status with the task")
+            self.assertIn("Brain:", site.js("window.sphereSite.lastReply()"))
+            H.settings(remoteSphere=True, approveOrdinary="auto", sphereSiteDetails=False)
+            site.js("window.sphereSite.command('status'); true")
+            self.wait_page(site, "(r => r.startsWith('Spider is paused') && !r.includes('Task:'))(window.sphereSite.lastReply())", "status without it again")
+            site.js("window.sphereSite.command('resume'); true")
+            self.wait_page(site, "window.sphereSite.lastReply() === 'Carrying on.'", "resume from the website")
+            site.js("window.sphereSite.command('allow'); true")
+            self.wait_page(site, "window.sphereSite.lastReply().includes('SPHERE can only see, stop, pause and resume')", "no more than that")
+            site.js("window.sphereSite.command('stop'); true")
+            self.wait_page(site, "window.sphereSite.lastReply().startsWith('Stopping everything')", "stop from the website")
+            H.wait_idle(15)
+            self.assertIn("From the SPHERE website: stop", H.js("document.getElementById('log').textContent"))
+        finally:
+            site.close()
+            H.reset_settings(learn=False, replay=False)
+        # Spider's own SPHERE page always has Stop, Pause and Resume (the website switch is off again)
+        sp = H.b.new_tab("chrome-extension://%s/sphere.html" % H.ext)
+        try:
+            self.wait_page(sp, "!!document.querySelector('#mission [data-cmd=stop]')", "SPHERE to open")
+            H.settings(approveOrdinary="auto")
+            self.work("/shop")
+            H.go("do", "wait 40 seconds")
+            H.wait(lambda s: (s.get("status") or "") not in ("Idle", "Starting"), 20, "the task to start")
+            sp.js("document.querySelector('#mission [data-cmd=stop]').click(); true")
+            self.wait_page(sp, "document.getElementById('m_reply').textContent.startsWith('Stopping everything')", "stop from SPHERE")
+            H.wait_idle(15)
+            self.assertRegex("\n".join(H.silk_lines()[-12:]), r"\|REMOTE\|DECISION\|STOP from page :: Stopping everything")
+        finally:
+            sp.close()
+            H.reset_settings()
 
     def test_99_tampered_silk_locks_spider(self):
         H.js("""new Promise((res) => { const r = indexedDB.open('spider', 1); r.onsuccess = () => {

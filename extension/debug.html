@@ -47,6 +47,7 @@
       <button id="livepause">Pause</button><button id="liveclear">Clear the view</button><button id="livesave">Save to a file</button>
       <span id="livecount" class="muted"></span>
     </div>
+    <div id="livechips" class="chips" aria-label="Parts that recorded something: click one to see only it"></div>
     <div class="logwrap"><table class="log"><thead><tr><th>Time</th><th>Part</th><th>What</th><th>Details</th></tr></thead><tbody id="livebody"></tbody></table></div>
   </section>
 
@@ -96,6 +97,8 @@
     <p class="muted">One file with what went wrong: versions, settings (secrets not shown), the ledger's last entries, the helper's log and this debug trail. Ready to share for help.</p>
     <div class="row"><button id="makereport" class="go">Make the report</button><button id="savetrail">Save just the debug trail</button><span id="reportinfo" class="muted"></span></div>
   </section>
+  <!-- Tips for the tab you are on (6.0): what it is for, and what to try. -->
+  <aside class="card tips" id="tips" aria-label="Tips for this tab"><h3>Tips</h3><ul id="tiplist"></ul></aside>
 </main>
 <div id="toast" class="toast hidden" role="status"></div>
 <script type="module" src="debug.js"></script>

@@ -131,6 +131,33 @@ test('every preset is made of real settings with valid values', () => {
   assert.equal(hands.approveMoney, 'always', 'Hands-off never stops asking about money');
 });
 
+test('6.0: every loosening has its own switch, asks first, and Careful takes it back', () => {
+  // the loosest Spider can be: every protection at its riskiest value
+  const loose = {};
+  for (const d of S.SETTINGS) {
+    if (d.kind !== 'protection' || ['abilities', 'sites'].includes(d.group) || d.key === 'loopAskTask') continue;
+    if (d.type === 'toggle') loose[d.key] = d.on ? true : (d.off ? false : d.default);
+    else if (d.type === 'choice') loose[d.key] = (d.options.find((o) => o.risk === 'danger') || d.options.find((o) => o.risk === 'caution') || d.options[0]).value;
+  }
+  const r = S.applyPatch(S.defaults(), loose);
+  assert.deepEqual(r.errors, []);
+  const all = S.loosened(r.settings).map((x) => x.key);
+  for (const k of ['sphereSiteDetails', 'remoteCatchUp', 'remoteHere', 'remotePhone', 'remoteNoPin', 'remoteAnswers', 'remoteRed', 'remoteTasks',
+    'remoteSphere', 'remoteSphereAll', 'localBrainRemote', 'sphereSiteState']) {
+    assert.ok(all.includes(k), k + ' is a loosening the Settings page shows');
+    assert.notEqual(S.riskOf(k, true), 'safe', k + ' asks before it is turned on');
+    assert.ok(S.def(k).offMeans, k + ' says what turning it on means');
+    assert.equal(S.defaults()[k], false, k + ' is off as Spider ships');
+  }
+  assert.equal(S.riskOf('sphereSiteDetails', true), 'danger', 'the task words on a website: typed YES');
+  assert.equal(S.riskOf('remoteHere', true), 'caution');
+  const back = S.applyPatch(r.settings, S.PRESETS.find((p) => p.id === 'careful').values).settings;
+  assert.deepEqual(S.loosened(back), [], 'Careful puts every one back, the 6.0 switches too');
+  const auto = S.PRESETS.find((p) => p.id === 'autonomous');
+  for (const k of ['remotePhone', 'remoteTasks', 'sphereSiteDetails', 'localBrainRemote']) assert.ok(!(k in auto.values), k + ': Fully autonomous leaves who can command Spider alone');
+  assert.match(auto.blurb, /remote control/);
+});
+
 test('policy: under the default settings, Spider 4 decides exactly like Spider 3', () => {
   const s = S.defaults();
   const cases = [

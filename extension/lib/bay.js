@@ -94,6 +94,8 @@ const TIPS = {
     'Boba writes the work; Spider does it and reports back. Every step still asks the way your settings say.'],
   tools: ['Find tools reads READMEs and SKILL.md files and records what it learned. It never installs or runs anything.',
     'A tool climbs Found, Understood, Available, Tested, Reusable as it proves itself.'],
+  swarm: ['One task per line (or split them with ;). Each gets its own spider, colour and card; STOP stops them all.',
+    'Settings, Swarm: how many run at once (each one is a browser window, so a 4 GB PC likes 2 or 3) and how many one swarm may hold.'],
   any: ['STOP stops everything at once. Pause waits for the next safe point; Resume carries on.',
     'Evidence (on the task card) opens this task\'s lines in the silk ledger: every step, every yes and no.',
     'Alt+Shift+S opens Spider from anywhere in Chrome. Ctrl+Enter runs the task you typed.',
@@ -116,7 +118,7 @@ function showTip() {
   const mode = (api.mode && api.mode()) || 'do';
   const list = (TIPS[mode] || []).concat(TIPS.any);
   t.textContent = list[tipIx % list.length];
-  root.querySelector('.bay-tipword').textContent = 'Tip · ' + ({ do: 'Do it', ask: 'Ask AIs', research: 'Research', crawl: 'Read site', loop: 'Boba loop', tools: 'Find tools' }[mode] || 'Spider');
+  root.querySelector('.bay-tipword').textContent = 'Tip · ' + ({ do: 'Do it', ask: 'Ask AIs', research: 'Research', crawl: 'Read site', loop: 'Boba loop', tools: 'Find tools', swarm: 'Swarm' }[mode] || 'Spider');
 }
 
 // ================================================================ MAP AND KEY
@@ -139,6 +141,10 @@ const NODES = [
     what: 'MILLENNIUM shows what is proven on each PC, piece by piece (GREEN, YELLOW, RED, GRAY), what each piece needs and what it unlocks. LEGO shows how the code bricks fit together.', set: 'look' },
   { id: 'pages2', lane: 'spider', row: 6, word: 'Settings · Debug', color: 'cyan', file: 'settings.html · debug.html',
     what: 'Every setting with a switch and its words; health checks, the live log, practice and step-by-step modes, the report.', set: 'debug' },
+  { id: 'instinct', lane: 'spider', row: 7, word: 'Spider\'s own brain', color: 'gold', file: 'lib/instinct.js',
+    what: 'Since 6.0: the pre-brain. The plain steps a task names (open a page, click or type into something it names, wait) are done without asking an AI; anything unclear goes to the brain you chose. It never guesses and never skips a check, and it can be the brain itself (no AI at all).', set: 'brain' },
+  { id: 'swarm', lane: 'spider', row: 8, word: 'Swarm', color: 'blue', file: 'lib/engine-swarm.js',
+    what: 'Since 6.0: several tasks at once, one spider each, in its own window or tab. Each worker has its own colour, asks for your Allow on its own card and writes its own silk lines; STOP stops them all.', set: 'swarm' },
   { id: 'tabs', lane: 'web', row: 0, word: 'Your tabs', color: 'blue', file: 'chrome.debugger (CDP)',
     what: 'Spider works in your own tabs with your own logins: it reads the page and sends real clicks and keys through Chrome\'s debugger. An orange outline shows what it points at.', set: 'abilities' },
   { id: 'ais', lane: 'web', row: 1, word: 'AI websites', color: 'violet', file: 'lib/ai.js · adapters.json',
@@ -153,6 +159,8 @@ const NODES = [
     what: 'Your always-on local dashboard. Spider only checks that it answers (Debug page) and opens it for you; it never drives it.', set: 'connections' },
   { id: 'crawler', lane: 'web', row: 6, word: 'Page spider', color: 'blue', file: 'lib/crawler.js · lib/engine-crawl.js',
     what: 'Since 5.2: the spider you can watch on the page while Spider works. It walks to each link, button or box before Spider uses it, taps what Spider clicks, drums while it types, scans while it reads, waits beside what Spider asks you about, and climbs away at the end. Only a picture: clicks pass through it, the page cannot see it, and the AI\'s screenshots leave it out. It holds a line to this panel and leaves at once if the panel closes.', set: 'look' },
+  { id: 'phone', lane: 'web', row: 7, word: 'Your phone', color: 'pink', file: 'lib/remote.js · ntfy.sh',
+    what: 'Since 6.0: remote control. Send status, stop, pause or resume to your command topic (allow, skip, answers and tasks each have their own switch and your PIN); Spider answers there. Off as Spider ships, it listens only while the panel is open, and every command, done or refused, is in the silk ledger as REMOTE.', set: 'remote' },
   { id: 'helper', lane: 'pc', row: 0, word: 'Helper', color: 'amber', file: 'helper/spider_helper.py',
     what: 'The small program on your PC (Python standard library only) that lets Spider run Python, use Windows, drive the Auto Clicker and prove itself on this PC. The browser only starts it for the extensions on its list.', set: 'python' },
   { id: 'python', lane: 'pc', row: 1, word: 'Python', color: 'cyan', file: 'workbench · runs folder',
@@ -165,6 +173,8 @@ const NODES = [
     what: 'Your Auto Clicker, paired with Spider. Spider can check it, load a preset, run it within your limits and stop it.', set: 'clicker' },
   { id: 'files', lane: 'pc', row: 5, word: 'Your files', color: 'gray', file: 'SpiderWorkspace',
     what: 'Spider\'s own folder: skills you drop in, run folders, files Spider made and the helper\'s logs.', set: 'python' },
+  { id: 'localai', lane: 'pc', row: 6, word: 'Local AI', color: 'teal', file: 'lib/local-ai.js · Ollama',
+    what: 'Since 6.0: an AI that runs on this PC (Ollama, or any OpenAI-style server), chosen like any other brain or judge. Nothing goes to a website; an address on another computer needs its own switch (Settings, Brain).', set: 'brain' },
 ];
 // kind: how they talk (the line style in the key)
 const EDGES = [
@@ -172,6 +182,7 @@ const EDGES = [
   ['panel', 'helper', 'native'], ['helper', 'python', 'local'], ['helper', 'windows', 'local'], ['helper', 'note', 'local'], ['helper', 'clicker', 'clicker'],
   ['helper', 'files', 'local'], ['panel', 'silk', 'ledger'], ['panel', 'store', 'storage'], ['panel', 'views', 'bc'], ['panel', 'mill', 'bc'], ['sw', 'panel', 'storage'],
   ['views', 'site', 'bridge'], ['pages2', 'mc', 'web'], ['pages2', 'store', 'storage'], ['you', 'note', 'you'], ['panel', 'crawler', 'crawl'],
+  ['panel', 'instinct', 'think'], ['panel', 'swarm', 'swarm'], ['phone', 'panel', 'remote'], ['site', 'panel', 'remote'], ['panel', 'localai', 'localai'],
 ];
 const KINDS = {
   you: { word: 'Your yes and no', color: 'gold', dash: [] },
@@ -185,6 +196,10 @@ const KINDS = {
   bc: { word: 'Live state (BroadcastChannel "spider")', color: 'violet', dash: [1, 3] },
   bridge: { word: 'SPHERE spin bridge', color: 'violet', dash: [8, 3, 2, 3] },
   crawl: { word: 'The page spider (drawn on the page; a line back to the panel)', color: 'blue', dash: [2, 2] },
+  think: { word: 'Spider\'s own brain (no AI; it runs in the panel)', color: 'gold', dash: [4, 2] },
+  swarm: { word: 'Swarm workers (one spider per task, one card each)', color: 'blue', dash: [5, 2, 1, 2] },
+  remote: { word: 'Commands from afar (your phone, the SPHERE website), checked against your switches', color: 'pink', dash: [7, 3] },
+  localai: { word: 'A local AI on this PC (nothing goes to a website)', color: 'teal', dash: [2, 2, 6, 2] },
 };
 // which lines carry the work right now, from the engine's live state
 const LIVE_EDGES = {
@@ -221,7 +236,9 @@ function fillMap(body) {
 }
 function sizeMap() {
   const w = Math.max(280, Math.round(map.cv.parentElement.clientWidth || 360));
-  const h = Math.round(w * 1.02);
+  // taller as a lane gets more parts, so every part keeps the room it had with seven
+  const most = Math.max(...LANES.map((l) => NODES.filter((x) => x.lane === l.id && x.row >= 0).length));
+  const h = Math.round(w * 1.02 * Math.max(1, (most - 1) / 6));
   const dpr = Math.min(2, devicePixelRatio || 1);
   map.cv.width = w * dpr; map.cv.height = h * dpr;
   map.cv.style.width = w + 'px'; map.cv.style.height = h + 'px';
@@ -281,6 +298,16 @@ async function refreshStatus() {
   set('boba', s.bobaUrl ? 'good' : 'off', s.bobaUrl ? 'Chat address set' : 'No Boba chat set (Boba loop tab)');
   set('github', 'good', 'Read only');
   set('site', 'good', s.sphereSiteState === true ? 'Spin and Spider\'s state shared' : 'Spin shared');
+  set('instinct', s.preBrain === 'off' && s.brain !== 'spider' ? 'off' : 'good', s.brain === 'spider' ? 'It is the brain: no AI at all'
+    : (s.preBrain === 'off' ? 'Switched off (Settings, Brain)' : 'First look at each step; the rest goes to ' + (s.brain || '?')));
+  const swarmRows = ((api.state && api.state()) || {}).swarm || [];
+  set('swarm', busy && swarmRows.length ? 'work' : 'good', busy && swarmRows.length ? `${swarmRows.length} tasks running` : `${s.swarmMax} at once · up to ${s.swarmTasks} tasks`);
+  const phoneOn = s.remotePhone === true, siteOn = s.remoteSphere === true;
+  set('phone', phoneOn ? (String(s.remoteTopic || s.phoneUrl || '').trim() ? 'good' : 'warn') : 'off', phoneOn
+    ? (String(s.remoteTopic || s.phoneUrl || '').trim() ? `Listening while the panel is open${String(s.remotePin || '').trim() ? ' · PIN set' : ' · no PIN: watch and stop only'}` : 'On, but no command topic (Settings, Remote control)')
+    : (siteOn ? 'Off (the SPHERE website\'s buttons are on)' : 'Off (Settings, Remote control)'));
+  const usesLocal = s.brain === 'local' || s.judge === 'local' || (s.ais || []).includes('local');
+  set('localai', usesLocal ? 'good' : 'off', usesLocal ? `${s.localBrainKind === 'openai' ? 'OpenAI-style server' : 'Ollama'} · ${s.localBrainModel || '?'}` : 'Not chosen (Settings, Brain)');
   set('crawler', s.pageSpider === false ? 'off' : (busy === 'browser' ? 'work' : 'good'), s.pageSpider === false ? 'Switched off (Settings, Look and feel)'
     : (busy === 'browser' ? 'Walking on the page with Spider' : `On · ${({ quick: 'quick', normal: 'normal', show: 'slow' })[s.pageSpiderSpeed] || 'normal'} walks${s.reduceMotion === true ? ' · Less motion: it does not walk' : ''}`));
   set('mc', s.missionControlCheck === false || !s.missionControlUrl ? 'off' : 'good', s.missionControlCheck === false || !s.missionControlUrl ? 'Not checked (Settings, Connected apps)' : 'Checked on the Debug page');
@@ -824,6 +851,7 @@ function fillDev(body) {
 
 // ================================================================ SERIAL AND FUN
 const HISTORY = [
+  ['6.0', 'Swarm, brains and remote control: several tasks at once, Spider\'s own brain and a local AI, commands from your phone and the SPHERE website, and a switch for every limit'],
   ['5.2', 'The spider on the page: watch it walk to each link, box and button before Spider uses it, tap, type, and leave when the task ends'],
   ['5.1', 'SPHERE live: the SPHERE website can show what Spider is doing, only after your yes'],
   ['5.0', 'Living Network: the living emblem, where each step goes before it runs, the step timeline and Evidence, this bay, SPHERE and MILLENNIUM upgrades, one look on every page'],
@@ -853,6 +881,9 @@ const SAYS = [
   'Built for 4 GB of RAM and a 1366×768 screen. If it works there, it works.',
   'Eight legs, one panel, zero monthly bills.',
   'Watch my legs: I walk to it before I touch it, so nothing I click is a surprise.',
+  'Send me "status" from your phone and I answer there. "stop" always works, PIN or not.',
+  'Five tasks? Five spiders. Every one of them still asks for your Allow.',
+  'Easy steps I think through myself. The hard ones go to the brain you picked.',
 ];
 function fillFun(body) {
   const plate = el('div', 'bay-plate');

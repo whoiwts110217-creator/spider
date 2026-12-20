@@ -13,8 +13,14 @@
 // engine calls these methods where a step really happens, and nothing here decides,
 // asks or changes the page. Every call is wrapped: a page that refuses scripts, or
 // a spider that fails, never stops or slows a task -- the step goes ahead as before.
-// What Spider waits for is bounded: a walk (at most the longest walk at the chosen
-// speed, under 2 seconds) and a tap's first strike (under a fifth of a second).
+// What Spider waits for is bounded: a walk or a leap (at most the longest walk at the
+// chosen speed, under 2 seconds), a tap's or a key stomp's first strike (under a fifth
+// of a second) and a climb out before another page opens (under a second).
+//
+// 6.0: a double tap, a held right tap, a stomp with the key's name, a reach for a hover,
+// leaps, a climb out before goto and back (it drops onto the new page), a ring while
+// Spider waits, a flinch when a step fails, bubbles, a step off the result when done,
+// and a numbered badge for each spider of a swarm (engine-swarm.js).
 
 import { spiderCrawler } from './crawler.js';
 import { Tab } from './tab.js';
@@ -57,6 +63,11 @@ export const Crawl = {
       calm: this.crawlCalm(),
       state,
       color: STATE_COLOR[state] || STATE_COLOR.browser,
+      leap: st.pageSpiderLeap !== false,
+      bubbles: st.pageSpiderBubbles !== false,
+      aside: st.pageSpiderAside !== false,
+      idleMins: st.pageSpiderIdleMins == null || st.pageSpiderIdleMins === '' ? 10 : Number(st.pageSpiderIdleMins),
+      badge: this.badge || null,                  // a swarm worker's number and colour (engine-swarm.js)
     };
   },
 
@@ -86,7 +97,7 @@ export const Crawl = {
   // Remember where it stands, so on the next page of the task it carries on from the same spot.
   crawlSaw(r, tab) {
     if (r && typeof r === 'object' && Number.isFinite(r.x) && Number.isFinite(r.y) && tab === this.work) {
-      this.crawlAt = r.on === false ? null : { x: r.x, y: r.y, h: r.h };
+      this.crawlAt = r.on === false ? null : { x: r.x, y: r.y, h: r.h, drop: !!r.drop };
     }
   },
 
@@ -118,9 +129,26 @@ export const Crawl = {
   },
 
   // A tap on what Spider clicks: Spider clicks when the spider's leg strikes, so you see it.
-  async crawlTap(r) {
+  // kind: 'double' (both legs, twice) or 'right' (one leg, held down).
+  async crawlTap(r, kind) {
     if (!r || !r.ok || !this.crawlOn()) return;
-    await this.crawlTell('tap', { x: r.x, y: r.y }, { wait: LIB.strikeMs(this.crawlOpts().speed) + 150 });
+    await this.crawlTell('tap', { x: r.x, y: r.y, kind: kind || 'click' }, { wait: LIB.strikeMs(this.crawlOpts().speed) + 150 });
+  },
+
+  // A key press: it stomps (and shows the key's name); Spider presses the key as its legs land.
+  async crawlKey(key) {
+    if (!this.crawlOn()) return;
+    await this.crawlTell('key', { key: String(key || '') }, { wait: LIB.strikeMs(this.crawlOpts().speed) + 150 });
+  },
+
+  // Spider is about to open another page in this tab (goto, back): the spider climbs up its
+  // thread first, and drops onto the new page where it was.
+  async crawlClimb() {
+    if (!this.crawlOn() || !this.work) return;
+    const t0 = Date.now();
+    const r = await this.crawlTell('climb', {}, { wait: 900 });
+    if (this.crawlAt) this.crawlAt.drop = true;
+    debug('crawl', 'climb', { ms: Date.now() - t0, from: r && Number.isFinite(r.x) ? { x: r.x, y: r.y } : null });
   },
 
   // Spider moved to a new tab: the spider leaves the old one at once; on the new
@@ -133,7 +161,8 @@ export const Crawl = {
   // The developer bay's "Test walk": the spider visits a few links, buttons and boxes on
   // the page you are looking at, and taps the air above them. Nothing is clicked, typed
   // or changed, and nothing is written down. Only while Spider is idle; STOP ends it.
-  async crawlTour(tabId, most = 4) {
+  async crawlTour(tabId, most) {
+    most = Math.max(1, Math.min(40, Number(most) || Number(this.settings && this.settings.pageSpiderTourCount) || 4));
     if (this.busy || this.looping || this.crawling) return { ok: false, n: 0, why: 'Spider is busy: try again when it is idle.' };
     if (!this.settings || this.settings.pageSpider === false) return { ok: false, n: 0, why: 'The page spider is switched off (Settings, Look and feel).' };
     const tab = new Tab(tabId);

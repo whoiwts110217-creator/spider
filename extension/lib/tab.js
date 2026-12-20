@@ -270,6 +270,20 @@ export class Tab {
 
   async goto(url) { return this.navigate(url); }
 
+  // Back one page. The browser's own Back (chrome.tabs.goBack) skips every page nobody
+  // clicked on (Chrome's guard against pages that trap the Back button), so after Spider
+  // opened a page with goto from a page you never touched, it said "no page to go back to".
+  // Spider goes to the previous entry of this tab's own history instead. false: there is none.
+  async back() {
+    try {
+      const h = await this.send('Page.getNavigationHistory', {});
+      const prev = h && h.entries && h.currentIndex > 0 ? h.entries[h.currentIndex - 1] : null;
+      if (prev) { await this.send('Page.navigateToHistoryEntry', { entryId: prev.id }); return true; }
+      if (h && h.entries) return false;                  // the first page of this tab
+    } catch (e) { /* the debugger is not allowed here: the browser's own Back */ }
+    try { await chrome.tabs.goBack(this.id); return true; } catch (e) { return false; }
+  }
+
   async hover(x, y) {
     await this.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y });
   }

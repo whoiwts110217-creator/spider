@@ -475,3 +475,70 @@ before it runs; say why a job waits). No rule, card or protection changed.
   from the real extension on the lab pages (the widget store at the Slow walk, the delivery form at Normal,
   captions from Spider's own log); and a private demo page that runs the unchanged `crawler.js` on a made-up
   shop with sample data, with the six Look and feel switches and an Allow card.
+
+# Spider 6.0 (2026-12-19): the swarm, more brains, remote control, and a switch for every limit
+- Why: the owner, after 5.2: "Add more moves and functions try to perfect it and swarm capabilities and extra
+  brains that can be default pre intelligence, capable of being set to chosen brain also capable of being
+  controlled via phone/message/sphere and anything that has been restricted needs a toggle to un restrict with
+  the extensive debug menu actively relaying updates as well as any other feature that I might've missed".
+- Page spider, more moves (`crawler.js`, `engine-crawl.js`): double tap, held right tap, stomp with the key's
+  name, reach for a hover, leap (bounded by the longest walk), climb out before goto/back and drop onto the new
+  page, a ring while Spider waits, a flinch on a failed step, bubbles, a free spot to drop in on, a step off the
+  result at the end, the quiet-page safety net and the Test walk's count as settings, and a numbered badge per
+  swarm worker. Lab test 96 checks each move follows its real step.
+- Brains: `lib/instinct.js` (Spider's own brain: the plain steps a task names, never a guess, hands the rest to
+  the AI with what it did; can be the brain itself), `lib/local-ai.js` (`LocalChat` for Ollama and OpenAI-style
+  servers, this PC only unless `localBrainRemote`, every send in the ledger first), `brainChoices()` (which
+  brains may plan and which may answer). Settings: `preBrain`, `localBrainUrl/Kind/Model/Images/Remote`.
+  Lab tests 97 (own brain) and 98 (local AI, both APIs, a remote address refused, not running asks you).
+- Swarm: `lib/engine-swarm.js` (Engine brick `Swarm`: workers made with `new this.constructor({worker})`, tiled
+  windows or tabs, one AI chat tab each, cards in turn with the worker's number, STOP and Pause for all,
+  `SWARM` ledger lines, `swarmCounts()`), the panel's Swarm mode and board. Settings `swarmMax` (up to 16),
+  `swarmTasks` (up to 200), `swarmWindows`. Found: the panel refused a worker's page spider port (it kept the
+  port only while the coordinator crawled, which it never does); fixed with `anyCrawling()`. Lab test 98s (badges,
+  card turns, STOP; its card part needed two clicks per task because the samePage skip drops the Open step).
+  Found by the first full 6.0 lab run (135 of 136 passed): a swarm task that names no page started on the AI's
+  chat page ("Nothing to do") when Spider's own AI window was the last window used, because the swarm read the
+  focused window's tab without Go's rule. Fixed: `lookingAt()` in panel.js, shared by Go and the swarm (never
+  Spider's AI window; then the website tab used last). Test 98s now makes the AI window the last one used first;
+  it failed that way before the fix and passes after it. The second full run (135 of 136) failed test 65 once,
+  a race in the test, not in Spider: it read SPHERE's spin line the moment the website finished, but a SPHERE tab
+  in the background only changes that line on its one-second check ("0 of 2 turns"). The test now waits for
+  both lines (passed 3 of 3 alone).
+- Remote control: `lib/remote.js` (`parseCommand`, `mayRun`, `statusText`, `helpText`, `RemoteLink` with backoff,
+  the per-minute limit, old commands and its own answers left alone), the panel's remote section (`runRemote`,
+  `doRemote`, answers from afar pressing the card's own button, tasks from afar in a new tab, the brain from afar,
+  the PIN lock, REMOTE ledger lines), `sphere-bridge.js` and `sw.js` (`sphereCommands`), Spider's SPHERE page
+  (Stop, Pause, Resume), the website copy in `site/`, `notify.js` (`replyHint`, the access token), MILLENNIUM
+  RC-REMOTE, the lab's ntfy stand-in (`/ntfy/<topic>`, `X-Test-Age`). Found: a wrong PIN with letters ("99zz
+  status") was read as a command, not a wrong PIN (fixed: a token with a digit before a known command is a PIN
+  try; "2024 was great" is not); the lab's `/ntfy/<topic>` paths were refused as topics (any path is allowed
+  now, never a query); the first lab run hit the 20-a-minute limit (the test raises it; the limit has its
+  unit test). Lab test 98t; Node tests/test_remote.mjs.
+- Every limit a switch (owner directive since 4.0): `remoteCatchUp` (read commands sent while Spider was closed,
+  up to the age limit), `remoteHere` (tasks from afar may use the tab you left open), `sphereSiteDetails` (the
+  website may also show the task and next step: `engine.siteWords()`, the bridge's `sphereDetails` yes, the
+  website keeps them only then), PIN tries and lock time, check interval, age, rate, swarm sizes. "Careful"
+  missed every 6.0 protection (remote*, `localBrainRemote`): it puts them back now, and a Node test loosens every
+  protection at once and checks Careful clears `loosened()`. "Fully autonomous" says what it leaves alone.
+  187 settings in 22 groups.
+- Debug page: Health rows Brains, Local AI, Swarm, Remote control (and the SPHERE row says when details are
+  shared), the now-facts (brains, workers, page spiders, remote), live chips with a filter, tips per tab;
+  secret keys from the registry. Lab test 82 extended; 98t checks the Remote control row and events (never the
+  PIN or the topic).
+- Owner's bay: map parts Spider's own brain, Swarm, Your phone, Local AI, four line kinds, live status, a taller
+  map; 6.0 history, sayings, Swarm tips.
+- "Prove it on this PC": `swarm` (two tasks at once by Spider's own brain: AG-SWARM, AI-OWN), `remote` (Spider's
+  SPHERE page into the ledger, the real listener on a local topic under the shipped rules: RC-REMOTE), `localai`
+  (the helper's Ollama stand-in: AI-LOCAL; your own local AI only reported). Lab test 47 expects them.
+- Website (sphere-site, branch `sphere/rev-l-living-network`, commits fddbded and a1a1cca, on GitHub since 2026-12-19): Spider's Stop,
+  Pause, Resume and "What's it doing?" buttons, and the task and next step line, each only when Spider says
+  its owner allowed them. Smoke test and checks: 265 passed, 0 failed.
+- Version 6.0.0; LEGO: instinct.js and local-ai.js in Brains, engine-swarm.js in Engine, remote.js in Runs on its
+  own, the flow step "It thinks of ONE step" (69 code bricks, 113 capability bricks).
+- Verification (Linux lab only; nothing has run on Windows): final full run `python -W default -m unittest
+  tests.test_helper tests.test_spider2` = 136 run in 838 s, OK, 3 skipped (no tkinter). New: 96, 97, 98, 98s,
+  98t; 47, 65, 65b and 82 extended. Node 90/90 over the six suites (new: test_brains, test_remote; the 6.0
+  switches test in test_settings). `make_lego.py --check` ok. Lab evidence 6.0.0: 103 records, none failed;
+  9 Windows-only pieces "not testable here"; AG-SWARM, AI-OWN, RC-REMOTE, AI-LOCAL and UI-CRAWL GREEN. The two
+  full runs before it passed 135 of 136 each (98s: the real bug above, fixed; 65: the race in the test, fixed).

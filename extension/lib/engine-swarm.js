@@ -1,0 +1,283 @@
+// engine-swarm.js -- a brick of the Engine: the swarm (6.0), several tasks at once.
+// It snaps onto the Engine class in engine.js (Object.assign onto its prototype), so
+// every method here works exactly as if it were written inside the class.
+//
+// You write several tasks, one per line, in the Swarm mode. Each task gets a worker of its own:
+// an Engine with its own work tab (in a window of its own, tiled so you can watch them all, or a
+// tab: Settings, Swarm), its own spider on the page wearing its number in its own colour, and
+// its own AI chat tab in the Spider window (Spider's own brain and a local AI need none). Up to
+// "Tasks at once" run together; the others wait for a free worker.
+//
+// Nothing is looser in a swarm. Every worker goes through the same approvals, protections and
+// ledger as a single task. The panel shows one card at a time, so the workers' cards take turns,
+// each saying whose it is (the card on the page itself shows at once, in that worker's window).
+// STOP stops every worker; Pause pauses every worker at its next safe point. The ledger has one
+// SWARM line at the start and one at the end, and each task its own TASK lines as always.
+
+import { sleep, clean, StopError, oneAtATime } from './util.js';
+import { debug } from './debug.js';
+import { def } from './settings.js';
+
+// The most your settings allow (Settings, Swarm): no other cap.
+const most = (key, v, d) => Math.max(1, Math.min(def(key).max, Number(v) || d));
+
+// The workers' colours: the badge on each spider, and its row in the panel.
+export const SWARM_COLORS = ['#ff8a3d', '#4cc9f0', '#b388ff', '#7ee081', '#ffd166', '#ff5d8f', '#5ce1e6', '#c3f584'];
+
+// The tasks in what you typed: one per line. Blank lines and lines starting with # are left out,
+// and a list mark in front ("-", "*", "1.") is not part of the task.
+export function swarmTasks(text, max = 12) {
+  return String(text || '').split(/\r?\n/)
+    .map((l) => l.replace(/^\s*(?:[-*•]|\d+[.)])\s+/, '').trim())
+    .filter((l) => l && !l.startsWith('#'))
+    .slice(0, Math.max(1, max));
+}
+
+// Where window i of n goes: a grid over the screen, left to right and top to bottom, leaving
+// the strip on the right where the Spider panel usually is (reserve, in pixels).
+export function tileFor(i, n, scr, reserve = 0) {
+  const s = scr || {};
+  const W = Math.max(640, (s.availWidth || 1280) - Math.max(0, reserve)), H = Math.max(480, s.availHeight || 800);
+  const L = s.availLeft || 0, T = s.availTop || 0;
+  const count = Math.max(1, n);
+  const cols = Math.ceil(Math.sqrt(count)), rows = Math.ceil(count / cols);
+  const w = Math.floor(W / cols), h = Math.floor(H / rows);
+  const k = ((i % count) + count) % count;
+  const c = k % cols, r = Math.floor(k / cols);
+  return { left: L + c * w, top: T + r * h, width: Math.max(420, w), height: Math.max(360, h) };
+}
+
+const WORD = { DONE: 'Done', FAILED: 'Problem', STOPPED: 'Stopped', LIMIT: 'Step limit', ASK: 'Needs an answer' };
+
+// The board in numbers: finished, waiting for you, still queued, and working (the rest).
+export function swarmCounts(rows) {
+  const list = rows || [];
+  const by = (f) => list.filter(f).length;
+  const done = by((r) => !!WORD[r.status]);
+  const waiting = by((r) => !WORD[r.status] && r.state === 'waiting');
+  const queued = by((r) => !WORD[r.status] && r.state === 'queued');
+  return { total: list.length, done, waiting, queued, working: list.length - done - waiting - queued };
+}
+
+export const Swarm = {
+  // list: [{ task, url }] (url: the page that task starts on, or ''). opts: { project, brain }
+  async runSwarm(list, opts = {}) {
+    if (this.busy || this.looping) throw new Error('Spider is already working on something');
+    if (!this.silk.writable()) throw new Error(this.silk.broken + ' - Spider will not act until this is looked at (Settings, Protections).');
+    const st = this.settings;
+    const atOnce = most('swarmMax', st.swarmMax, 3);
+    const tasks = (list || []).filter((t) => t && String(t.task || '').trim()).slice(0, most('swarmTasks', st.swarmTasks, 12));
+    if (!tasks.length) throw new Error('there are no tasks: write one task per line');
+    this.busy = true;
+    this.stopped = false;
+    this.paused = false;
+    this.workers = [];
+    this.cards = [];
+    this.cardOn = null;
+    this.swarmRows = tasks.map((t, i) => ({ n: i + 1, color: SWARM_COLORS[i % SWARM_COLORS.length], task: t.task, tid: '', state: 'queued',
+      cap: 'Waiting for a free worker', step: 0, next: '', words: '', status: '', result: null }));
+    const lanes = Array.from({ length: Math.min(atOnce, tasks.length) }, (_, i) => ({ i, win: null, tab: null }));
+    const results = [];
+    let sid = '';
+    try {
+      await oneAtATime('spider-task-id', async () => {
+        sid = await this.nextSwarmId();
+        await this.silk.append('SPIDER', 'INTENT', `SWARM ${sid} START n=${tasks.length} at_once=${lanes.length}` +
+          `${opts.project ? ' project=' + clean(opts.project, 40).replace(/\s+/g, '_') : ''} :: ${clean(tasks.map((t) => t.task).join(' · '), 400)}`);
+      });
+      this.tid = sid;
+      this.ui.log('🕸', `Swarm ${sid}: ${tasks.length} task${tasks.length === 1 ? '' : 's'}, ${lanes.length} at once. Each works in its own ` +
+        `${st.swarmWindows === 'tabs' ? 'tab' : 'window'} with its own numbered spider; cards wait their turn here; STOP stops them all.`);
+      debug('swarm', 'start', { sid, tasks: tasks.length, atOnce: lanes.length, where: st.swarmWindows || 'tile' }, 1);
+      this.signal({ state: 'thinking', tid: sid, task: `Swarm: ${tasks.length} tasks`, step: 0, cap: `Swarm: ${tasks.length} tasks, ${lanes.length} at once`,
+        next: '', last: '', made: [], route: '', waitWhy: '', waitSetting: '', source: 'Swarm' });
+      this.showSwarm();
+      let next = 0;
+      // every lane runs to its end before the swarm ends, even if one of them breaks
+      const ends = await Promise.allSettled(lanes.map(async (lane) => {
+        while (next < tasks.length && !this.stopped) {
+          const i = next++;
+          results[i] = await this.swarmOne(sid, tasks[i], this.swarmRows[i], lane, opts);
+          this.showSwarm();
+          this.swarmLive();
+        }
+      }));
+      for (const e of ends) if (e.status === 'rejected') this.ui.log('✗', `Swarm: ${String((e.reason && e.reason.message) || e.reason)}`);
+    } catch (e) {
+      if (!(e instanceof StopError)) this.ui.log('✗', `Swarm: ${String(e.message || e)}`);
+    } finally {
+      this.cancelCards(null);
+      for (const w of this.workers) { try { w.stop(); } catch (e) { /* gone */ } }
+      // tasks that never started (STOP): said so, in their rows and in the ledger line
+      this.swarmRows.forEach((row, i) => {
+        if (!results[i]) { results[i] = { n: row.n, tid: '', status: 'STOPPED', note: 'not started' }; if (row.state === 'queued') { row.state = 'idle'; row.cap = 'Not started (stopped)'; } }
+      });
+      const count = (s) => results.filter((r) => r.status === s).length;
+      const done = count('DONE'), failed = results.length - done - count('STOPPED');
+      if (sid) {
+        await this.silk.append('SPIDER', 'RESULT', `SWARM ${sid} END done=${done} failed=${failed} stopped=${count('STOPPED')} :: ` +
+          clean(results.map((r) => `#${r.n} ${r.tid || '-'} ${r.status}`).join(', '), 400)).catch(() => {});
+      }
+      const all = done === results.length;
+      const title = this.stopped ? 'Swarm stopped' : (all ? 'Swarm done' : 'Swarm finished with problems');
+      this.ui.result({ title, text: results.map((r) => `#${r.n}${r.tid ? ' ' + r.tid : ''} ${WORD[r.status] || r.status}: ${clean(r.note || '', 160)}`).join('\n') });
+      this.signal({ state: this.stopped ? 'idle' : (all ? 'done' : 'error'), cap: title, result: `${done} of ${results.length} done`, next: '', route: '' });
+      debug('swarm', 'end', { sid, done, failed, stopped: count('STOPPED') }, 1);
+      this.showSwarm();
+      this.workers = [];
+      this.busy = false;
+      this.finish(this.stopped ? 'STOPPED' : (all ? 'DONE' : 'FAILED'));
+    }
+    return { status: this.stopped ? 'STOPPED' : (results.every((r) => r.status === 'DONE') ? 'DONE' : 'FAILED'), sid, results };
+  },
+
+  async nextSwarmId() {
+    let n = 0;
+    for (const e of await this.silk.entries()) {
+      const m = /^SWARM S-(\d+) START/.exec(e.summary);
+      if (m) n = Math.max(n, +m[1]);
+    }
+    return 'S-' + String(n + 1).padStart(4, '0');
+  },
+
+  // One task, start to end, by a worker of its own.
+  async swarmOne(sid, t, row, lane, opts) {
+    while (this.paused && !this.stopped) await sleep(250);                     // paused: a new task waits too
+    if (this.stopped) return { n: row.n, tid: '', status: 'STOPPED', note: 'not started' };
+    const slot = { tab: null };
+    const w = new this.constructor({ silk: this.silk, ui: this.workerUi(row), settings: this.settings, adapters: this.adapters, helper: this.helper,
+      worker: { n: row.n, color: row.color, host: () => this.swarmHost(slot) } });
+    // the worker reads your settings and AI list live, from the Spider that started it
+    Object.defineProperty(w, 'settings', { get: () => this.settings, set() { /* the panel's */ }, configurable: true });
+    Object.defineProperty(w, 'adapters', { get: () => this.adapters, set() { /* the panel's */ }, configurable: true });
+    w.badge = { n: row.n, color: row.color };
+    this.workers.push(w);
+    row.state = 'thinking';
+    row.cap = 'Starting';
+    this.showSwarm();
+    let r;
+    try {
+      const tab = await this.swarmTab(lane);
+      row.win = lane.win;
+      row.tab = tab.id;
+      debug('swarm', 'worker', { sid, n: row.n, tab: tab.id, lane: lane.i }, 1);
+      r = await w.runAgent(t.task, tab.id, { project: opts.project, brain: opts.brain || '', source: `Swarm ${sid} #${row.n}`, swarm: `${sid}#${row.n}`, startUrl: t.url || '' });
+    } catch (e) {
+      r = { status: e instanceof StopError ? 'STOPPED' : 'FAILED', note: String((e && e.message) || e) };
+      if (!(e instanceof StopError)) w.ui.log('✗', r.note);
+    } finally {
+      this.workers = this.workers.filter((x) => x !== w);
+      w.dispose();
+      if (slot.tab != null) chrome.tabs.remove(slot.tab).catch(() => {});      // its AI chat tab in the Spider window
+    }
+    row.tid = w.tid || row.tid;
+    row.status = r.status;
+    if (!row.result) row.result = { title: WORD[r.status] || r.status, text: r.note || '' };
+    return { n: row.n, tid: w.tid || '', status: r.status, note: r.note || '' };
+  },
+
+  // A worker's tab: one window per lane, tiled over the screen (or a tab), reused by the lane's next task.
+  async swarmTab(lane) {
+    if (lane.tab != null) {
+      try { const t = await chrome.tabs.get(lane.tab); if (t) return t; } catch (e) { /* closed: make another */ }
+    }
+    let t;
+    if (this.settings.swarmWindows === 'tabs') {
+      t = await chrome.tabs.create({ url: 'about:blank', active: false });
+    } else {
+      const n = most('swarmMax', this.settings.swarmMax, 3);
+      const box = tileFor(lane.i, Math.min(n, (this.swarmRows || []).length || n), globalThis.screen, Math.min(520, (globalThis.innerWidth || 0) + 16));
+      const win = await chrome.windows.create(Object.assign({ url: 'about:blank', focused: false, type: 'normal' }, box));
+      t = win.tabs[0];
+      lane.win = win.id;
+    }
+    lane.tab = t.id;
+    return t;
+  },
+
+  // A worker's AI chat: a tab of its own in the Spider window (made one at a time).
+  async swarmHost(slot) {
+    return oneAtATime('spider-brain-window', async () => {
+      const main = await this.brainHost();
+      if (slot.tab != null) {
+        try { const t = await chrome.tabs.get(slot.tab); if (t && t.windowId === main.win) return { win: main.win, tab: slot.tab, created: false }; } catch (e) { /* closed */ }
+      }
+      const t = await chrome.tabs.create({ windowId: main.win, url: 'about:blank', active: false });
+      slot.tab = t.id;
+      return { win: main.win, tab: t.id, created: true };
+    });
+  },
+
+  // What a worker shows: its lines in the panel's log (with its number), its own row in the
+  // swarm board, and its cards one at a time with everyone else's.
+  workerUi(row) {
+    const main = this.ui;
+    const tag = `#${row.n}`;
+    const card = (stopValue, show) => new Promise((resolve) => {
+      if (this.stopped) { resolve(stopValue); return; }
+      this.cards.push({ n: row.n, stopValue, resolve, show, done: false });
+      this.pumpCards();
+    });
+    const mine = () => this.cardOn && this.cardOn.n === row.n;
+    return {
+      status: (text) => { row.words = text; this.showSwarm(); },
+      log: (icon, text) => main.log(icon, `${tag} ${text}`),
+      clearWaiting: () => {                       // the page's own card was answered: this one goes
+        if (mine()) { const job = this.cardOn; main.clearWaiting(); this.endCard(job, job.stopValue); }
+        this.cards = this.cards.filter((j) => { if (j.n !== row.n) return true; this.endCard(j, j.stopValue); return false; });
+      },
+      cancelWaiting: () => this.cancelCards(row.n),
+      pauseAuto: () => { if (mine() && main.pauseAuto) main.pauseAuto(); },
+      approve: (o) => card('stop', () => main.approve(Object.assign({}, o, { title: `${tag} · ${o.title}` }))),
+      ask: (q) => card(null, () => main.ask(`${tag} · ${q}`)),
+      choice: (title, text, buttons) => card('stop', () => main.choice(`${tag} · ${title}`, text, buttons)),
+      plan: (title, lines, o) => card(false, () => main.plan(`${tag} · ${title}`, lines, o)),
+      mission: (live) => {
+        row.state = live.state || row.state;
+        row.tid = live.tid || row.tid;
+        row.step = live.step || 0;
+        row.cap = live.cap || row.cap;
+        row.next = live.next || '';
+        this.showSwarm();
+        this.swarmLive();
+      },
+      result: (r) => { row.result = { title: r.title, text: r.text || '' }; this.showSwarm(); },
+    };
+  },
+
+  pumpCards() {
+    if (this.cardOn) return;
+    const job = this.cards.shift();
+    if (!job) return;
+    if (job.done) { this.pumpCards(); return; }
+    this.cardOn = job;
+    let shown;
+    try { shown = Promise.resolve(job.show()); } catch (e) { shown = Promise.resolve(job.stopValue); }
+    shown.then((v) => this.endCard(job, v), () => this.endCard(job, job.stopValue));
+  },
+
+  endCard(job, v) {
+    if (!job.done) { job.done = true; job.resolve(v); }
+    if (this.cardOn === job) { this.cardOn = null; setTimeout(() => this.pumpCards(), 0); }
+  },
+
+  // Worker n's cards answer "stop" (all workers' when n is null): the one on screen goes too.
+  cancelCards(n) {
+    this.cards = (this.cards || []).filter((j) => { if (n != null && j.n !== n) return true; this.endCard(j, j.stopValue); return false; });
+    if (this.cardOn && (n == null || this.cardOn.n === n)) {
+      const job = this.cardOn;
+      if (this.ui.cancelWaiting) this.ui.cancelWaiting();
+      this.endCard(job, job.stopValue);
+    }
+  },
+
+  // The coordinator's line in the panel: how many are working, waiting for you, done.
+  swarmLive() {
+    const c = swarmCounts(this.swarmRows);
+    this.signal({ state: c.waiting ? 'waiting' : 'thinking', step: c.done, cap: `Swarm: ${c.working} working, ${c.waiting} waiting for you, ${c.done} of ${c.total} finished` });
+  },
+
+  showSwarm() {
+    if (this.ui.swarm) this.ui.swarm((this.swarmRows || []).map((r) => Object.assign({}, r, { result: r.result ? Object.assign({}, r.result) : null })));
+  },
+};

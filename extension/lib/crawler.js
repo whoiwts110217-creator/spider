@@ -10,6 +10,14 @@
 // its own: every walk is a real step. Silk ties together the things Spider
 // used on the page, so you can see the path it took.
 //
+// 6.0: more moves, each tied to a real step: a double tap for a double-click, one
+// leg held down for a right-click, a stomp (with the key's name) for a key press,
+// a reach for a hover, a leap across long distances, a climb up its thread before
+// Spider opens another page and a drop onto the new one, a ring that fills while
+// Spider waits, a flinch when a step fails, bubbles for thinking, asking and
+// pausing, a numbered badge for each spider of a swarm, a free spot to drop in
+// on, and a step off the result when the task is done, so you can read it.
+//
 // It is only a picture:
 // - one empty box (#spider-crawler-host) holds a CLOSED shadow root with a
 //   canvas; clicks and the mouse pass straight through it (pointer-events:
@@ -63,6 +71,22 @@ export function spiderCrawler(op, a) {
   const longestWalk = (speed) => speedOf(speed).max + 220;
   // When the first front leg strikes in a tap: Spider clicks then, so you see the tap.
   const strikeMs = (speed) => Math.round(speedOf(speed).tap * 0.27);
+  // A leap: past this distance it jumps instead of walking (Settings, Look and feel: "Leaps
+  // across long distances"); a leap is never longer than the longest walk.
+  const leapsAt = (s, view) => Math.max(9 * s, 0.38 * Math.min(view.w || 0, view.h || 0));
+  const leapMs = (d, speed) => { const s = speedOf(speed); return Math.round(clamp((d / (s.pps * 1.7)) * 1000 + 140, s.min, s.max)); };
+  // The name it shows when Spider presses a key (in a small bubble, on your screen only).
+  const KEYS = { enter: '⏎ Enter', return: '⏎ Enter', tab: '⇥ Tab', escape: 'Esc', esc: 'Esc', backspace: '⌫ Back', delete: 'Del',
+    arrowdown: '↓', arrowup: '↑', arrowleft: '←', arrowright: '→', ' ': 'Space', space: 'Space', pagedown: 'Page ↓', pageup: 'Page ↑',
+    home: 'Home', end: 'End', control: 'Ctrl', meta: 'Cmd', alt: 'Alt', shift: 'Shift' };
+  const keyLabel = (k) => {
+    const raw = String(k == null ? '' : k);
+    if (!raw) return '';
+    const parts = raw.split('+').map((x) => x.trim()).filter(Boolean);
+    const one = (x) => KEYS[x.toLowerCase()] || (x.length === 1 ? x.toUpperCase() : x);
+    const out = parts.length > 1 ? parts.map((x) => (KEYS[x.toLowerCase()] || x).replace(/^[^A-Za-z0-9]+\s/, '')).join('+') : one(raw === ' ' ? ' ' : raw.trim() || raw);
+    return out.slice(0, 18);
+  };
   // A cubic Bezier point, and its direction.
   const bez = (p, t) => {
     const u = 1 - t;
@@ -130,7 +154,7 @@ export function spiderCrawler(op, a) {
     for (const o of opts) { const sc = score(o); if (sc < best) { best = sc; pick = o; } }
     return { x: clamp(pick.x, legs, Math.max(legs, W - legs)), y: clamp(pick.y, legs, Math.max(legs, VH - legs)) };
   };
-  const lib = { SPEED, walkMs, longestWalk, strikeMs, standAt, turnMsOf, bez, bezDir, knee, LEGS, angDiff, easeInOut, clamp };
+  const lib = { SPEED, walkMs, longestWalk, strikeMs, standAt, turnMsOf, bez, bezDir, knee, LEGS, angDiff, easeInOut, clamp, leapsAt, leapMs, keyLabel };
   if (op === 'lib') return lib;
   if (typeof document === 'undefined' || !document.documentElement) return null;
 
@@ -146,13 +170,13 @@ export function spiderCrawler(op, a) {
   }
 
   // ------------------------------------------------------------ the spider on this page
-  const V = 8;                                   // bump when an older copy on a page must be replaced
+  const V = 9;                                   // bump when an older copy on a page must be replaced
   let C = globalThis.__spiderCrawler;
   if (C && C.v !== V) { try { C.destroy(); } catch (e) { /* */ } C = null; }
   if (op === 'gone') { if (C) C.destroy(); return true; }
   if (op === 'where') return C ? C.where() : null;
   if (!C) {
-    if (['leave', 'hide', 'unhide', 'state', 'opts'].includes(op)) return null;   // no spider here: nothing to tell
+    if (['leave', 'hide', 'unhide', 'state', 'opts', 'climb', 'oops', 'say'].includes(op)) return null;   // no spider here: nothing to tell
     C = build();
   }
   return C.cmd(op, a);
@@ -181,6 +205,7 @@ export function spiderCrawler(op, a) {
       path: null, resolve: null, enter: null, leaving: null, mode: 'rest', modeAt: 0, modeFor: 0, target: null,
       anchors: [], drop: null, ripples: [], webs: [], hidden: false, raf: 0, last: 0, drawn: 0, lastCmd: Date.now(),
       shake: 0, port: null, timer: 0, later: 0, idle: 0, walks: 0, gait: 0, phase: 0,
+      air: 0, crouch: 0, say: null, tapKind: 'click', lean: 0, leaps: 0, asides: 0,
     };
     const S = () => S0 * clamp(Number(K.o.size) || 1, 0.4, 3);
     const scroll = () => ({ x: window.scrollX || 0, y: window.scrollY || 0 });
@@ -219,14 +244,24 @@ export function spiderCrawler(op, a) {
       const s = S();
       cancelLater();
       K.leaving = null;
-      if (at && at.x > 0 && at.y > 0 && at.x < K.w && at.y < K.h) {       // the same task on a new page: it carries on from there
+      const onScreen = at && at.x > 0 && at.y > 0 && at.x < K.w && at.y < K.h;
+      if (onScreen && !at.drop) {                                         // the same task on a new page: it carries on from there
         K.pos = { x: at.x, y: at.y };
         K.heading = typeof at.h === 'number' ? at.h : -Math.PI / 2;
         plantFeet();
         K.enter = K.o.calm ? null : { t0: performance.now(), dur: 200 };
-      } else {                                                            // a new task: it drops in on a thread
+      } else {                                                            // a new task, or a new page after it climbed out: it drops in on a thread
         K.heading = Math.PI / 2;
-        K.pos = { x: clamp(K.w * 0.8, 70, Math.max(70, K.w - 70)), y: clamp(K.h * 0.24, 80, Math.max(80, K.h - 80)) };
+        let p = null;
+        if (onScreen) {                                                   // where it climbed out, unless a link, button or box is there now
+          const q = { x: clamp(at.x, 40, Math.max(40, K.w - 40)), y: clamp(at.y, 60, Math.max(60, K.h - 60)) };
+          p = spotClear(q, Math.PI / 2, false) ? q : (clearNear(q, false) || q);
+        } else {                                                          // a spot with nothing under it: no link, button, box or (if it can) text
+          const spots = [[0.8, 0.24], [0.88, 0.42], [0.7, 0.16], [0.9, 0.64], [0.6, 0.3], [0.88, 0.86], [0.12, 0.84], [0.4, 0.2]]
+            .map(([fx, fy]) => ({ x: clamp(K.w * fx, 70, Math.max(70, K.w - 70)), y: clamp(K.h * fy, 80, Math.max(80, K.h - 80)) }));
+          p = spots.find((q) => spotClear(q, Math.PI / 2, true)) || spots.find((q) => spotClear(q, Math.PI / 2, false)) || spots[0];
+        }
+        K.pos = p;
         plantFeet();
         K.drop = toPage({ x: K.pos.x, y: -8 });                            // where its first thread is tied
         if (!K.o.calm) K.enter = { t0: performance.now(), dur: 520, from: -3 * s, to: K.pos.y };
@@ -247,27 +282,30 @@ export function spiderCrawler(op, a) {
         if (how !== 'ask') how = 'hover';                                    // (no silk tied to a spot that is not the thing)
         box = null;
       }
-      const T = { x: tx, y: ty };
-      const end = standAt(T, box, K.pos, s, { w: K.w, h: K.h }, how, busyFor(el));
+      const T = { x: tx, y: ty }, aside = how === 'aside';
+      const end = aside ? { x: T.x, y: T.y } : standAt(T, box, K.pos, s, { w: K.w, h: K.h }, how, busyFor(el));
       const d = dist(K.pos, end);
       const ang = d > 2 ? Math.atan2(end.y - K.pos.y, end.x - K.pos.x) : Math.atan2(T.y - K.pos.y, T.x - K.pos.x);
       const turn = angDiff(K.heading, ang);
-      K.target = { x: T.x, y: T.y, how, face: T, page: toPage(T) };
+      if (!aside) K.target = { x: T.x, y: T.y, how, face: T, page: toPage(T) };   // stepping aside: it still looks at what it finished
       K.walks++;
       if (K.o.calm || document.hidden) {                                    // Less motion (or nobody can see this tab): it is simply there
-        K.pos = end; K.heading = Math.atan2(T.y - end.y, T.x - end.x) || K.heading; plantFeet();
+        K.pos = end; if (!aside) K.heading = Math.atan2(T.y - end.y, T.x - end.x) || K.heading; plantFeet();
         arrive(how); draw(performance.now());
         return Promise.resolve({ ok: true, ms: 0, calm: !!K.o.calm, hidden: !!document.hidden });
       }
-      const ms = walkMs(d, K.o.speed, turn);
-      const turnMs = turnMsOf(turn, K.o.speed);
+      const leap = !aside && K.o.leap !== false && d > leapsAt(s, { w: K.w, h: K.h });   // far away: it jumps
+      const ms = leap ? leapMs(d, K.o.speed) : walkMs(d, K.o.speed, turn);
+      const turnMs = leap ? 0 : turnMsOf(turn, K.o.speed);
       const ux = (end.x - K.pos.x) / (d || 1), uy = (end.y - K.pos.y) / (d || 1);
-      const bend = (Math.random() * 2 - 1) * Math.min(0.2 * d, 70);           // spiders don't walk on rails
+      const bend = leap ? 0 : (Math.random() * 2 - 1) * Math.min(0.2 * d, 70);   // spiders don't walk on rails (but leap straight)
       const p0 = { x: K.pos.x, y: K.pos.y };
       const pts = [p0, { x: p0.x + ux * d / 3 - uy * bend, y: p0.y + uy * d / 3 + ux * bend },
         { x: end.x - ux * d / 3 - uy * bend * 0.5, y: end.y - uy * d / 3 + ux * bend * 0.5 }, end];
-      K.path = { pts, t0: performance.now(), turnMs, moveMs: Math.max(0, ms - turnMs), ang, startHeading: K.heading, d };
-      setMode('walk');
+      if (leap) K.leaps++;
+      if (aside) K.asides++;
+      K.path = { pts, t0: performance.now(), turnMs, moveMs: Math.max(0, ms - turnMs), ang, startHeading: K.heading, d, how, leap };
+      setMode(leap ? 'leap' : 'walk');
       return new Promise((res) => {
         K.resolve = res;
         clearTimeout(K.timer);
@@ -279,14 +317,15 @@ export function spiderCrawler(op, a) {
       const P = K.path;
       K.pos = { x: P.pts[3].x, y: P.pts[3].y };
       if (P.turnMs && P.d <= 3) K.heading = P.ang;
-      K.path = null; K.vel = { x: 0, y: 0 };
-      arrive(K.target ? K.target.how : '');
-      settle({ ok: true, ms: Math.round(performance.now() - P.t0) });
+      K.path = null; K.vel = { x: 0, y: 0 }; K.air = 0; K.crouch = 0;
+      if (P.leap) ripple(toPage(K.pos), 'land', 380);
+      arrive(P.how || (K.target ? K.target.how : ''));
+      settle({ ok: true, ms: Math.round(performance.now() - P.t0), leap: !!P.leap });
     }
     function arrive(how) {
-      const t = K.target;
-      if (t && t.face) K.want = Math.atan2(t.face.y - K.pos.y, t.face.x - K.pos.x);
-      if (t && how !== 'ask' && how !== 'hover' && K.o.silk !== false) anchor(t.page);
+      const t = K.target, f = t ? (how === 'aside' ? toView(t.page) : t.face) : null;   // (stepped aside: the thing may have scrolled since)
+      if (f) K.want = Math.atan2(f.y - K.pos.y, f.x - K.pos.x);
+      if (t && !['ask', 'hover', 'aside'].includes(how) && K.o.silk !== false) anchor(t.page);
       setMode(how === 'ask' ? 'ask' : 'rest');
     }
     function anchor(p) {
@@ -311,6 +350,48 @@ export function spiderCrawler(op, a) {
         } catch (e) { return false; }
       };
     }
+    // Is anything worth seeing under this point: a link, button or box, or (strict) text or a picture? Only reads the page.
+    const MEDIA = 'img,svg,video,canvas,picture,iframe';
+    function seen(p, strict) {
+      try {
+        if (p.x < 0 || p.y < 0 || p.x >= K.w || p.y >= K.h) return true;     // off the screen: not a place to stand
+        const hit = document.elementFromPoint(p.x, p.y);
+        if (!hit || hit === document.body || hit === document.documentElement) return false;
+        if (hit.closest && hit.closest(CONTROL)) return true;
+        if (!strict) return false;
+        if (hit.closest && hit.closest(MEDIA)) return true;
+        for (const n of hit.childNodes) if (n.nodeType === 3 && n.nodeValue.trim()) return true;
+        return false;
+      } catch (e) { return false; }
+    }
+    // Its body and where its feet go, standing at p facing hd: does it cover nothing?
+    // (its body, then where its eight feet stand: LEGS' home spots)
+    const FOOTPRINT = [[0, 0], [0.6, 0], [-0.9, 0], [-1.4, 0]].concat(LEGS.map((L) => [L.home.x, L.home.y]));
+    function spotClear(p, hd, strict) {
+      const s = S(), c = Math.cos(hd), sn = Math.sin(hd);
+      return FOOTPRINT.every(([bx, by]) => !seen({ x: p.x + (bx * c - by * sn) * s, y: p.y + (bx * sn + by * c) * s }, strict));
+    }
+    // The nearest spot around p where it covers nothing (null: there is none close by), facing
+    // `face` once it is there (or the way it walked).
+    function clearNear(p, strict, face) {
+      const s = S();
+      for (const r of [2.4, 3.6, 5, 6.6, 8.5]) {
+        for (let k = 0; k < 12; k++) {
+          const an = (k / 12) * TAU + 0.3, q = { x: p.x + Math.cos(an) * r * s, y: p.y + Math.sin(an) * r * s };
+          if (q.x < 1.6 * s || q.y < 1.6 * s || q.x > K.w - 1.6 * s || q.y > K.h - 1.6 * s) continue;
+          const hd = face ? Math.atan2(face.y - q.y, face.x - q.x) : Math.atan2(q.y - p.y, q.x - p.x);
+          if (spotClear(q, hd, strict)) return q;
+        }
+      }
+      return null;
+    }
+    function say(text, ms) {
+      const t = String(text == null ? '' : text).replace(/\s+/g, ' ').trim().slice(0, 26);
+      K.say = t ? { text: t, t0: performance.now(), dur: clamp(Number(ms) || 1500, 400, 6000) } : null;
+      clearTimeout(K.sayT);
+      if (K.say) K.sayT = setTimeout(() => kick(), K.say.dur + 30);       // drawn once more when it is gone
+      kick();
+    }
     function elOf(id) {
       const el = id && globalThis.__spider && globalThis.__spider.els && globalThis.__spider.els[id - 1];
       return el && el.isConnected ? el : null;
@@ -330,7 +411,7 @@ export function spiderCrawler(op, a) {
     function cmd(o, x) {
       K.lastCmd = Date.now();
       if (x.o) Object.assign(K.o, x.o);
-      if (!K.w || K.leaving) { if (['state', 'opts', 'leave', 'hide', 'unhide'].includes(o)) return where(); spawn(x.at); }
+      if (!K.w || K.leaving) { if (['state', 'opts', 'leave', 'hide', 'unhide', 'climb', 'oops', 'say'].includes(o)) return where(); spawn(x.at); }
       switch (o) {
         case 'show': kick(); return where();
         case 'opts': kick(); return where();
@@ -352,9 +433,43 @@ export function spiderCrawler(op, a) {
           const p = b ? { x: b.x, y: b.y } : { x: Number(x.x) || 0, y: Number(x.y) || 0 };
           cancelLater();
           K.target = { x: p.x, y: p.y, how: 'click', face: p, page: toPage(p) };
+          K.tapKind = x.kind === 'double' || x.kind === 'right' ? x.kind : 'click';   // a double-click: both legs twice; a right-click: one leg, held
           if (K.o.calm || document.hidden) { setMode('tap', 0); return true; }
-          setMode('tap', speedOf(K.o.speed).tap);
-          return new Promise((res) => setTimeout(() => { ripple(toPage(p), 'tap', 520); res(true); }, strikeMs(K.o.speed)));
+          const dur = speedOf(K.o.speed).tap * (K.tapKind === 'double' ? 1.3 : 1);
+          setMode('tap', dur);
+          return new Promise((res) => setTimeout(() => {
+            ripple(toPage(p), K.tapKind === 'right' ? 'right' : 'tap', 520);
+            if (K.tapKind === 'double') setTimeout(() => ripple(toPage(p), 'tap', 420), Math.round(dur * 0.34));
+            res(true);
+          }, strikeMs(K.o.speed)));
+        }
+        case 'key': {                                                       // a stomp, with the key's name: resolves when its legs land
+          cancelLater();
+          const label = keyLabel(x.key);
+          if (label) say(label, 1400);
+          if (K.o.calm || document.hidden) { setMode('stomp', 0); return true; }
+          setMode('stomp', speedOf(K.o.speed).tap);
+          return new Promise((res) => setTimeout(() => { ripple(toPage(bodyPt(1.15, 0)), 'land', 420); res(true); }, strikeMs(K.o.speed)));
+        }
+        case 'feel': {                                                      // Spider points at it (hover): its front legs reach over it
+          cancelLater();
+          const p = { x: Number(x.x) || 0, y: Number(x.y) || 0 };
+          K.target = { x: p.x, y: p.y, how: 'hover', face: p, page: toPage(p) };
+          setMode('feel', K.o.calm ? 0 : 750);
+          return true;
+        }
+        case 'wait': cancelLater(); setMode('wait', clamp(Number(x.ms) || 1000, 200, 3600000)); return true;   // a ring fills while Spider waits
+        case 'say': say(x.text, x.ms); return where();
+        case 'oops':                                                        // a step did not work: it flinches
+          cancelLater();
+          K.shake = performance.now();
+          setMode('oops', 900);
+          return true;
+        case 'climb': {                                                     // Spider is about to open another page: it climbs out (and drops onto the next one)
+          const w = Object.assign(where(), { on: true, drop: true });
+          if (K.o.calm || document.hidden) { destroy(); return w; }
+          leave(false, 520);
+          return new Promise((res) => setTimeout(() => res(w), 540));
         }
         case 'type': {
           cancelLater();
@@ -377,13 +492,22 @@ export function spiderCrawler(op, a) {
           K.timer = setTimeout(() => finishWalk(), K.path.moveMs + 15);
           return true;
         }
-        case 'scroll': cancelLater(); setMode('brace', K.o.calm ? 0 : 380); return true;    // it holds on while the page moves under it
+        case 'scroll':                                                      // it holds on while the page moves under it, leaning against it
+          cancelLater();
+          K.lean = x.dir === 'up' ? -1 : (x.dir === 'down' ? 1 : 0);
+          setMode('brace', K.o.calm ? 0 : 420);
+          return true;
         case 'state': {
           const st = K.o.state;
+          const away = { python: '🐍 Python', desktop: '🖥 Desktop', tools: '🧰 Tools', research: '🔎 Research' }[st];
+          if (away) say(away, 2600);                                       // Spider works off this page for a moment: where
           if (['thinking', 'browser', 'desktop', 'python', 'tools', 'research', 'loop', 'waiting', 'paused'].includes(st)) cancelLater();
           if (st === 'waiting') { if (K.mode !== 'walk' && K.mode !== 'ask') setMode('ask'); }
           else if (st === 'paused') setMode('paused');
-          else if (st === 'thinking') { if (['rest', 'paused', 'ask', 'scan'].includes(K.mode)) setMode('think'); }
+          else if (st === 'thinking') {                                    // (a move still running finishes first, then it thinks: update())
+            const timed = ['scan', 'tap', 'type', 'brace', 'stomp', 'feel', 'oops', 'wait'].includes(K.mode);
+            if (['rest', 'paused', 'ask'].includes(K.mode) || (timed && !K.path && K.modeFor === 0)) setMode('think');
+          }
           else if (st === 'done') done();
           else if (st === 'error') { K.shake = performance.now(); setMode('hurt', 700); cancelLater(); K.later = setTimeout(() => leave(false), 2200); }
           else if (st === 'idle') leave(false);
@@ -402,25 +526,42 @@ export function spiderCrawler(op, a) {
     function done() {
       cancelLater();
       if (K.o.calm) { leave(false); return; }
-      setMode('happy', 900);
-      K.webs.push({ ...toPage(K.pos), t0: performance.now(), r: 2.6 * S() });
-      K.later = setTimeout(() => leave(false), 1800);
+      const party = () => {
+        cancelLater(); clearTimeout(K.safety);
+        setMode('happy', 900);
+        K.webs.push({ ...toPage(K.pos), t0: performance.now(), r: 2.6 * S() });
+        K.later = setTimeout(() => leave(false), 1800);
+      };
+      // Standing on what the page shows now (often the result)? It steps off it first, so you can read it.
+      const face = K.target ? toView(K.target.page) : null;               // it still looks at what it finished
+      const spot = K.o.aside !== false && !K.path && !K.hidden && !spotClear(K.pos, K.heading, true) ? clearNear(K.pos, true, face) : null;
+      if (!spot) { party(); return; }
+      walkTo(spot.x, spot.y, 'aside', null, null).then((r) => {
+        if (!r || !r.ok) { if (!K.leaving) leave(false); return; }
+        const t0 = performance.now();                                     // it turns to look at its work, then celebrates
+        const turned = () => { if (K.want == null || performance.now() - t0 > 700) party(); else K.later = setTimeout(turned, 40); };
+        turned();
+      });
+      clearTimeout(K.safety);
+      K.safety = setTimeout(() => leave(false), longestWalk(K.o.speed) + 3200);   // never left behind
     }
-    function leave(quick) {
+    function leave(quick, dur) {
       if (K.leaving) return;
       settle({ ok: false, leaving: true });
       cancelLater();
       if (K.o.calm || quick || !K.w) { destroy(); return; }
-      K.path = null; K.enter = null;
-      K.leaving = { t0: performance.now(), dur: 650, y0: K.pos.y, top: -4 * S(), x: K.pos.x };
+      K.path = null; K.enter = null; K.air = 0;
+      K.leaving = { t0: performance.now(), dur: dur || 650, y0: K.pos.y, top: -4 * S(), x: K.pos.x };
       setMode('leave');
     }
     function where() {
       return { x: Math.round(K.pos.x), y: Math.round(K.pos.y), h: Math.round(K.heading * 1000) / 1000, mode: K.mode,
-        on: !K.leaving, walks: K.walks, hidden: K.hidden };
+        on: !K.leaving, walks: K.walks, leaps: K.leaps, asides: K.asides, hidden: K.hidden,
+        say: K.say && performance.now() - K.say.t0 < K.say.dur ? K.say.text : '',
+        badge: K.o && K.o.badge && K.o.badge.n ? K.o.badge.n : 0 };            // a swarm worker's number (6.0)
     }
     function destroy() {
-      cancelAnimationFrame(K.raf); clearTimeout(K.timer); cancelLater(); clearInterval(K.idle);
+      cancelAnimationFrame(K.raf); clearTimeout(K.timer); clearTimeout(K.sayT); clearTimeout(K.safety); cancelLater(); clearInterval(K.idle);
       settle({ ok: false, gone: true });
       window.removeEventListener('resize', resize, { passive: true });
       window.removeEventListener('scroll', onScroll, { passive: true, capture: true });
@@ -436,14 +577,14 @@ export function spiderCrawler(op, a) {
       if (K.o.calm) return false;
       if (K.legs.some((g) => g.to)) return true;
       if (K.want != null && Math.abs(angDiff(K.heading, K.want)) > 0.01) return true;
-      const busy = ['tap', 'type', 'scan', 'brace', 'happy', 'hurt'].includes(K.mode) && performance.now() - K.modeAt < K.modeFor;
+      const busy = ['tap', 'type', 'scan', 'brace', 'happy', 'hurt', 'stomp', 'feel', 'oops', 'wait'].includes(K.mode) && performance.now() - K.modeAt < K.modeFor;
       return busy || K.mode === 'think' || K.mode === 'ask';
     }
     function kick() { if (!K.raf && !K.hidden) K.raf = requestAnimationFrame(frame); }
     function frame() {
       const now = performance.now();                                        // one clock for walks, timers and frames
       K.raf = 0;
-      const slow = (K.mode === 'think' || K.mode === 'ask') && !K.path && !K.legs.some((g) => g.to) && !K.ripples.length && !K.webs.length;
+      const slow = (K.mode === 'think' || K.mode === 'ask' || K.mode === 'wait') && !K.path && !K.legs.some((g) => g.to) && !K.ripples.length && !K.webs.length;
       if (slow && now - K.drawn < 45) { K.raf = requestAnimationFrame(frame); return; }   // ~20 frames a second while it waits
       const dt = Math.min(0.05, Math.max(0.001, (now - (K.last || now - 16)) / 1000));
       K.last = now;
@@ -467,6 +608,14 @@ export function spiderCrawler(op, a) {
         K.pos.y = lerp(L.y0, L.top, easeIn(u));
         plantFeet();
         if (u >= 1) { destroy(); return; }
+      } else if (K.path && K.path.leap) {                                    // a leap: crouch and turn, fly, land
+        const P = K.path, u = P.moveMs > 0 ? clamp((now - P.t0) / P.moveMs, 0, 1) : 1, crouch = 0.18, land = 0.86;
+        K.heading = P.startHeading + angDiff(P.startHeading, P.ang) * easeInOut(u / crouch);
+        const f = clamp((u - crouch) / (land - crouch), 0, 1);
+        K.pos = bez(P.pts, easeInOut(f));
+        K.air = Math.sin(Math.PI * f) * Math.min(1.7 * s, 0.16 * P.d);
+        K.crouch = u < crouch ? Math.sin(Math.PI * u / crouch) : (u > land ? Math.sin(Math.PI * (u - land) / (1 - land)) : 0);
+        if (u >= 1) finishWalk();
       } else if (K.path) {
         const P = K.path, el = now - P.t0;
         if (el < P.turnMs) {                                                  // a big turn happens on the spot
@@ -485,6 +634,13 @@ export function spiderCrawler(op, a) {
         K.heading += angDiff(K.heading, K.want) * (1 - Math.exp(-dt * 12));
         if (Math.abs(angDiff(K.heading, K.want)) < 0.01) { K.heading = K.want; K.want = null; }
       }
+      // A move that has run its time ends in what Spider is doing now: thinking (the AI is
+      // working on the next step), paused, or resting.
+      if (!K.path && !K.enter && !K.leaving && K.modeFor > 0 && now - K.modeAt >= K.modeFor &&
+        ['scan', 'tap', 'type', 'brace', 'stomp', 'feel', 'oops', 'wait'].includes(K.mode)) {
+        K.mode = K.o.state === 'thinking' ? 'think' : (K.o.state === 'paused' ? 'paused' : 'rest');
+        K.modeAt = now; K.modeFor = 0;
+      }
       K.vel = { x: (K.pos.x - prev.x) / dt, y: (K.pos.y - prev.y) / dt };
       stepLegs(dt, s);
       K.ripples = K.ripples.filter((r) => now - r.t0 < r.dur);
@@ -497,6 +653,11 @@ export function spiderCrawler(op, a) {
     // far from it, it lifts and steps ahead, in two alternating groups.
     function stepLegs(dt, s) {
       if (K.enter || K.leaving) return;
+      if (K.path && K.path.leap) {                                          // crouching and in the air: its legs go with its body
+        K.gait = 0;
+        for (const g of K.legs) { g.foot = bodyPt(g.L.home.x, g.L.home.y); g.to = null; g.from = null; g.lift = 0; }
+        return;
+      }
       const speed = Math.hypot(K.vel.x, K.vel.y);
       // Running: legs cycle in the two groups faster than feet could be planted
       // one by one (up to 14 steps a second), and slow down into planted steps.
@@ -568,13 +729,77 @@ export function spiderCrawler(op, a) {
       g.save();
       if (K.o.look === 'ghost') g.globalAlpha = 0.5;
       g.lineCap = 'round'; g.lineJoin = 'round';
-      drawSilk(g, now, s, pal);
+      let at = { x: K.pos.x, y: K.pos.y - K.air }, leanY = 0;                // in the air: the body is up, its shadow stays down
+      if (K.shake && now - K.shake < 450) at = { x: at.x + Math.sin(now / 18) * 0.12 * s, y: at.y };
+      if (K.mode === 'brace' && K.lean && !K.o.calm && now - K.modeAt < K.modeFor) {
+        leanY = Math.sin(Math.PI * (now - K.modeAt) / K.modeFor) * 0.16 * s * K.lean;
+        at = { x: at.x, y: at.y + leanY };
+      }
+      drawSilk(g, now, s, pal, at);
       drawRipples(g, now, s, pal);
       if (inView(K.pos, 6 * s)) {
-        let at = K.pos;
-        if (K.shake && now - K.shake < 450) at = { x: at.x + Math.sin(now / 18) * 0.12 * s, y: at.y };
+        if (K.mode === 'wait' && now - K.modeAt < K.modeFor) drawRing(g, now, s, pal, at);
         if (K.mode === 'scan' && !K.o.calm && now - K.modeAt < K.modeFor) drawScan(g, now, s, pal, at);
-        drawSpider(g, now, s, pal, at);
+        drawSpider(g, now, s, pal, at, K.air, leanY);
+        drawBubble(g, now, s, pal, at);
+      }
+      g.restore();
+    }
+
+    // Spider waits: a ring around it fills until the wait is over.
+    function drawRing(g, now, s, pal, at) {
+      const u = clamp((now - K.modeAt) / (K.modeFor || 1), 0, 1), r = 2.05 * S();
+      g.lineWidth = Math.max(1.2, 0.1 * s);
+      g.strokeStyle = 'rgba(234,243,255,.18)'; g.beginPath(); g.arc(at.x, at.y, r, 0, TAU); g.stroke();
+      g.strokeStyle = alpha(pal.glow, 0.85); g.beginPath(); g.arc(at.x, at.y, r, -Math.PI / 2, -Math.PI / 2 + TAU * u); g.stroke();
+    }
+
+    // A small bubble over it: what it says (a key, a choice), or that it thinks, asks, waits paused, or hit a problem.
+    function drawBubble(g, now, s, pal, at) {
+      if (K.o.bubbles === false || K.leaving || K.enter) return;
+      const live = K.modeFor === 0 || now - K.modeAt < K.modeFor;
+      let text = '', kind = '';
+      if (K.say && now - K.say.t0 < K.say.dur) { text = K.say.text; kind = 'say'; }
+      else if (K.mode === 'think') kind = 'think';
+      else if (K.mode === 'ask') { text = '?'; kind = 'ask'; }
+      else if (K.mode === 'paused') { text = '❚❚'; kind = 'paused'; }
+      else if (K.mode === 'oops' && live) { text = '?'; kind = 'oops'; }
+      else if (K.mode === 'hurt') { text = '!'; kind = 'hurt'; }
+      if (!kind) return;
+      const fs = Math.max(10, Math.round(0.56 * s));
+      g.save();
+      g.font = `600 ${fs}px system-ui,-apple-system,"Segoe UI",sans-serif`;
+      const w = kind === 'think' ? fs * 2.7 : Math.max(fs * 1.6, g.measureText(text).width + fs * 1.1), h = fs * 1.75;
+      const head = bodyPt(0.6, 0, at);
+      let cx = at.x + 0.6 * s, cy = at.y - 2.2 * s - h / 2;
+      if (cy - h / 2 < 4) cy = at.y + 2.2 * s + h / 2;                     // no room above: below it
+      cx = clamp(cx, w / 2 + 4, Math.max(w / 2 + 4, K.w - w / 2 - 4));
+      if (kind === 'say') g.globalAlpha *= clamp((K.say.t0 + K.say.dur - now) / 250, 0, 1);
+      const edge = alpha(kind === 'hurt' ? '#ff6b6b' : pal.glow, 0.9);
+      const tipY = cy + (cy < at.y ? h / 2 : -h / 2);
+      if (kind === 'think') {                                               // a thought: little circles up to a cloud
+        g.fillStyle = 'rgba(8,14,30,.9)'; g.strokeStyle = edge; g.lineWidth = Math.max(1, 0.05 * s);
+        for (const [k, r] of [[0.3, 0.1], [0.62, 0.16]]) {
+          g.beginPath(); g.arc(lerp(head.x, cx, k), lerp(head.y, tipY, k), r * s, 0, TAU); g.fill(); g.stroke();
+        }
+      } else {                                                              // speech: a small tail toward its head
+        g.fillStyle = 'rgba(8,14,30,.9)';
+        g.beginPath(); g.moveTo(cx - 0.22 * s, tipY); g.lineTo(lerp(cx, head.x, 0.55), lerp(tipY, head.y, 0.55)); g.lineTo(cx + 0.22 * s, tipY); g.closePath(); g.fill();
+      }
+      g.beginPath();
+      if (g.roundRect) g.roundRect(cx - w / 2, cy - h / 2, w, h, h / 2); else g.rect(cx - w / 2, cy - h / 2, w, h);
+      g.fillStyle = 'rgba(8,14,30,.9)'; g.fill();
+      g.strokeStyle = edge; g.lineWidth = Math.max(1, 0.055 * s); g.stroke();
+      if (kind === 'think') {                                               // three dots, one after another
+        for (let k = 0; k < 3; k++) {
+          const on = K.o.calm ? 0.8 : 0.35 + 0.65 * Math.max(0, Math.sin(now / 160 - k * 0.9));
+          g.fillStyle = `rgba(234,243,255,${on})`;
+          g.beginPath(); g.arc(cx + (k - 1) * fs * 0.62, cy, fs * 0.13, 0, TAU); g.fill();
+        }
+      } else {
+        g.fillStyle = kind === 'hurt' ? '#ffb3b3' : '#eaf3ff';
+        g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.fillText(text, cx, cy + 0.5);
       }
       g.restore();
     }
@@ -587,7 +812,7 @@ export function spiderCrawler(op, a) {
       g.strokeStyle = alpha(pal.glow, al * 0.3); g.lineWidth = w * 3.4; g.stroke();
       g.strokeStyle = `rgba(234,243,255,${al})`; g.lineWidth = w; g.stroke();
     }
-    function drawSilk(g, now, s, pal) {
+    function drawSilk(g, now, s, pal, at) {
       if (K.o.silk === false) return;
       const w = Math.max(0.7, 0.05 * s);
       const A = K.anchors.map((p) => ({ ...toView(p), at: p.at })), t = Date.now();
@@ -603,9 +828,9 @@ export function spiderCrawler(op, a) {
       }
       // the thread it is spinning now: from where it was tied last to its spinnerets
       const from = A.length ? A[A.length - 1] : (K.drop ? toView(K.drop) : null);
-      if (from && !K.leaving && !(K.enter && K.enter.from != null)) silkLine(g, from, bodyPt(-1.43, 0), K.path ? 0.8 : 0.62, w, pal, !K.path);
-      if (K.leaving) silkLine(g, { x: K.leaving.x, y: -20 }, bodyPt(0.15, 0), 0.85, w, pal, false);
-      else if (K.enter && K.enter.from != null) silkLine(g, { x: K.pos.x, y: -20 }, bodyPt(0.15, 0), 0.85, w, pal, false);
+      if (from && !K.leaving && !(K.enter && K.enter.from != null)) silkLine(g, from, bodyPt(-1.43, 0, at), K.path ? 0.8 : 0.62, w, pal, !K.path);
+      if (K.leaving) silkLine(g, { x: K.leaving.x, y: -20 }, bodyPt(0.15, 0, at), 0.85, w, pal, false);
+      else if (K.enter && K.enter.from != null) silkLine(g, { x: K.pos.x, y: -20 }, bodyPt(0.15, 0, at), 0.85, w, pal, false);
       for (const wb of K.webs) {                                            // done: a small orb web where it finished
         const c = toView(wb), u = clamp((now - wb.t0) / 800, 0, 1), fade = clamp(1 - (now - wb.t0 - 2400) / 1800, 0, 1);
         g.strokeStyle = `rgba(234,243,255,${0.6 * fade})`; g.lineWidth = w;
@@ -627,7 +852,7 @@ export function spiderCrawler(op, a) {
     function drawRipples(g, now, s, pal) {
       for (const r of K.ripples) {
         const c = toView(r), u = clamp((now - r.t0) / r.dur, 0, 1);
-        const big = r.kind === 'tap' ? 1.7 * s : (r.kind === 'land' ? 1.3 * s : 0.55 * s);
+        const big = r.kind === 'tap' ? 1.7 * s : (r.kind === 'land' ? 1.3 * s : (r.kind === 'right' ? 1.25 * s : 0.55 * s));
         const al = (1 - u) * (r.kind === 'type' ? 0.6 : 0.9);
         g.strokeStyle = alpha(pal.glow, al);
         g.lineWidth = Math.max(1, 0.09 * s * (1 - u * 0.6));
@@ -637,6 +862,10 @@ export function spiderCrawler(op, a) {
           g.beginPath();
           for (let k = 0; k < 6; k++) { const an = k * TAU / 6 + 0.3, r0 = 0.25 * s, r1 = r0 + big * 0.85 * easeOut(u); g.moveTo(c.x + Math.cos(an) * r0, c.y + Math.sin(an) * r0); g.lineTo(c.x + Math.cos(an) * r1, c.y + Math.sin(an) * r1); }
           g.stroke();
+        }
+        if (r.kind === 'right') {                                            // a right-click: three dots, like the menu it opens (seen on light and dark pages)
+          g.fillStyle = alpha(pal.glow, al); g.strokeStyle = `rgba(5,10,23,${al * 0.8})`; g.lineWidth = Math.max(1, 0.04 * s);
+          for (let k = 0; k < 3; k++) { g.beginPath(); g.arc(c.x + 0.95 * s, c.y + (0.3 + k * 0.34) * s, 0.11 * s, 0, TAU); g.fill(); g.stroke(); }
         }
       }
     }
@@ -672,7 +901,7 @@ export function spiderCrawler(op, a) {
       g.closePath(); g.fill();
     }
 
-    function drawSpider(g, now, s, pal, at) {
+    function drawSpider(g, now, s, pal, at, air = 0, leanY = 0) {
       const t = now / 1000, mode = K.mode, live = K.modeFor === 0 || now - K.modeAt < K.modeFor, calm = K.o.calm;
       const lightX = -0.55, lightY = -0.83;                                // light from the top left of the screen
       const sh = { x: 0.24 * s, y: 0.38 * s };
@@ -681,21 +910,39 @@ export function spiderCrawler(op, a) {
       let tuck = 0;
       if (K.enter) tuck = 1 - easeOut((now - K.enter.t0) / K.enter.dur);
       if (K.leaving) tuck = Math.min(1, ((now - K.leaving.t0) / K.leaving.dur) * 2.2);
+      if (air > 0) tuck = Math.max(tuck, clamp(air / (0.9 * s), 0, 0.75));    // legs drawn in while it flies
+      if (K.crouch > 0) tuck = Math.max(tuck, K.crouch * 0.3);               // and bent as it crouches and lands
       const T = K.target && K.target.face;
       const feet = K.legs.map((G) => {
         const L = G.L, hip = bodyPt(L.hip.x, L.hip.y, at, hd);
         const gk = K.gait > 0.02 && G.proc ? K.gait : 0;
         const base = gk ? { x: lerp(G.foot.x, G.proc.x, gk), y: lerp(G.foot.y, G.proc.y, gk) } : G.foot;
-        let foot = { x: base.x + (at.x - K.pos.x), y: base.y + (at.y - K.pos.y) };
+        let foot = { x: base.x + (at.x - K.pos.x), y: base.y + (at.y - K.pos.y) - leanY };   // (leaning: its feet stay put)
         let lift = lerp(G.lift, G.procLift || 0, gk) * 0.55 * s;
         const pull = (k) => { const p = bodyPt(L.hip.x + (L.home.x - L.hip.x) * k, L.hip.y + (L.home.y - L.hip.y) * k, at, hd); return p; };
         if (tuck > 0) { const p = pull(0.42); foot = { x: lerp(foot.x, p.x, tuck), y: lerp(foot.y, p.y, tuck) }; lift += tuck * 0.5 * s; }
-        if (mode === 'paused') { const p = pull(0.72); foot = { x: lerp(foot.x, p.x, 0.6), y: lerp(foot.y, p.y, 0.6) }; }
-        if (!calm && T && L.i === 0 && live && mode === 'tap') {              // both front legs strike the target, one then the other
-          const u = (now - K.modeAt) / K.modeFor, mine = L.side < 0 ? clamp((u - 0.05) / 0.45, 0, 1) : clamp((u - 0.42) / 0.45, 0, 1);
-          const hit = Math.sin(Math.PI * mine);
+        if (mode === 'paused' || (mode === 'wait' && live)) { const p = pull(0.72); const k = mode === 'paused' ? 0.6 : 0.3; foot = { x: lerp(foot.x, p.x, k), y: lerp(foot.y, p.y, k) }; }
+        if (!calm && T && L.i === 0 && live && mode === 'tap') {
+          // a click: both front legs strike, one then the other; a double-click: both, twice; a right-click: one leg, held down
+          const u = (now - K.modeAt) / K.modeFor;
+          let hit;
+          if (K.tapKind === 'double') hit = Math.max(Math.sin(Math.PI * clamp((u - 0.02) / 0.38, 0, 1)), Math.sin(Math.PI * clamp((u - 0.36) / 0.38, 0, 1)));
+          else if (K.tapKind === 'right') hit = L.side < 0 ? 0 : (u < 0.275 ? Math.sin(Math.PI * clamp((u - 0.05) / 0.45, 0, 1)) : (u < 0.62 ? 1 : clamp(1 - (u - 0.62) / 0.38, 0, 1)));
+          else hit = Math.sin(Math.PI * (L.side < 0 ? clamp((u - 0.05) / 0.45, 0, 1) : clamp((u - 0.42) / 0.45, 0, 1)));
           const aim = { x: T.x - L.side * 0.12 * s * Math.sin(hd), y: T.y + L.side * 0.12 * s * Math.cos(hd) };
           foot = { x: lerp(foot.x, aim.x, hit), y: lerp(foot.y, aim.y, hit) }; lift = Math.max(lift, (1 - hit) * hit * 1.6 * s);
+        }
+        if (!calm && L.i === 0 && live && mode === 'stomp') {                 // a key press: both front legs up, and down in front of it
+          const u = (now - K.modeAt) / K.modeFor, aim = bodyPt(L.hip.x + 0.95, L.hip.y + L.side * 0.42, at, hd);
+          const w = u < 0.8 ? clamp(u / 0.12, 0, 1) : clamp(1 - (u - 0.8) / 0.2, 0, 1);
+          foot = { x: lerp(foot.x, aim.x, w), y: lerp(foot.y, aim.y, w) };
+          lift = Math.max(lift, u < 0.27 ? Math.sin(Math.PI * u / 0.27) * 1.25 * s : 0);
+        }
+        if (!calm && T && L.i === 0 && live && mode === 'feel') {             // pointing at it (hover): front legs over it, not touching
+          const u = clamp((now - K.modeAt) / K.modeFor, 0, 1), w = Math.sin(Math.PI * u);
+          const aim = { x: T.x - L.side * 0.3 * s * Math.sin(hd) - Math.cos(hd) * 0.25 * s, y: T.y + L.side * 0.3 * s * Math.cos(hd) - Math.sin(hd) * 0.25 * s };
+          foot = { x: lerp(foot.x, aim.x, 0.8 * w), y: lerp(foot.y, aim.y, 0.8 * w) };
+          lift = Math.max(lift, (0.35 + 0.12 * Math.sin(t * 14 + L.side)) * s * w);
         }
         if (!calm && T && L.i === 0 && live && mode === 'type') {             // drumming on the box
           const ph = Math.sin(t * 22 + (L.side < 0 ? 0 : Math.PI));
@@ -719,15 +966,16 @@ export function spiderCrawler(op, a) {
       // shadows: legs, then the body
       g.strokeStyle = 'rgba(0,0,0,.22)'; g.lineWidth = Math.max(1, 0.075 * s);
       for (const F of feet) {
-        const hip = { x: F.hip.x + sh.x, y: F.hip.y + sh.y }, gf = { x: F.ground.x + sh.x * 0.35, y: F.ground.y + sh.y * 0.35 };
+        const hip = { x: F.hip.x + sh.x, y: F.hip.y + sh.y + air }, gf = { x: F.ground.x + sh.x * 0.35, y: F.ground.y + sh.y * 0.35 + air };
         const { kn, ank } = legJoints(F.L, hip, gf, s, hd);
         g.beginPath(); g.moveTo(hip.x, hip.y); g.lineTo(kn.x + sh.x * 0.5, kn.y + sh.y * 0.5); g.lineTo(ank.x, ank.y); g.lineTo(gf.x, gf.y); g.stroke();
       }
-      const blobShadow = (bx, r) => {
-        const c = bodyPt(bx, 0, at, hd), x = c.x + sh.x + bob * 0.4, y = c.y + sh.y + bob * 0.8;
-        const gr = g.createRadialGradient(x, y, 0, x, y, r * s);
-        gr.addColorStop(0, 'rgba(0,0,0,.34)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
-        g.fillStyle = gr; g.beginPath(); g.arc(x, y, r * s, 0, TAU); g.fill();
+      const blobShadow = (bx, r) => {                                       // (the higher it flies, the wider and fainter its shadow)
+        const c = bodyPt(bx, 0, at, hd), x = c.x + sh.x + bob * 0.4, y = c.y + sh.y + bob * 0.8 + air;
+        const rr = r * s * (1 + air / (5 * s)), a = 0.34 * (1 - Math.min(0.6, air / (3 * s)));
+        const gr = g.createRadialGradient(x, y, 0, x, y, rr);
+        gr.addColorStop(0, `rgba(0,0,0,${a})`); gr.addColorStop(1, 'rgba(0,0,0,0)');
+        g.fillStyle = gr; g.beginPath(); g.arc(x, y, rr, 0, TAU); g.fill();
       };
       blobShadow(-0.7, 0.98); blobShadow(0.32, 0.64);
 
@@ -814,9 +1062,19 @@ export function spiderCrawler(op, a) {
         g.beginPath(); g.arc((0.64 + lx * 0.034) * s, (sd * 0.085 + ly * 0.034) * s, 0.016 * s, 0, TAU); g.fill();
       }
       g.restore();
+      if (K.o.badge && K.o.badge.n != null) {                               // a swarm: which spider this is (its number, in its colour)
+        const b = bodyPt(-0.95, 0, at, hd), r = 0.36 * s;
+        g.fillStyle = hexOf(K.o.badge.color, '#ffd43b');
+        g.beginPath(); g.arc(b.x, b.y - bob, r, 0, TAU); g.fill();
+        g.strokeStyle = 'rgba(5,10,23,.9)'; g.lineWidth = Math.max(1, 0.06 * s); g.stroke();
+        g.fillStyle = '#050a17'; g.font = `700 ${Math.max(8, Math.round(0.46 * s))}px system-ui,sans-serif`;
+        g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.fillText(String(K.o.badge.n).slice(0, 2), b.x, b.y - bob + 0.5);
+      }
     }
 
     K.host = host; K.cmd = cmd; K.where = where; K.destroy = destroy;
+    K.clearHere = () => spotClear(K.pos, K.heading, true);               // (for the lab: is it standing on nothing?)
     // A line back to Spider's panel: if the panel closes or Spider is reloaded, the spider leaves at once.
     try {
       if (globalThis.chrome && chrome.runtime && chrome.runtime.connect && chrome.runtime.id) {
@@ -824,8 +1082,11 @@ export function spiderCrawler(op, a) {
         K.port.onDisconnect.addListener(() => { void (chrome.runtime && chrome.runtime.lastError); K.port = null; leave(true); });
       }
     } catch (e) { K.port = null; }
-    // Never left behind: after ten quiet minutes it goes.
-    K.idle = setInterval(() => { if (Date.now() - K.lastCmd > 600000) leave(false); }, 30000);
+    // Never left behind: after ten quiet minutes it goes (Settings, Look and feel: "Leaves a quiet page after"; 0: only when the task ends).
+    K.idle = setInterval(() => {
+      const m = K.o.idleMins == null || K.o.idleMins === '' ? 10 : Number(K.o.idleMins);
+      if (Number.isFinite(m) && m > 0 && Date.now() - K.lastCmd > m * 60000) leave(false);
+    }, 30000);
     globalThis.__spiderCrawler = K;
     return K;
   }
