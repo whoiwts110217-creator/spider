@@ -55,6 +55,12 @@ extensive debug menu actively relaying updates as well as any other feature that
 needs to be fucking perfect". Done as 6.0 (see README): every new power is off or as safe as before until the
 owner switches it on, and each switch says what it loosens.
 
+Owner direction (2026-12-20), after 6.0: "Need more live capabilities" (6.1, branch `spider/6.1-live`), then
+"Probably gonna work until spider 10.0 before I perform the next HP test just make sure you're occasionally leaving
+me a download link just in case usage". So: keep building versions without waiting for the HP; at every version
+and at checkpoints in between, send the owner the install zip (a file in the conversation), so the newest working
+build is always in hand if a session ends.
+
 ## Where things are
 - Code: github.com/whoiwts110217-creator/spider
   - `main` = Spider 3.0.0 (release). Not touched.
@@ -99,7 +105,9 @@ owner switches it on, and each switch says what it loosens.
 
 ## Current checkpoint
 Spider 6.0.0 on branch `spider/6.0-swarm-brains-remote` (5.2 + the swarm, brains, remote control and the 6.0
-switches; see WORKLOG), committed locally; pushing it waits for the owner's yes. The website half is two more
+switches; see WORKLOG), committed locally; pushing it waits for the owner's yes. Install package Spider6.0.0.zip
+(git archive of 929faf9), checked unpacked (its extension folder identical to the tested one; Node 94/94, helper
+35/35, lab 01, 47, 98s and 98w from the zip), and a demo video from the real extension, both sent to the owner. The website half is two more
 commits on the sphere-site branch `sphere/rev-l-living-network`, on GitHub since 2026-12-19 (fddbded: Spider's
 Stop, Pause, Resume and Status buttons; a1a1cca: the task and next step line), each shown only when Spider says
 its owner allowed it. Merging that branch to main publishes cavemanfocus.si and waits for the owner's word.

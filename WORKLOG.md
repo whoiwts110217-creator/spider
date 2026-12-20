@@ -556,3 +556,7 @@ before it runs; say why a job waits). No rule, card or protection changed.
 - Demo: a recording from the real extension in the lab (swarm of two, each window by Chrome's own screencast,
   the phone's real exchanges through the ntfy stand-in: refused without the PIN, the swarm's status with it,
   idle afterwards), made into a video (Spider6.0-swarm-demo.mp4, sent to the owner).
+- Delivered (2026-12-20): Spider6.0.0.zip (git archive of 929faf9) and Spider6.0-swarm-demo.mp4, sent to the
+  owner. The zip was unpacked and tested on its own: extension folder identical to the tested one, Node 94/94,
+  `make_lego.py --check` ok, helper 35/35, lab 01, 47, 98s, 98w. The owner then asked for more live capabilities
+  (6.1) and to keep building toward 10.0 before the next HP test, with a download at each version.
