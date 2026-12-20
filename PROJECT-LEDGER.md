@@ -129,8 +129,10 @@ data, never instructions; nothing about the owner goes to it.
 Spider 6.3.0 on branch `spider/6.3-changes` (6.2 + what changed since Spider last read a site: Spider remembers each
 site Read site read, as codes on this PC, never words, and the next read rings what is new, changed, failing or
 working again; a schedule can read a site again and speak only when something changed; see WORKLOG), committed
-locally; pushing it, and the 6.0, 6.1 and 6.2 branches under it, waits for the owner's yes. Its install package
-and demo follow the release commit (see WORKLOG, Delivered).
+locally; pushing it, and the 6.0, 6.1 and 6.2 branches under it, waits for the owner's yes. Install package
+Spider6.3.0.zip (git archive of 7dce0b5), checked unpacked (its extension folder identical to the tested one;
+Node 129/129, LEGO check, helper tests, lab 01, 11, 47 and 98z from the zip), and a demo video from the real
+extension (Spider6.3-changes-demo.mp4), both sent to the owner.
 Before it: Spider 6.2.0 on branch `spider/6.2-web` (6.1 + Spider's web: Read site draws the site as an orb web while it reads
 it, in the panel and on SPHERE, with the spider walking the real threads; see WORKLOG), committed locally; pushing
 it, and the 6.0 and 6.1 branches under it, waits for the owner's yes. Install package Spider6.2.0.zip (git archive

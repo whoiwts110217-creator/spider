@@ -772,3 +772,11 @@ before it runs; say why a job waits). No rule, card or protection changed.
   `make_lego.py --check` ok. Lab evidence 6.3.0: 110 records, 99 passed, none failed, 11 "not tested here" (the 9
   Windows-only pieces, and DK-NOTE and DK-CONFIG, whose lab tests need tkinter); UI-CHANGES and SCH-SITE GREEN.
   What changed has met only the lab's sample garden site.
+- Demo: a recording from the real extension in the lab (the sample garden site read once, unrecorded; the helper
+  changes it; the second read recorded at 0.9 s between pages, the panel and SPHERE by Chrome's own screencast;
+  a click on the Roses knot at the end), made into a video (Spider6.3-changes-demo.mp4, 40 s): each ring appears
+  as Spider finds its change, captioned from the recording's own timeline, then the result and the file's
+  "What changed", then the schedule.
+- Delivered (2026-12-20): Spider6.3.0.zip (git archive of 7dce0b5) and Spider6.3-changes-demo.mp4, sent to the
+  owner. The zip was unpacked and tested on its own: extension folder identical to the tested one, Node 129/129,
+  `make_lego.py --check` ok, helper tests ok, lab 01, 11, 47 and 98z.
