@@ -20,6 +20,8 @@ import * as SET from './lib/settings.js';
 import { clean } from './lib/util.js';
 import { stepKind } from './lib/live.js';
 import { SWARM_COLORS } from './lib/engine-swarm.js';
+import { WebView } from './lib/web-draw.js';
+import { knotLabel } from './lib/web.js';
 
 const $ = (s) => document.querySelector(s);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -879,12 +881,59 @@ try {
 // A tab in the background draws nothing, but the spin still has to stop on time.
 setInterval(() => { if (SP.finished(spin)) setSpin({ on: false }, spin.by || 'SPHERE'); }, 1000);
 
+// ---------------------------------------------------------------- Spider's web (6.2)
+// While Spider reads a site (Read site), the panel sends each thing it does; this card draws the same
+// web, bigger. Opened in the middle of a read (or after one), it asks the panel for the web so far.
+let web = null, webSeq = -1, webAsked = 0;
+function webMake() {
+  if (web) return web;
+  web = new WebView($('#w_canvas'), { big: true, calm: () => calm, onPick: webPick,
+    onOpen: (k) => { const u = k && (k.final || k.url); if (/^https?:/i.test(u || '')) window.open(u, '_blank', 'noopener'); } });
+  return web;
+}
+function webPick(k) {
+  const box = $('#w_info');
+  if (!k) { box.textContent = 'Click a knot to see its page; double-click opens it.'; return; }
+  const how = { queued: 'waiting to be read', reading: 'reading now', read: `read${k.n ? ' (page ' + k.n + ')' : ''}, ${k.chars} characters`,
+    failed: 'could not be read: ' + (k.why || '?'), refused: 'refused: ' + (k.why || '?') }[k.state] || k.state;
+  box.textContent = `${knotLabel(k, 60)} · ${k.final || k.url} · ${how}`;
+}
+function webShow() {
+  const on = !!(web && web.web.list.length);
+  $('#webcard').classList.toggle('hidden', !on);
+  if (!on) return;
+  const W = web.web;
+  $('#w_host').textContent = W.host;
+  $('#w_sum').textContent = W.summary() + (W.status ? ` · ${W.status === 'DONE' ? 'finished' : W.status.toLowerCase()}` : '');
+}
+function webSync() {
+  if (Date.now() - webAsked < 1500) return;
+  webAsked = Date.now();
+  R.emit('cmd', { cmd: 'web-sync' });
+}
+function webHeard(m) {
+  if ('snap' in m) {                                   // the web so far (or none)
+    if (m.snap) { webMake().load(m.snap); webPick(null); } else if (web) web.clear();     // none: the panel has none (switched off)
+    webSeq = Number(m.seq) || 0;
+    webShow();
+    return;
+  }
+  if (!m.ev) return;
+  if (m.ev.op === 'start' || (web && m.seq === webSeq + 1)) {
+    if (m.ev.op === 'start') webPick(null);
+    webMake().apply(m.ev);
+    webSeq = m.seq;
+    webShow();
+  } else webSync();                                    // joined late, or missed some: ask for the web so far
+}
+
 // ---------------------------------------------------------------- live
 let rebuildTimer = null;
 const soon = (ms = 700) => { clearTimeout(rebuildTimer); rebuildTimer = setTimeout(rebuild, ms); };
 
 R.listen((m) => {
   if (!m) return;
+  if (m.type === 'web') { webHeard(m); return; }
   if (m.type === 'state' && m.live) {
     if (m.live.worker) { seeWorker(m.live, m.ran); dirty = true; return; }      // a swarm worker: its own line (6.1)
     const prev = live;
@@ -941,7 +990,7 @@ if (PROBE) {
 window.sphere = {
   state: () => ({ nodes: G.nodes.length, edges: G.edges.length, selected, info: $('#info').innerText, live, actions: (G.actions || []).slice(), ids: G.nodes.map((n) => n.id),
     workers: [...workers.entries()].sort((a, b) => a[0] - b[0]).map(([n, w]) => ({ n, tid: w.tid || '', state: w.state || '', step: w.step || 0 })),
-    trail: trail.map((t) => Object.assign({}, t)) }),
+    trail: trail.map((t) => Object.assign({}, t)), web: web ? web.state() : null }),
   select, rebuild,
   doCoverage,
   find: (q) => G.nodes.filter((n) => n.label.toLowerCase().includes(String(q).toLowerCase())).map((n) => n.id),
@@ -968,5 +1017,6 @@ window.sphere = {
   if (want && nodeById.has('task:' + want)) select('task:' + want);    // "See it in SPHERE" on the panel's task card
   else if (p) select(p.id);
   requestAnimationFrame(frame);
+  webSync();                                           // a read going on (or just done): its web
   if (PROBE) R.emit('probe-ready', { nonce: PROBE });
 })().catch((e) => { document.body.prepend(Object.assign(document.createElement('pre'), { textContent: 'SPHERE could not start: ' + (e.stack || e) })); });

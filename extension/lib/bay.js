@@ -89,7 +89,9 @@ const TIPS = {
   research: ['Research searches, reads the best pages, then has your AIs answer from them with sources.',
     'You see the plan before anything opens. Fewer pages is faster; more pages is better sourced.'],
   crawl: ['Read site stays on that one website and saves everything as one text file. No AI is involved.',
-    'Pages to read is the most pages Spider opens. It starts small on purpose.'],
+    'Pages to read is the most pages Spider opens. It starts small on purpose.',
+    'While Spider reads, the panel draws the site as a web and the spider walks to each page. Gold knots were read, blue ones were opened in Spider\'s window, red could not be read, grey were refused. Click a knot to see its page; double-click opens it.',
+    'SPHERE draws the same web, bigger: open it mid-read and it catches up. Settings, Research and reading: switch the web off, or draw fewer or more pages of it.'],
   loop: ['Start a Boba loop with a small run limit (3 or so) and watch the first runs.',
     'Boba writes the work; Spider does it and reports back. Every step still asks the way your settings say.'],
   tools: ['Find tools reads READMEs and SKILL.md files and records what it learned. It never installs or runs anything.',
@@ -162,6 +164,8 @@ const NODES = [
     what: 'Since 5.2: the spider you can watch on the page while Spider works. It walks to each link, button or box before Spider uses it, taps what Spider clicks, drums while it types, scans while it reads, waits beside what Spider asks you about, and climbs away at the end. Only a picture: clicks pass through it, the page cannot see it, and the AI\'s screenshots leave it out. It holds a line to this panel and leaves at once if the panel closes.', set: 'look' },
   { id: 'phone', lane: 'web', row: 7, word: 'Your phone', color: 'pink', file: 'lib/remote.js · ntfy.sh',
     what: 'Since 6.0: remote control. Send status, stop, pause or resume to your command topic (allow, skip, answers and tasks each have their own switch and your PIN); Spider answers there. Off as Spider ships, it listens only while the panel is open, and every command, done or refused, is in the silk ledger as REMOTE. Since 6.1, each with its own switch: "live" sends each step there as it happens ("quiet" stops it), and "screen" sends a picture of the page Spider works on.', set: 'remote' },
+  { id: 'siteweb', lane: 'web', row: 8, word: 'Spider\'s web', color: 'violet', file: 'lib/web.js · lib/web-draw.js',
+    what: 'Since 6.2: while Read site works, the panel draws the site as an orb web: the start page in the middle, a ring for each link depth, a knot for each page in the colour of how it went and a thread for each link, and the spider walks the real thread to each page as Spider starts reading it. SPHERE draws a bigger one. It is drawn only from what Read site really does; nothing is sent anywhere.', set: 'research' },
   { id: 'helper', lane: 'pc', row: 0, word: 'Helper', color: 'amber', file: 'helper/spider_helper.py',
     what: 'The small program on your PC (Python standard library only) that lets Spider run Python, use Windows, drive the Auto Clicker and prove itself on this PC. The browser only starts it for the extensions on its list.', set: 'python' },
   { id: 'python', lane: 'pc', row: 1, word: 'Python', color: 'cyan', file: 'workbench · runs folder',
@@ -184,6 +188,7 @@ const EDGES = [
   ['helper', 'files', 'local'], ['panel', 'silk', 'ledger'], ['panel', 'store', 'storage'], ['panel', 'views', 'bc'], ['panel', 'mill', 'bc'], ['sw', 'panel', 'storage'],
   ['views', 'site', 'bridge'], ['pages2', 'mc', 'web'], ['pages2', 'store', 'storage'], ['you', 'note', 'you'], ['panel', 'crawler', 'crawl'],
   ['panel', 'instinct', 'think'], ['panel', 'swarm', 'swarm'], ['phone', 'panel', 'remote'], ['site', 'panel', 'remote'], ['panel', 'localai', 'localai'],
+  ['panel', 'siteweb', 'siteweb'], ['siteweb', 'views', 'bc'],
 ];
 const KINDS = {
   you: { word: 'Your yes and no', color: 'gold', dash: [] },
@@ -201,6 +206,7 @@ const KINDS = {
   swarm: { word: 'Swarm workers (one spider per task, one card each)', color: 'blue', dash: [5, 2, 1, 2] },
   remote: { word: 'Commands from afar (your phone, the SPHERE website), checked against your switches', color: 'pink', dash: [7, 3] },
   localai: { word: 'A local AI on this PC (nothing goes to a website)', color: 'teal', dash: [2, 2, 6, 2] },
+  siteweb: { word: 'Spider\'s web: the site Read site reads, drawn as it reads it', color: 'violet', dash: [1, 2, 5, 2] },
 };
 // which lines carry the work right now, from the engine's live state
 const LIVE_EDGES = {
@@ -311,6 +317,9 @@ async function refreshStatus() {
   set('localai', usesLocal ? 'good' : 'off', usesLocal ? `${s.localBrainKind === 'openai' ? 'OpenAI-style server' : 'Ollama'} · ${s.localBrainModel || '?'}` : 'Not chosen (Settings, Brain)');
   set('crawler', s.pageSpider === false ? 'off' : (busy === 'browser' ? 'work' : 'good'), s.pageSpider === false ? 'Switched off (Settings, Look and feel)'
     : (busy === 'browser' ? 'Walking on the page with Spider' : `On · ${({ quick: 'quick', normal: 'normal', show: 'slow' })[s.pageSpiderSpeed] || 'normal'} walks${s.reduceMotion === true ? ' · Less motion: it does not walk' : ''}`));
+  const web = ((api.state && api.state()) || {}).web || null;
+  set('siteweb', s.crawlWeb === false ? 'off' : (web && !web.status ? 'work' : 'good'), s.crawlWeb === false ? 'Switched off (Settings, Research and reading)'
+    : (web ? `${web.host}: ${web.summary}${web.status ? '' : ' · reading now'}` : `On · at most ${s.crawlWebMost || 150} pages drawn · shows on Read site`));
   set('mc', s.missionControlCheck === false || !s.missionControlUrl ? 'off' : 'good', s.missionControlCheck === false || !s.missionControlUrl ? 'Not checked (Settings, Connected apps)' : 'Checked on the Debug page');
   const ready = !!(h && h.ready);
   set('helper', ready ? 'good' : 'warn', h ? h.summary() : 'Not started');
@@ -852,6 +861,7 @@ function fillDev(body) {
 
 // ================================================================ SERIAL AND FUN
 const HISTORY = [
+  ['6.2', 'Spider\'s web: watch Read site draw the site as an orb web, a knot for each page and a thread for each link, with the spider walking the real threads to each page it reads'],
   ['6.1', 'Live from afar and on every screen: each step to your phone, a picture of the page when you ask, a live wall of the swarm\'s pages, and the swarm on SPHERE and the website'],
   ['6.0', 'Swarm, brains and remote control: several tasks at once, Spider\'s own brain and a local AI, commands from your phone and the SPHERE website, and a switch for every limit'],
   ['5.2', 'The spider on the page: watch it walk to each link, box and button before Spider uses it, tap, type, and leave when the task ends'],
@@ -887,6 +897,7 @@ const SAYS = [
   'Five tasks? Five spiders. Every one of them still asks for your Allow.',
   'Easy steps I think through myself. The hard ones go to the brain you picked.',
   'Send me "live" and follow every step from your phone. Send "quiet" and I hush.',
+  'Every web I spin is a map of where I have been. Gold where I read, red where the page was gone.',
 ];
 function fillFun(body) {
   const plate = el('div', 'bay-plate');

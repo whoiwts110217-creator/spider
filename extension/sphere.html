@@ -72,6 +72,12 @@
 
   <aside class="right">
     <section class="card info" id="info"><div class="muted">Select anything on the sphere to see the real record behind it.</div></section>
+    <section class="card webcard hidden" id="webcard" data-spider-self aria-label="Spider's web: the site Spider reads, drawn as it reads it">
+      <h4>Spider's web <span id="w_host" class="whost"></span></h4>
+      <canvas id="w_canvas" class="wcanvas" role="img" aria-label="The site as a web: the start page in the middle, a ring for each link depth, a knot for each page"></canvas>
+      <div id="w_sum" class="wsum" role="status"></div>
+      <div id="w_info" class="winfo">Click a knot to see its page; double-click opens it.</div>
+    </section>
     <section class="card" id="rail"><h4>Needs you</h4><ul id="actions"></ul></section>
   </aside>
 </div>

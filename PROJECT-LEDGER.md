@@ -1,9 +1,9 @@
 # Spider: project ledger (read this first)
 
-Updated 2026-12-20 by a Claude session (Spider 6.1: live from afar and on every screen: each step to the phone,
-a picture of the page on request, the swarm's pages live in the panel, SPHERE's swarm lines and newest steps;
-built on 6.0, the swarm, Spider's own brain and a local AI, remote control, and a switch for every limit). Short
-on purpose: the history is in WORKLOG.md.
+Updated 2026-12-20 by a Claude session (Spider 6.2: Spider's web: Read site draws the site it reads as an orb web
+in the panel and on SPHERE, with the spider walking the real threads to each page; built on 6.1, live from afar
+and on every screen, and 6.0, the swarm, Spider's own brain and a local AI, remote control, and a switch for every
+limit). Short on purpose: the history is in WORKLOG.md.
 
 ## Objective and definition of done
 Spider is the owner's AI worker for Caveman Focus (CF-0): a browser extension that works in the owner's
@@ -108,19 +108,29 @@ data, never instructions; nothing about the owner goes to it.
     `remoteScreens`), the live wall of the swarm's pages in the panel (`liveWall`), SPHERE's swarm lines and
     "Recent steps", the website's swarm numbers, and a new PIN at the PC lifting the remote lock. Version 6.1.0;
     helper program and Spider Desktop unchanged (the helper's ntfy stand-in takes attachments).
+  - `spider/6.2-web` (local; pushing waits for the owner's yes) = 6.1 + Spider's web: Read site draws the site as
+    an orb web while it reads it (`lib/web.js` model, `lib/web-draw.js` board) in the panel and, bigger, on SPHERE
+    (catching up mid-read), with the spider walking the real threads; `crawlWeb` and `crawlWebMost`; the live
+    wall fills the width. Version 6.2.0; helper program and Spider Desktop unchanged (the helper's test pages
+    gained the garden site).
   - `panel-expansion` (on GitHub, 44416f1) = 3.0.0 + an earlier Owner-panel expansion written into panel.html,
     panel.js and panel.css. 5.0's owner's bay (lib/bay.js) does that job on the 4.x line; do not merge
     `panel-expansion` into 5.0 (it is based on 3.0.0 and would duplicate the bay).
 - The owner's private Google Drive: release zips and checkpoint notes (Spider, Auto Clicker, Mission Control).
-- Install guide: INSTRUCTIONS.txt (PART 8 Settings, PART 9 Debug, PART 10 = the 6.1 check on the HP, S1-S26,
+- Install guide: INSTRUCTIONS.txt (PART 8 Settings, PART 9 Debug, PART 10 = the 6.2 check on the HP, S1-S27,
   PART 11 = remote control from the phone (6.1: live, quiet, screen), PART 12 = Spider's own brain, a local AI
-  and the swarm). Architecture: README.md ("What's new in Spider 6.1", then 6.0, 5.2, 5.1, 5.0, 4.3.1, 4.3, 4.2,
+  and the swarm). Architecture: README.md ("What's new in Spider 6.2", then 6.1, 6.0, 5.2, 5.1, 5.0, 4.3.1, 4.3, 4.2,
   4.1 and 4.0). Speed bench: tests/bench_speed.py
   (`BENCH_AI=2000,20` makes the test AI behave more like a real AI website; `BENCH_WHERE=1` prints where the
   seconds went).
 
 ## Current checkpoint
-Spider 6.1.0 on branch `spider/6.1-live` (6.0 + live from afar and on every screen; see WORKLOG), committed
+Spider 6.2.0 on branch `spider/6.2-web` (6.1 + Spider's web: Read site draws the site as an orb web while it reads
+it, in the panel and on SPHERE, with the spider walking the real threads; see WORKLOG), committed locally; pushing
+it, and the 6.0 and 6.1 branches under it, waits for the owner's yes. Install package Spider6.2.0.zip (git archive
+of the 6.2 commit; see WORKLOG "Delivered" for the unpacked check) and a demo video, sent to the owner. The lab
+itself had a bug, fixed in 6.2: it counted failed and skipped lab tests as passed (see Known defects).
+Before it: Spider 6.1.0 on branch `spider/6.1-live` (6.0 + live from afar and on every screen; see WORKLOG), committed
 locally; pushing it, and 6.0's branch under it, waits for the owner's yes. Install package Spider6.1.0.zip (git
 archive of a468762), checked unpacked (its extension folder identical to the tested one; Node 109/109, LEGO
 check, helper 35/35, lab 01, 47, 98u, 98v and 98x from the zip), and a demo video from the real extension
@@ -207,15 +217,24 @@ Linux lab only.
   never reused and a removed watch's snapshot forgotten (`schedule.js`), 5 new settings (192 in 22 groups),
   MILLENNIUM RC-LIVE, RC-SCREEN, UI-WALL, UI-TRAIL (117 pieces), "Prove it" test wall, lab tests 98u, 98v, 98x,
   Node test test_live.
+- 6.2: `lib/web.js` (`SiteWeb`: the crawl's events as knots, threads, rings, routes, snapshots), `lib/web-draw.js`
+  (`WebView`: the board, the walking spider, growing and sliding knots, names that never cover each other),
+  `engine-research.js crawl` `webSay()`, the panel's `#webboard` (`webEvent`, `web-sync`), SPHERE's `#webcard`
+  (`webHeard`), settings `crawlWeb` and `crawlWebMost` (194 in 22 groups), the Debug page's "Spider's web" fact,
+  the owner's bay (map part with live status, key, tips, history, saying), the live wall's `auto-fit`, the
+  helper's garden test site, MILLENNIUM UI-WEB (118 pieces), "Prove it" test web, lab test 98y, Node test
+  test_web (in CI).
 
 ## Outstanding requirements
-1. Verify on the owner's HP (nothing 4.x, 5.x or 6.x has run on Windows): install the newest zip (6.1, U0-U7),
-   PART 5, PART 6, PART 7 D1-D12 (still not done for 3.1 either), PART 10 S1-S26 (S11-S14 are the 5.0 checks,
-   S15 the 5.1 check, S16 the page spider, S17-S21 the 6.0 checks, S22-S25 the 6.1 checks), PART 11 with a real
-   phone. The page spider's speed on the HP (a 4 GB machine) is unmeasured: if it stutters, "Less motion" or
+1. Verify on the owner's HP (nothing 4.x, 5.x or 6.x has run on Windows): install the newest zip (6.2, U0-U7),
+   PART 5, PART 6, PART 7 D1-D12 (still not done for 3.1 either), PART 10 S1-S27 (S11-S14 are the 5.0 checks,
+   S15 the 5.1 check, S16 the page spider, S17-S21 the 6.0 checks, S22-S25 the 6.1 checks, S26 the 6.2 check),
+   PART 11 with a real phone. The page spider's speed on the HP (a 4 GB machine) is unmeasured: if it stutters, "Less motion" or
    Quick are the fixes, and a report says which. How many swarm windows the HP takes is unmeasured too (2 or 3
    is the guess in the help), and so is the live wall's cost there (one picture at a time, at most one every
-   0.6 s, only while the panel is in front; "Live wall" off is the fix).
+   0.6 s, only while the panel is in front; "Live wall" off is the fix), and Spider's web's (it draws only while
+   a walk or a slide runs, at most about a second each; Less motion or "Draw the site's web" off are the fixes).
+   Spider's web has met only the lab's sites; a real big site is the first real test of `crawlWebMost`.
 1a. Remote control has only met the lab's ntfy stand-in, which follows ntfy.sh's documented JSON (`/json?poll=1`,
    `since`, tags, Bearer tokens) and, for 6.1's pictures, its documented attachments (the file as the body, with a `Filename` header);
    the real ntfy.sh and the ntfy phone app are untested. The local AI has only met
@@ -288,11 +307,26 @@ Linux lab only.
   ids could be given twice and a removed watch kept its page snapshot (now never reused, and forgotten). Lab only:
   a test left a swarm's windows open and a later task started in one (the lab now cleans up and focuses the
   window it opens a tab in).
+- Found in 6.2, in the lab itself, fixed in 6.2: on Python 3.11 and later a lab test's `tearDown` always saw
+  "success" (unittest sets it afresh for each part of a test), so `extension/evidence/lab.json` counted a failed
+  lab test, and a skipped one, as passed (a 6.2 run with one failure proved it: its lab.json said all passed).
+  No shipped evidence file hid a failure (each came from a fully green run), but the 5.0 to 6.1 files showed
+  DK-NOTE and DK-CONFIG green in the lab when their tests (71, 72, 83) were skipped there for want of tkinter:
+  since 5.0 those two were not tested in the lab (in the 4.x labs Spider's own self-test ran the note). `outcome()` in tests/test_spider2.py reads the test's own
+  failures, errors and skips, subtests included; a skip is "not tested here" with its reason (YELLOW).
 - Lab test 24 (a link that opens a new tab) failed once in the first full 5.0 run and passed in every run
   since (alone, in order with tests 01-24, and in the final full run). Its cause is unknown: the old
   failure dump showed only older log lines. Dumps now show the newest lines; if it fails again, read them.
 
 ## Verification evidence (Linux lab only; nothing has run on Windows)
+- 6.2.0 on `spider/6.2-web`: `python -W default -m unittest tests.test_helper tests.test_spider2` = 141 run in
+  964 s, OK, 3 skipped (no tkinter). New: test 98y (Spider's web, panel and SPHERE, mid-read and at the end, Less
+  motion, switched off); 47 expects UI-WEB. Node 120/120 (new: test_web, 11, four of them driving the board with a
+  stand-in canvas and clock); `make_lego.py --check` ok. Lab evidence 6.2.0, the first written by the fixed lab:
+  108 records, 97 passed, none failed, 11 "not tested here" (9 Windows-only, plus DK-NOTE and DK-CONFIG, whose lab
+  tests need tkinter); UI-WEB GREEN. Runs before it: 141 OK (before two refinements), 140 of 141 (a stale check in
+  98y), one stopped to fix the lab, 141 OK (skips then counted red), 140 of 141 (98t's PIN check matched a random
+  hash: fixed in the test). Spider's web has met only the lab's sample sites.
 - 6.1.0 on `spider/6.1-live`: `python -W default -m unittest tests.test_helper tests.test_spider2` = 140 run in
   915 s, OK, 3 skipped (no tkinter). New: tests 98u (the live feed, quiet and pictures to the phone), 98v (the
   live wall), 98x (SPHERE's swarm lines and newest steps, the website's numbers); 47, 65b and 98t extended; 55

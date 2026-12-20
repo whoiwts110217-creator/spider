@@ -104,6 +104,8 @@ LAB_BLOCKS = {
     "test_98u_live_from_afar_each_step_and_a_picture_to_your_phone": ["RC-LIVE", "RC-SCREEN", "AG-SWARM"],
     "test_98v_the_live_wall_shows_each_swarm_workers_page_in_the_panel": ["UI-WALL", "AG-SWARM"],
     "test_98x_sphere_shows_each_swarm_worker_on_its_own_line_and_the_newest_steps": ["UI-TRAIL", "UI-SPHERE", "AG-SWARM"],
+    # 6.2: Spider's web
+    "test_98y_spiders_web_draws_the_site_while_read_site_reads_it": ["UI-WEB", "UI-SPHERE"],
 }
 
 CHROME = shutil.which("google-chrome") or shutil.which("chromium") or find_browser()
@@ -154,7 +156,8 @@ class Harness:
         # set the helper up exactly the way a person does (the ID comes from the folder)
         r = subprocess.run([sys.executable, HELPER, "install", "--profile-dir", prof], capture_output=True, text=True, env=self.env)
         assert r.returncode == 0, r.stdout + r.stderr
-        self.results = {}          # lab test name -> passed?
+        self.results = {}          # lab test name -> passed? (None: skipped here)
+        self.skips = {}            # lab test name -> why it was skipped here
         self.selftest = None
         args = [CHROME, "--headless=new", "--no-sandbox", "--user-data-dir=" + os.path.join(self.tmp, "prof"),
                 "--remote-debugging-port=%d" % self.port, "--load-extension=" + EXT,
@@ -200,8 +203,9 @@ class Harness:
         for r in (self.selftest or {}).get("records", []):
             per.setdefault(r["block"], []).append((r["pass"], "self-test " + r["test"] + ": " + r["detail"]))
         for name, ok in self.results.items():
+            note = " (skipped here: %s)" % self.skips[name] if name in self.skips else ""
             for b in LAB_BLOCKS.get(name, []):
-                per.setdefault(b, []).append((ok, "lab " + name))
+                per.setdefault(b, []).append((ok, "lab " + name + note))
         now = time.strftime("%Y-%m-%dT%H:%M:%S%z")
         now = now[:-2] + ":" + now[-2:]
         recs = []
@@ -420,6 +424,12 @@ class Harness:
         return self.js("window.spider.exportSilk()").splitlines()
 
 
+def silk_text(lines):
+    """What silk lines say, without their two hashes: a random hash can hold any four digits (6.2: one held
+    "4321", the lab's wrong PIN, and test 98t failed on it)."""
+    return "\n".join(l.split("|", 5)[5].rsplit("|", 2)[0] for l in lines if l.count("|") >= 7)
+
+
 def setUpModule():
     global H
     if not CHROME:
@@ -436,6 +446,35 @@ def tearDownModule():
             H.close()
 
 
+def outcome(test):
+    """How did this test end, asked from its tearDown: (True, ""), (False, "") or (None, why) when it was skipped
+    here (a skipped test proves nothing either way: its pieces stay YELLOW, "not tested here").
+    Not from `_outcome.success`: unittest sets that to True at the start of each part (setUp, the test,
+    tearDown), so tearDown always read True, and the lab column counted a failed test, and a skipped one, as a
+    pass (found in 6.2). The result already holds this test's failure, error or skip when tearDown runs
+    (Python 3.11 and later); older Pythons keep them on the outcome."""
+    o = getattr(test, "_outcome", None)
+    if o is None:
+        return False, ""
+
+    def mine(t):
+        return t is test or getattr(t, "test_case", None) is test          # a subTest names its test
+
+    res = getattr(o, "result", None)
+    if res is not None:
+        for name in ("failures", "errors", "unexpectedSuccesses"):
+            for item in getattr(res, name, None) or []:
+                if mine(item[0] if isinstance(item, tuple) else item):
+                    return False, ""
+    for t, exc in getattr(o, "errors", None) or []:                         # Python 3.10 and older
+        if mine(t) and exc is not None:
+            return False, ""
+    for t, why in list(getattr(res, "skipped", None) or []) + list(getattr(o, "skipped", None) or []):
+        if mine(t):
+            return None, str(why)
+    return bool(getattr(o, "success", False)), ""
+
+
 class Spider2(unittest.TestCase):
     def setUp(self):
         H.reset_settings()
@@ -443,7 +482,9 @@ class Spider2(unittest.TestCase):
         self.tabs = []
 
     def tearDown(self):
-        H.results[self._testMethodName] = bool(getattr(self._outcome, "success", False))
+        H.results[self._testMethodName], why = outcome(self)
+        if why:
+            H.skips[self._testMethodName] = why
         # never let one test's unfinished task knock over the next test
         try:
             if H.js("window.spider.engine.busy || !!window.spider.engine.looping || !!window.spider.state().waiting"):
@@ -1152,7 +1193,8 @@ class Spider2(unittest.TestCase):
                   "UI-ROUTE", "UI-STEPS", "UI-WHY", "UI-EVIDENCE", "UI-DOHERE", "UI-CHAIN", "UI-BAY", "UI-LOOK",     # 5.0
                   "UI-CRAWL",                                                                                           # 5.2
                   "AG-SWARM", "AI-OWN", "RC-REMOTE", "AI-LOCAL",                                                        # 6.0
-                  "RC-LIVE", "RC-SCREEN", "UI-WALL"):                                                                   # 6.1
+                  "RC-LIVE", "RC-SCREEN", "UI-WALL",                                                                    # 6.1
+                  "UI-WEB"):                                                                                            # 6.2
             self.assertIn(b, passed)
         desk = [x for x in r["records"] if x["block"].startswith("DK-") and x["block"] != "DK-NOTE"]
         self.assertTrue(desk and all(x["pass"] is None for x in desk), "off Windows the desktop pieces are 'not testable here', not passed")
@@ -3498,6 +3540,115 @@ class Spider2(unittest.TestCase):
                 except Exception:
                     pass
 
+    def web_board(self):
+        return H.js("""(() => { const b = document.querySelector('#webboard');
+            return {shown: !!b && !b.classList.contains('hidden'), host: (document.querySelector('#web_host') || {}).textContent || '',
+                    sum: (document.querySelector('#web_sum') || {}).textContent || '', info: (document.querySelector('#web_info') || {}).textContent || ''}; })()""")
+
+    def test_98y_spiders_web_draws_the_site_while_read_site_reads_it(self):
+        """6.2: Spider's web. While Read site works, the panel draws the site as an orb web: the start page
+        in the middle, a ring for each link depth, a knot for each page in the colour of how it went and a
+        thread for each link; the spider walks the real thread to each page as Spider starts reading it.
+        SPHERE draws it too, and catches up when it opens mid-read. Files and other sites are never drawn.
+        Less motion: no walking and no frames drawn for it. The switch off: no web at all."""
+        H.reset_settings(crawlDelayMs=450)
+        self.panel_in_front()
+        host = urllib.parse.urlparse(H.base).netloc
+        sp = None
+        try:
+            H.go("crawl", H.base + "/garden/", pages=16)
+            H.wait_card("plan")
+            H.press("Run")
+            # (until this read starts, the panel still shows the last read's web: wait for this one's hub)
+            mid = self.until(lambda: (lambda w: w if w and w["hub"].endswith("/garden/") and not w["status"] and w["counts"]["read"] >= 3
+                                      and w["walked"] >= 2 else None)(H.js(
+                "(() => { const v = window.spider.webView(); return v && v.web.list.length ? Object.assign(v.state(), {hub: v.web.list[0].url}) : null; })()")),
+                             60, "the web growing and the spider walking")
+            board = self.web_board()
+            self.assertTrue(board["shown"])
+            self.assertEqual(board["host"], host)
+            self.assertEqual(mid["host"], host)
+            self.assertGreater(mid["frames"], 0, "the walks were drawn, frame by frame")
+            self.assertFalse(mid["calm"])
+            # SPHERE opens mid-read: it asks for the web so far, then follows every event
+            sp = self.sphere_tab(open_one=True)
+            got = self.until(lambda: (lambda w: w if w and w["knots"] >= 5 else None)(sp.js("window.sphere.state().web")), 20, "SPHERE's web")
+            self.assertEqual(got["host"], host)
+            self.panel_in_front()
+            st = H.wait(lambda s: s["result"] is not None, 120, "result")
+            self.assertEqual(st["result"]["title"], "Read 16 pages")
+            end = self.until(lambda: (lambda w: w if w and w["status"] == "DONE" and not w["walking"] and not w["settling"] else None)(H.js("window.spider.web()")),
+                             15, "the web finished")
+            c = end["counts"]
+            self.assertEqual([c["read"], c["reading"], c["waiting"], c["failed"], c["refused"]], [16, 0, 0, 1, 1], end)
+            self.assertEqual(end["knots"], 18, "the hub, its 8 pages and their 9: the file and the other site are not drawn")
+            self.assertGreaterEqual(end["cross"], 5, "links between pages already in the web")
+            self.assertEqual(end["walks"], c["read"] + c["failed"] + c["refused"] - 1, "a walk to every page Spider went to")
+            self.assertEqual(end["walked"], end["walks"], "and every walk drawn")
+            self.assertEqual(end["rings"], 2)
+            knots = H.js("window.spider.engine && (() => { const v = window.spider.webSnapshot().snap; return v.list.map((k) => ({u: k.url, s: k.state, t: k.title, via: k.via, d: k.depth, why: k.why})); })()")
+            by = {k["u"][len(H.base):]: k for k in knots}
+            self.assertEqual(by["/garden/"]["t"], "Lakeside Garden Club")
+            self.assertEqual(by["/garden/old-news"]["s"], "failed")
+            self.assertRegex(by["/garden/old-news"]["why"], r"404")
+            self.assertEqual(by["/private/garden-notes"]["s"], "refused")
+            self.assertRegex(by["/private/garden-notes"]["why"], r"robots")
+            self.assertEqual(by["/garden/events/autumn"]["via"], "browser", "a thin page is read in Spider's window: a blue knot")
+            self.assertFalse([u for u in by if u.endswith(".zip") or "elsewhere" in u], "no files, no other sites")
+            board = self.web_board()
+            self.assertRegex(board["sum"], r"^16 read · 1 could not be read · 1 refused \(robots\.txt or your lists\) · finished$")
+            # a click on a knot names its page; the board says how it went
+            pos = H.js("(() => { const v = window.spider.webView(); const p = v.view.pos[1]; const r = v.canvas.getBoundingClientRect(); return [r.left + p.x, r.top + p.y]; })()")
+            H.js("(() => { const v = window.spider.webView(); v.canvas.dispatchEvent(new MouseEvent('click', {clientX: %f, clientY: %f, bubbles: true})); return true; })()" % (pos[0], pos[1]))
+            self.assertRegex(self.web_board()["info"], r"^Roses · .*/garden/roses · read \(page \d+\), \d+ characters$")
+            # SPHERE ends with the same web
+            sp_end = self.until(lambda: (lambda w: w if w and w["status"] == "DONE" else None)(sp.js("window.sphere.state().web")), 15, "SPHERE's web finished")
+            self.assertEqual(sp_end["counts"], end["counts"])
+            self.assertEqual(sp_end["knots"], end["knots"])
+            self.assertEqual(sp_end["cross"], end["cross"])
+            # the Debug page says what the web did
+            dp = H.own_page("debug.html")
+            try:
+                dp.js("document.querySelector('[data-tab=now]').click(); true")
+                self.wait_page(dp, "/Spider's web/.test(document.querySelector('#nowfacts').innerText)", "the panel's facts")
+                now = dp.js("document.querySelector('#nowfacts').innerText")
+                self.assertRegex(now, r"Spider's web\s+%s · 16 read · 1 could not be read · 1 refused \(robots\.txt or your lists\) · finished · 18 knots \(at most 150\) · 17 walks" % re.escape(host))
+            finally:
+                dp.close()
+            # Less motion: the same read, everything simply where it belongs, nothing animated
+            H.settings(crawlDelayMs=150, reduceMotion=True)
+            H.go("crawl", H.base + "/garden/", pages=5)
+            H.wait_card("plan")
+            H.press("Run")
+            H.wait(lambda s: s["result"] is not None and s["result"]["title"] == "Read 5 pages", 90, "the calm read")
+            calm = self.until(lambda: (lambda w: w if w and w["status"] == "DONE" else None)(H.js("window.spider.web()")), 15, "the calm web")
+            self.assertTrue(calm["calm"])
+            self.assertGreaterEqual(calm["walks"], 4)
+            self.assertEqual(calm["walked"], calm["walks"], "the spider is simply at each page")
+            self.assertEqual(calm["frames"], 0, "no frame drawn for moving (frames are counted per read)")
+            # the switch off: no board, no web, and Read site works as before
+            H.settings(crawlDelayMs=150, reduceMotion=False, crawlWeb=False)
+            self.assertFalse(self.web_board()["shown"], "off hides it at once")
+            self.until(lambda: sp.js("document.querySelector('#webcard').classList.contains('hidden') && !window.sphere.state().web.knots"), 10,
+                       "SPHERE's web gone too")
+            H.go("crawl", H.base + "/garden/", pages=3)
+            H.wait_card("plan")
+            H.press("Run")
+            H.wait(lambda s: s["result"] is not None and s["result"]["title"] == "Read 3 pages", 60, "the read without a web")
+            self.assertFalse(self.web_board()["shown"])
+            off = H.js("window.spider.web()")
+            self.assertEqual([off["knots"], off["walks"]], [0, 0], "cleared when switched off, and the read without it added nothing")
+        finally:
+            H.settings(crawlWeb=True, reduceMotion=False)
+            if sp is not None:
+                try:
+                    H.b.close_tab(sp.id)
+                except Exception:
+                    pass
+            if H.state().get("busy"):
+                H.js("window.spider.engine.stop(); true")
+                H.wait_idle(30)
+
     def test_98w_every_window_spider_opens_fits_the_screen(self):
         """6.0: the swarm's windows, Spider's AI window and the panel's own window are cut to the screen
         and put wholly on it; a box the screen still refuses opens anyway, placed by Chrome. (The 6.0 demo
@@ -3866,7 +4017,7 @@ class Spider2(unittest.TestCase):
             self.assertRegex(new, r"\|REMOTE\|DECISION\|DO from phone: open .*store\?rc=3")
             self.assertRegex(new, r"\|REMOTE\|DECISION\|LOCKED for 10 minutes after 2 wrong PIN")
             self.assertRegex(new, r"\|KEEPER\|DECISION\|SETTING remotePin: \(not set\) -> \(set, not shown\)|\|KEEPER\|DECISION\|SETTING remotePin: [^|]*-> \(set, not shown\)")
-            self.assertNotIn("4321", new, "the PIN is never written down")
+            self.assertNotIn("4321", silk_text(H.silk_lines()[n0:]), "the PIN is never written down")
             # the Debug page relays it: a Remote control row, and the remote lines in the live log
             dp = H.own_page("debug.html")
             try:
@@ -3878,7 +4029,7 @@ class Spider2(unittest.TestCase):
                 whats = dp.js("[...new Set(window.spiderDebug.events().filter((e) => e.source === 'remote').map((e) => e.what))]")
                 for w in ("done", "refused", "locked"):
                     self.assertIn(w, whats)
-                self.assertNotIn("4321", dp.js("JSON.stringify(window.spiderDebug.events())"), "never the PIN")
+                self.assertNotRegex(dp.js("JSON.stringify(window.spiderDebug.events())"), r"\b4321\b", "never the PIN (as a number of its own: not inside a time or an id)")
                 self.assertNotIn(topic, dp.js("JSON.stringify(window.spiderDebug.events())"), "never the topic")
             finally:
                 dp.close()
@@ -3888,7 +4039,7 @@ class Spider2(unittest.TestCase):
             self.assertTrue(self.phone_ask(topic, "5678 status").startswith("Spider is idle"))
             new = "\n".join(H.silk_lines()[n0:])
             self.assertRegex(new, r"\|REMOTE\|DECISION\|UNLOCKED at the PC: the PIN changed")
-            self.assertNotIn("5678", new, "the PIN is never written down")
+            self.assertNotIn("5678", silk_text(H.silk_lines()[n0:]), "the PIN is never written down")
         finally:
             H.reset_settings(learn=False, replay=False)
         # the SPHERE website: off, then on (Stop, Pause, Resume, Status), never more without its own switch

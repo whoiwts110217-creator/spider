@@ -222,6 +222,18 @@ button.k-trust { background: color-mix(in srgb, var(--cf-green) 16%, transparent
 #mission .mbtns button { font-size: .8rem; padding: .28rem .6rem; background: color-mix(in srgb, var(--cf-surface-3) 70%, transparent); }
 #mission .mbtns button:first-child { border-color: color-mix(in srgb, var(--cf-gold) 50%, transparent); color: var(--cf-gold); }
 /* 6.0: the swarm board, one row per task in its worker's colour */
+/* Spider's web (6.2): the site Read site reads, drawn as it reads it (lib/web-draw.js) */
+#webboard {
+  margin: .6rem .85rem 0; padding: .55rem .7rem .6rem; border-radius: var(--cf-radius-l);
+  background: radial-gradient(120% 90% at 50% 45%, color-mix(in srgb, var(--cf-violet) 10%, var(--cf-surface-2)), var(--cf-surface-1));
+  border: 1px solid var(--cf-line); box-shadow: var(--cf-shadow); font-size: .84rem;
+}
+#webboard .webh { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: .5rem; font-weight: 700; margin-bottom: .3rem; }
+#webboard .webhost { font: 600 .74rem var(--cf-font-mono); color: var(--cf-ink-2); margin-left: .4rem; overflow-wrap: anywhere; }
+#webboard .websum { flex: 1 1 100%; font: 600 .7rem var(--cf-font-mono); color: var(--cf-ink-3); margin-top: .1rem; }
+#webboard .webcanvas { display: block; width: 100%; height: 250px; border-radius: var(--cf-radius-m); }
+#webboard .webinfo { margin-top: .3rem; color: var(--cf-ink-2); font-size: .76rem; overflow-wrap: anywhere; min-height: 1.1em; }
+
 #swarm {
   margin: .6rem .85rem 0; padding: .55rem .7rem .6rem; border-radius: var(--cf-radius-l);
   background: linear-gradient(160deg, var(--cf-surface-2), var(--cf-surface-1));
@@ -245,7 +257,7 @@ button.k-trust { background: color-mix(in srgb, var(--cf-green) 16%, transparent
 @media (prefers-reduced-motion: no-preference) { #swarm .sw.st-thinking .swbadge, #swarm .sw.st-browser .swbadge { animation: swpulse 1.6s ease-in-out infinite; } }
 @keyframes swpulse { 50% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--c) 18%, transparent); } }
 /* 6.1: the live wall, a live picture of each worker's page (a new one only when Spider took one) */
-#swarm .swwall { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: .35rem; margin-top: .45rem; }
+#swarm .swwall { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: .35rem; margin-top: .45rem; }
 #swarm .swtile { margin: 0; position: relative; border-radius: var(--cf-radius-s); overflow: hidden; cursor: pointer;
   border: 1px solid color-mix(in srgb, var(--c, var(--cf-line)) 55%, transparent); background: var(--cf-surface-1); aspect-ratio: 16 / 10; }
 #swarm .swtile img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top left; }

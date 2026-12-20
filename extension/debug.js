@@ -299,6 +299,10 @@ async function renderNow() {
     ['Live wall', s.wall ? (s.wall.on ? `on, each page every ${s.wall.every} s · ${s.wall.running ? 'taking pictures' : 'resting (no swarm, or the panel is hidden)'} · ` +
       `${s.wall.tiles} on the board · ${s.wall.taken} taken${s.wall.missed ? ', ' + s.wall.missed + ' not drawn' : ''}${s.wall.last ? ` · last: ${s.wall.last} ${String(s.wall.lastAt).slice(11, 19)}` : ''}`
       : 'off (words only)') : '?'],
+    // 6.2
+    ["Spider's web", s.web ? (!s.web.on ? 'off (Read site draws nothing)' : !(s.web.view && s.web.view.knots) ? `on, at most ${s.web.most} pages drawn · nothing read yet`
+      : `${s.web.view.host} · ${s.web.view.summary} · ${s.web.view.status ? (s.web.view.status === 'DONE' ? 'finished' : s.web.view.status.toLowerCase()) : 'reading'} · ` +
+        `${s.web.view.knots} knots (at most ${s.web.most}) · ${s.web.view.walks} walks${s.web.view.calm ? ' (Less motion: no walking)' : ''}`) : '?'],
   ];
   dl.replaceChildren(...facts.flatMap(([k, v]) => [el('dt', '', k), el('dd', '', String(v))]));
   $('#nowlog').replaceChildren(...(s.log || []).slice().reverse().map((l) => el('li', '', typeof l === 'string' ? l : `${l.icon || ''} ${l.text || JSON.stringify(l)}`)));

@@ -216,6 +216,8 @@ export const BLOCKS = [
     ['theme.css', 'lib/look.js', 'lib/emblem.js'], []),
   b('UI-CRAWL', 'look', 'The spider on the page (5.2)', 'While Spider works in a tab, a spider on the page walks to each link, button or box before Spider uses it, taps what Spider clicks, waits beside what Spider asks you about, and climbs away at the end. Clicks pass through it, the quick page check leaves it out, and the AI\'s screenshots never show it.',
     ['lib/crawler.js', 'lib/engine-crawl.js'], ['BR-CLICK', 'BR-CARD']),
+  b('UI-WEB', 'look', "Spider's web (6.2)", "While Read site works, the panel draws the site as an orb web: the start page in the middle, a ring for each link depth, a knot for each page in the colour of how it went (read; read in Spider's window; could not be read; refused by robots.txt or your lists) and a thread for each link. The spider walks the real threads to each page as Spider starts reading it (with Less motion it is simply there). SPHERE draws it bigger and catches up mid-read. Click a knot to see its page. Past the most knots drawn, links are counted on their page instead of drawn. A switch in Settings, Research.",
+    ['lib/web.js SiteWeb', 'lib/web-draw.js WebView', 'lib/engine-research.js crawl, webSay', 'panel.js webEvent', 'sphere.js webHeard'], ['UI-SPHERE', 'SET-SITES']),
 ];
 
 export const byId = Object.fromEntries(BLOCKS.map((x) => [x.id, x]));

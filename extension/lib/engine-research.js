@@ -345,6 +345,7 @@ export const Research = {
     const go = await this.askPlan('Read a site', plan);
     if (!go) return { status: 'CANCELLED' };
     await this.begin('crawl', start, `pages=${maxPages}` + (go === 'auto' ? ' plan=auto-allowed' : ''));
+    this.webSay({ op: 'start', url: start, pages: maxPages, depth: depthMax, most: Number(st.crawlWebMost) || 150 });
     let status = 'DONE', note = '';
     try {
       const seen = new Set(), queue = [[start, 0]], pages = [];
@@ -353,17 +354,29 @@ export const Research = {
         this.check();
         const [url, depth] = queue.shift();
         if (seen.has(url) || (skipFiles && SKIP_EXT.test(url))) continue;
-        if (!P.siteAllowed(url, st).ok) { seen.add(url); continue; }            // your Never / Only lists
+        if (!P.siteAllowed(url, st).ok) { seen.add(url); this.webSay({ op: 'skip', url, why: 'your Never / Only lists' }); continue; }
         seen.add(url);
         tries++;
         this.ui.status(`Reading page ${good + 1}`, 'work');
+        this.webSay({ op: 'go', url });                                        // Spider's web: the spider walks to it
         const p = await this.fetchPage(url);
         pages.push(p);
         if (p.ok) good++;
+        if (p.ok) this.webSay({ op: 'read', url, final: p.url, title: p.title, chars: (p.text || '').length, via: p.via });
+        else this.webSay({ op: /robots\.txt/i.test(p.error || '') ? 'skip' : 'fail', url, why: p.error });
         this.ui.log(p.ok ? '📄' : '–', `${p.ok ? (p.title || url) : url}${p.ok ? '' : ' (' + p.error + ')'}`);
         // "This site only" means the same origin, not the same first letters: https://example.com.other.net
         // starts with https://example.com but is another site.
-        if (p.ok && depth < depthMax) for (const l of (p.links || []).slice(0, perPage)) if ((!same || sameOrigin(l, origin)) && /^https?:/i.test(l) && !seen.has(l)) queue.push([l, depth + 1]);
+        if (p.ok && depth < depthMax) {
+          const to = [], cross = [];                                           // (Spider's web: new links, and links to pages it knows)
+          for (const l of (p.links || []).slice(0, perPage)) {
+            if (!((!same || sameOrigin(l, origin)) && /^https?:/i.test(l))) continue;
+            if (seen.has(l)) { cross.push(l); continue; }
+            queue.push([l, depth + 1]);
+            if (!(skipFiles && SKIP_EXT.test(l))) to.push(l);                 // files are never drawn (nor read)
+          }
+          this.webSay({ op: 'links', from: url, to, cross });
+        }
       }
       const ok = pages.filter((p) => p.ok);
       note = `${ok.length} pages read from ${host(start)}`;
@@ -374,11 +387,18 @@ export const Research = {
     } catch (e) {
       [status, note] = this.failed(e);
     } finally {
+      this.webSay({ op: 'end', status });
       await this.endBrain();
       await this.end(status, note);
       this.finish(status);
     }
     return { status, note };
+  },
+
+  // Spider's web (6.2, lib/web.js): what Read site really does, one event at a time, for the panel's
+  // board and SPHERE. Drawing never stops or slows a read.
+  webSay(ev) {
+    try { if (this.ui && this.ui.web) this.ui.web(ev); } catch (e) { /* a drawing problem is not a reading problem */ }
   },
 
   // ---------------------------------------------------------------- report

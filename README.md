@@ -1,6 +1,70 @@
-# Spider 6.1: the browser extension, the helper, Spider Desktop, skills, SPHERE, MILLENNIUM, LEGO, Settings and Debug
+# Spider 6.2: the browser extension, the helper, Spider Desktop, skills, SPHERE, MILLENNIUM, LEGO, Settings and Debug
 
 **To install it, read INSTRUCTIONS.txt.** This file is for anyone looking under the hood.
+
+## What's new in Spider 6.2: Spider's web
+
+The owner on 5.0: "I was really hoping I would see it move to links and it body would look like a really cool
+Webcrawler functionally running around doing things". 5.2 put a spider on the page for tasks, but Read site, the
+one mode that really crawls, still only fetched pages and wrote log lines. 6.2 draws the crawl as it happens.
+
+- **The model** (`lib/web.js`, pure, Node-tested: `SiteWeb`). Read site (`engine-research.js crawl`) says what
+  really happens through `this.webSay(ev)` to `ui.web(ev)`: `start {url, pages, depth, most}`, `links {from, to,
+  cross}` (new links it will follow, and links to pages already in the web), `go {url}` (Spider starts reading
+  it), `read {url, final, title, chars, via}`, `fail {url, why}`, `skip {url, why}` (robots.txt or the
+  Never/Only lists), `end {status}`. The web decides nothing: the crawl's queue and rules did not change, and a
+  drawing problem never stops a read. A knot per page (waiting, reading, read, failed, refused), the tree of how
+  each was found, and cross threads (at most 300). Past `crawlWebMost` knots (150 as shipped) more links are
+  counted on their page ("+12"), not drawn, so a big site never makes a lag ball. Files (`SKIP_EXT`) and other
+  sites are never drawn. `layout(w, h)`: the hub in the middle, depth d on ring d of the deepest so far
+  (ellipses that fill the box), each page's links inside its slice of the web (weighted
+  `1 + sqrt(its links' weights) * 1.6`, so one big page does not push the rest around). `route(a, b)`: back
+  along the threads to the page both were found from, then out. `snapshot()` and `load()` for SPHERE.
+- **The board** (`lib/web-draw.js`, `WebView`): the rings, spokes through the first ring, faint cross threads,
+  and the threads Spider followed, brighter once read. Knots: gold (read), blue (read in Spider's window),
+  violet glow (reading now), red X (could not be read), grey slash (refused), outlines (waiting), the hub's
+  ring, "+N". Names for the hub, the page being read and the one picked or pointed at (SPHERE also names the
+  first ring), placed so they never cover each other and keep clear of the spider's legs. The spider is the
+  emblem's `drawSpider`, walking the real route when a `go` arrives (0.34 px per ms, 0.22 to 1.1 s, ease in and
+  out); a walk cut short by the next one still counts as walked. New knots grow out of the page they were found
+  on, and when the web gains a deeper ring the others slide inward to make room (0.48 s). Between events nothing
+  moves and nothing is redrawn. Less motion (or the computer asking for less motion, with "Keep the page spider
+  still when the computer asks for less motion" on) means no walking and no sliding at all. At the end the
+  spider rests: green when the read is done, grey when you stopped it, red (hurt) only when something went
+  wrong. Click a knot: its name, address and how it went; double-click opens it in a new tab.
+- **The panel** (`#webboard`, under the swarm board): shown when a read starts, hidden in other modes and the
+  moment `crawlWeb` goes off (then SPHERE's card goes too: the panel sends an empty web). Each event goes on to SPHERE (`R.emit('web', {ev, seq})`); SPHERE (`#webcard`,
+  bigger, more names) follows the sequence numbers and asks the panel for `web-sync` (a snapshot) when it
+  opened mid-read or missed an event.
+- **The Debug page**: "Spider's web" under "What Spider is doing" (site, counts, knots, walks, and whether Less
+  motion keeps it still). The owner's bay: a "Spider's web" part on the map (the web lane) with its live
+  status and a line in the key, two Read site tips, 6.2 in the history, one more saying.
+- **Proof**: MILLENNIUM piece UI-WEB (118 pieces). "Prove it on this PC" reads the lab's garden site (9 pages)
+  and checks the web: the missing page red, the robots.txt page grey, no file and no other site drawn, a walk to
+  every page Spider went to. Lab test 98y reads it with 16 pages (its thin page writes its own words, so it is
+  read in Spider's window: a blue knot), opens SPHERE mid-read (it catches up and ends with the same web),
+  clicks a knot, reads the Debug page, then reads again with Less motion (no frames drawn) and with the switch
+  off (no board). Test 47 expects UI-WEB. Node: tests/test_web.mjs (11 tests; four drive the board on a stand-in
+  canvas with a clock moved by hand).
+- **Found while building it**: the board's first version could drop a walk to a page found a moment before
+  (the drawn places lagged one frame behind the web), and counted walks across reads. Both are fixed, with a
+  Node test that fails without the fix. The helper's garden page that must be read in Spider's window had no
+  more words in a browser than in a plain fetch, so Spider kept the plain one: it now writes its words with a
+  script, as real pages do.
+- **Found in the lab itself**: on Python 3.11 and later, a lab test's `tearDown` always saw "success" (unittest
+  sets it afresh for each part of a test), so the lab's evidence file counted a failed lab test, and a skipped
+  one, as passed. No shipped evidence file hid a failure (each came from a fully green run), but the 5.0 to
+  6.1 files showed the desktop note's pieces (DK-NOTE, DK-CONFIG) green in the lab when their tests were
+  skipped there (this lab has no tkinter; in the 4.x labs Spider's own self-test ran the note). `outcome()`
+  in `tests/test_spider2.py` now reads the test's own failures, errors and skips (subtests too): a skipped
+  test counts as "not tested here", with its reason, so those two pieces are now yellow in the lab column, as
+  they should have been. The very next full run showed the fix working: test 98t failed (its "the PIN is never
+  written down" check found the lab's wrong PIN, 4321, inside a random hash of a ledger line), and its pieces
+  went red. That check, and the one for the new PIN, now read what the lines say without their hashes.
+- **The live wall** (6.1) now fills the panel's width (`auto-fit` columns).
+- Versions: Spider 6.2.0. The helper program (3.1.1) and Spider Desktop (1.2.2) did not change; the helper's
+  test pages (`helper/selftest_fixtures.py`) gained the garden site, so install the helper folder from the 6.2
+  zip too. 194 settings in 22 groups (new: `crawlWeb`, `crawlWebMost`, in Research and reading sites).
 
 ## What's new in Spider 6.1: live from afar, and live on every screen
 
@@ -867,7 +931,7 @@ The tests use Python 3 plus Google Chrome or Chrome for Testing, and need nothin
 Chrome, which drives fake websites and fake AIs on 127.0.0.1. These include a planner AI that answers
 like ChatGPT (and writes Python), a page that tries to approve Spider's actions by itself, a login
 wall, a hung AI, a tampered ledger, a session cut off mid-task, a missing helper, and the full
-in-browser self-test, learning and replay, vision, schedules and updates, guessing, starter skills and repo installs. 81 tests (19 helper + 62 extension), about 15 minutes. A full run writes `extension/evidence/lab.json`.
+in-browser self-test, learning and replay, vision, schedules and updates, guessing, starter skills and repo installs, the swarm, remote control, the live feed and wall, and Spider's web. 141 tests in 6.2 (35 helper + 106 extension; 3 need tkinter and are skipped without it), about 16 minutes. A full run writes `extension/evidence/lab.json`. The Node tests (no browser) run with `node --test tests/*.mjs` (120 in 6.2).
 
 ## What is NOT proven yet (honest status)
 

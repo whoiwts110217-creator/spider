@@ -633,3 +633,60 @@ before it runs; say why a job waits). No rule, card or protection changed.
 - Delivered (2026-12-20): Spider6.1.0.zip (git archive of a468762) and Spider6.1-live-demo.mp4, sent to the
   owner. The zip was unpacked and tested on its own: extension folder identical to the tested one, Node 109/109,
   `make_lego.py --check` ok, helper 35/35, lab 01, 47, 98u, 98v, 98x.
+
+# Spider 6.2 (2026-12-20, branch spider/6.2-web on top of spider/6.1-live = 938b044): Spider's web
+- Why: the owner's complaint about 5.0 ("I was really hoping I would see it move to links and it body would look
+  like a really cool Webcrawler functionally running around doing things") was answered for tasks by 5.2's page
+  spider, but Read site, the one mode that really crawls a web, still showed only log lines. 6.2 draws the crawl
+  while it happens, from what Read site really does: motion follows real events.
+- Model (`lib/web.js`, pure): `SiteWeb` takes the crawl's events (`start`, `links`, `go`, `read`, `fail`, `skip`,
+  `end`; `engine-research.js crawl` says them through `webSay()`, which never lets a drawing problem stop a read).
+  Knots, the tree of how each page was found, cross threads (300 at most), `crawlWebMost` knots at most (more
+  links counted on their page). `layout()` radial: depth d on ring d of the deepest so far; slices weighted by
+  what each page holds. `route()` along the threads; `snapshot()`/`load()`.
+- Board (`lib/web-draw.js`): `WebView` on a canvas in the panel (`#webboard`) and, bigger, on SPHERE
+  (`#webcard`). The spider (`emblem.js drawSpider`) walks the real route at each `go`; new knots grow out of
+  their page; a deeper ring slides the others inward. Nothing moves between events; Less motion: nothing moves at
+  all. Names placed without covering each other. Click a knot for its page; double-click opens it.
+- SPHERE: hears every event (`R.emit('web', {ev, seq})`), asks for `web-sync` (a snapshot) when it joined late or
+  missed one.
+- Switches: `crawlWeb` (on) and `crawlWebMost` (150), Research and reading sites. 194 settings in 22 groups.
+- Proof: MILLENNIUM UI-WEB (118 pieces); "Prove it" piece `web` (the garden site, 9 pages); lab test 98y; test 47
+  expects UI-WEB; Node tests/test_web.mjs (11; four drive the board on a stand-in canvas with a hand-moved clock);
+  CI runs it. Debug page: "Spider's web" fact. Owner's bay: a map part with live status, key line, two tips,
+  history, a saying. LEGO: web.js and web-draw.js in "The look".
+- The helper's test site gained `/garden/` (16 pages: a missing page, a robots.txt-refused page, a zip, another
+  site's link, cross links, and a thin page whose words its own script writes, so it is read in Spider's window).
+- Seen in the screenshots and fixed before release: the outer ring sat empty (rings were sized for the crawl's
+  depth limit, not the web); a reading page's name covered the hub's; the panel's summary ran off the edge.
+- Found by the new tests and fixed: a walk to a page found a moment before could be dropped (the drawn places
+  lagged a frame behind the web; a Node test fails without the fix); walks and frames were counted across reads
+  (now per read); the garden's thin page had no more words in a browser than in a plain fetch, so it never
+  turned blue (now its script writes them); 98y's first wait could match the previous test's finished web (now
+  it waits for this read's hub).
+- The 6.1 note "the live wall's tiles take two of three columns": now `auto-fit`, so two tiles fill the width.
+- First full 6.2 lab run: 141 run in 956 s, OK, 3 skipped (no tkinter); lab evidence 6.2.0: 108 records, 99 passed,
+  9 Windows-only "not testable here", none failed; UI-WEB GREEN. After it, two refinements (then a second full
+  run, below): switching `crawlWeb` off now clears SPHERE's web too (the panel sends an empty web; 98y checks it),
+  and a read you stopped ends with the spider resting in grey (only a read that went wrong ends red, hurt).
+- Second full run: 140 of 141. 98y's last check still expected a switched-off web to keep its knots (it is now
+  cleared on purpose); the check was fixed and 98y passed on its own. But that run's lab evidence said every piece
+  passed, UI-WEB too. So the lab itself had a bug:
+- Found in the lab itself (tests/test_spider2.py, not Spider): `tearDown` recorded each lab test from
+  `self._outcome.success`, which unittest (Python 3.11 and later; this lab runs 3.13) sets to True at the start of
+  each part of a test, tearDown included: every lab test went into the lab column as passed, failed or skipped.
+  No shipped evidence hid a failure (each came from a fully green run), but since 5.0 (this lab has no tkinter)
+  DK-NOTE and DK-CONFIG were green in the lab column from skipped tests 71, 72 and 83. Now `outcome()` reads the
+  test's own failures, errors and skips (subtests too; a probe checks a failing, an erroring, a skipped, a
+  failing-subtest and a passing test); a skip is "not tested here" with its reason (YELLOW), never a pass or a
+  failure. Run three was stopped at the start for this; run four (141, OK) showed the skip problem (skips became
+  red), fixed as above.
+- Run five: 140 of 141, and the fixed lab showed it at once: 98t's "the PIN is never written down" check found
+  the lab's wrong PIN, 4321, inside a random hash of a ledger line (`bba4321d...`), and RC-REMOTE, POL-RISKY and
+  NOTE-SEND went red. Not a Spider bug: 98t's two PIN checks now read what the lines say without their hashes
+  (`silk_text()`, as 98u already did), and the Debug log's check looks for the PIN as a number of its own.
+- Verification (Linux lab only; nothing has run on Windows): sixth full run `python -W default -m unittest
+  tests.test_helper tests.test_spider2` = 141 run in 964 s, OK, 3 skipped (no tkinter). New: 98y; 47 expects
+  UI-WEB. Node 120/120 over the eight suites (new: test_web, 11). `make_lego.py --check` ok. Lab evidence 6.2.0:
+  108 records, 97 passed, none failed, 11 "not tested here" (the 9 Windows-only pieces, and DK-NOTE and DK-CONFIG,
+  whose lab tests need tkinter); UI-WEB GREEN.

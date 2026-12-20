@@ -555,6 +555,54 @@ KINDS = {
 }
 
 
+# Spider's web (6.2): a small sample site for Read site to draw as a web. Pages link to each other
+# (some back home, some across), one is refused by robots.txt (/private/), one is missing (404), one
+# link is a file (never read, never drawn), one leaves the site, and one page is thin (so Spider opens
+# it in its own window to read it). Sample data, made up for the lab.
+def _garden_site():
+    say = {
+        "home": "The Lakeside Garden Club meets every second Saturday by the lake. Members share seeds, tools and advice.",
+        "roses": "Roses like sun, rich soil and water at their roots rather than on their leaves.",
+        "herbs": "Herbs grow well in pots by the kitchen door, where they are easy to pick.",
+        "vegetables": "The club's vegetable beds are planted in rows that turn with the seasons.",
+        "trees": "Old trees give shade to the garden and homes to birds and squirrels.",
+        "events": "Spring and autumn bring the club's two big days: the seed swap and the harvest supper.",
+        "about": "The club began in 1987 with six neighbours and one borrowed wheelbarrow.",
+        "leaf": "This page is part of the sample garden site the lab reads to draw Spider's web.",
+    }
+    def page(title, key, links):
+        text = " ".join([say[key]] * 5)               # long enough that a light read is enough
+        items = "".join("<li><a href='%s'>%s</a></li>" % (h, t) for h, t in links)
+        return ("<html><head><title>%s</title></head><body><h1>%s</h1><p>%s</p><ul>%s</ul></body></html>"
+                % (title, title, text, items))
+    out = {
+        "/garden/": page("Lakeside Garden Club", "home", [
+            ("/garden/roses", "Roses"), ("/garden/herbs", "Herbs"), ("/garden/vegetables", "Vegetables"),
+            ("/garden/trees", "Trees"), ("/garden/events", "Events"), ("/garden/about", "About"),
+            ("/garden/old-news", "Old news"), ("/private/garden-notes", "Notes"),
+            ("/garden/pictures.zip", "All our pictures"), ("https://elsewhere.invalid/garden", "Another club")]),
+        "/garden/roses": page("Roses", "roses", [("/garden/roses/climbing", "Climbing roses"), ("/garden/roses/shrub", "Shrub roses"), ("/garden/herbs", "Herbs")]),
+        "/garden/herbs": page("Herbs", "herbs", [("/garden/herbs/basil", "Basil"), ("/garden/herbs/mint", "Mint"), ("/garden/", "Home")]),
+        "/garden/vegetables": page("Vegetables", "vegetables", [("/garden/vegetables/tomatoes", "Tomatoes"), ("/garden/vegetables/beans", "Beans"), ("/garden/roses", "Roses")]),
+        "/garden/trees": page("Trees", "trees", [("/garden/trees/oak", "The old oak")]),
+        "/garden/events": page("Events", "events", [("/garden/events/spring", "Seed swap"), ("/garden/events/autumn", "Harvest supper")]),
+        "/garden/about": page("About the club", "about", [("/garden/", "Home")]),
+    }
+    for path, title in (("/garden/roses/climbing", "Climbing roses"), ("/garden/roses/shrub", "Shrub roses"), ("/garden/herbs/basil", "Basil"),
+                        ("/garden/herbs/mint", "Mint"), ("/garden/vegetables/tomatoes", "Tomatoes"), ("/garden/vegetables/beans", "Beans"),
+                        ("/garden/trees/oak", "The old oak"), ("/garden/events/spring", "Seed swap")):
+        out[path] = page(title, "leaf", [("/garden/", "Home")])
+    # thin to a plain fetch (its words are written by the page's own script), so Spider opens it in its window: a blue knot
+    out["/garden/events/autumn"] = ("<html><head><title>Harvest supper</title></head><body><p>Soon.</p><script>"
+                                    "document.body.insertAdjacentHTML('beforeend', '<p>' + 'The harvest supper is on the last Saturday of September, "
+                                    "in the hall by the lake. Bring a dish to share. '.repeat(4) + '</p>');</script></body></html>")
+    out["/private/garden-notes"] = "<html><body><p>should never be read: robots.txt says no</p></body></html>"
+    return out
+
+
+SITE.update(_garden_site())
+
+
 def chat_page(path):
     if path == "/ai/login":
         return "<html><body><h1>Please log in</h1><button>Log in</button></body></html>"

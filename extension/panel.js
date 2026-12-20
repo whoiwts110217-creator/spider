@@ -25,6 +25,8 @@ import * as B from './lib/brain.js';
 import { Emblem, STATE_WORD } from './lib/emblem.js';
 import { prefersCalm } from './lib/look.js';
 import * as TL from './lib/steps.js';
+import { WebView } from './lib/web-draw.js';
+import { knotLabel, hostOf } from './lib/web.js';
 
 const $ = (s) => document.querySelector(s);
 // Every setting, its safe default and its words live in lib/settings.js (the
@@ -61,7 +63,7 @@ let selftesting = false;
 let mode = 'do';
 let pending = null;            // the card waiting for you
 let cardSeq = 0;
-const state = { status: 'Starting', kind: 'idle', waiting: null, log: [], result: null, swarm: null };
+const state = { status: 'Starting', kind: 'idle', waiting: null, log: [], result: null, swarm: null, web: null };
 let emblem = null;             // the living emblem in the header (lib/emblem.js)
 const steps = TL.newTimeline();   // the mission card's timeline, built from the engine's live signals (lib/steps.js)
 const STATE_VAR = { idle: '--state-idle', thinking: '--state-thinking', research: '--state-research', browser: '--state-browser', desktop: '--state-desktop',
@@ -336,6 +338,8 @@ const ui = {
   },
   // Every change of what Spider does goes to the live feed (6.1, lib/live.js: your phone, when you ask for it).
   feed(live, patch) { if (liveFeed) liveFeed.see(live, patch); },
+  // Spider's web (6.2): what Read site does, drawn as it does it.
+  web(ev) { webEvent(ev); },
   // The swarm board (6.0): one row per task, in its worker's colour. Clicking a row shows its window.
   swarm(rows) {
     state.swarm = rows;
@@ -417,6 +421,43 @@ const ui = {
     if (row.children.length) r.append(row);
   },
 };
+
+// ---------------------------------------------------------------- Spider's web (6.2)
+// Read site draws the site as an orb web while it reads it (lib/web.js, lib/web-draw.js): the start
+// page in the middle, a ring for each link depth, and the spider walking the real thread to each page
+// as Spider starts reading it. SPHERE hears the same events and draws a bigger one (a snapshot when it
+// joins late). Settings, Research and reading: "Draw the site's web while Spider reads it".
+let webView = null, webSeq = 0;
+const WEB_HELP = 'Click a knot to see its page; double-click opens it. Gold: read · blue: read in Spider\'s window · red: could not be read · grey: refused (robots.txt or your lists)';
+function webCalm() { return (settings && settings.reduceMotion === true) || ((!settings || settings.pageSpiderSystemCalm !== false) && prefersCalm()); }
+function webShow(on) { const b = $('#webboard'); if (b) b.classList.toggle('hidden', !on); if (!on) state.web = null; }
+function webEvent(ev) {
+  if (!ev || !ev.op || (settings && settings.crawlWeb === false)) return;
+  if (!webView) {
+    const cv = $('#web_canvas');
+    if (!cv) return;
+    webView = new WebView(cv, { most: Number(settings.crawlWebMost) || 150, calm: webCalm, onPick: webInfo,
+      onOpen: (k) => { const u = k && (k.final || k.url); if (isWebUrl(u)) chrome.tabs.create({ url: u, active: true }).catch(() => {}); } });
+  }
+  if (ev.op === 'start') { webShow(true); $('#web_host').textContent = hostOf(ev.url); webInfo(null); }
+  webView.apply(ev);
+  const W = webView.web;
+  $('#web_sum').textContent = W.summary() + (W.status ? ` · ${W.status === 'DONE' ? 'finished' : W.status.toLowerCase()}` : '');
+  state.web = { host: W.host, status: W.status, counts: W.counts(), summary: W.summary() };
+  webSeq++;
+  R.emit('web', { ev, seq: webSeq });
+  if (ev.op === 'start' || ev.op === 'end') debug('web', ev.op, { host: W.host, counts: W.counts() }, 2);
+}
+function webInfo(k) {
+  const box = $('#web_info');
+  if (!box) return;
+  if (!k) { box.textContent = WEB_HELP; return; }
+  const how = { queued: 'waiting to be read', reading: 'reading now',
+    read: `read${k.n ? ' (page ' + k.n + ')' : ''}, ${k.chars} characters${k.via === 'browser' ? ', opened in Spider\'s window' : ''}`,
+    failed: 'could not be read: ' + (k.why || '?'), refused: 'refused: ' + (k.why || '?') }[k.state] || k.state;
+  box.textContent = `${knotLabel(k, 60)} · ${k.final || k.url} · ${how}${k.more ? ` · ${k.more} more links not drawn` : ''}`;
+}
+function webSnapshot() { return { snap: webView && webView.web.list.length ? webView.web.snapshot() : null, seq: webSeq }; }
 
 // ---------------------------------------------------------------- the live wall (6.1)
 // A small, live picture of each swarm worker's page under the swarm board, taken in turn while you
@@ -615,6 +656,10 @@ async function applySettings() {
   if ($('#brain')) fillSelectors();
   if (remote) remote.poke();             // remote control follows its switches at once (lib/remote.js)
   wallRows(state.swarm || []);           // the live wall too (6.1): off clears it at once, on starts again
+  if (settings.crawlWeb === false) {                   // Spider's web (6.2): off hides it at once, here and on SPHERE
+    webShow(false);
+    if (webView && webView.web.list.length) { webView.clear(); R.emit('web', { snap: null, seq: ++webSeq }); }
+  }
   if (document.querySelector('#autoallow')) showAuto();
   if ($('#project') && document.activeElement !== $('#project')) $('#project').value = settings.project || '';
   if ($('#loopruns') && document.activeElement !== $('#loopruns')) $('#loopruns').value = settings.loopRuns;
@@ -882,6 +927,7 @@ async function go(opts = {}) {
   if (silk.broken) log('⚠', 'The silk ledger was changed by someone: Spider keeps working because of your setting (Settings, Protections). ' + silk.broken);
   $('#result').className = 'hidden';
   state.result = null;
+  if (mode !== 'crawl') webShow(false);                       // Spider's web belongs to the read it drew
   setStatus('Starting', 'work');
   if (text) R.addTaskHistory(mode, text).then(renderRecent).catch(() => {});
   try {
@@ -1014,7 +1060,7 @@ async function proveIt(opts = {}) {
   log('🧪', 'Self-test started.');
   try {
     const t = new SelfTest({ engine, helper, ui, settings, hooks: { runSchedule, makeReport, notes: () => state.notes || [], remote: (text, ch) => runRemote(text, ch),
-      wall: { force: (on) => { wall.force = !!on; if (on) wallSoon(100); }, state: wallState } } });
+      wall: { force: (on) => { wall.force = !!on; if (on) wallSoon(100); }, state: wallState }, web: () => webView } });
     const r = await t.run({ interactive: opts.interactive !== false, desktop: opts.desktop !== false, only: opts.only || null });
     const bad = r.records.filter((x) => x.pass === false);
     ui.result({ title: 'Self-test finished', text: `${r.env.label}\n${r.passed} passed, ${r.failed} failed, ${r.open} not run, in ${r.seconds}s.` +
@@ -1459,6 +1505,7 @@ function snapshot() {
     wall: { on: settings.liveWall !== false, every: Number(settings.liveWallEvery) || 3, running: !!wall.timer || wall.busy,
       tiles: ($('#sw_wall') || { children: [] }).children.length, taken: wall.taken, missed: wall.missed, last: wall.last,
       lastAt: wall.lastAt ? new Date(wall.lastAt).toISOString() : '' },
+    web: { on: settings.crawlWeb !== false, most: Number(settings.crawlWebMost) || 150, view: webView ? webView.state() : null },   // 6.2: Spider's web
     pageSpiders: crawlPorts.size,
     loosened: SET.loosened(settings), notes: startNotes.slice(), log: state.log.slice(-40),
   };
@@ -1988,6 +2035,7 @@ async function main() {
     else if (m.cmd === 'prefill') { R.emit('ack', { cmd: 'prefill' }); prefillFrom('SPHERE', m.mode, m.text); }
     else if (m.cmd === 'open') { R.emit('ack', { cmd: 'open' }); openSheet(m.sheet, m.find); }
     else if (m.cmd === 'checkais') { R.emit('ack', { cmd: 'checkais' }); $('#checkais').click(); }
+    else if (m.cmd === 'web-sync') R.emit('web', webSnapshot());          // SPHERE joined late: the web so far
   });
   $('#proveit').addEventListener('click', () => proveIt());
   $('#resumego').addEventListener('click', resume);
@@ -2106,6 +2154,9 @@ window.spider = {
   remote: () => (remote ? Object.assign(JSON.parse(JSON.stringify(remote.info)), { holder: remoteHolder, locked: pinLocked() }) : null),
   remoteCommand: (text, channel = 'phone') => runRemote(String(text), channel),
   pageSpiders: () => crawlPorts.size,
+  web: () => (webView ? webView.state() : null),          // Spider's web (6.2)
+  webView: () => webView,
+  webSnapshot,
   desktop: () => desk,
   openDesktop,
   press: (label) => {

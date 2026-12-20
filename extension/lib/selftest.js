@@ -78,6 +78,7 @@ export const TESTS = [
   { id: 'remote', kind: 'auto', blocks: ['RC-REMOTE'], name: "Remote control: Spider's SPHERE page asks for the status and it goes in the ledger; a command topic (the helper's stand-in for ntfy.sh, on this PC) is read and answered under the rules Spider ships with" },
   { id: 'wall', kind: 'auto', blocks: ['UI-WALL'], name: "The live wall: a swarm of two (Spider's own brain, each waits a few seconds on its page), and the panel shows a live picture of each worker's page under the swarm board" },
   { id: 'live', kind: 'auto', blocks: ['RC-LIVE', 'RC-SCREEN'], name: "Live from afar: a short task's live feed and a picture of a test page go to a command topic (the helper's stand-in for ntfy.sh) as ntfy takes them, with no task words; from Spider's SPHERE page the phone-only commands are refused and the ledger says so" },
+  { id: 'web', kind: 'auto', blocks: ['UI-WEB'], name: "Spider's web: Read site reads the lab's garden site and the panel draws it as it reads: a knot for each page in the colour of how it went (a page that is not there, one robots.txt keeps Spider off), the threads Spider followed, and the spider's walk to each page" },
   { id: 'localai', kind: 'auto', blocks: ['AI-LOCAL'], name: 'A local AI: Spider talks to an AI program on this PC (the helper\'s stand-in for Ollama) and gets an answer, written in the ledger first' },
   { id: 'approve', kind: 'click', blocks: ['POL-APPROVE', 'BR-OPERATE', 'SKL-LEARN', 'UI-WHY', 'UI-CRAWL'], name: 'A task with clicks: you press Allow on Spider\'s cards (and Spider learns it); the panel says why it waits; the spider on the page walks to each thing first' },
   { id: 'replay', kind: 'click', blocks: ['SKL-REPLAY'], name: 'The same task again: saved steps replay without asking the AI (press Allow + trust once)' },
@@ -992,6 +993,33 @@ export class SelfTest {
       bits.push(`"screen" from the SPHERE page: ${said.startsWith('Not done') ? 'refused' : 'NOT refused'}${kept ? ', in the ledger' : ', NOT in the ledger'}`);
     }
     return [ok, bits.join('; ')];
+  }
+
+  // 6.2: Spider's web. Read site reads the lab's garden site (among its links a page that is not
+  // there, one robots.txt keeps Spider off, a file and another site), and the panel draws it while it
+  // reads: a knot for each page in the colour of how it went, the threads Spider followed, and a walk
+  // of the spider to each page Spider starts reading. Files and other sites are never drawn.
+  async t_web() {
+    if (!this.hooks.web) return [null, 'needs the panel'];
+    const e = this.engine;
+    const was = e.settings;
+    e.settings = Object.assign({}, was, { approvePlans: 'auto', crawlDelayMs: 150, crawlDepth: 3, crawlSameSite: true, crawlRobots: true, crawlWeb: true, crawlWebMost: 150 });
+    try {
+      const r = await e.crawl(`${this.base}/garden/`, 9);
+      const v = this.hooks.web();
+      if (!v) return [false, `${r.status}: the panel drew no web`];
+      const s = v.state(), W = v.web, c = s.counts;
+      const k = (path) => W.get(this.base + path) || {};
+      const gone = c.read + c.failed + c.refused;                   // every page Spider went to (the hub needs no walk)
+      const bits = [`${r.status}: ${s.summary}`, `${s.knots} knots, ${s.cross} links between known pages`, `${s.walks} walks`];
+      const ok = r.status === 'DONE' && s.status === 'DONE' && c.read === 9 && W.list[0] && W.list[0].title === 'Lakeside Garden Club'
+        && k('/garden/old-news').state === 'failed' && k('/private/garden-notes').state === 'refused'
+        && !W.list.some((x) => /\.zip$|elsewhere\.invalid/.test(x.url)) && s.cross >= 1 && s.walks === gone - 1
+        && s.at >= 0 && W.list[s.at].state === 'read' && W.list.every((x) => x.depth === 0 || x.parent >= 0);
+      if (k('/garden/old-news').state !== 'failed') bits.push('the missing page was drawn as ' + (k('/garden/old-news').state || 'nothing'));
+      if (k('/private/garden-notes').state !== 'refused') bits.push('the robots.txt page was drawn as ' + (k('/private/garden-notes').state || 'nothing'));
+      return [ok, bits.join('; ')];
+    } finally { e.settings = was; }
   }
 
   // 6.0: an AI program on this PC (here the helper's stand-in for Ollama); your own local AI, if you chose one, is only reported
