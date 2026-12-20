@@ -1,6 +1,95 @@
-# Spider 6.2: the browser extension, the helper, Spider Desktop, skills, SPHERE, MILLENNIUM, LEGO, Settings and Debug
+# Spider 6.3: the browser extension, the helper, Spider Desktop, skills, SPHERE, MILLENNIUM, LEGO, Settings and Debug
 
 **To install it, read INSTRUCTIONS.txt.** This file is for anyone looking under the hood.
+
+## What's new in Spider 6.3: what changed since Spider last read a site
+
+6.2 drew Read site's crawl as it happens. 6.3 gives the web a memory: Spider remembers each site it read, and
+the next read of the same site shows what changed since, on the web, in the result, at the top of the file
+and, from a schedule, as an alert that comes only when something changed.
+
+- **The memory** (`lib/web-memory.js`, pure, Node-tested). One record per site (origin) in
+  `chrome.storage.local` (`webmem:<origin>`, with an index `webmem:index`), on this PC only. For each page
+  read: its address, its title (120 characters at most), an FNV-1a code of all its words, one code per line
+  (400 at most) and its length; for a page that failed, why (80 characters); for a link found but not read,
+  only that Spider saw it. Never the words: the new lines a report shows come from the page as Spider reads it
+  now. At most 3000 pages per site (the longest unseen go first) and `crawlRememberSites` sites (50 as shipped;
+  the site read longest ago is forgotten first). Two different lines can share a code, rarely: then a changed
+  line can go unnoticed, but a page that did not change is never called changed (the page's own code covers
+  all of its words).
+- **How a page changed** (`pageChange`): *new* (Spider never met it, and found it on a page it had read
+  before: the link is new), *read for the first time* (never read before, but not new to the site: it was only
+  linked, or found on a page Spider had not read, so it is not called new), *changed* (its title or words;
+  with its new lines, the first `crawlChangeLines`, 8 as shipped, and how many lines are gone), *the same*,
+  *now fails* (read before, fails now), *works again* (failed before, read now). A page read before that this
+  read did not reach is "not checked this time", never "gone". A read you stopped is remembered too: what it
+  read is true.
+- **Where it shows**: a ring on each new (mint), changed (orange), now failing (red dashes) and working again
+  (mint dashes) knot of the web, pulsing once as Spider finds the change (Less motion: the ring, no pulse);
+  a line under the web, with the rings' key, like "Since Dec 20, 10:31: 1 new · 2 changed · 1 now fails ·
+  14 the same"; SPHERE shows both (a late SPHERE gets them in the snapshot). A click on a ringed knot says how
+  its page changed, with its first new line. The result's first line says the same, and each changed page is
+  marked ("Roses (changed: 1 new line, 0 gone)", "✕ About the club: now fails (HTTP 404)"). The text file starts
+  with "WHAT CHANGED SINCE DEC 20, 10:31": the new pages, each changed page with its new lines, the pages
+  that now fail, the pages that work again, and the pages read for the first time. The silk gets
+  `TASK … CHANGES Since …: 1 new · 2 changed · …`: counts only, never words. The first read of a site says
+  "First read of this site: Spider remembers it, to show what changed next time".
+- **A schedule that reads a site again** (kind `site`, "Read a site again and tell me what changed", with
+  "Pages to read at most"): it runs Read site (with its plan card as your settings say) and tells you only
+  when a page is new, changed, failing or working again: a notification of its own kind (`site`) whose words
+  name the changes, the ones that matter most first (new, works again, now fails, then changed). With phone
+  alerts on, the phone gets "A site Spider reads for you changed" (the details only with "Put task details in
+  phone alerts"). The first run says it remembered the site; a run with nothing changed says "no change: …"
+  and tells nobody. With remembering off it fails and says why. SPHERE's schedule card and the graph say what
+  it does.
+- **Switches** (198 settings in 22 groups; Research and reading sites): `crawlRemember` "Remember each site's
+  web, to show what changed next time" (on; off: nothing new kept, nothing compared, and what was kept stays
+  until you forget it), `crawlRememberSites` "Sites remembered" (50, 1 to 1000), `crawlChangeLines` "New lines
+  shown for each changed page" (8, 0 to 200), `crawlChangeIgnoreNumbers` "Ignore numbers when comparing (dates,
+  times, counters)" (off: every change counts; on: each line is compared with its numbers left out, so a page
+  whose only change is a time or a counter is the same, and so is a price; codes made one way are never
+  compared with the other, so changing it starts each site afresh on its next read, which says so).
+- **The Debug page**: Storage: "Sites' webs" (how many sites and pages, the newest) and "Forget the sites'
+  webs" after a typed YES (the silk gets `WEBS FORGOTTEN n site(s) (Debug page)`). What Spider is doing:
+  "What changed", and the "Spider's web" line ends with the change line. The owner's bay: a "Site memory" part
+  on the map with its live status, two Read site tips, 6.3 in the history, one more saying.
+- **Proof**: MILLENNIUM pieces UI-CHANGES and SCH-SITE (120 pieces). "Prove it on this PC" forgets the lab's
+  garden site, reads it (16 pages), has the helper change it (`/garden/flip?v=1`: a new Ponds page linked from
+  the start page, a new line on Roses, About gone), reads it again (1 new, 2 changed, 1 now fails, 14 the
+  same, 4 rings, the file starts with what changed), puts the garden back and runs a site schedule (CHANGED:
+  1 working again, 1 not checked this time, a notification), then puts everything back. Lab test 98z does it
+  through the panel: the board's line and rings (each pulsed once), a click on a changed knot, SPHERE, the
+  result, the file, the silk (counts, no words), the memory (codes, no words; robots.txt pages never kept), the
+  schedule form, the alert on the PC and the phone, a run with no change (no alert), the switch off (nothing
+  kept; a site schedule fails and says why), "Ignore numbers when comparing" switched on (the site starts
+  afresh and says why, then compares as usual), and the Debug page's Forget (nothing without YES). Test 47
+  expects both pieces. Node: tests/test_webmem.mjs (6 tests) and three more in tests/test_web.mjs (14).
+- **Found while building it**: the first read's sentence was worded three ways (the web, the result, the
+  memory module); there is one now. The schedule's 200-character note cut off the page that works again
+  behind two changed pages; the changes are now named most important first. A site alert first went out as
+  "A page you watch changed" (the watch kind); it has its own kind and words now. Lab test 98y (6.2) began to
+  see "read for the first time" on its knots, because every lab page is on one site and earlier lab tests read
+  it first: it now starts from a forgotten site. The Debug page first said "codes only", but titles are kept
+  too; it says "addresses, titles and codes, never the words" now. In the first recording of a second read, a
+  page that now fails was named by its address (it has no title now: it keeps the one Spider read before), and
+  on SPHERE that name ran under the resting spider (other knots' names now keep off its legs too, with a Node
+  test that put a name on it before). Real sites that show a date or a counter on every page would be
+  "changed" on every read: "Ignore numbers when comparing" was added for them.
+- **Found by the first full 6.3 lab run** (141 of 142): the panel keeps its newest 30 notifications, and
+  checks that counted them ("the ones after the 30th") found none once the list was full. 98z failed that
+  way, though the site alert was there, and "Prove it" had the same flaw in two places, the 6.3 site schedule
+  and the watch check from 2.4 (NOTE-SEND), so on a busy PC it could have said "no notification went out"
+  when one did. Each notification now has a number (`n`), the checks look for numbers after a moment, and
+  98z fills the list (31 notifications) before its schedule runs, so it proves this with a full list.
+- **Found by the third full 6.3 lab run** (141 of 142; the second was cut off at 132 of 142, with nothing
+  failed, when the session running it paused): lab test 88 (4.3: a failed run is not learned) read the log the
+  moment the result showed, but Spider writes "Not learned" after it is free again (it learns last), so the
+  check could miss it, and the run's evidence file showed the replay pieces (SKL-REPLAY, FAST-FINISH) red. The
+  test now waits for the learned skill and for that line. That Spider says it is free a moment before it has
+  saved what it learned is noted for 6.4.
+- Versions: Spider 6.3.0. The helper program (3.1.1) and Spider Desktop (1.2.2) did not change; the helper's
+  test pages (`helper/selftest_fixtures.py`) gained the garden's changed version and `/garden/flip`, so
+  install the helper folder from the 6.3 zip too.
 
 ## What's new in Spider 6.2: Spider's web
 
@@ -931,7 +1020,7 @@ The tests use Python 3 plus Google Chrome or Chrome for Testing, and need nothin
 Chrome, which drives fake websites and fake AIs on 127.0.0.1. These include a planner AI that answers
 like ChatGPT (and writes Python), a page that tries to approve Spider's actions by itself, a login
 wall, a hung AI, a tampered ledger, a session cut off mid-task, a missing helper, and the full
-in-browser self-test, learning and replay, vision, schedules and updates, guessing, starter skills and repo installs, the swarm, remote control, the live feed and wall, and Spider's web. 141 tests in 6.2 (35 helper + 106 extension; 3 need tkinter and are skipped without it), about 16 minutes. A full run writes `extension/evidence/lab.json`. The Node tests (no browser) run with `node --test tests/*.mjs` (120 in 6.2).
+in-browser self-test, learning and replay, vision, schedules and updates, guessing, starter skills and repo installs, the swarm, remote control, the live feed and wall, Spider's web, and what changed since the last read. 142 tests in 6.3 (35 helper + 107 extension; 3 need tkinter and are skipped without it), about 17 minutes. A full run writes `extension/evidence/lab.json`. The Node tests (no browser) run with `node --test tests/*.mjs` (129 in 6.3).
 
 ## What is NOT proven yet (honest status)
 

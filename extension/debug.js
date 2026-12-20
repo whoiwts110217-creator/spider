@@ -14,6 +14,7 @@ import { CHANNEL, LEVELS, savedTrail, catchPageErrors } from './lib/debug.js';
 import { Tab } from './lib/tab.js';
 import { LocalChat, localTarget } from './lib/local-ai.js';
 import { topicUrl } from './lib/remote.js';
+import * as WM from './lib/web-memory.js';
 
 const $ = (s) => document.querySelector(s);
 const store = new SettingsStore();
@@ -302,7 +303,11 @@ async function renderNow() {
     // 6.2
     ["Spider's web", s.web ? (!s.web.on ? 'off (Read site draws nothing)' : !(s.web.view && s.web.view.knots) ? `on, at most ${s.web.most} pages drawn · nothing read yet`
       : `${s.web.view.host} · ${s.web.view.summary} · ${s.web.view.status ? (s.web.view.status === 'DONE' ? 'finished' : s.web.view.status.toLowerCase()) : 'reading'} · ` +
-        `${s.web.view.knots} knots (at most ${s.web.most}) · ${s.web.view.walks} walks${s.web.view.calm ? ' (Less motion: no walking)' : ''}`) : '?'],
+        `${s.web.view.knots} knots (at most ${s.web.most}) · ${s.web.view.walks} walks${s.web.view.calm ? ' (Less motion: no walking)' : ''}` +
+        (s.web.view.changeLine ? ` · ${s.web.view.changeLine}` : '')) : '?'],
+    // 6.3
+    ['What changed', s.web ? (s.web.remember === false ? 'off (Spider keeps nothing of the sites it reads)'
+      : `on: Spider remembers up to ${s.web.sites} sites${s.web.numbers ? ', and ignores numbers when comparing' : ''} (Storage tab: how many now, and "Forget the sites' webs")`) : '?'],
   ];
   dl.replaceChildren(...facts.flatMap(([k, v]) => [el('dt', '', k), el('dd', '', String(v))]));
   $('#nowlog').replaceChildren(...(s.log || []).slice().reverse().map((l) => el('li', '', typeof l === 'string' ? l : `${l.icon || ''} ${l.text || JSON.stringify(l)}`)));
@@ -444,6 +449,7 @@ async function renderLedger() {
 // every setting marked secret (phone address, command topic, access token, PIN) is never shown here
 const SECRET_KEYS = { settings: SET.SETTINGS.filter((d) => d.secret).map((d) => d.key) };
 async function renderStorage() {
+  renderWebMemory();
   const all = await chrome.storage.local.get(null);
   const rows = Object.keys(all).sort().map((k) => [k, new Blob([JSON.stringify(all[k])]).size]);
   const total = rows.reduce((a, [, b]) => a + b, 0);
@@ -472,6 +478,28 @@ async function renderStorage() {
     tr.append(el('td', '', k), el('td', '', size < 1024 ? `${size} B` : `${(size / 1024).toFixed(1)} KB`), act);
     return tr;
   }));
+}
+
+// 6.3: what Spider remembers of the sites Read site read (fingerprints, never words), and a way to forget it
+async function renderWebMemory() {
+  const idx = await WM.memoryIndex(chrome.storage.local);
+  const pages = idx.reduce((n, x) => n + (Number(x.pages) || 0), 0);
+  const host = (o) => { try { return new URL(o).host; } catch (e) { return o; } };
+  $('#webmeminfo').textContent = idx.length
+    ? `Sites' webs (to show what changed): ${idx.length} site${idx.length === 1 ? '' : 's'}, ${pages} pages: addresses, titles and codes, never the words · newest: ${host(idx[0].origin)}, ${WM.sinceWords(idx[0].at)}`
+    : 'Sites\' webs (to show what changed): none remembered yet';
+  $('#webmemforget').classList.toggle('hidden', !idx.length);
+}
+
+async function forgetWebs() {
+  const idx = await WM.memoryIndex(chrome.storage.local);
+  if (!idx.length) return;
+  const w = prompt(`Forget the webs of ${idx.length} site${idx.length === 1 ? '' : 's'}? The next Read site of each then starts afresh (nothing to compare with). This cannot be undone.\n\nType YES to forget them.`);
+  if (!w || w.trim().toUpperCase() !== 'YES') return;
+  const n = await WM.forgetMemory(chrome.storage.local);
+  try { if (store.silk && store.silk.writable()) await store.silk.append('KEEPER', 'DECISION', `WEBS FORGOTTEN ${n} site(s) (Debug page)`); } catch (e) { /* locked */ }
+  toast(`Forgot the webs of ${n} site${n === 1 ? '' : 's'}.`);
+  renderStorage();
 }
 
 // ---------------------------------------------------------------- report
@@ -536,6 +564,7 @@ async function main() {
     setTimeout(renderLedger, 400);
   });
   $('#storereload').addEventListener('click', renderStorage);
+  $('#webmemforget').addEventListener('click', forgetWebs);
   $('#makereport').addEventListener('click', async () => {
     $('#reportinfo').textContent = 'Making the report...';
     const r = await ask({ t: 'cmd', cmd: 'report' }, 60000);

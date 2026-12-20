@@ -22,6 +22,7 @@ import * as RM from './remote.js';
 import { LiveFeed } from './live.js';
 import { LocalChat } from './local-ai.js';
 import { BUILT_IN_BRAINS } from './ai.js';
+import * as WM from './web-memory.js';
 
 const evaluate = async (tab, expr) => {
   const r = await tab.send('Runtime.evaluate', { expression: expr, returnByValue: true });
@@ -79,6 +80,7 @@ export const TESTS = [
   { id: 'wall', kind: 'auto', blocks: ['UI-WALL'], name: "The live wall: a swarm of two (Spider's own brain, each waits a few seconds on its page), and the panel shows a live picture of each worker's page under the swarm board" },
   { id: 'live', kind: 'auto', blocks: ['RC-LIVE', 'RC-SCREEN'], name: "Live from afar: a short task's live feed and a picture of a test page go to a command topic (the helper's stand-in for ntfy.sh) as ntfy takes them, with no task words; from Spider's SPHERE page the phone-only commands are refused and the ledger says so" },
   { id: 'web', kind: 'auto', blocks: ['UI-WEB'], name: "Spider's web: Read site reads the lab's garden site and the panel draws it as it reads: a knot for each page in the colour of how it went (a page that is not there, one robots.txt keeps Spider off), the threads Spider followed, and the spider's walk to each page" },
+  { id: 'changes', kind: 'auto', blocks: ['UI-CHANGES', 'SCH-SITE'], name: "What changed: Read site reads the lab's garden site, the site changes (a new page, a changed page, a page gone), and the next read finds exactly those, on the web and in the file; then a scheduled re-read finds the way back and tells you. The lab's garden is forgotten afterwards" },
   { id: 'localai', kind: 'auto', blocks: ['AI-LOCAL'], name: 'A local AI: Spider talks to an AI program on this PC (the helper\'s stand-in for Ollama) and gets an answer, written in the ledger first' },
   { id: 'approve', kind: 'click', blocks: ['POL-APPROVE', 'BR-OPERATE', 'SKL-LEARN', 'UI-WHY', 'UI-CRAWL'], name: 'A task with clicks: you press Allow on Spider\'s cards (and Spider learns it); the panel says why it waits; the spider on the page walks to each thing first' },
   { id: 'replay', kind: 'click', blocks: ['SKL-REPLAY'], name: 'The same task again: saved steps replay without asking the AI (press Allow + trust once)' },
@@ -588,17 +590,22 @@ export class SelfTest {
     }
   }
 
+  // The panel keeps its newest 30 notifications, each numbered: these tell which came after a moment
+  // (counting them would miss every one once the list is full: found by the 6.3 lab).
+  noteMark() { return (this.hooks.notes() || []).reduce((m, x) => Math.max(m, Number(x.n) || 0), 0); }
+  notesSince(mark) { return (this.hooks.notes() || []).filter((x) => (Number(x.n) || 0) > mark); }
+
   async t_watch() {
     if (!this.hooks.runSchedule) return [null, 'not available here'];
     const id = 'st' + this.nonce;
     const rec = await SC.addSchedule({ name: 'Self-test watch', kind: 'watch', url: `${this.base}/watch?id=${id}`, phrase: 'Blue widget price', when: { every: 1440 }, selftest: true, enabled: false });
     try {
-      const n0 = (this.hooks.notes() || []).length;
+      const n0 = this.noteMark();
       const a = await this.hooks.runSchedule(rec.id);
       await fetch(`${this.base}/watch/flip?id=${id}`);
       const b = await this.hooks.runSchedule(rec.id);
       const ok = /first look/.test(a.note) && b.status === 'CHANGED' && /\$17/.test(b.note) && /\$19/.test(b.note);
-      const notes = (this.hooks.notes() || []).slice(n0).filter((x) => x.kind === 'watch');
+      const notes = this.notesSince(n0).filter((x) => x.kind === 'watch');
       this.rec('NOTE-SEND', 'watch', this.settings.notify === false ? null : notes.length > 0,
         this.settings.notify === false ? 'notifications are off in Settings' : (notes.length ? 'a notification went out: ' + notes[0].title : 'no notification went out'));
       return [ok, `${b.status}: ${b.note}`, ['SCH-WATCH']];
@@ -1003,7 +1010,7 @@ export class SelfTest {
     if (!this.hooks.web) return [null, 'needs the panel'];
     const e = this.engine;
     const was = e.settings;
-    e.settings = Object.assign({}, was, { approvePlans: 'auto', crawlDelayMs: 150, crawlDepth: 3, crawlSameSite: true, crawlRobots: true, crawlWeb: true, crawlWebMost: 150 });
+    e.settings = Object.assign({}, was, { approvePlans: 'auto', crawlDelayMs: 150, crawlDepth: 3, crawlSameSite: true, crawlRobots: true, crawlWeb: true, crawlWebMost: 150, crawlRemember: false });
     try {
       const r = await e.crawl(`${this.base}/garden/`, 9);
       const v = this.hooks.web();
@@ -1020,6 +1027,50 @@ export class SelfTest {
       if (k('/private/garden-notes').state !== 'refused') bits.push('the robots.txt page was drawn as ' + (k('/private/garden-notes').state || 'nothing'));
       return [ok, bits.join('; ')];
     } finally { e.settings = was; }
+  }
+
+  // 6.3: what changed since the last read. The garden site read once, changed by the helper (/garden/flip: a new
+  // page, a changed page, a page gone), read again: exactly those changes, on the web and at the top of the file.
+  // Then a scheduled re-read of the site as it was finds the way back and tells you. Spider forgets the lab's
+  // garden before and after (it is not one of your sites).
+  async t_changes() {
+    if (!this.hooks.web || !this.hooks.runSchedule) return [null, 'needs the panel'];
+    const e = this.engine, was = e.settings, origin = new URL(this.base).origin, store = chrome.storage.local;
+    e.settings = Object.assign({}, was, { approvePlans: 'auto', crawlDelayMs: 100, crawlDepth: 3, crawlSameSite: true, crawlRobots: true, crawlWeb: true,
+      crawlWebMost: 150, crawlRemember: true, crawlRememberSites: Math.max(2, Number(was.crawlRememberSites) || 50), crawlChangeLines: 8 });
+    let rec = null;
+    try {
+      await WM.forgetMemory(store, origin);
+      await fetch(`${this.base}/garden/flip?v=0`);
+      const r1 = await e.crawl(`${this.base}/garden/`, 16);
+      const line1 = this.hooks.web().state().changeLine;
+      await fetch(`${this.base}/garden/flip?v=1`);
+      const r2 = await e.crawl(`${this.base}/garden/`, 16);
+      const v = this.hooks.web(), s = v.state(), W = v.web, c = r2.changes || {};
+      const k = (path) => W.get(this.base + path) || {};
+      const file = (this.hooks.lastFile && this.hooks.lastFile()) || '';
+      const bits = [`first read: ${r1.status} (${line1})`, `after the change: ${r2.status}: ${s.changeLine}`, `${s.marks} rings on the web`];
+      let ok = r1.status === 'DONE' && !r1.since && /^First read/.test(line1) && r2.status === 'DONE' && !!r2.since
+        && c.new === 1 && c.changed === 2 && c.fails === 1 && c.back === 0 && c.first === 0 && c.same === 14
+        && k('/garden/ponds').change === 'new' && k('/garden/roses').change === 'changed' && k('/garden/').change === 'changed'
+        && k('/garden/about').change === 'fails' && /Rose pruning day is March 3/.test(k('/garden/roses').first) && s.marks === 4;
+      if (file && !/^WHAT CHANGED SINCE /.test(file)) { ok = false; bits.push('the file does not start with what changed'); }
+      // the scheduled re-read: the garden goes back (Ponds no longer linked, About works again)
+      await fetch(`${this.base}/garden/flip?v=0`);
+      rec = await SC.addSchedule({ name: 'Self-test site watch', kind: 'site', url: `${this.base}/garden/`, pages: 16, when: { every: 1440 }, selftest: true, enabled: false });
+      const n0 = this.noteMark();
+      const a = await this.hooks.runSchedule(rec.id);
+      const told = this.notesSince(n0).filter((x) => x.kind === 'site');
+      bits.push(`scheduled re-read: ${a.status}: ${a.note}`);
+      ok = ok && a.status === 'CHANGED' && /1 working again/.test(a.note) && /1 not checked this time/.test(a.note);
+      if (this.settings.notify !== false && !told.length) { ok = false; bits.push('no notification went out'); }
+      return [ok, bits.join('; ')];
+    } finally {
+      e.settings = was;
+      if (rec) await SC.removeSchedule(rec.id);
+      try { await fetch(`${this.base}/garden/flip?v=0`); } catch (err) { /* the helper went away */ }
+      await WM.forgetMemory(store, origin);
+    }
   }
 
   // 6.0: an AI program on this PC (here the helper's stand-in for Ollama); your own local AI, if you chose one, is only reported

@@ -233,6 +233,10 @@ button.k-trust { background: color-mix(in srgb, var(--cf-green) 16%, transparent
 #webboard .websum { flex: 1 1 100%; font: 600 .7rem var(--cf-font-mono); color: var(--cf-ink-3); margin-top: .1rem; }
 #webboard .webcanvas { display: block; width: 100%; height: 250px; border-radius: var(--cf-radius-m); }
 #webboard .webinfo { margin-top: .3rem; color: var(--cf-ink-2); font-size: .76rem; overflow-wrap: anywhere; min-height: 1.1em; }
+#webboard .webchg, .webcard .wchg { margin-top: .3rem; font: 600 .7rem var(--cf-font-mono); color: var(--cf-ink-2); }
+.webchg .ring, .wchg .ring { display: inline-block; width: .62rem; height: .62rem; border-radius: 50%; border: 2px solid currentColor; vertical-align: -.08rem; margin: 0 .2rem 0 .45rem; }
+.webchg .ring.dash, .wchg .ring.dash { border-style: dashed; }
+.webchg .legend, .wchg .legend { display: block; margin-top: .15rem; color: var(--cf-ink-3); font-weight: 500; }
 
 #swarm {
   margin: .6rem .85rem 0; padding: .55rem .7rem .6rem; border-radius: var(--cf-radius-l);

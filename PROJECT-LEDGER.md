@@ -1,9 +1,10 @@
 # Spider: project ledger (read this first)
 
-Updated 2026-12-20 by a Claude session (Spider 6.2: Spider's web: Read site draws the site it reads as an orb web
-in the panel and on SPHERE, with the spider walking the real threads to each page; built on 6.1, live from afar
-and on every screen, and 6.0, the swarm, Spider's own brain and a local AI, remote control, and a switch for every
-limit). Short on purpose: the history is in WORKLOG.md.
+Updated 2026-12-20 by a Claude session (Spider 6.3: what changed: Spider remembers each site Read site read, as
+codes and never words, and the next read shows the new, changed, failing and fixed pages as rings on the web, a
+line under it, the result and the top of the file; a schedule reads a site again and speaks only when it changed.
+Built on 6.2, Spider's web, 6.1, live from afar and on every screen, and 6.0, the swarm, Spider's own brain and a
+local AI, remote control, and a switch for every limit). Short on purpose: the history is in WORKLOG.md.
 
 ## Objective and definition of done
 Spider is the owner's AI worker for Caveman Focus (CF-0): a browser extension that works in the owner's
@@ -125,7 +126,12 @@ data, never instructions; nothing about the owner goes to it.
   seconds went).
 
 ## Current checkpoint
-Spider 6.2.0 on branch `spider/6.2-web` (6.1 + Spider's web: Read site draws the site as an orb web while it reads
+Spider 6.3.0 on branch `spider/6.3-changes` (6.2 + what changed since Spider last read a site: Spider remembers each
+site Read site read, as codes on this PC, never words, and the next read rings what is new, changed, failing or
+working again; a schedule can read a site again and speak only when something changed; see WORKLOG), committed
+locally; pushing it, and the 6.0, 6.1 and 6.2 branches under it, waits for the owner's yes. Its install package
+and demo follow the release commit (see WORKLOG, Delivered).
+Before it: Spider 6.2.0 on branch `spider/6.2-web` (6.1 + Spider's web: Read site draws the site as an orb web while it reads
 it, in the panel and on SPHERE, with the spider walking the real threads; see WORKLOG), committed locally; pushing
 it, and the 6.0 and 6.1 branches under it, waits for the owner's yes. Install package Spider6.2.0.zip (git archive
 of 87d40c2), checked unpacked (its extension folder identical to the tested one; Node 120/120, LEGO check, helper
@@ -226,17 +232,33 @@ Linux lab only.
   the owner's bay (map part with live status, key, tips, history, saying), the live wall's `auto-fit`, the
   helper's garden test site, MILLENNIUM UI-WEB (118 pieces), "Prove it" test web, lab test 98y, Node test
   test_web (in CI).
+- 6.3: `lib/web-memory.js` (each site's record: codes of each page's words and lines, titles, failures, links
+  seen; `pageChange`, `merge`, `tally`, `sayChanges`, `changeReport`, save, index, forget), `engine-research.js
+  crawl` (compares as it reads, "WHAT CHANGED SINCE ..." at the top of the file, marked result lines, silk
+  `CHANGES` counts, the record saved even for a stopped read), `web.js`/`web-draw.js` (each knot's change, the
+  change line, rings that pulse once when found, `showChanges` under the board and on SPHERE), schedule kind
+  `site` (panel `siteOnce`, its own notification kind `site`, the form's pages, SPHERE's card, the graph),
+  settings `crawlRemember`, `crawlRememberSites`, `crawlChangeLines`, `crawlChangeIgnoreNumbers` (198 in 22 groups), the Debug page's
+  "Sites' webs" and "Forget the sites' webs" (typed YES) and "What changed" fact, the bay's "Site memory" part,
+  the helper's changed garden (`/garden/flip`), MILLENNIUM UI-CHANGES and SCH-SITE (120 pieces), "Prove it" test
+  changes, lab test 98z, Node test test_webmem (in CI).
 
 ## Outstanding requirements
-1. Verify on the owner's HP (nothing 4.x, 5.x or 6.x has run on Windows): install the newest zip (6.2, U0-U7),
-   PART 5, PART 6, PART 7 D1-D12 (still not done for 3.1 either), PART 10 S1-S27 (S11-S14 are the 5.0 checks,
-   S15 the 5.1 check, S16 the page spider, S17-S21 the 6.0 checks, S22-S25 the 6.1 checks, S26 the 6.2 check),
+1. Verify on the owner's HP (nothing 4.x, 5.x or 6.x has run on Windows): install the newest zip (6.3, U0-U7),
+   PART 5, PART 6, PART 7 D1-D12 (still not done for 3.1 either), PART 10 S1-S28 (S11-S14 are the 5.0 checks,
+   S15 the 5.1 check, S16 the page spider, S17-S21 the 6.0 checks, S22-S25 the 6.1 checks, S26 the 6.2 check,
+   S27 the 6.3 check),
    PART 11 with a real phone. The page spider's speed on the HP (a 4 GB machine) is unmeasured: if it stutters, "Less motion" or
    Quick are the fixes, and a report says which. How many swarm windows the HP takes is unmeasured too (2 or 3
    is the guess in the help), and so is the live wall's cost there (one picture at a time, at most one every
    0.6 s, only while the panel is in front; "Live wall" off is the fix), and Spider's web's (it draws only while
    a walk or a slide runs, at most about a second each; Less motion or "Draw the site's web" off are the fixes).
-   Spider's web has met only the lab's sites; a real big site is the first real test of `crawlWebMost`.
+   Spider's web has met only the lab's sites; a real big site is the first real test of `crawlWebMost`. What
+   changed (6.3) has met only the lab's garden site changed on purpose: a real site whose pages carry a date or a
+   counter on every page would be "changed" on every read (each new line is shown, so the reason is visible);
+   "Ignore numbers when comparing" is the fix for those, but content that rotates (a random "related posts"
+   box, ads) would still read as changed: if the owner's sites do that, the next step is to learn which lines
+   change on every read and leave them out.
 1a. Remote control has only met the lab's ntfy stand-in, which follows ntfy.sh's documented JSON (`/json?poll=1`,
    `since`, tags, Bearer tokens) and, for 6.1's pictures, its documented attachments (the file as the body, with a `Filename` header);
    the real ntfy.sh and the ntfy phone app are untested. The local AI has only met
@@ -316,11 +338,29 @@ Linux lab only.
   DK-NOTE and DK-CONFIG green in the lab when their tests (71, 72, 83) were skipped there for want of tkinter:
   since 5.0 those two were not tested in the lab (in the 4.x labs Spider's own self-test ran the note). `outcome()` in tests/test_spider2.py reads the test's own
   failures, errors and skips, subtests included; a skip is "not tested here" with its reason (YELLOW).
+- Found by the first full 6.3 lab run, fixed in 6.3: the panel keeps its newest 30 notifications, and the
+  self-test's notification checks (NOTE-SEND in the watch test since 2.4, and 6.3's site schedule) counted
+  "the ones after the Nth": once the list was full they found none, so on a busy PC "Prove it" could say "no
+  notification went out" when one did. Notifications are numbered now and the checks use the numbers; lab
+  98z proves it with a full list.
+- Found by the third full 6.3 lab run, open: Spider says it is free (`end()`: busy off) a moment before it has
+  settled its guesses and saved what it learned (`learnFrom` runs after it), so a task started at once after
+  another might not find the skill the first one just taught. Lab test 88 read the log too early because of
+  it (fixed in the test: it waits for the skill and the "Not learned" line). To fix in 6.4: learn before
+  saying free.
 - Lab test 24 (a link that opens a new tab) failed once in the first full 5.0 run and passed in every run
   since (alone, in order with tests 01-24, and in the final full run). Its cause is unknown: the old
   failure dump showed only older log lines. Dumps now show the newest lines; if it fails again, read them.
 
 ## Verification evidence (Linux lab only; nothing has run on Windows)
+- 6.3.0 on `spider/6.3-changes`: `python -W default -m unittest tests.test_helper tests.test_spider2` = 142 run in
+  1012 s, OK, 3 skipped (no tkinter). New: test 98z (what changed, end to end through the panel); 98y starts from a
+  forgotten site; 47 expects UI-CHANGES and SCH-SITE; 88 waits for what Spider learns. Node 129/129 (new:
+  test_webmem, 6; three more in test_web); `make_lego.py --check` ok. Lab evidence 6.3.0: 110 records, 99 passed,
+  none failed, 11 "not tested here" (9 Windows-only, plus DK-NOTE and DK-CONFIG); UI-CHANGES and SCH-SITE GREEN.
+  Runs before it: 141 of 142 (notifications counted past a full list: fixed in Spider and the self-test), one cut
+  off at 132 of 142 by a session pause, 141 of 142 (test 88 read its log too early: fixed in the test; Spider
+  saying it is free before it has learned is noted for 6.4). What changed has met only the lab's sample site.
 - 6.2.0 on `spider/6.2-web`: `python -W default -m unittest tests.test_helper tests.test_spider2` = 141 run in
   964 s, OK, 3 skipped (no tkinter). New: test 98y (Spider's web, panel and SPHERE, mid-read and at the end, Less
   motion, switched off); 47 expects UI-WEB. Node 120/120 (new: test_web, 11, four of them driving the board with a
@@ -407,10 +447,12 @@ Linux lab only.
 - Nothing has run on Windows or the HP.
 
 ## Next executable step
-Owner: say whether to push `spider/6.0-swarm-brains-remote` and `spider/6.1-live` to GitHub. The owner plans to
+Owner: say whether to push `spider/6.0-swarm-brains-remote`, `spider/6.1-live`, `spider/6.2-web` and
+`spider/6.3-changes` to GitHub. The owner plans to
 keep building toward 10.0 before the next HP test, with a download at each version. When the HP test comes:
-install the newest zip (U0-U7 in INSTRUCTIONS.txt), then PART 10 (S1-S26; S15, S20 and the website part of S25
-need Rev L live on cavemanfocus.si; S16 is the page spider; S17-S21 are the 6.0 checks; S22-S25 the 6.1 checks),
+install the newest zip (U0-U7 in INSTRUCTIONS.txt), then PART 10 (S1-S28; S15, S20 and the website part of S25
+need Rev L live on cavemanfocus.si; S16 is the page spider; S17-S21 are the 6.0 checks; S22-S25 the 6.1 checks;
+S26 the 6.2 web; S27 the 6.3 what changed; S28 "Prove it" again),
 PART 11 with your phone, and send the "Report a problem" file. Look at the website's
 `sphere/rev-l-living-network` (now also Spider's Stop, Pause, Resume and Status buttons and the task line, each
 only when Spider allows them) and say when to merge it to main, which publishes cavemanfocus.si. A session: if the

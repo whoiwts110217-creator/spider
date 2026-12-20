@@ -603,6 +603,24 @@ def _garden_site():
 SITE.update(_garden_site())
 
 
+# 6.3: the garden site as it is after a change (/garden/flip?v=1; v=0 puts it back): the start page links to
+# a new page (Ponds), the roses page has a new line, and the about page is gone (404). Everything else is
+# as it was, so Spider's "what changed" must find exactly: 1 new, 2 changed (the start page: its new link's
+# words; roses), 1 now fails.
+def _garden_v2():
+    out = {}
+    home = SITE["/garden/"]
+    out["/garden/"] = home.replace("<li><a href='/garden/roses'>Roses</a></li>", "<li><a href='/garden/roses'>Roses</a></li><li><a href='/garden/ponds'>Ponds</a></li>")
+    out["/garden/roses"] = SITE["/garden/roses"].replace("</p><ul>", "</p><p>Rose pruning day is March 3. Bring gloves and a kneeling pad.</p><ul>", 1)
+    out["/garden/ponds"] = ("<html><head><title>Ponds</title></head><body><h1>Ponds</h1><p>%s</p><ul><li><a href='/garden/'>Home</a></li></ul></body></html>"
+                            % " ".join(["The new pond by the willow has frogs, water lilies and a small bench for quiet afternoons."] * 4))
+    out["/garden/about"] = None
+    return out
+
+
+GARDEN_V2 = _garden_v2()
+
+
 def chat_page(path):
     if path == "/ai/login":
         return "<html><body><h1>Please log in</h1><button>Log in</button></body></html>"
@@ -638,7 +656,7 @@ ADAPTERS = {
 }
 
 
-STATE = {"products_v2": False, "watch": {}, "ntfy": [], "local_ai": [], "ntfy_topics": {}, "ntfy_polls": [], "ntfy_files": {}}
+STATE = {"products_v2": False, "garden_v2": False, "watch": {}, "ntfy": [], "local_ai": [], "ntfy_topics": {}, "ntfy_polls": [], "ntfy_files": {}}
 NTFY_SEQ = [0]
 
 
@@ -841,6 +859,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
             STATE["aispeed"] = {"first": int(qs.get("first", ["0"])[0]), "word": int(qs.get("word", ["40"])[0])}
             self.send_response(200); self.end_headers(); self.wfile.write(b"ok")
             return
+        if u.path == "/garden/flip":       # 6.3: the garden site changes (v=1) or goes back (v=0)
+            STATE["garden_v2"] = qs.get("v", ["1"])[0] == "1"
+            self.send_response(200); self.send_header("Cache-Control", "no-store"); self.end_headers(); self.wfile.write(b"ok")
+            return
         if u.path == "/watch/flip":
             k = qs.get("id", [""])[0]
             STATE["watch"][k] = STATE["watch"].get(k, 0) + 1
@@ -916,6 +938,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             body = BOBA
         elif u.path == "/adapters.json":       # the mock AIs, for the in-browser self-test
             body = json.dumps(adapters_for("http://%s" % self.headers["Host"]))
+        elif STATE.get("garden_v2") and u.path in GARDEN_V2:          # 6.3: the garden after a change (None: gone)
+            body = GARDEN_V2[u.path]
         elif u.path in SITE:
             body = SITE[u.path]
             if u.path == "/products" and STATE.get("products_v2"):      # the site changed a link's name

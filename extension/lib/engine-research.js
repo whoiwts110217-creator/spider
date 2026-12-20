@@ -8,6 +8,7 @@ import * as R from './records.js';
 import { sleep, norm, clean, StopError, isWebUrl, host } from './util.js';
 import * as P from './policy.js';
 import { def } from './settings.js';
+import * as WM from './web-memory.js';
 
 export function sameOrigin(u, origin) {
   try { return new URL(u).origin === origin; } catch (e) { return false; }
@@ -345,7 +346,19 @@ export const Research = {
     const go = await this.askPlan('Read a site', plan);
     if (!go) return { status: 'CANCELLED' };
     await this.begin('crawl', start, `pages=${maxPages}` + (go === 'auto' ? ' plan=auto-allowed' : ''));
-    this.webSay({ op: 'start', url: start, pages: maxPages, depth: depthMax, most: Number(st.crawlWebMost) || 150 });
+    // 6.3: what Spider remembers of this site from the last read (lib/web-memory.js: codes, never words),
+    // to show what changed. Settings, Research and reading: "Remember each site's web".
+    const remember = st.crawlRemember !== false;
+    const cmp = WM.cmpOf({ ignoreNumbers: st.crawlChangeIgnoreNumbers === true });
+    let before = remember ? await WM.loadMemory(chrome.storage.local, origin) : null;
+    // codes made the other way ("Ignore numbers when comparing" changed since the last read) cannot be
+    // compared: this read starts the site afresh, and says why
+    const afresh = !!(before && (before.cmp || '') !== cmp);
+    if (afresh) before = null;
+    const lines = st.crawlChangeLines == null ? 8 : Math.max(0, Number(st.crawlChangeLines) || 0);
+    const mem = {}, rows = [], tried = new Set(), parentOf = new Map(), done = [];
+    let changes = null;
+    this.webSay({ op: 'start', url: start, pages: maxPages, depth: depthMax, most: Number(st.crawlWebMost) || 150, since: before ? before.at : '', remember, afresh });
     let status = 'DONE', note = '';
     try {
       const seen = new Set(), queue = [[start, 0]], pages = [];
@@ -362,8 +375,27 @@ export const Research = {
         const p = await this.fetchPage(url);
         pages.push(p);
         if (p.ok) good++;
-        if (p.ok) this.webSay({ op: 'read', url, final: p.url, title: p.title, chars: (p.text || '').length, via: p.via });
-        else this.webSay({ op: /robots\.txt/i.test(p.error || '') ? 'skip' : 'fail', url, why: p.error });
+        const refused = !p.ok && /robots\.txt/i.test(p.error || '');
+        let ch = null;
+        if (remember && !refused) {                                         // (a refused page is never read, never remembered)
+          const m = WM.memo(p, Date.now(), cmp);
+          mem[url] = m;
+          tried.add(url);
+          if (before) {
+            const par = parentOf.get(url), pm = par ? before.pages[par] : null;
+            ch = WM.pageChange(before.pages[url], m, p.text, lines, !!(pm && pm.ok && !pm.q), cmp);
+            const was = before.pages[url];
+            rows.push({ url, title: p.title || (was && was.t) || '', change: ch.change, added: ch.added, addedN: ch.addedN, goneN: ch.goneN,
+              titleWas: ch.title ? ch.title.was : undefined, why: ch.why });
+          }
+        }
+        done.push({ url, p, ch });
+        const said = ch ? { change: ch.change, addedN: ch.addedN, goneN: ch.goneN, first: ch.added[0] ? ch.added[0].slice(0, 140) : '', titleWas: ch.title ? ch.title.was : '' } : {};
+        if (p.ok) this.webSay(Object.assign({ op: 'read', url, final: p.url, title: p.title, chars: (p.text || '').length, via: p.via }, said));
+        else {                                                               // (a page that now fails keeps the name it had when Spider read it)
+          const had = !refused && before && before.pages[url] && before.pages[url].t;
+          this.webSay(Object.assign({ op: refused ? 'skip' : 'fail', url, why: p.error }, refused ? {} : said, had ? { title: had } : {}));
+        }
         this.ui.log(p.ok ? '📄' : '–', `${p.ok ? (p.title || url) : url}${p.ok ? '' : ' (' + p.error + ')'}`);
         // "This site only" means the same origin, not the same first letters: https://example.com.other.net
         // starts with https://example.com but is another site.
@@ -373,6 +405,8 @@ export const Research = {
             if (!((!same || sameOrigin(l, origin)) && /^https?:/i.test(l))) continue;
             if (seen.has(l)) { cross.push(l); continue; }
             queue.push([l, depth + 1]);
+            if (!parentOf.has(l)) parentOf.set(l, url);                      // (the page it was first found on, as the web draws it)
+            if (remember && !mem[l] && !(before && before.pages[l])) mem[l] = WM.seen();
             if (!(skipFiles && SKIP_EXT.test(l))) to.push(l);                 // files are never drawn (nor read)
           }
           this.webSay({ op: 'links', from: url, to, cross });
@@ -381,18 +415,33 @@ export const Research = {
       const ok = pages.filter((p) => p.ok);
       note = `${ok.length} pages read from ${host(start)}`;
       await this.silk.append('SPIDER', 'RESULT', `TASK ${this.tid} READ ${ok.length} pages`);
-      const text = ok.map((p) => `URL: ${p.url}\nTITLE: ${p.title}\n\n${p.text}`).join('\n\n' + '='.repeat(70) + '\n\n');
-      this.ui.result({ title: `Read ${ok.length} pages`, text: ok.map((p) => '• ' + (p.title || p.url)).join('\n'),
-        file: { name: `spider-${host(start).replace(/[^\w.-]/g, '_')}.txt`, text } });
+      if (before) {
+        changes = WM.tally(Object.fromEntries(rows.map((r) => [r.url, r])), before, tried);
+        await this.silk.append('SPIDER', 'RESULT', `TASK ${this.tid} CHANGES ${WM.sayChanges(changes, before.at)}`);   // (counts only, never words)
+      }
+      const sep = '\n\n' + '='.repeat(70) + '\n\n';
+      const text = (changes ? WM.changeReport(rows, changes, before.at) + sep : '') + ok.map((p) => `URL: ${p.url}\nTITLE: ${p.title}\n\n${p.text}`).join(sep);
+      const mark = (ch) => !ch ? '' : ({ new: ' (new)', back: ' (works again)',
+        changed: ` (changed: ${ch.addedN} new line${ch.addedN === 1 ? '' : 's'}, ${ch.goneN} gone)` }[ch.change] || '');
+      const head = changes ? [WM.sayChanges(changes, before.at)] : (remember ? [WM.sayChanges(null, '') + (afresh ? WM.AFRESH : '')] : []);
+      const list = head.concat(done.filter((x) => x.p.ok).map((x) => '• ' + (x.p.title || x.p.url) + mark(x.ch)),
+        done.filter((x) => x.ch && x.ch.change === 'fails').map((x) => `✕ ${(before.pages[x.url] && before.pages[x.url].t) || x.url}: now fails (${x.ch.why || '?'})`));
+      this.ui.result({ title: `Read ${ok.length} pages`, text: list.join('\n'),
+        file: { name: `spider-${host(start).replace(/[^\w.-]/g, '_')}.txt`, text },
+        changes: changes ? { since: before.at, counts: changes, words: WM.sayChanges(changes, before.at) } : null });
     } catch (e) {
       [status, note] = this.failed(e);
     } finally {
-      this.webSay({ op: 'end', status });
+      if (remember) {                                                       // even a read you stopped: what it read is true
+        try { await WM.saveMemory(chrome.storage.local, WM.merge(before, origin, mem, Date.now(), cmp), Number(st.crawlRememberSites) || 50); }
+        catch (e) { /* remembering is best effort: never a reason a read fails */ }
+      }
+      this.webSay({ op: 'end', status, changes });
       await this.endBrain();
       await this.end(status, note);
       this.finish(status);
     }
-    return { status, note };
+    return { status, note, changes, since: before ? before.at : '' };
   },
 
   // Spider's web (6.2, lib/web.js): what Read site really does, one event at a time, for the panel's

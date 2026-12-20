@@ -697,3 +697,78 @@ before it runs; say why a job waits). No rule, card or protection changed.
 - Delivered (2026-12-20): Spider6.2.0.zip (git archive of 87d40c2) and Spider6.2-web-demo.mp4, sent to the owner.
   The zip was unpacked and tested on its own: extension folder identical to the tested one, Node 120/120,
   `make_lego.py --check` ok, helper 35/35, lab 01, 11, 47 and 98y.
+
+# Spider 6.3 (2026-12-20, branch spider/6.3-changes on top of spider/6.2-web = 02964b1): what changed
+- Why: 6.2 drew Read site's crawl but forgot it the moment the next read began. The most useful thing a crawler
+  can say the second time is what is different. 6.3 gives the web a memory, and a schedule that reads a site
+  again and speaks only when something changed. Motion still follows real events: a ring pulses once, when the
+  read finds that page's change.
+- Memory (`lib/web-memory.js`, pure): one record per site (origin) in chrome.storage.local, on this PC only: for
+  each page its address, title, an FNV-1a code of its words and one per line, its length, or why it failed, or
+  only that its link was seen. Never the words; the new lines a report shows are taken from the page as it is
+  now. `pageChange()` says new / read for the first time / changed (with new lines, lines gone, an old title) /
+  the same / now fails / works again; `merge()` (a link seen never hides a page read; 3000 pages a site at most),
+  `tally()` (with "not checked this time"), `sayChanges()`, `changeReport()`, `saveMemory()` (the oldest site
+  forgotten past `crawlRememberSites`), `forgetMemory()`.
+- Crawl (`engine-research.js`): loads the site's record, compares each page as it reads it (the page it was found
+  on decides new against read for the first time), sends the change with each `read`/`fail` event, writes "WHAT
+  CHANGED SINCE ..." at the top of the file, marks the result's lines, puts the counts in the silk (`CHANGES`),
+  and saves the record even for a read you stopped.
+- Web (`web.js`, `web-draw.js`): knots keep their change; `changeLine()`; rings (new mint, changed orange, fails
+  red dashes, back mint dashes) that pulse once when found (none with Less motion); `showChanges()` writes the line
+  and the rings' key under the board (`#web_chg`) and on SPHERE (`#w_chg`); a click names the change.
+- Schedule kind `site` (panel `siteOnce`): Read site, then a notification of its own kind (`site`) only when
+  something is new, changed, failing or working again; "no change: ..." otherwise; the form's "Pages to read at
+  most"; SPHERE's schedule card and the graph say "reads".
+- Switches: `crawlRemember` (on), `crawlRememberSites` (50), `crawlChangeLines` (8), `crawlChangeIgnoreNumbers` (off;
+  on: a line's numbers are left out when comparing; changing it starts each site afresh, and the read says so):
+  198 settings in 22 groups.
+  Debug page: Storage "Sites' webs" and "Forget the sites' webs" (typed YES), "What changed" fact. Owner's bay:
+  "Site memory" map part, tips, history, saying. LEGO: web-memory.js in "The look".
+- Proof: MILLENNIUM UI-CHANGES and SCH-SITE (120 pieces); "Prove it" piece `changes`; lab test 98z; test 47 expects
+  both; Node tests/test_webmem.mjs (6) and three more in test_web.mjs (14); CI runs test_webmem. The helper's garden
+  site gained a changed version (`/garden/flip?v=1|0`: Ponds new and linked from the start page, a new line on
+  Roses, About gone).
+- Found by the new lab test and fixed: the first read's sentence was worded three ways (one now); the schedule's
+  200-character note cut off the page that works again behind two changed pages (changes are now named most
+  important first); a site alert went out as "A page you watch changed" (it has its own kind and words now); test
+  98y began to see "read for the first time" because all lab pages are one site that earlier tests read (it starts
+  from a forgotten site now); the Debug page said "codes only" though titles are kept (it says so now). Two wrong
+  expectations in the new test itself: the schedule form's "When" has no daily-minutes value (it uses "Every day
+  at..." now, at a time 12 hours away), and a page that still fails counts as the same (17, not 16).
+- Seen in the first recording of a second read (panel and SPHERE screenshots) and fixed: a page that now fails
+  was named by its address (it keeps the title Spider read before now), and on SPHERE that name ran under the
+  resting spider (other knots' names keep off its legs now; a Node test on a crowded 180x140 board put "Page 4"
+  on the spider before the fix and passes after it).
+- Thought through and added before release: a real site with a date, a time or a counter on every page would
+  be "changed" on every read, and a site schedule would then alert every time. `crawlChangeIgnoreNumbers`
+  ("Ignore numbers when comparing", off as shipped so nothing is hidden) compares each line with its numbers
+  left out (`lineKey`); the record says how its codes were made (`cmp`), and a read after the setting changed
+  starts the site afresh and says why. Node test (6 in test_webmem) and lab 98z cover it.
+- First full 6.3 lab run: 142 run in 1000 s, 141 passed, 3 skipped, 1 failed: 98z, at "one site notification
+  after the schedule ran". The alert was there; the check was wrong. The panel keeps its newest 30
+  notifications, and the check took "those after the Nth", which is nothing once the list is full (earlier
+  tests had filled it). The self-test had the same flaw twice (t_changes, and t_watch's NOTE-SEND since 2.4):
+  on a busy PC "Prove it" could have said "no notification went out" when one did. Fixed in Spider: each
+  notification is numbered (`state.notes[i].n`); `noteMark()`/`notesSince()` in the self-test, and 98z uses
+  the numbers too, after filling the list with 31 notifications (a site schedule that fails at once while
+  remembering is off), so it proves the fix with a full list.
+- Second full 6.3 lab run: cut off at 132 of 142 (no failures by then) when the session running it paused; it
+  had been started inside a foreground command. Runs are started as background tasks now.
+- Third full 6.3 lab run: 142 run in 1023 s, 141 passed, 3 skipped, 1 failed: test 88 (a replay finishes
+  without the AI only when the page agrees), at its 4.3 check "Not learned: the AI said this task could not be
+  done". The line was written, after the check read the log: the engine ends a task (`end()`: busy off), then
+  settles its guesses and learns (`learnFrom`), so "Not learned" comes after the result and after Spider is
+  free, and the test read the log the moment the result showed. It passed in every run before by timing. The
+  test now waits for the learned skill (first run) and for that line (the failed run); alone it passed. The
+  evidence file of that run had SKL-REPLAY and FAST-FINISH red (that test's pieces): the release needs a
+  green full run, so a fourth was run. Spider saying it is free before it has saved what it learned is a real
+  gap (a task started at once after another might not find its skill yet): noted for 6.4.
+- Verification (Linux lab only; nothing has run on Windows): fourth full run `python -W default -m unittest
+  tests.test_helper tests.test_spider2` = 142 run in 1012 s, OK, 3 skipped (no tkinter). New: 98z (what changed,
+  through the panel, SPHERE, the file, the silk, the memory, the schedule form, the PC and phone alerts, the switches
+  and the Debug page's Forget); 98y starts from a forgotten site; 47 expects UI-CHANGES and SCH-SITE; 88 waits for
+  what Spider learns. Node 129/129 over the nine suites (new: test_webmem, 6; three more in test_web, 14).
+  `make_lego.py --check` ok. Lab evidence 6.3.0: 110 records, 99 passed, none failed, 11 "not tested here" (the 9
+  Windows-only pieces, and DK-NOTE and DK-CONFIG, whose lab tests need tkinter); UI-CHANGES and SCH-SITE GREEN.
+  What changed has met only the lab's sample garden site.

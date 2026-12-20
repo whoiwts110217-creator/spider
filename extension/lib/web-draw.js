@@ -7,15 +7,27 @@
 // when the web gains a deeper ring the knots slide inward to make room (about half a second).
 // Between those nothing moves and nothing is redrawn. With Less motion (or the computer asking for
 // less motion) everything is simply where it belongs.
+// 6.3: when Spider remembers the site from an earlier read, a ring around a knot says how its page
+// changed since then (CHANGE_RING), and the ring pulses once as Spider finds the change (a real event:
+// the page was just read). Pages that did not change, or were read for the first time, are only counted.
 // Shared by the panel's board and SPHERE's card; clicking a knot names its page.
 
-import { SiteWeb, knotLabel } from './web.js';
+import { SiteWeb, knotLabel, MARKED } from './web.js';
 import { drawSpider, hexA, STATE_COLOR } from './emblem.js';
 
 const SPEED = 0.34;                       // px per ms while walking
 const WALK_MIN = 220, WALK_MAX = 1100;    // ms
 const HIT = 10;                           // px: how near a click must be to a knot
 const SETTLE_MS = 480;                    // ms: knots sliding to their new places
+const PULSE_MS = 900;                     // ms: a ring's one pulse as Spider finds a change
+
+// The ring around a changed page (and the words for the legend).
+export const CHANGE_RING = {
+  new: { color: '#63e6be', dash: [], words: 'new' },
+  changed: { color: '#ff922b', dash: [], words: 'changed' },
+  fails: { color: '#ff6b6b', dash: [2.5, 2.5], words: 'now fails' },
+  back: { color: '#63e6be', dash: [2.5, 2.5], words: 'works again' },
+};
 
 const turn = (d) => Math.atan2(Math.sin(d), Math.cos(d));            // the short way round
 function moved(a, b) {
@@ -26,6 +38,31 @@ function moved(a, b) {
 
 function css(el, name, dflt) {
   try { const v = getComputedStyle(el).getPropertyValue(name).trim(); return v || dflt; } catch (e) { return dflt; }
+}
+
+// The line under the web: what changed since the last read (or that this is the first read), and the
+// key to the rings drawn. Plain words; nothing here comes from the pages.
+export function showChanges(el, W) {
+  if (!el || !el.ownerDocument) return;
+  const line = W ? W.changeLine() : '';
+  el.classList.toggle('hidden', !line);
+  el.replaceChildren();
+  if (!line) return;
+  const doc = el.ownerDocument;
+  el.append(doc.createTextNode(line));
+  const shown = MARKED.filter((c) => W.list.some((k) => k.change === c));
+  if (!shown.length) return;
+  const key = doc.createElement('span');
+  key.className = 'legend';
+  key.append(doc.createTextNode('Rings:'));
+  for (const c of shown) {
+    const r = CHANGE_RING[c];
+    const dot = doc.createElement('span');
+    dot.className = 'ring' + (r.dash.length ? ' dash' : '');
+    dot.style.color = r.color;
+    key.append(dot, doc.createTextNode(r.words));
+  }
+  el.append(key);
 }
 
 export class WebView {
@@ -48,6 +85,9 @@ export class WebView {
     this.view = null;                        // where it is drawn now: the same, or on its way there
     this.settle = null;                      // { from, t0 } while knots slide to new places
     this.settles = 0;
+    this.pulses = [];                        // 6.3: [{ id, change, t0 }] while a changed page's ring pulses
+    this.marks = 0;                          // changes marked this read
+    this.pulsed = 0;                         // of them, pulsed (none with Less motion)
     canvas.addEventListener('click', (e) => this.clicked(e));
     canvas.addEventListener('dblclick', (e) => { const k = this.at(e); if (k && this.onOpen) this.onOpen(k); });
     canvas.addEventListener('mousemove', (e) => { const k = this.at(e); const id = k ? k.id : -1; if (id !== this.hover) { this.hover = id; canvas.style.cursor = k ? 'pointer' : ''; this.draw(); } });
@@ -60,10 +100,14 @@ export class WebView {
   apply(ev) {
     const r = this.web.apply(ev);
     const fresh = !!(ev && ev.op === 'start');
-    if (fresh) { this.pick = -1; this.hover = -1; this.walk = null; this.spider = null; this.walked = 0; this.frames = 0; this.settles = 0; }   // counted per read
+    if (fresh) { this.pick = -1; this.hover = -1; this.walk = null; this.spider = null; this.walked = 0; this.frames = 0; this.settles = 0; this.pulses = []; this.marks = 0; this.pulsed = 0; }   // counted per read
     this.layout(fresh);
+    if (r.mark) {
+      this.marks++;
+      if (!this.calm()) { this.pulses.push({ id: r.mark.id, change: r.mark.change, t0: performance.now() }); this.pulsed++; }
+    }
     if (r.walk) this.startWalk(r.walk);
-    else if (this.walk || this.settle) this.tick();
+    else if (this.walk || this.settle || this.pulses.length) this.tick();
     else this.draw();
     return r;
   }
@@ -77,7 +121,7 @@ export class WebView {
     return ok;
   }
 
-  clear() { this.web.reset(); this.walk = null; this.spider = null; this.pick = -1; this.layout(true); this.draw(); }
+  clear() { this.web.reset(); this.walk = null; this.spider = null; this.pick = -1; this.pulses = []; this.layout(true); this.draw(); }
 
   // ---------------------------------------------------------------- size and place
   resize() {
@@ -148,7 +192,7 @@ export class WebView {
   // ---------------------------------------------------------------- the walk
   startWalk({ from, to }) {
     const pos = this.view.pos;
-    if (!pos[to]) { if (this.settle) this.tick(); else this.draw(); return; }
+    if (!pos[to]) { if (this.settle || this.pulses.length) this.tick(); else this.draw(); return; }
     if (this.walk) this.walked++;                          // a walk cut short by the next one still counts as walked
     const here = this.spider || pos[from] || pos[0] || pos[to];
     const ids = this.web.route(from, to);
@@ -158,7 +202,7 @@ export class WebView {
       const p = pos[to];
       this.spider = { x: p.x, y: p.y, dir: this.dirOf(pts) };
       this.walked++;
-      this.draw();
+      if (this.settle || this.pulses.length) this.tick(); else this.draw();
       return;
     }
     let len = 0;
@@ -180,13 +224,14 @@ export class WebView {
     if (this.raf) return;
     const step = () => {
       this.raf = 0;
-      if (!this.walk && !this.settle) return;
       const now = performance.now();
+      if (this.pulses.length) this.pulses = this.pulses.filter((p) => now - p.t0 < PULSE_MS);
+      if (!this.walk && !this.settle && !this.pulses.length) { this.draw(); return; }      // (the last frame shows where everything rests)
       if (this.settle) this.stepSettle(now);
       if (this.walk) this.stepWalk(now);
       this.frames++;
       this.draw();
-      if (this.walk || this.settle) this.raf = requestAnimationFrame(step);
+      if (this.walk || this.settle || this.pulses.length) this.raf = requestAnimationFrame(step);
     };
     this.raf = requestAnimationFrame(step);
   }
@@ -282,9 +327,29 @@ export class WebView {
         ctx.strokeStyle = hexA(ink, 0.5);
         ctx.beginPath(); ctx.arc(p.x, p.y, 2.3, 0, Math.PI * 2); ctx.stroke();
       }
+      if (MARKED.includes(k.change)) {                                          // 6.3: how it changed since the last read
+        const ring = CHANGE_RING[k.change];
+        ctx.save();
+        ctx.strokeStyle = ring.color; ctx.lineWidth = 1.6; ctx.setLineDash(ring.dash);
+        ctx.beginPath(); ctx.arc(p.x, p.y, k.id === 0 ? 10.5 : 6.4, 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+      }
       if (k.id === 0) { ctx.strokeStyle = hexA(gold, 0.8); ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(p.x, p.y, 8, 0, Math.PI * 2); ctx.stroke(); }
       if (k.id === this.pick || k.id === this.hover) { ctx.strokeStyle = ink; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(p.x, p.y, 7.5, 0, Math.PI * 2); ctx.stroke(); }
       if (k.more) { ctx.fillStyle = hexA(ink, 0.6); ctx.fillText('+' + k.more, p.x + 6, p.y - 5); }
+    }
+    // a change found just now: its ring grows and fades, once
+    if (this.pulses.length) {
+      const now = performance.now();
+      for (const q of this.pulses) {
+        const p = pos[q.id], ring = CHANGE_RING[q.change];
+        if (!p || !ring) continue;
+        const f = Math.min(1, Math.max(0, (now - q.t0) / PULSE_MS));
+        ctx.save();
+        ctx.strokeStyle = hexA(ring.color, 0.85 * (1 - f)); ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(p.x, p.y, 6.4 + 14 * f, 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+      }
     }
     // names: the page being read, the one you picked or point at, and the hub always; SPHERE also names
     // the first ring. A name that would cover another tries the other side, below and above, and a
@@ -292,9 +357,13 @@ export class WebView {
     const order = [];
     for (const k of W.list) if (k.state === 'reading') order.push([k.id, true]);
     order.push([this.pick, true], [this.hover, true], [0, true]);
+    { let n = 0; for (const k of W.list) if (MARKED.includes(k.change) && n < (this.big ? 10 : 5)) { order.push([k.id, false]); n++; } }   // 6.3: pages that changed, where there is room
     if (this.big) { let n = 0; for (const k of W.list) if (k.depth === 1 && k.state === 'read' && n < 13) { order.push([k.id, false]); n++; } }
     const placed = [], seen = new Set();
     const hits = (r) => placed.some((q) => r.x < q.x + q.w && q.x < r.x + r.w && r.y < q.y + q.h && q.y < r.y + r.h);
+    // the resting spider: other knots' names keep off its legs too (its own knot's name already keeps its distance)
+    const rest = !this.walk && W.at >= 0 ? pos[W.at] : null, legs = (this.big ? 34 : 24) * 0.55;
+    const onSpider = (r) => !!rest && r.x < rest.x + legs && rest.x - legs < r.x + r.w && r.y < rest.y + legs && rest.y - legs < r.y + r.h;
     for (const [id, must] of order) {
       if (id == null || id < 0 || seen.has(id)) continue;
       seen.add(id);
@@ -309,7 +378,7 @@ export class WebView {
       let spot = null;
       for (const [tx, ty] of tries) {
         const r = { x: tx - 3, y: ty - 10, w: tw + 6, h: 13, tx, ty };
-        if (r.x < 1 || r.x + r.w > this.w - 1 || r.y < 1 || r.y + r.h > this.h - 1 || hits(r)) continue;
+        if (r.x < 1 || r.x + r.w > this.w - 1 || r.y < 1 || r.y + r.h > this.h - 1 || hits(r) || (id !== W.at && onSpider(r))) continue;
         spot = r; break;
       }
       if (!spot && !must) continue;
@@ -348,6 +417,7 @@ export class WebView {
     return { host: W.host, status: W.status, counts: W.counts(), summary: W.summary(), knots: W.list.length, threads: Math.max(0, W.list.length - 1),
       cross: W.cross.length, walks: W.walks, walked: this.walked, walking: !!this.walk, settling: !!this.settle, settles: this.settles,
       rings: this.lay ? this.lay.rings.length : 0, frames: this.frames, at: W.at,
+      since: W.since, remember: W.remember, changes: W.changeCounts(), changeLine: W.changeLine(), marks: this.marks, pulsed: this.pulsed, pulsing: this.pulses.length,
       spider: this.spider ? { x: Math.round(this.spider.x), y: Math.round(this.spider.y) } : null,
       size: { w: this.w, h: this.h }, pick: this.pick, calm: !!this.calm() };
   }

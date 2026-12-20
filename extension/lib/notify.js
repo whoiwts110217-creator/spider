@@ -23,7 +23,7 @@ export async function notify(kind, title, message, settings, extra = {}) {
   } catch (e) { /* this browser shows no notifications */ }
   let phone = false;
   if (s.phoneUrl && /^https?:\/\//.test(s.phoneUrl)) {
-    const short = { waiting: 'Spider is waiting for your OK', done: 'Spider finished a task', failed: 'A Spider task did not finish', watch: 'A page you watch changed', loop: 'A Spider work loop ended' }[kind] || 'Spider';
+    const short = { waiting: 'Spider is waiting for your OK', done: 'Spider finished a task', failed: 'A Spider task did not finish', watch: 'A page you watch changed', site: 'A site Spider reads for you changed', loop: 'A Spider work loop ended' }[kind] || 'Spider';
     try {
       // Settings, Notifications: task details go to your phone only if you switched that on.
       const body = `${short}${extra.tid ? ' (' + extra.tid + ')' : ''}${s.phoneDetails === true ? `\n${String(title).slice(0, 80)}: ${String(message || '').slice(0, 300)}` : ''}${replyHint(kind, s)}`;

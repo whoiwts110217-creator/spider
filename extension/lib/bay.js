@@ -91,7 +91,9 @@ const TIPS = {
   crawl: ['Read site stays on that one website and saves everything as one text file. No AI is involved.',
     'Pages to read is the most pages Spider opens. It starts small on purpose.',
     'While Spider reads, the panel draws the site as a web and the spider walks to each page. Gold knots were read, blue ones were opened in Spider\'s window, red could not be read, grey were refused. Click a knot to see its page; double-click opens it.',
-    'SPHERE draws the same web, bigger: open it mid-read and it catches up. Settings, Research and reading: switch the web off, or draw fewer or more pages of it.'],
+    'SPHERE draws the same web, bigger: open it mid-read and it catches up. Settings, Research and reading: switch the web off, or draw fewer or more pages of it.',
+    'Read the same site again later and the web shows what changed since: a mint ring for a new page, orange for a changed one, red dashes for a page that now fails. The file starts with "What changed", with each changed page\'s new lines.',
+    'Schedules can read a site again every hour or every day and tell you only when something changed (Schedules, "Read a site again and tell me what changed").'],
   loop: ['Start a Boba loop with a small run limit (3 or so) and watch the first runs.',
     'Boba writes the work; Spider does it and reports back. Every step still asks the way your settings say.'],
   tools: ['Find tools reads READMEs and SKILL.md files and records what it learned. It never installs or runs anything.',
@@ -146,6 +148,8 @@ const NODES = [
     what: 'Every setting with a switch and its words; health checks, the live log, practice and step-by-step modes, the report.', set: 'debug' },
   { id: 'instinct', lane: 'spider', row: 7, word: 'Spider\'s own brain', color: 'gold', file: 'lib/instinct.js',
     what: 'Since 6.0: the pre-brain. The plain steps a task names (open a page, click or type into something it names, wait) are done without asking an AI; anything unclear goes to the brain you chose. It never guesses and never skips a check, and it can be the brain itself (no AI at all).', set: 'brain' },
+  { id: 'webmem', lane: 'spider', row: 9, word: 'Site memory', color: 'teal', file: 'lib/web-memory.js',
+    what: 'Since 6.3: after Read site, Spider keeps a fingerprint of each page it read, in this browser on this PC only: its address, its title and short codes for its words and lines, never the words. The next read of the same site shows what changed: new pages, changed pages (with their new lines, taken from the page as it is now), pages that now fail and pages that work again. Up to 50 sites as shipped; the Debug page (Storage) forgets them.', set: 'research' },
   { id: 'swarm', lane: 'spider', row: 8, word: 'Swarm', color: 'blue', file: 'lib/engine-swarm.js',
     what: 'Since 6.0: several tasks at once, one spider each, in its own window or tab. Each worker has its own colour, asks for your Allow on its own card and writes its own silk lines; STOP stops them all. Since 6.1: a live wall under the swarm board, a small picture of each worker\'s page, new every few seconds while you look at the panel (never kept), and on SPHERE each worker has a line of its own.', set: 'swarm' },
   { id: 'tabs', lane: 'web', row: 0, word: 'Your tabs', color: 'blue', file: 'chrome.debugger (CDP)',
@@ -188,7 +192,7 @@ const EDGES = [
   ['helper', 'files', 'local'], ['panel', 'silk', 'ledger'], ['panel', 'store', 'storage'], ['panel', 'views', 'bc'], ['panel', 'mill', 'bc'], ['sw', 'panel', 'storage'],
   ['views', 'site', 'bridge'], ['pages2', 'mc', 'web'], ['pages2', 'store', 'storage'], ['you', 'note', 'you'], ['panel', 'crawler', 'crawl'],
   ['panel', 'instinct', 'think'], ['panel', 'swarm', 'swarm'], ['phone', 'panel', 'remote'], ['site', 'panel', 'remote'], ['panel', 'localai', 'localai'],
-  ['panel', 'siteweb', 'siteweb'], ['siteweb', 'views', 'bc'],
+  ['panel', 'siteweb', 'siteweb'], ['siteweb', 'views', 'bc'], ['panel', 'webmem', 'storage'], ['webmem', 'siteweb', 'siteweb'],
 ];
 const KINDS = {
   you: { word: 'Your yes and no', color: 'gold', dash: [] },
@@ -320,6 +324,8 @@ async function refreshStatus() {
   const web = ((api.state && api.state()) || {}).web || null;
   set('siteweb', s.crawlWeb === false ? 'off' : (web && !web.status ? 'work' : 'good'), s.crawlWeb === false ? 'Switched off (Settings, Research and reading)'
     : (web ? `${web.host}: ${web.summary}${web.status ? '' : ' · reading now'}` : `On · at most ${s.crawlWebMost || 150} pages drawn · shows on Read site`));
+  set('webmem', s.crawlRemember === false ? 'off' : 'good', s.crawlRemember === false ? 'Switched off (Settings, Research and reading)'
+    : (web && web.changeLine ? web.changeLine : `On · up to ${s.crawlRememberSites || 50} sites · codes, never words${s.crawlChangeIgnoreNumbers ? ' · numbers ignored' : ''}`));
   set('mc', s.missionControlCheck === false || !s.missionControlUrl ? 'off' : 'good', s.missionControlCheck === false || !s.missionControlUrl ? 'Not checked (Settings, Connected apps)' : 'Checked on the Debug page');
   const ready = !!(h && h.ready);
   set('helper', ready ? 'good' : 'warn', h ? h.summary() : 'Not started');
@@ -861,6 +867,7 @@ function fillDev(body) {
 
 // ================================================================ SERIAL AND FUN
 const HISTORY = [
+  ['6.3', 'What changed: Spider remembers each site it reads (codes, never words), and the next read shows the new, changed and broken pages on the web and at the top of the file; a schedule can read a site again and tell you when it changes'],
   ['6.2', 'Spider\'s web: watch Read site draw the site as an orb web, a knot for each page and a thread for each link, with the spider walking the real threads to each page it reads'],
   ['6.1', 'Live from afar and on every screen: each step to your phone, a picture of the page when you ask, a live wall of the swarm\'s pages, and the swarm on SPHERE and the website'],
   ['6.0', 'Swarm, brains and remote control: several tasks at once, Spider\'s own brain and a local AI, commands from your phone and the SPHERE website, and a switch for every limit'],
@@ -883,6 +890,7 @@ const HISTORY = [
 ];
 const SAYS = [
   'I read the page before I touch it.',
+  'I remember a site by its fingerprints, not its words. That is enough to spot what changed.',
   'Every step goes in the silk. Even the boring ones.',
   'Risky steps wait for your click. That is how I ship, and you can see every switch.',
   'No fixed waits: I watch the page until it is still, then I move.',

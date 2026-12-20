@@ -20,8 +20,8 @@ import * as SET from './lib/settings.js';
 import { clean } from './lib/util.js';
 import { stepKind } from './lib/live.js';
 import { SWARM_COLORS } from './lib/engine-swarm.js';
-import { WebView } from './lib/web-draw.js';
-import { knotLabel } from './lib/web.js';
+import { WebView, showChanges } from './lib/web-draw.js';
+import { knotWords } from './lib/web.js';
 
 const $ = (s) => document.querySelector(s);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -671,7 +671,7 @@ async function showInfo(n, fresh) {
       break;
     }
     case 'schedule': {
-      T([['What', { task: 'a task', watch: 'watch a page', loop: 'the Boba loop' }[d.kind]], ['When', SC.describeWhen(d.when)], ['Next', d.enabled && d.next ? new Date(d.next).toLocaleString() : 'off'],
+      T([['What', { task: 'a task', watch: 'watch a page', site: `read a site again (${d.pages || 20} pages) and say what changed`, loop: 'the Boba loop' }[d.kind]], ['When', SC.describeWhen(d.when)], ['Next', d.enabled && d.next ? new Date(d.next).toLocaleString() : 'off'],
         ['Task', d.text], ['Page', d.url], ['Watching for', d.phrase], ['Last run', d.last ? `${d.last.status}: ${d.last.note} (${when(d.last.at)})` : 'not yet'], ['Runs', d.runs || 0]]);
       break;
     }
@@ -894,9 +894,7 @@ function webMake() {
 function webPick(k) {
   const box = $('#w_info');
   if (!k) { box.textContent = 'Click a knot to see its page; double-click opens it.'; return; }
-  const how = { queued: 'waiting to be read', reading: 'reading now', read: `read${k.n ? ' (page ' + k.n + ')' : ''}, ${k.chars} characters`,
-    failed: 'could not be read: ' + (k.why || '?'), refused: 'refused: ' + (k.why || '?') }[k.state] || k.state;
-  box.textContent = `${knotLabel(k, 60)} · ${k.final || k.url} · ${how}`;
+  box.textContent = knotWords(k, web ? web.web.since : '');
 }
 function webShow() {
   const on = !!(web && web.web.list.length);
@@ -905,6 +903,7 @@ function webShow() {
   const W = web.web;
   $('#w_host').textContent = W.host;
   $('#w_sum').textContent = W.summary() + (W.status ? ` · ${W.status === 'DONE' ? 'finished' : W.status.toLowerCase()}` : '');
+  showChanges($('#w_chg'), W);                                           // 6.3: what changed since the last read
 }
 function webSync() {
   if (Date.now() - webAsked < 1500) return;

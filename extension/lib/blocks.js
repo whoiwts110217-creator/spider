@@ -126,6 +126,7 @@ export const BLOCKS = [
   // ---- running by itself
   b('SCH-RUN', 'auto', 'Schedules', "A task or Boba loop runs at the time you set, woken by the browser's alarm.", ['lib/schedule.js', 'sw.js alarms', 'panel.js runSchedule'], ['AG-PLAN']),
   b('SCH-WATCH', 'auto', 'Page watchers', 'Checks a page on a schedule and tells you exactly what changed.', ['panel.js watchOnce', 'lib/schedule.js snippet, diffLines'], ['SCH-RUN']),
+  b('SCH-SITE', 'auto', 'Site watchers (6.3)', 'Reads a whole site again on a schedule and tells you only when something changed since the last read: new pages, changed pages, pages that now fail or work again.', ['panel.js siteOnce'], ['SCH-RUN', 'UI-CHANGES']),
   b('NOTE-SEND', 'auto', 'Notifications', 'A notification (and an optional phone alert) when Spider needs you or finishes.', ['lib/notify.js'], []),
   b('RC-REMOTE', 'auto', 'Remote control (6.0)', 'Your phone (an ntfy.sh topic), any message and the SPHERE website: status, stop, pause and resume; answering cards and starting tasks each with their own switch and a PIN; risky cards wait for you at the PC; every command, done or refused, in the ledger. All off as Spider ships.',
     ['lib/remote.js parseCommand, mayRun, RemoteLink', 'panel.js runRemote', 'sphere-bridge.js command', 'sphere.js Stop / Pause / Resume'], ['NOTE-SEND', 'POL-APPROVE']),
@@ -218,6 +219,8 @@ export const BLOCKS = [
     ['lib/crawler.js', 'lib/engine-crawl.js'], ['BR-CLICK', 'BR-CARD']),
   b('UI-WEB', 'look', "Spider's web (6.2)", "While Read site works, the panel draws the site as an orb web: the start page in the middle, a ring for each link depth, a knot for each page in the colour of how it went (read; read in Spider's window; could not be read; refused by robots.txt or your lists) and a thread for each link. The spider walks the real threads to each page as Spider starts reading it (with Less motion it is simply there). SPHERE draws it bigger and catches up mid-read. Click a knot to see its page. Past the most knots drawn, links are counted on their page instead of drawn. A switch in Settings, Research.",
     ['lib/web.js SiteWeb', 'lib/web-draw.js WebView', 'lib/engine-research.js crawl, webSay', 'panel.js webEvent', 'sphere.js webHeard'], ['UI-SPHERE', 'SET-SITES']),
+  b('UI-CHANGES', 'look', 'What changed since the last read (6.3)', "Spider remembers each site Read site read, on this PC only (each page's address, title and short codes for its words and lines, never the words), and the next read of the site shows what changed: a ring on the web for each new page, changed page, page that now fails and page that works again (it pulses once as Spider finds it), a line under the web, the changed pages in the result, and \"What changed\" with each changed page's new lines at the top of the file. Pages read for the first time are not called new. A switch in Settings, Research; the Debug page forgets.",
+    ['lib/web-memory.js memo, pageChange, merge, tally, changeReport', 'lib/engine-research.js crawl', 'lib/web.js changed, changeLine', 'lib/web-draw.js CHANGE_RING, showChanges'], ['UI-WEB']),
 ];
 
 export const byId = Object.fromEntries(BLOCKS.map((x) => [x.id, x]));

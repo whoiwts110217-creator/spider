@@ -25,8 +25,9 @@ import * as B from './lib/brain.js';
 import { Emblem, STATE_WORD } from './lib/emblem.js';
 import { prefersCalm } from './lib/look.js';
 import * as TL from './lib/steps.js';
-import { WebView } from './lib/web-draw.js';
-import { knotLabel, hostOf } from './lib/web.js';
+import { WebView, showChanges } from './lib/web-draw.js';
+import { knotWords, hostOf } from './lib/web.js';
+import * as WM from './lib/web-memory.js';
 
 const $ = (s) => document.querySelector(s);
 // Every setting, its safe default and its words live in lib/settings.js (the
@@ -369,8 +370,9 @@ const ui = {
       return li;
     }));
   },
-  result({ title, text, report, file, guess }) {
-    state.result = { title, text, report: report || null, file: file ? file.name : null, guess: guess ? { id: guess.id, sure: guess.sure, said: null } : null };
+  result({ title, text, report, file, guess, changes }) {
+    state.result = { title, text, report: report || null, file: file ? file.name : null, guess: guess ? { id: guess.id, sure: guess.sure, said: null } : null,
+      changes: changes || null };                                   // (6.3: Read site's "what changed since the last read")
     const r = $('#result');
     r.className = /problem|stopped|could not/i.test(title) ? 'bad' : '';
     r.replaceChildren();
@@ -408,6 +410,7 @@ const ui = {
       c.onclick = copyWithFeedback(c, report);
       row.append(b, c);
     }
+    lastFile = file || null;                                        // (6.3: "Prove it" and the lab read the file a read gave)
     if (file) {
       const b = document.createElement('button'); b.textContent = 'Save text file';
       b.onclick = () => download(file.name, file.text);
@@ -427,7 +430,7 @@ const ui = {
 // page in the middle, a ring for each link depth, and the spider walking the real thread to each page
 // as Spider starts reading it. SPHERE hears the same events and draws a bigger one (a snapshot when it
 // joins late). Settings, Research and reading: "Draw the site's web while Spider reads it".
-let webView = null, webSeq = 0;
+let webView = null, webSeq = 0, lastFile = null;
 const WEB_HELP = 'Click a knot to see its page; double-click opens it. Gold: read · blue: read in Spider\'s window · red: could not be read · grey: refused (robots.txt or your lists)';
 function webCalm() { return (settings && settings.reduceMotion === true) || ((!settings || settings.pageSpiderSystemCalm !== false) && prefersCalm()); }
 function webShow(on) { const b = $('#webboard'); if (b) b.classList.toggle('hidden', !on); if (!on) state.web = null; }
@@ -443,7 +446,8 @@ function webEvent(ev) {
   webView.apply(ev);
   const W = webView.web;
   $('#web_sum').textContent = W.summary() + (W.status ? ` · ${W.status === 'DONE' ? 'finished' : W.status.toLowerCase()}` : '');
-  state.web = { host: W.host, status: W.status, counts: W.counts(), summary: W.summary() };
+  showChanges($('#web_chg'), W);                                         // 6.3: what changed since the last read
+  state.web = { host: W.host, status: W.status, counts: W.counts(), summary: W.summary(), since: W.since, changes: W.changeCounts(), changeLine: W.changeLine() };
   webSeq++;
   R.emit('web', { ev, seq: webSeq });
   if (ev.op === 'start' || ev.op === 'end') debug('web', ev.op, { host: W.host, counts: W.counts() }, 2);
@@ -452,10 +456,7 @@ function webInfo(k) {
   const box = $('#web_info');
   if (!box) return;
   if (!k) { box.textContent = WEB_HELP; return; }
-  const how = { queued: 'waiting to be read', reading: 'reading now',
-    read: `read${k.n ? ' (page ' + k.n + ')' : ''}, ${k.chars} characters${k.via === 'browser' ? ', opened in Spider\'s window' : ''}`,
-    failed: 'could not be read: ' + (k.why || '?'), refused: 'refused: ' + (k.why || '?') }[k.state] || k.state;
-  box.textContent = `${knotLabel(k, 60)} · ${k.final || k.url} · ${how}${k.more ? ` · ${k.more} more links not drawn` : ''}`;
+  box.textContent = knotWords(k, webView ? webView.web.since : '', { via: true, more: true });
 }
 function webSnapshot() { return { snap: webView && webView.web.list.length ? webView.web.snapshot() : null, seq: webSeq }; }
 
@@ -1060,7 +1061,7 @@ async function proveIt(opts = {}) {
   log('🧪', 'Self-test started.');
   try {
     const t = new SelfTest({ engine, helper, ui, settings, hooks: { runSchedule, makeReport, notes: () => state.notes || [], remote: (text, ch) => runRemote(text, ch),
-      wall: { force: (on) => { wall.force = !!on; if (on) wallSoon(100); }, state: wallState }, web: () => webView } });
+      wall: { force: (on) => { wall.force = !!on; if (on) wallSoon(100); }, state: wallState }, web: () => webView, lastFile: () => (lastFile ? lastFile.text : '') } });
     const r = await t.run({ interactive: opts.interactive !== false, desktop: opts.desktop !== false, only: opts.only || null });
     const bad = r.records.filter((x) => x.pass === false);
     ui.result({ title: 'Self-test finished', text: `${r.env.label}\n${r.passed} passed, ${r.failed} failed, ${r.open} not run, in ${r.seconds}s.` +
@@ -1111,7 +1112,9 @@ async function tell(kind, title, message, extra) {
   if (!settings || settings.notify === false) return;
   if (kind === 'waiting' && !away()) return;
   const r = await notify(kind, title, message, settings, extra || {});
-  state.notes = (state.notes || []).concat([{ kind, title, message: String(message || '').slice(0, 200), phone: !!(r && r.phone) }]).slice(-30);
+  // (the newest 30 are kept; each has a number, so a check can tell which came after a moment even when the list is full)
+  state.noteN = (state.noteN || 0) + 1;
+  state.notes = (state.notes || []).concat([{ n: state.noteN, kind, title, message: String(message || '').slice(0, 200), phone: !!(r && r.phone) }]).slice(-30);
 }
 
 // ---------------------------------------------------------------- skills
@@ -1299,6 +1302,26 @@ async function watchOnce(s) {
   } finally { chrome.tabs.remove(tab.id).catch(() => {}); }
 }
 
+// 6.3: read a site again (Read site, with its plan card as your settings say) and tell you only when
+// something changed since the last read: new pages, changed pages, pages that now fail or work again.
+async function siteOnce(s) {
+  if (!isWebUrl(s.url)) throw new Error('give the address of the site to read');
+  if ((engine.settings || settings).crawlRemember === false) throw new Error('Remember each site\'s web is off (Settings, Research and reading), so Spider cannot tell what changed');
+  const r = await engine.crawl(s.url, Math.max(1, Number(s.pages) || 20));
+  if (r.status !== 'DONE') return { status: r.status, note: r.note || 'the read did not finish' };
+  if (!r.since) return { status: 'DONE', note: `first read: Spider remembered ${hostOf(s.url)}, to tell you what changes` };
+  const words = WM.sayChanges(r.changes, r.since);
+  if (!WM.anyChange(r.changes)) return { status: 'DONE', note: 'no change: ' + words };
+  // the changed pages, the ones that matter most first (a new page, one that works again, one that now fails, then one whose words changed)
+  const rank = (l) => (/ \(new\)$/.test(l) ? 0 : / \(works again\)$/.test(l) ? 1 : /^✕ /.test(l) ? 2 : 3);
+  const named = ((state.result && state.result.text) || '').split('\n').filter((l) => / \((new|changed[^)]*|works again)\)$|^✕ /.test(l))
+    .map((l, i) => [rank(l), i, l]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).slice(0, 3).map((x) => x[2].replace(/^• /, ''));
+  const msg = words + (named.length ? ' - ' + named.join('; ') : '');
+  log('👀', `"${s.name}" changed. ${msg}`);
+  await tell('site', `Spider: ${hostOf(s.url)} changed`, msg);
+  return { status: 'CHANGED', note: msg.slice(0, 200) };
+}
+
 async function runSchedule(id) {
   const s = (await SC.loadSchedules()).find((x) => x.id === id);
   if (!s) return { status: 'GONE' };
@@ -1306,6 +1329,7 @@ async function runSchedule(id) {
   let res;
   try {
     if (s.kind === 'watch') res = await watchOnce(s);
+    else if (s.kind === 'site') res = await siteOnce(s);
     else if (s.kind === 'loop') {
       if (!isWebUrl(settings.bobaUrl)) throw new Error('set up the Boba loop first (Boba loop tab)');
       const r = await engine.runLoop({ bobaUrl: settings.bobaUrl, project: s.project || settings.project, note: s.text || '', runs: s.runs || settings.loopRuns, pause: settings.loopPause });
@@ -1338,7 +1362,7 @@ async function renderSchedules() {
   box.replaceChildren(...list.map((s) => {
     const d = el('div', 'sitem');
     d.append(el('b', '', `${s.name} (${s.id})`),
-      el('div', 'muted', `${{ task: 'Task', watch: 'Watch', loop: 'Boba loop' }[s.kind]} · ${SC.describeWhen(s.when)} · next: ${s.enabled && s.next ? new Date(s.next).toLocaleString() : 'off'}`),
+      el('div', 'muted', `${{ task: 'Task', watch: 'Watch', loop: 'Boba loop', site: `Read a site (${s.pages || 20} pages)` }[s.kind]} · ${SC.describeWhen(s.when)} · next: ${s.enabled && s.next ? new Date(s.next).toLocaleString() : 'off'}`),
       el('div', 'muted', s.last ? `last: ${s.last.status} - ${s.last.note}` : 'not run yet'));
     const row = el('div', 'row');
     const now = el('button', 'small go', 'Run now');
@@ -1355,9 +1379,10 @@ async function renderSchedules() {
 
 function schedFormKind() {
   const k = $('#sc_kind').value, w = $('#sc_when').value;
-  $('#sc_textrow').classList.toggle('hidden', k === 'watch');
+  $('#sc_textrow').classList.toggle('hidden', k === 'watch' || k === 'site');
   $('#sc_urlrow').classList.toggle('hidden', k === 'loop');
   $('#sc_hererow').classList.toggle('hidden', k === 'loop');
+  $('#sc_pagesrow').classList.toggle('hidden', k !== 'site');
   $('#sc_phraserow').classList.toggle('hidden', k !== 'watch');
   $('#sc_thenrow').classList.toggle('hidden', k !== 'watch');
   $('#sc_timerow').classList.toggle('hidden', !(w === 'daily' || w === 'weekdays'));
@@ -1368,10 +1393,13 @@ async function addScheduleFromForm() {
   const text = $('#sc_text').value.trim();
   if (kind === 'task' && !text) { alert('Type the task.'); return null; }
   if (kind === 'watch' && !isWebUrl(url)) { alert('Give the address of the page to watch.'); return null; }
+  if (kind === 'site' && !isWebUrl(url)) { alert('Give the address of the site to read.'); return null; }
   if (kind === 'loop' && !isWebUrl(settings.bobaUrl)) { alert('Set up the Boba loop first (Boba loop tab).'); return null; }
   const when = w === 'daily' ? { at: $('#sc_time').value || '08:00', days: [] } : w === 'weekdays' ? { at: $('#sc_time').value || '08:00', days: [1, 2, 3, 4, 5] } : { every: Number(w) };
-  const name = $('#sc_name').value.trim() || (kind === 'watch' ? 'Watch ' + url.replace(/^https?:\/\//, '').slice(0, 40) : (kind === 'loop' ? 'Boba loop' : text.slice(0, 40)));
-  const rec = await SC.addSchedule({ name, kind, text, url, phrase: $('#sc_phrase').value.trim(), then: $('#sc_then').value.trim(), when, project: settings.project });
+  const name = $('#sc_name').value.trim() || (kind === 'watch' ? 'Watch ' + url.replace(/^https?:\/\//, '').slice(0, 40)
+    : kind === 'site' ? 'Changes on ' + hostOf(url) : (kind === 'loop' ? 'Boba loop' : text.slice(0, 40)));
+  const rec = await SC.addSchedule({ name, kind, text: kind === 'site' ? '' : text, url, phrase: $('#sc_phrase').value.trim(), then: $('#sc_then').value.trim(), when, project: settings.project,
+    pages: kind === 'site' ? Math.max(1, Math.min(10000, Number($('#sc_pages').value) || 20)) : undefined });
   log('⏰', `Schedule added: ${rec.name} (${SC.describeWhen(rec.when)}).`);
   await silk.append('KEEPER', 'DECISION', `SCHEDULE ${rec.id} added ${kind} ${SC.describeWhen(rec.when)} :: ${clean(name, 100)}`);
   for (const id of ['sc_name', 'sc_text', 'sc_phrase', 'sc_then']) $('#' + id).value = '';
@@ -1505,7 +1533,8 @@ function snapshot() {
     wall: { on: settings.liveWall !== false, every: Number(settings.liveWallEvery) || 3, running: !!wall.timer || wall.busy,
       tiles: ($('#sw_wall') || { children: [] }).children.length, taken: wall.taken, missed: wall.missed, last: wall.last,
       lastAt: wall.lastAt ? new Date(wall.lastAt).toISOString() : '' },
-    web: { on: settings.crawlWeb !== false, most: Number(settings.crawlWebMost) || 150, view: webView ? webView.state() : null },   // 6.2: Spider's web
+    web: { on: settings.crawlWeb !== false, most: Number(settings.crawlWebMost) || 150, view: webView ? webView.state() : null,
+      remember: settings.crawlRemember !== false, sites: Number(settings.crawlRememberSites) || 50, numbers: settings.crawlChangeIgnoreNumbers === true },   // 6.2: Spider's web
     pageSpiders: crawlPorts.size,
     loosened: SET.loosened(settings), notes: startNotes.slice(), log: state.log.slice(-40),
   };
@@ -2156,7 +2185,13 @@ window.spider = {
   pageSpiders: () => crawlPorts.size,
   web: () => (webView ? webView.state() : null),          // Spider's web (6.2)
   webView: () => webView,
+  webMemory: {                                              // 6.3: what Spider remembers of each site (codes, never words)
+    index: () => WM.memoryIndex(chrome.storage.local),
+    load: (origin) => WM.loadMemory(chrome.storage.local, origin),
+    forget: (origin) => WM.forgetMemory(chrome.storage.local, origin),
+  },
   webSnapshot,
+  lastFile: () => (lastFile ? { name: lastFile.name, text: lastFile.text } : null),
   desktop: () => desk,
   openDesktop,
   press: (label) => {

@@ -106,6 +106,8 @@ LAB_BLOCKS = {
     "test_98x_sphere_shows_each_swarm_worker_on_its_own_line_and_the_newest_steps": ["UI-TRAIL", "UI-SPHERE", "AG-SWARM"],
     # 6.2: Spider's web
     "test_98y_spiders_web_draws_the_site_while_read_site_reads_it": ["UI-WEB", "UI-SPHERE"],
+    # 6.3: what changed
+    "test_98z_what_changed_since_spider_last_read_the_site": ["UI-CHANGES", "SCH-SITE", "UI-WEB", "UI-SPHERE"],
 }
 
 CHROME = shutil.which("google-chrome") or shutil.which("chromium") or find_browser()
@@ -1194,7 +1196,8 @@ class Spider2(unittest.TestCase):
                   "UI-CRAWL",                                                                                           # 5.2
                   "AG-SWARM", "AI-OWN", "RC-REMOTE", "AI-LOCAL",                                                        # 6.0
                   "RC-LIVE", "RC-SCREEN", "UI-WALL",                                                                    # 6.1
-                  "UI-WEB"):                                                                                            # 6.2
+                  "UI-WEB",                                                                                             # 6.2
+                  "UI-CHANGES", "SCH-SITE"):                                                                            # 6.3
             self.assertIn(b, passed)
         desk = [x for x in r["records"] if x["block"].startswith("DK-") and x["block"] != "DK-NOTE"]
         self.assertTrue(desk and all(x["pass"] is None for x in desk), "off Windows the desktop pieces are 'not testable here', not passed")
@@ -2689,7 +2692,9 @@ class Spider2(unittest.TestCase):
             H.go("do", task)
             H.wait(lambda s: s["result"] is not None, 90, "learned")
             H.wait_idle()
-            sk = H.js("window.spider.skills.loadSkills().then(s => Object.values(s).find(r => r.kind === 'learned' && r.name.startsWith('Fill in my delivery address')))")
+            # (Spider learns last, a moment after it is free again: wait for the skill, do not read the moment it is idle)
+            sk = self.until(lambda: H.js("window.spider.skills.loadSkills().then(s => Object.values(s).find(r => r.kind === 'learned' && r.name.startsWith('Fill in my delivery address')))"),
+                            30, "the learned skill saved")
             self.assertEqual(sk["recipe"]["finish"]["marks"], ["Address saved for Ada Lovelace: 12 Lake Road, Port Huron 48060."])
             page = self.work("/address")
             H.go("do", task)
@@ -2706,12 +2711,16 @@ class Spider2(unittest.TestCase):
             self.assertEqual(page.js("document.getElementById('msg').textContent"), "Saving failed: please try again later.")
             self.assertGreaterEqual(self.ai_messages_in_last_task(), 1)
             self.assertIn("Could not save the address", st["result"]["text"])
-            logs = [e["text"] for e in st["log"]]
-            last = "\n".join(logs[max(i for i, t in enumerate(logs) if t.startswith("Task:")):])
+            self.assertEqual(st["result"]["title"], "Could not be done")
+            def last_task(s):
+                logs = [e["text"] for e in s["log"]]
+                return "\n".join(logs[max(i for i, t in enumerate(logs) if t.startswith("Task:")):])
+            # (4.3's "Not learned" line comes after the result, and after Spider is free again: learning runs
+            # last. The full 6.3 lab run read the log the moment the result showed and missed it once.)
+            st = H.wait(lambda s: "Not learned: the AI said this task could not be done" in last_task(s), 30, "the note that the failed run was not learned")
+            last = last_task(st)
             self.assertIn("stop fitting here (the page did not show what it showed last time)", last)
             self.assertNotIn("Finished without asking the AI", last)
-            self.assertEqual(st["result"]["title"], "Could not be done")
-            self.assertIn("Not learned: the AI said this task could not be done", last)            # 4.3
             H.wait_idle()
             # the failed run taught nothing, so the skill still holds the good run: no AI again
             page = self.work("/address")
@@ -3554,8 +3563,12 @@ class Spider2(unittest.TestCase):
         H.reset_settings(crawlDelayMs=450)
         self.panel_in_front()
         host = urllib.parse.urlparse(H.base).netloc
+        origin = "%s://%s" % (urllib.parse.urlparse(H.base).scheme, host)
         sp = None
         try:
+            # (6.3: Spider remembers each site it reads, and every lab page is on one site: start afresh, so
+            # what this read draws does not depend on which lab tests read the site before)
+            H.js("window.spider.webMemory.forget(%s)" % json.dumps(origin))
             H.go("crawl", H.base + "/garden/", pages=16)
             H.wait_card("plan")
             H.press("Run")
@@ -3648,6 +3661,236 @@ class Spider2(unittest.TestCase):
             if H.state().get("busy"):
                 H.js("window.spider.engine.stop(); true")
                 H.wait_idle(30)
+            H.js("window.spider.webMemory.forget(%s)" % json.dumps(origin))
+
+    def test_98z_what_changed_since_spider_last_read_the_site(self):
+        """6.3: What changed. Spider remembers each site Read site read, on this PC only (each page's address,
+        title and short codes for its words and lines, never the words), and the next read of the site shows
+        what changed: a ring on the web for each new page, changed page, page that now fails and page that works
+        again (each pulsing once as Spider finds it), a line under the web and on SPHERE, the changed pages in
+        the result, and "What changed" with each changed page's new lines at the top of the file. The silk gets
+        the counts, never words. A schedule reads the site again and tells you only when something changed.
+        The switch off: nothing kept, nothing compared. The Debug page forgets, after a typed YES."""
+        u = urllib.parse.urlsplit(H.base)
+        origin, host = "%s://%s" % (u.scheme, u.netloc), u.netloc
+
+        def flip(v):
+            urllib.request.urlopen(H.srv.base + "/garden/flip?v=%d" % v, timeout=5).read()
+
+        def memory():
+            return H.js("window.spider.webMemory.load(%s)" % json.dumps(origin))
+
+        def read(pages):
+            H.go("crawl", H.base + "/garden/", pages=pages)
+            H.wait_card("plan")
+            H.press("Run")
+            H.wait(lambda s: s["result"] is not None, 120, "the read's result")
+            # the web ends after Spider has remembered the read
+            self.until(lambda: (lambda w: w if w and w["status"] == "DONE" else None)(H.js("window.spider.web()")), 20, "the read to end")
+            self.until(lambda: not H.busy(), 20, "Spider to be idle")
+            return H.state()["result"]
+
+        H.reset_settings(crawlDelayMs=150, notifyWhen="always", phoneUrl=H.srv.base + "/ntfy/spider-test")
+        self.panel_in_front()
+        sp, rec = None, None
+        try:
+            H.js("window.spider.webMemory.forget(%s)" % json.dumps(origin))
+            flip(0)
+            self.assertIsNone(memory())
+            # the first read: nothing to compare with; Spider says it remembers the site
+            n0 = len(H.silk_lines())
+            r1 = read(16)
+            self.assertEqual(r1["title"], "Read 16 pages")
+            self.assertEqual(r1["text"].split("\n")[0], "First read of this site: Spider remembers it, to show what changed next time")
+            self.assertIsNone(r1["changes"])
+            w1 = H.js("window.spider.web()")
+            self.assertEqual(w1["marks"], 0)
+            self.assertEqual(w1["changeLine"], "First read of this site: Spider remembers it, to show what changed next time")
+            self.assertEqual(H.js("document.querySelector('#web_chg').textContent"), w1["changeLine"])
+            self.assertFalse(H.js("document.querySelector('#web_chg').classList.contains('hidden')"))
+            self.assertFalse(H.js("window.spider.lastFile().text").startswith("WHAT CHANGED"), "nothing changed on a first read")
+            m1 = memory()
+            self.assertEqual(m1["origin"], origin)
+            self.assertEqual(m1["reads"], 1)
+            pages = m1["pages"]
+            self.assertEqual(len([p for p in pages.values() if p.get("ok")]), 16, "the 16 pages read")
+            self.assertFalse(pages[H.base + "/garden/old-news"]["ok"], "the page that could not be read is remembered as failing")
+            self.assertEqual(pages[H.base + "/garden/roses"]["t"], "Roses")
+            self.assertTrue(pages[H.base + "/garden/roses"]["k"], "a code for each line")
+            kept = json.dumps(m1)
+            for words in ("Roses like sun, rich soil", "Old trees give shade", "sample garden site", "meets every second Saturday"):
+                self.assertNotIn(words, kept, "Spider keeps codes, never the words")
+            self.assertNotIn(H.base + "/private/garden-notes", [u for u, p in pages.items() if not p.get("q")], "a page robots.txt refuses is never read, so never remembered")
+            idx = H.js("window.spider.webMemory.index()")
+            self.assertEqual(idx[0]["origin"], origin)
+            self.assertEqual(idx[0]["pages"], len(pages))
+            said = silk_text(H.silk_lines()[n0:])
+            self.assertRegex(said, r"READ 16 pages")
+            self.assertNotIn("CHANGES", said, "nothing to compare on a first read")
+            # the site changes: a new page (Ponds, linked from the start page), new words on Roses, About gone
+            flip(1)
+            sp = self.sphere_tab(open_one=True)
+            self.panel_in_front()
+            n1 = len(H.silk_lines())
+            r2 = read(16)
+            c = r2["changes"]["counts"]
+            self.assertEqual([c["new"], c["changed"], c["fails"], c["back"], c["first"], c["same"], c["unseen"]], [1, 2, 1, 0, 0, 14, 0], c)
+            since = r2["changes"]["since"]
+            self.assertEqual(since, m1["at"], "compared with the first read")
+            head = r2["text"].split("\n")
+            self.assertRegex(head[0], r"^Since [A-Z][a-z]{2} \d{1,2}, \d\d:\d\d: 1 new · 2 changed · 1 now fails · 14 the same$")
+            self.assertEqual(r2["changes"]["words"], head[0])
+            self.assertIn("• Ponds (new)", head)
+            self.assertIn("• Roses (changed: 1 new line, 0 gone)", head)
+            self.assertIn("• Lakeside Garden Club (changed: 1 new line, 0 gone)", head)
+            self.assertTrue([l for l in head if re.match(r"^✕ About the club: now fails \(.*404.*\)$", l)], head)
+            # the file: what changed first, with the new lines from the page as it is now
+            f = H.js("window.spider.lastFile().text")
+            top = f.split("=" * 70)[0]
+            self.assertTrue(top.startswith("WHAT CHANGED SINCE "), top[:80])
+            self.assertIn(head[0], top)
+            self.assertIn("New pages:\n+ Ponds (%s/garden/ponds)" % H.base, top)
+            self.assertIn("* Roses (%s/garden/roses): 1 new line, 0 gone\n    + Rose pruning day is March 3. Bring gloves and a kneeling pad." % H.base, top)
+            self.assertRegex(top, r"Pages that now fail:\n- About the club \(%s/garden/about\) \(.*404.*\)" % re.escape(H.base))
+            self.assertNotIn("Herbs", top, "pages that did not change are not in what changed")
+            # the web: a ring on each changed knot, each pulsed once as Spider found it, and the line under it
+            w2 = H.js("window.spider.web()")
+            self.assertEqual(w2["marks"], 4)
+            self.assertEqual(w2["pulsed"], 4, "each pulsed once")
+            self.assertEqual(w2["changeLine"], head[0])
+            knots = H.js("(() => window.spider.webSnapshot().snap.list.map((k) => ({u: k.url, ch: k.change || '', n: k.addedN || 0, first: k.first || ''})))()")
+            by = {k["u"][len(H.base):]: k for k in knots}
+            self.assertEqual({p: by[p]["ch"] for p in ("/garden/", "/garden/roses", "/garden/ponds", "/garden/about", "/garden/herbs", "/garden/old-news")},
+                             {"/garden/": "changed", "/garden/roses": "changed", "/garden/ponds": "new", "/garden/about": "fails",
+                              "/garden/herbs": "same", "/garden/old-news": "same"})
+            self.assertEqual(by["/garden/roses"]["first"], "Rose pruning day is March 3. Bring gloves and a kneeling pad.")
+            line = H.js("document.querySelector('#web_chg').textContent")
+            self.assertTrue(line.startswith(head[0]), line)
+            self.assertRegex(line, r"Rings:.*new.*changed.*now fails")
+            # a click on a changed knot says how it changed
+            pos = H.js("(() => { const v = window.spider.webView(); const k = v.web.get(%s); const p = v.view.pos[k.id]; const r = v.canvas.getBoundingClientRect();"
+                       " return [r.left + p.x, r.top + p.y]; })()" % json.dumps(H.base + "/garden/roses"))
+            H.js("(() => { const v = window.spider.webView(); v.canvas.dispatchEvent(new MouseEvent('click', {clientX: %f, clientY: %f, bubbles: true})); return true; })()" % (pos[0], pos[1]))
+            self.assertRegex(self.web_board()["info"], r"^Roses · .*/garden/roses · read \(page \d+\), \d+ characters · changed since [A-Z][a-z]{2} \d{1,2}, \d\d:\d\d: 1 new line")
+            # SPHERE says the same
+            sw = self.until(lambda: (lambda w: w if w and w["status"] == "DONE" and w.get("changeLine") else None)(sp.js("window.sphere.state().web")), 20, "SPHERE's web finished")
+            self.assertEqual(sw["changeLine"], head[0])
+            self.assertEqual(sw["marks"], 4)
+            self.assertTrue(sp.js("document.querySelector('#w_chg').textContent").startswith(head[0]))
+            # the silk: the counts, never words
+            said = silk_text(H.silk_lines()[n1:])
+            self.assertIn("CHANGES " + head[0], said)
+            self.assertNotIn("Rose pruning", said)
+            self.assertEqual(memory()["reads"], 2)
+            # a schedule reads the site again and tells you what changed (the garden goes back: Ponds is no longer
+            # linked, so not checked this time; About works again)
+            flip(0)
+            at = time.strftime("%H:%M", time.localtime(time.time() + 12 * 3600))      # (never due while this test runs)
+            H.js("document.querySelector('#schedbtn').click(); true")
+            H.js("(() => { const k = document.querySelector('#sc_kind'); k.value = 'site'; k.dispatchEvent(new Event('change')); return true; })()")
+            self.assertFalse(H.js("document.querySelector('#sc_pagesrow').classList.contains('hidden')"), "a site schedule asks how many pages")
+            self.assertTrue(H.js("document.querySelector('#sc_textrow').classList.contains('hidden')"))
+            H.js("(() => { document.querySelector('#sc_url').value = %s; document.querySelector('#sc_pages').value = '16';"
+                 " document.querySelector('#sc_when').value = 'daily'; document.querySelector('#sc_time').value = %s;"
+                 " document.querySelector('#sc_add').click(); return true; })()" % (json.dumps(H.base + "/garden/"), json.dumps(at)))
+            rec = self.until(lambda: next((s for s in H.js("window.spider.schedules.loadSchedules()") if s["kind"] == "site"), None), 10, "the site schedule")
+            self.assertEqual(rec["name"], "Changes on " + host)
+            self.assertEqual(rec["pages"], 16)
+            self.assertEqual(rec["when"], {"at": at, "days": []})
+            self.assertIn("Read a site (16 pages)", H.js("document.querySelector('#schedlist').innerText"))
+            # (a busy PC: the panel keeps its newest 30 notifications. Fill the list, so what follows proves that a
+            # new notification is found in a full list: a site schedule fails at once while remembering is off)
+            H.settings(crawlRemember=False)
+            for _ in range(31):
+                self.assertEqual(H.js("window.spider.runSchedule(%s)" % json.dumps(rec["id"]))["status"], "FAILED")
+            H.settings(crawlRemember=True)
+            self.assertEqual(len(H.state()["notes"]), 30)
+            n2, t2 = max([n["n"] for n in H.state()["notes"]] or [0]), len(self.ntfy())
+            H.js("window.__sr = null; window.spider.runSchedule(%s).then((r) => { window.__sr = r; }); true" % json.dumps(rec["id"]))
+            H.wait_card("plan")                                  # Read site asks first, as your settings say
+            H.press("Run")
+            r3 = self.until(lambda: H.js("window.__sr"), 120, "the scheduled read")
+            self.assertEqual(r3["status"], "CHANGED", r3)
+            self.assertRegex(r3["note"], r"^Since [A-Z][a-z]{2} \d{1,2}, \d\d:\d\d: 2 changed · 1 working again · 14 the same · 1 not checked this time - ")
+            self.assertRegex(r3["note"], r" - About the club \(works again\); ", "the page that works again is named first")
+            notes = [n for n in H.state()["notes"] if n["n"] > n2 and n["kind"] == "site"]     # (numbered: the list keeps the newest 30)
+            self.assertEqual(len(notes), 1, H.state()["notes"])
+            self.assertEqual(notes[0]["title"], "Spider: %s changed" % host)
+            self.assertTrue(notes[0]["phone"])
+            phone = [x["body"] for x in self.ntfy()[t2:] if not x["body"].startswith("Spider is waiting for your OK")]    # (the plan card, as you set)
+            self.assertEqual(phone, ["A site Spider reads for you changed"], "your phone is told, without the details (they stay on the PC as shipped)")
+            # again, with nothing changed: no word to you
+            n3, t3 = max([n["n"] for n in H.state()["notes"]] or [0]), len(self.ntfy())
+            H.js("window.__sr = null; window.spider.runSchedule(%s).then((r) => { window.__sr = r; }); true" % json.dumps(rec["id"]))
+            H.wait_card("plan")
+            H.press("Run")
+            r4 = self.until(lambda: H.js("window.__sr"), 120, "the scheduled read with no change")
+            self.assertEqual(r4["status"], "DONE")
+            self.assertRegex(r4["note"], r"^no change: Since .*: 17 the same · 1 not checked this time$", "16 pages read and Old news, still failing")
+            self.assertEqual([n for n in H.state()["notes"] if n["n"] > n3 and n["kind"] == "site"], [])
+            self.assertEqual([x["body"] for x in self.ntfy()[t3:] if not x["body"].startswith("Spider is waiting for your OK")], [], "nothing sent to your phone")
+            self.assertEqual(memory()["reads"], 4)
+            # the switch off: nothing kept, nothing compared, and a site schedule says why it cannot work
+            H.settings(crawlRemember=False)
+            at = memory()["at"]
+            r5 = read(5)
+            self.assertEqual(r5["title"], "Read 5 pages")
+            self.assertIsNone(r5["changes"])
+            self.assertFalse(r5["text"].startswith("Since") or r5["text"].startswith("First read"), r5["text"][:80])
+            self.assertEqual(H.js("window.spider.web()")["changeLine"], "")
+            self.assertTrue(H.js("document.querySelector('#web_chg').classList.contains('hidden')"))
+            self.assertEqual(memory()["at"], at, "nothing new kept")
+            r6 = H.js("window.spider.runSchedule(%s)" % json.dumps(rec["id"]))
+            self.assertEqual(r6["status"], "FAILED")
+            self.assertIn("Remember each site's web is off", r6["note"])
+            H.settings(crawlRemember=True)
+            # Ignore numbers when comparing: codes made the other way are never compared, so the site starts afresh
+            H.settings(crawlChangeIgnoreNumbers=True)
+            r5b = read(3)
+            self.assertEqual(r5b["text"].split("\n")[0], "First read of this site: Spider remembers it, to show what changed next time"
+                             " (you changed \"Ignore numbers when comparing\" since the last read, so Spider starts this site afresh)")
+            self.assertEqual(H.js("window.spider.web()")["changeLine"], r5b["text"].split("\n")[0])
+            self.assertEqual(memory()["cmp"], "numbers")
+            r5c = read(3)
+            self.assertRegex(r5c["text"].split("\n")[0], r"^Since .*: 3 the same", "then it compares as usual, numbers left out")
+            H.settings(crawlChangeIgnoreNumbers=False)
+            # the Debug page: how many sites Spider remembers, and Forget after a typed YES
+            dp = H.own_page("debug.html")
+            try:
+                dp.js("document.querySelector('[data-tab=storage]').click(); true")
+                self.wait_page(dp, "/1 site/.test(document.querySelector('#webmeminfo').textContent)", "the sites' webs on the Debug page")
+                info = dp.js("document.querySelector('#webmeminfo').textContent")
+                self.assertRegex(info, r"^Sites' webs \(to show what changed\): 1 site, \d+ pages: addresses, titles and codes, never the words · newest: %s, " % re.escape(host))
+                dp.js("window.prompt = () => 'no'; document.querySelector('#webmemforget').click(); true")
+                time.sleep(0.5)
+                self.assertIsNotNone(memory(), "without YES nothing is forgotten")
+                n4 = len(H.silk_lines())
+                dp.js("window.prompt = () => 'YES'; document.querySelector('#webmemforget').click(); true")
+                self.wait_page(dp, "/none remembered yet/.test(document.querySelector('#webmeminfo').textContent)", "the webs forgotten")
+                self.assertTrue(dp.js("document.querySelector('#webmemforget').classList.contains('hidden')"))
+            finally:
+                dp.close()
+            self.assertIsNone(memory())
+            self.assertEqual(H.js("window.spider.webMemory.index()"), [])
+            self.assertIn("WEBS FORGOTTEN 1 site(s) (Debug page)", silk_text(H.silk_lines()[n4:]))
+            # forgotten: the next read is a first read again
+            r7 = read(3)
+            self.assertEqual(r7["text"].split("\n")[0], "First read of this site: Spider remembers it, to show what changed next time")
+        finally:
+            H.settings(crawlRemember=True, crawlChangeIgnoreNumbers=False, notifyWhen="away", phoneUrl="")
+            flip(0)
+            if rec is not None:
+                H.js("window.spider.schedules.removeSchedule(%s).then(() => true)" % json.dumps(rec["id"]))
+            H.js("document.querySelector('#closesched') && document.querySelector('#closesched').click(); true")
+            if sp is not None:
+                try:
+                    H.b.close_tab(sp.id)
+                except Exception:
+                    pass
+            if H.state().get("busy"):
+                H.js("window.spider.engine.stop(); true")
+                H.wait_idle(30)
+            H.js("window.spider.webMemory.forget(%s)" % json.dumps(origin))
 
     def test_98w_every_window_spider_opens_fits_the_screen(self):
         """6.0: the swarm's windows, Spider's AI window and the panel's own window are cut to the screen

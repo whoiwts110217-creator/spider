@@ -10,14 +10,20 @@
 //   read  {url, final, title, chars, via} read ('light': fetched; 'browser': opened in Spider's window)
 //   fail  {url, why}                      could not be read (HTTP 404, a timeout, not a web page...)
 //   skip  {url, why}                      refused: robots.txt, or your Never / Only lists
-//   end   {status, read}
+//   end   {status, changes}
+// 6.3: when Spider remembers the site from an earlier read (lib/web-memory.js), start says since
+// (when that read was), and read and fail say how each page changed: change new | first | changed |
+// same | fails | back, with addedN / goneN lines and the first new line. end gives the counts.
 // Nothing here decides anything: the web only shows what Spider did (motion follows real events).
 // Past the most knots drawn, more links are counted on their page ("+12") instead of drawn, so a
 // big site never makes a lag ball.
 //
 // Pure module (no DOM, no chrome.*): Node tests load it; lib/web-draw.js draws it.
 
+import { sinceWords, sayChanges, AFRESH } from './web-memory.js';
+
 export const KNOT_STATES = ['queued', 'reading', 'read', 'failed', 'refused'];
+export const MARKED = ['new', 'changed', 'fails', 'back'];        // changes drawn on the web (the rest are only counted)
 const TAU = Math.PI * 2;
 
 export function hostOf(u) { try { return new URL(u).host; } catch (e) { return ''; } }
@@ -30,6 +36,30 @@ export function knotLabel(k, most = 30) {
   }
   s = String(s).replace(/\s+/g, ' ').trim();
   return s.length > most ? s.slice(0, most - 1) + '…' : s;
+}
+
+// How a page changed since the last read, in words ('' when it did not, or nothing is remembered).
+export function changeWords(k, since) {
+  if (!k || !k.change || k.change === 'same') return '';
+  const when = since ? ' since ' + sinceWords(since) : '';
+  const n = (x, one) => `${x} ${one}${x === 1 ? '' : 's'}`;
+  return {
+    new: `new${when}`,
+    first: 'read for the first time',
+    back: `works again${when}`,
+    fails: `now fails${since ? ` (it was read on ${sinceWords(since)})` : ''}`,
+    changed: `changed${when}: ${n(k.addedN || 0, 'new line')}, ${k.goneN || 0} gone${k.titleWas ? `, title was "${k.titleWas}"` : ''}${k.first ? `: "${k.first}"` : ''}`,
+  }[k.change] || '';
+}
+
+// One knot in words, for the panel's and SPHERE's line under the web.
+export function knotWords(k, since, o = {}) {
+  if (!k) return '';
+  const how = { queued: 'waiting to be read', reading: 'reading now',
+    read: `read${k.n ? ' (page ' + k.n + ')' : ''}, ${k.chars} characters${o.via && k.via === 'browser' ? ', opened in Spider\'s window' : ''}`,
+    failed: 'could not be read: ' + (k.why || '?'), refused: 'refused: ' + (k.why || '?') }[k.state] || k.state;
+  const ch = changeWords(k, since);
+  return `${knotLabel(k, 60)} · ${k.final || k.url} · ${how}${o.more && k.more ? ` · ${k.more} more links not drawn` : ''}${ch ? ' · ' + ch : ''}`;
 }
 
 export class SiteWeb {
@@ -54,6 +84,10 @@ export class SiteWeb {
     this.status = '';                // '' while reading; DONE, STOPPED... when it ended
     this.events = 0;
     this.walks = 0;
+    this.since = '';                 // 6.3: when the read compared with was ('' when none)
+    this.remember = false;           // Spider remembers this read (to compare the next one)
+    this.afresh = false;             // ... afresh: you changed how Spider compares since the last read
+    this.ended = null;               // the read's change counts, from its end
   }
 
   knot(url, parent, depth) {
@@ -61,7 +95,8 @@ export class SiteWeb {
     if (had) return had;
     if (this.list.length >= this.most) return null;
     const k = { id: this.list.length, url, depth, parent: parent ? parent.id : -1, kids: [], more: 0,
-      state: 'queued', title: '', final: '', chars: 0, via: '', why: '', n: 0 };
+      state: 'queued', title: '', final: '', chars: 0, via: '', why: '', n: 0,
+      change: '', addedN: 0, goneN: 0, first: '', titleWas: '' };
     this.nodes.set(url, k);
     this.list.push(k);
     if (parent) parent.kids.push(k.id);
@@ -82,6 +117,9 @@ export class SiteWeb {
       this.depthMax = Math.max(1, Math.min(50, Number(ev.depth) || 3));
       this.pages = Math.max(0, Number(ev.pages) || 0);
       this.host = hostOf(ev.url);
+      this.since = String(ev.since || '');
+      this.remember = !!ev.remember;
+      this.afresh = !!ev.afresh;
       this.root = this.knot(String(ev.url || ''), null, 0);
       this.at = this.root ? this.root.id : -1;
       return out;
@@ -113,15 +151,44 @@ export class SiteWeb {
       k.chars = Math.max(0, Number(ev.chars) || 0);
       k.via = ev.via === 'browser' ? 'browser' : 'light';
       k.n = ++this.readN;
+      this.changed(k, ev, out);
     } else if (ev.op === 'fail' || ev.op === 'skip') {
       if (!k) return out;
       k.state = ev.op === 'fail' ? 'failed' : 'refused';
       k.why = String(ev.why || '').slice(0, 160);
+      if (ev.op === 'fail' && ev.title && !k.title) k.title = String(ev.title).slice(0, 200);    // 6.3: the name it had when Spider read it
+      if (ev.op === 'fail') this.changed(k, ev, out);
     } else if (ev.op === 'end') {
       this.status = String(ev.status || 'DONE');
+      this.ended = ev.changes && typeof ev.changes === 'object' ? Object.assign({}, ev.changes) : null;
       for (const x of this.list) if (x.state === 'reading') x.state = 'queued';
     }
     return out;
+  }
+
+  // 6.3: how a page changed since the last read. out.mark: a change the web shows (new, changed, now
+  // fails, works again), so the board can mark the knot when it happens.
+  changed(k, ev, out) {
+    const c = ev.change && ['new', 'first', 'changed', 'same', 'fails', 'back'].includes(ev.change) ? ev.change : '';
+    k.change = c;
+    k.addedN = Math.max(0, Number(ev.addedN) || 0);
+    k.goneN = Math.max(0, Number(ev.goneN) || 0);
+    k.first = String(ev.first || '').slice(0, 140);
+    k.titleWas = String(ev.titleWas || '').slice(0, 120);
+    if (MARKED.includes(c)) out.mark = { id: k.id, change: c };
+  }
+
+  // Changes drawn so far (pages past the most drawn are counted at the end, from Spider's own count).
+  changeCounts() {
+    const c = { new: 0, first: 0, changed: 0, same: 0, fails: 0, back: 0, unseen: 0 };
+    for (const k of this.list) if (k.change && c[k.change] != null) c[k.change]++;
+    return this.ended ? Object.assign(c, this.ended) : c;
+  }
+
+  // "Since Dec 20, 10:31: 1 new · 2 changed · ...", the first read's words, or '' (nothing remembered).
+  changeLine() {
+    if (this.since) return sayChanges(this.changeCounts(), this.since);
+    return this.remember ? sayChanges(null, '') + (this.afresh ? AFRESH : '') : '';
   }
 
   // A link between two knots that is not how the second was found (drawn fainter).
@@ -218,6 +285,7 @@ export class SiteWeb {
   snapshot() {
     return { v: 1, most: this.most, depthMax: this.depthMax, pages: this.pages, host: this.host, more: this.more, readN: this.readN,
       status: this.status, at: this.at, walks: this.walks, events: this.events, cross: this.cross.slice(),
+      since: this.since, remember: this.remember, afresh: this.afresh, ended: this.ended,
       list: this.list.map((k) => Object.assign({}, k, { kids: k.kids.slice() })) };
   }
 
@@ -226,7 +294,8 @@ export class SiteWeb {
     if (!s || s.v !== 1 || !Array.isArray(s.list)) return false;
     this.most = Math.max(5, Number(s.most) || this.most);
     Object.assign(this, { depthMax: s.depthMax || 3, pages: s.pages || 0, host: s.host || '', more: s.more || 0, readN: s.readN || 0,
-      status: s.status || '', at: s.at == null ? -1 : s.at, walks: s.walks || 0, events: s.events || 0 });
+      status: s.status || '', at: s.at == null ? -1 : s.at, walks: s.walks || 0, events: s.events || 0,
+      since: s.since || '', remember: !!s.remember, afresh: !!s.afresh, ended: s.ended || null });
     for (const k of s.list) {
       const c = Object.assign({}, k, { kids: (k.kids || []).slice() });
       this.list.push(c);

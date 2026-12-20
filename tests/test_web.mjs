@@ -245,3 +245,106 @@ test('the board: a click names the knot under it; a new read starts clean', () =
   const s = v.state();
   assert.deepEqual([s.knots, s.walks, s.walked, s.frames, s.pick, s.host], [1, 0, 0, 0, -1, 'other.test'], 'walks and frames are counted per read');
 });
+
+// ------------------------------------------------------------------ what changed since the last read (6.3)
+const { changeWords, knotWords } = await import('../extension/lib/web.js');
+const SINCE = '2026-12-20T10:31:00.000Z';
+const changedRead = [
+  { op: 'start', url: S + '/', pages: 10, depth: 3, since: SINCE, remember: true },
+  { op: 'go', url: S + '/' },
+  { op: 'read', url: S + '/', title: 'Home', chars: 900, via: 'light', change: 'changed', addedN: 1, goneN: 0, first: 'Ponds' },
+  { op: 'links', from: S + '/', to: [S + '/a', S + '/b', S + '/c', S + '/new'] },
+  { op: 'go', url: S + '/a' },
+  { op: 'read', url: S + '/a', title: 'A', chars: 400, change: 'same' },
+  { op: 'go', url: S + '/b' },
+  { op: 'fail', url: S + '/b', why: 'HTTP 404', change: 'fails', title: 'Bees' },
+  { op: 'go', url: S + '/new' },
+  { op: 'read', url: S + '/new', title: 'New', chars: 300, change: 'new' },
+];
+
+test('the web keeps how each page changed, and says it in words', () => {
+  const w = new SiteWeb();
+  for (const ev of changedRead) w.apply(ev);
+  assert.equal(w.since, SINCE);
+  assert.deepEqual(w.changeCounts(), { new: 1, first: 0, changed: 1, same: 1, fails: 1, back: 0, unseen: 0 });
+  assert.match(w.changeLine(), /^Since [A-Z][a-z]{2} \d+, \d\d:\d\d: 1 new · 1 changed · 1 now fails · 1 the same$/);
+  w.apply({ op: 'end', status: 'DONE', changes: { new: 1, first: 0, changed: 1, same: 1, fails: 1, back: 0, unseen: 3 } });
+  assert.match(w.changeLine(), /1 the same · 3 not checked this time$/, 'at the end, Spider\'s own count (it also knows the pages this read did not reach)');
+  const home = w.get(S + '/');
+  assert.match(changeWords(home, SINCE), /^changed since [A-Z][a-z]{2} \d+, \d\d:\d\d: 1 new line, 0 gone: "Ponds"$/);
+  assert.equal(changeWords(w.get(S + '/a'), SINCE), '', 'the same: nothing to say');
+  assert.match(knotWords(w.get(S + '/b'), SINCE), /^Bees · https:\/\/site\.test\/b · could not be read: HTTP 404 · now fails \(it was read on /,
+    'a page that now fails keeps the name it had when Spider read it');
+  assert.match(knotWords(w.get(S + '/new'), SINCE), /^New · https:\/\/site\.test\/new · read \(page 3\), 300 characters · new since /);
+  const copy = new SiteWeb();
+  copy.load(JSON.parse(JSON.stringify(w.snapshot())));
+  assert.equal(copy.changeLine(), w.changeLine(), 'SPHERE, joining late, says the same');
+  assert.equal(copy.get(S + '/').first, 'Ponds');
+  const first = new SiteWeb();
+  first.apply({ op: 'start', url: S + '/', remember: true });
+  assert.match(first.changeLine(), /^First read of this site/);
+  const off = new SiteWeb();
+  off.apply({ op: 'start', url: S + '/' });
+  assert.equal(off.changeLine(), '', 'nothing remembered, nothing said');
+  const fresh = new SiteWeb();
+  fresh.apply({ op: 'start', url: S + '/', remember: true, afresh: true });
+  assert.match(fresh.changeLine(), /^First read of this site: .*\(you changed "Ignore numbers when comparing" since the last read, so Spider starts this site afresh\)$/);
+  const late = new SiteWeb();
+  late.load(JSON.parse(JSON.stringify(fresh.snapshot())));
+  assert.equal(late.changeLine(), fresh.changeLine(), 'SPHERE says why too');
+});
+
+test('the board: a change rings its knot and pulses once as Spider finds it; with Less motion it only rings', () => {
+  clock.frames.length = 0;
+  const v = new WebView(fakeCanvas());
+  feed(v, changedRead);
+  let s = v.state();
+  assert.deepEqual([s.marks, s.pulsed], [3, 3], 'changed, now fails and new: three rings, each pulsed once (the same page is not marked)');
+  assert.ok(s.pulsing > 0, 'the last pulse is still running');
+  pump(16, 400);
+  s = v.state();
+  assert.deepEqual([s.pulsing, s.walking, s.settling, clock.frames.length], [0, false, false, 0], 'then everything rests: no frames');
+  const calm = new WebView(fakeCanvas(), { calm: () => true });
+  clock.frames.length = 0;
+  feed(calm, changedRead);
+  s = calm.state();
+  assert.deepEqual([s.marks, s.pulsed, s.pulsing, s.frames, clock.frames.length], [3, 0, 0, 0, 0], 'Less motion: the rings, no pulse, no frames');
+  calm.apply({ op: 'start', url: S + '/', remember: true });
+  assert.deepEqual([calm.state().marks, calm.state().changes.new], [0, 0], 'counted per read');
+});
+
+test('the board: names keep off the resting spider (a crowded web where one landed on it before 6.3)', () => {
+  const log = [];
+  const noop = () => {};
+  const ctx = new Proxy({}, {
+    get: (t, k) => (k in t ? t[k] : k === 'createRadialGradient' || k === 'createLinearGradient' ? () => ({ addColorStop: noop })
+      : k === 'measureText' ? (x) => ({ width: String(x).length * 6 }) : k === 'fillText' ? (x, px, py) => log.push({ s: String(x), x: px, y: py })
+        : k === 'clearRect' ? () => { log.length = 0; } : noop),
+    set: (t, k, val) => { t[k] = val; return true; },
+  });
+  const canvas = { width: 0, height: 0, style: {}, clientWidth: 180, clientHeight: 140, getBoundingClientRect: () => ({ left: 0, top: 0, width: 180, height: 140 }),
+    getContext: () => ctx, addEventListener: noop };
+  clock.frames.length = 0;
+  const v = new WebView(canvas);
+  v.apply({ op: 'start', url: S + '/', pages: 20, depth: 3, since: SINCE, remember: true });
+  v.apply({ op: 'go', url: S + '/' });
+  v.apply({ op: 'read', url: S + '/', title: 'Home', chars: 900, change: 'changed', addedN: 1 });
+  const kids = Array.from({ length: 9 }, (_, i) => S + '/page-' + (i + 1));
+  v.apply({ op: 'links', from: S + '/', to: kids });
+  for (const u of kids.filter((_, i) => i !== 4).concat([kids[4]])) {     // the spider ends on page 5, beside page 4
+    v.apply({ op: 'go', url: u });
+    v.apply({ op: 'read', url: u, title: 'Page ' + u.slice(-1), chars: 300, change: 'changed', addedN: 1 });
+    pump();
+  }
+  v.apply({ op: 'end', status: 'DONE' });
+  pump();
+  v.draw();
+  const p = v.view.pos[v.web.at], legs = 24 * 0.55;
+  const names = log.filter((t) => /^(Page|Home)/.test(t.s));
+  assert.ok(names.some((t) => t.s === 'Page 4'), 'page 4 is named (there is room)');
+  for (const t of names) {
+    if (t.s === 'Page 5') continue;                                         // (the spider's own knot keeps its own distance)
+    const r = { x: t.x - 3, y: t.y - 10, w: t.s.length * 6 + 6, h: 13 };
+    assert.ok(!(r.x < p.x + legs && p.x - legs < r.x + r.w && r.y < p.y + legs && p.y - legs < r.y + r.h), `"${t.s}" is drawn on the spider`);
+  }
+});

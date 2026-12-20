@@ -174,7 +174,7 @@ export function buildGraph(o) {
     add('sched:' + s.id, 'schedule', s.name, s, { status: s.last ? (/DONE|CHANGED/.test(s.last.status) ? 'done' : 'failed') : (s.enabled ? 'active' : '') });
     link('hub:schedules', 'sched:' + s.id, s.kind);
     const h = hostOf(s.url || '');
-    if (h) { add('site:' + h, 'site', h, { host: h }); link('sched:' + s.id, 'site:' + h, s.kind === 'watch' ? 'watches' : 'starts on'); }
+    if (h) { add('site:' + h, 'site', h, { host: h }); link('sched:' + s.id, 'site:' + h, ({ watch: 'watches', site: 'reads' })[s.kind] || 'starts on'); }
   }
   for (const t of shown) if (t.sched) link('sched:' + t.sched, 'task:' + t.id, 'ran');
   // MILLENNIUM: groups, and every failing piece on its own

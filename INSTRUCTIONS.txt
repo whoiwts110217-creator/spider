@@ -1,9 +1,42 @@
-SPIDER 6.2 - START HERE
+SPIDER 6.3 - START HERE
 =======================
 
-Spider 6.2 lives inside your web browser (Microsoft Edge or Google Chrome) and uses the logins
+Spider 6.3 lives inside your web browser (Microsoft Edge or Google Chrome) and uses the logins
 you already have. A small helper program on your PC lets it run Python and use the Windows
 desktop. Spider can prove what works on your PC, and it learns skills as it goes.
+
+WHAT'S NEW IN 6.3: SEE WHAT CHANGED ON A SITE SINCE SPIDER LAST READ IT
+ - Spider now remembers each site Read site reads, and the next time you read the same site it
+   shows what changed since: pages that are new, pages whose words changed, pages that now fail
+   and pages that work again.
+ - On the web, each of those pages gets a ring: green for new, orange for changed, a red dashes
+   ring for "now fails", a green dashes ring for "works again". Each ring pulses once as Spider
+   finds the change. Under the web a line says it all, like
+       Since Dec 20, 10:31: 1 new · 2 changed · 1 now fails · 14 the same
+   SPHERE shows the same rings and line. Click a ringed knot: the line under the web says how
+   that page changed, with its first new line.
+ - The result lists the pages with what happened to each ("Roses (changed: 1 new line, 0 gone)"),
+   and the text file starts with "WHAT CHANGED SINCE ...": the new pages, each changed page with
+   its new lines, the pages that now fail and the pages that work again. The rest of the file is
+   the site as before.
+ - A new kind of schedule: "Read a site again and tell me what changed". Spider reads the site
+   (as many pages as you say) whenever you choose and tells you only when something is new,
+   changed, broken or fixed: a notification on the PC, and on your phone if you set that up.
+   When nothing changed it stays quiet.
+ - What Spider keeps, on this PC only: for each page its address, its title and short codes made
+   from its words, never the words themselves (the new lines it shows come from the page as it
+   is now). Up to 50 sites; the oldest is forgotten first. Settings, Research and reading sites:
+   "Remember each site's web, to show what changed next time" (on), "Sites remembered" (50) and
+   "New lines shown for each changed page" (8). The Debug page, Storage tab: "Forget the sites'
+   webs" (you type YES).
+ - A site that shows a date, a time or a counter on every page would be "changed" on every read.
+   For such sites, switch on "Ignore numbers when comparing (dates, times, counters)" in the same
+   place: Spider then leaves numbers out when it compares (so a new price is not noticed either).
+   198 settings now.
+ - Nothing new leaves the PC unless you set up phone alerts, and then only the alert.
+ - The Debug page, the owner's bay (a "Site memory" part on the map) and "Prove it on this PC"
+   cover it too.
+ - Everything else is 6.2, 6.1, 6.0, 5.2, 5.1 and 5.0, below.
 
 WHAT'S NEW IN 6.2: WATCH SPIDER SPIN THE WEB OF A SITE IT READS
  - Read site now shows what it does. While Spider reads a website, the panel draws the site as a
@@ -266,22 +299,22 @@ ALREADY HAVE SPIDER 2.3 TO 4.3? UPDATE IT (5 minutes, keeps your silk, skills an
 ------------------------------------------------------------------------------------------------
 From 2.4 on, Spider offers new versions itself (see "UPDATES FROM NOW ON" below), but only when
 the bottom of Spider says "Helper ready". If it says "set up for another copy", update by hand
-with U1-U5, then do PART 5 again. You don't need any version in between: go straight to 6.2.
+with U1-U5, then do PART 5 again. You don't need any version in between: go straight to 6.3.
 U0. Keep a copy of the Spider you have now (for "GOING BACK" at the end of this file): in File
-    Explorer, right-click C:\Spider2, Copy, then Paste in C:\ and rename the copy  Spider2-before-6.2
-U1. Right-click Spider6.2.0.zip and choose "Extract All...". Type   C:\   and click Extract.
+    Explorer, right-click C:\Spider2, Copy, then Paste in C:\ and rename the copy  Spider2-before-6.3
+U1. Right-click Spider6.3.0.zip and choose "Extract All...". Type   C:\   and click Extract.
 U2. Windows says files already exist: choose "Replace the files in the destination".
 U3. In Edge, go to   edge://extensions , find Spider, and click its round Reload arrow.
     (Edge may say Spider wants new permissions, for notifications and timers. That's expected.)
 U4. Close the Spider panel and open it again (click the orange spider). The log may say
     "Your settings moved to the Spider 4 list": nothing you set was lost.
-U5. Coming from 3.x: do PART 5 again (the helper is 3.1.1 in 6.2, the same as in 4.3.1). Coming from 4.x:
+U5. Coming from 3.x: do PART 5 again (the helper is 3.1.1 in 6.3, the same as in 4.3.1). Coming from 4.x:
     you don't need to; the helper starts by itself when the panel opens. An update never overwrites
     your helper set-up (unless you switch that off in Settings, Updates). Coming from 4.3.0 or
     earlier: the note on your desktop has the 4.3.1 fixes (it stays where you drag it; Desktop keys
     OFF lets go of the keys); it gets them the next time the note starts.
 U6. Click the green "Prove it on this PC" button (PART 6).
-U7. Do the quick checks in PART 10. They are how we know 6.2 works on YOUR PC.
+U7. Do the quick checks in PART 10. They are how we know 6.3 works on YOUR PC.
 
 UPDATES FROM NOW ON: when you download a newer Spider zip into your Downloads folder, Spider
 shows a green bar: "Spider 2.x is in your Downloads... Install update". Click it. Spider checks
@@ -413,7 +446,7 @@ HELP AND UPDATES
 
 PART 1 - PUT THE FOLDER IN PLACE (1 minute)
 -------------------------------------------
-1. Right-click the file Spider6.2.0.zip and choose "Extract All...".
+1. Right-click the file Spider6.3.0.zip and choose "Extract All...".
 2. In the box that shows where to extract, delete what's there and type:   C:\
    (that's C, colon, backslash). Click "Extract".
 3. You now have a folder called C:\Spider2 with the folders "extension" and "helper" inside.
@@ -542,7 +575,7 @@ D2. Open the Spider panel (click the orange spider). Within a few seconds:
      - the Spider panel's log says: "Spider is on your desktop: Spider Desktop 1.2.2 answered in ... ms"
 D3. Read the four lines at the top of the note. They only say Connected when it is true:
        Desktop connection   Connected to the Spider helper 3.1.1
-       Browser connection   Connected: Spider 6.2.0 panel, heard 2s ago
+       Browser connection   Connected: Spider 6.3.0 panel, heard 2s ago
        Spider's brain       ChatGPT (chosen in Spider's settings)
        Current task         None
 D4. THE TEST: click in the box at the bottom of the note, type
@@ -677,7 +710,7 @@ Open it: click "Debug" at the bottom of Spider (or the DEBUG link on the Setting
  - The red STOP at the top right stops everything, like the one in the panel.
 
 
-PART 10 - CHECK 6.2 ON YOUR PC (about 30 minutes; this is how we know it works on the HP)
+PART 10 - CHECK 6.3 ON YOUR PC (about 30 minutes; this is how we know it works on the HP)
 ------------------------------------------------------------------------------------------
 S1. Click "Settings" at the bottom of Spider. The top should say
        "Every protection is at its safest".
@@ -785,8 +818,16 @@ S26. (6.2) Click "Read site", type the address of a small website you know (your
     its name and address. Click SPHERE during the read: it shows the same web, bigger. Then
     Settings, Research and reading sites: switch "Draw the site's web while Spider reads it" off:
     the web goes at once. Switch it back on.
-S27. Click "Prove it on this PC" once more (it now also proves the 5.0, 5.2, 6.0, 6.1 and 6.2
-    pieces), then click "Report a problem", type "6.2 checks", and send me the file (or tell me
+S27. (6.3) Read the same website as in S26 once more, with the same number of pages. Under the
+    web a line now says "Since ...:" and how many pages are new, changed or the same (on a site
+    that did not change: all "the same"). Then click Schedules, choose "Read a site again and tell
+    me what changed", type the site's address, set "Pages to read at most" to 15, choose "Every
+    day at..." and click "Add schedule". Click "Run now" on it, then Run on the card: the schedule's line
+    says "no change: ..." (or, if the site changed, you get a notification that says what). Delete
+    the schedule. Then the Debug page, Storage tab: "Sites' webs" says how many sites Spider
+    remembers; you can leave them.
+S28. Click "Prove it on this PC" once more (it now also proves the 5.0, 5.2, 6.0, 6.1, 6.2 and 6.3
+    pieces), then click "Report a problem", type "6.3 checks", and send me the file (or tell me
     which step did not do what it says).
 
 
