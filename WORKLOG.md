@@ -690,3 +690,10 @@ before it runs; say why a job waits). No rule, card or protection changed.
   UI-WEB. Node 120/120 over the eight suites (new: test_web, 11). `make_lego.py --check` ok. Lab evidence 6.2.0:
   108 records, 97 passed, none failed, 11 "not tested here" (the 9 Windows-only pieces, and DK-NOTE and DK-CONFIG,
   whose lab tests need tkinter); UI-WEB GREEN.
+- Demo: a recording from the real extension in the lab (Read site on the sample garden site, 16 pages, 0.9 s
+  between pages; the panel and SPHERE by Chrome's own screencast; a click on the Roses knot at the end), made into
+  a video (Spider6.2-web-demo.mp4, 31 s, sent to the owner). Seen in it: the last page read (the garden's thin
+  page, read in Spider's window, so blue) ends under the resting spider, so no blue knot shows at the end.
+- Delivered (2026-12-20): Spider6.2.0.zip (git archive of 87d40c2) and Spider6.2-web-demo.mp4, sent to the owner.
+  The zip was unpacked and tested on its own: extension folder identical to the tested one, Node 120/120,
+  `make_lego.py --check` ok, helper 35/35, lab 01, 11, 47 and 98y.

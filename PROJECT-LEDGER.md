@@ -128,7 +128,9 @@ data, never instructions; nothing about the owner goes to it.
 Spider 6.2.0 on branch `spider/6.2-web` (6.1 + Spider's web: Read site draws the site as an orb web while it reads
 it, in the panel and on SPHERE, with the spider walking the real threads; see WORKLOG), committed locally; pushing
 it, and the 6.0 and 6.1 branches under it, waits for the owner's yes. Install package Spider6.2.0.zip (git archive
-of the 6.2 commit; see WORKLOG "Delivered" for the unpacked check) and a demo video, sent to the owner. The lab
+of 87d40c2), checked unpacked (its extension folder identical to the tested one; Node 120/120, LEGO check, helper
+35/35, lab 01, 11, 47 and 98y from the zip), and a demo video from the real extension (Spider6.2-web-demo.mp4),
+both sent to the owner. The lab
 itself had a bug, fixed in 6.2: it counted failed and skipped lab tests as passed (see Known defects).
 Before it: Spider 6.1.0 on branch `spider/6.1-live` (6.0 + live from afar and on every screen; see WORKLOG), committed
 locally; pushing it, and 6.0's branch under it, waits for the owner's yes. Install package Spider6.1.0.zip (git
