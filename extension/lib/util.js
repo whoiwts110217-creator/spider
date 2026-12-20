@@ -137,3 +137,31 @@ export function download(filename, text, type = 'text/plain') {
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 5000);
 }
+
+// A window box Chrome accepts: no bigger than the screen and wholly on it. Chrome refuses a window
+// that is less than half on the screen ("Bounds must be at least 50% within visible screen space"),
+// which a small or scaled screen (Windows at 125% or 150%) can hit. scr: window.screen.
+export function fitWindow(box, scr) {
+  const s = scr || {};
+  const SW = Math.max(100, s.availWidth || 1280), SH = Math.max(100, s.availHeight || 800);
+  const L = s.availLeft || 0, T = s.availTop || 0;
+  const b = box || {};
+  const width = Math.max(100, Math.min(SW, Math.round(b.width || SW)));
+  const height = Math.max(100, Math.min(SH, Math.round(b.height || SH)));
+  const left = Math.max(L, Math.min(L + SW - width, Math.round(b.left == null ? L : b.left)));
+  const top = Math.max(T, Math.min(T + SH - height, Math.round(b.top == null ? T : b.top)));
+  return { left, top, width, height };
+}
+
+// chrome.windows.create, but a screen that still refuses the box (a monitor unplugged, scaling
+// changed) gets the window anyway: Chrome then places and sizes it itself.
+export async function createWindow(opts) {
+  try {
+    return await chrome.windows.create(opts);
+  } catch (e) {
+    if (!/bounds/i.test(String((e && e.message) || e))) throw e;
+    const o = Object.assign({}, opts);
+    delete o.left; delete o.top; delete o.width; delete o.height;
+    return chrome.windows.create(o);
+  }
+}

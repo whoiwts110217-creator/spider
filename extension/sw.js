@@ -3,6 +3,7 @@
 // It also wakes Spider for your schedules, brings Spider forward when you
 // click one of its notifications, and keeps the SPHERE website's one yes/no.
 import { loadSchedules, saveSchedules, nextRun } from './lib/schedule.js';
+import { createWindow } from './lib/util.js';
 
 const PANEL = 'panel.html';
 
@@ -14,7 +15,7 @@ async function openWindow() {
     await chrome.tabs.update(open.id, { active: true });
     return;
   }
-  await chrome.windows.create({ url, type: 'popup', width: 440, height: 860 });
+  await createWindow({ url, type: 'popup', width: 440, height: 860 });      // a screen too small for that: Chrome sizes it
 }
 
 chrome.runtime.onInstalled.addListener((details) => {
@@ -73,7 +74,7 @@ chrome.alarms.onAlarm.addListener(async (al) => {
   if (await panelOpen()) {
     chrome.runtime.sendMessage({ type: 'run-schedule', id }).catch(() => {});
   } else {
-    await chrome.windows.create({ url: chrome.runtime.getURL(PANEL + '?run=' + encodeURIComponent(id)), type: 'popup', width: 440, height: 860 });
+    await createWindow({ url: chrome.runtime.getURL(PANEL + '?run=' + encodeURIComponent(id)), type: 'popup', width: 440, height: 860 });
   }
 });
 

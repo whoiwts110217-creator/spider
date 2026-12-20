@@ -63,7 +63,7 @@ export const FILES = [
   "path": "extension/lib/util.js",
   "name": "util.js",
   "layer": "foundation",
-  "lines": 140,
+  "lines": 168,
   "role": "Small shared helpers.",
   "snaps": [],
   "holds": [
@@ -83,7 +83,9 @@ export const FILES = [
    "extension/lib/silk.js",
    "extension/lib/skills.js",
    "extension/lib/tab.js",
-   "extension/panel.js"
+   "extension/panel.js",
+   "extension/sw.js",
+   "extension/welcome.js"
   ],
   "bricks": []
  },
@@ -351,7 +353,7 @@ export const FILES = [
   "path": "extension/lib/engine.js",
   "name": "engine.js",
   "layer": "engine",
-  "lines": 1299,
+  "lines": 1301,
   "role": "The Web: Spider's kernel, inside your browser.",
   "snaps": [
    "extension/lib/ai.js",
@@ -522,7 +524,7 @@ export const FILES = [
   "path": "extension/lib/engine-swarm.js",
   "name": "engine-swarm.js",
   "layer": "engine",
-  "lines": 284,
+  "lines": 287,
   "role": "A brick of the Engine: the swarm (6.0), several tasks at once.",
   "snaps": [
    "extension/lib/debug.js",
@@ -636,10 +638,11 @@ export const FILES = [
   "path": "extension/sw.js",
   "name": "sw.js",
   "layer": "own",
-  "lines": 126,
+  "lines": 127,
   "role": "Background. Tiny on purpose: the real work happens in the Spider panel, so nothing runs (or uses memory) when you are not using Spider.",
   "snaps": [
-   "extension/lib/schedule.js"
+   "extension/lib/schedule.js",
+   "extension/lib/util.js"
   ],
   "holds": [],
   "bricks": [
@@ -1132,7 +1135,7 @@ export const FILES = [
   "path": "extension/panel.js",
   "name": "panel.js",
   "layer": "views",
-  "lines": 1945,
+  "lines": 1946,
   "role": "The Spider panel: where you give jobs, say yes or no, and see everything Spider does.",
   "snaps": [
    "extension/lib/ai.js",
@@ -1389,7 +1392,7 @@ export const FILES = [
   "path": "extension/lib/lego-data.js",
   "name": "lego-data.js",
   "layer": "views",
-  "lines": 1594,
+  "lines": 1598,
   "role": "Made by tools/make_lego.py from the real code.",
   "snaps": [],
   "holds": [
@@ -1414,10 +1417,11 @@ export const FILES = [
   "path": "extension/welcome.js",
   "name": "welcome.js",
   "layer": "views",
-  "lines": 12,
+  "lines": 13,
   "role": "The welcome page: opens Spider in its own window.",
   "snaps": [
-   "extension/lib/look.js"
+   "extension/lib/look.js",
+   "extension/lib/util.js"
   ],
   "holds": [
    "extension/welcome.html"

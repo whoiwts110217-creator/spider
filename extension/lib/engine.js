@@ -18,7 +18,7 @@ import { AIChat } from './ai.js';
 import { LocalChat } from './local-ai.js';
 import * as I from './instinct.js';
 import * as B from './brain.js';
-import { sleep, norm, clean, StopError, isWebUrl, host, sameUrl, sha256hex, spiderPage, workable, oneAtATime } from './util.js';
+import { sleep, norm, clean, StopError, isWebUrl, host, sameUrl, sha256hex, spiderPage, workable, oneAtATime, fitWindow, createWindow } from './util.js';
 import * as R from './records.js';
 import * as S from './skills.js';
 import * as G from './guess.js';
@@ -119,8 +119,10 @@ export class Engine {
     }
     let created = false;
     if (win == null || tab == null) {
-      const w = await chrome.windows.create({ url: 'about:blank', type: 'popup', focused: false, width: 520, height: 760,
-        left: Math.max(0, (screen.availWidth || 1400) - 540), top: 40 });
+      // near the top right, wholly on the screen (5.2's demo found a short screen refusing 520 by 760)
+      const scr = globalThis.screen || {};
+      const w = await createWindow(Object.assign({ url: 'about:blank', type: 'popup', focused: false },
+        fitWindow({ width: 520, height: 760, left: (scr.availLeft || 0) + (scr.availWidth || 1400) - 540, top: (scr.availTop || 0) + 40 }, scr)));
       win = w.id;
       tab = w.tabs[0].id;
       created = true;

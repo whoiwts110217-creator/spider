@@ -505,6 +505,15 @@ before it runs; say why a job waits). No rule, card or protection changed.
   a race in the test, not in Spider: it read SPHERE's spin line the moment the website finished, but a SPHERE tab
   in the background only changes that line on its one-second check ("0 of 2 turns"). The test now waits for
   both lines (passed 3 of 3 alone).
+- Found while recording the 6.0 demo on a small screen: Chrome refused the second swarm window ("Bounds must be at
+  least 50% within visible screen space") and that task failed. `tileFor()` kept a 640-pixel grid and 420 by 360
+  windows whatever the screen, so a 13th window on the HP at 125% would have been only 41% on it (34% at 150%).
+  Now every window Spider opens is cut to the screen and put wholly on it (`fitWindow()` in util.js: the swarm's
+  tiles, Spider's AI window, which 5.2's demo found refused on a short screen, and the panel's own pop-out window,
+  which was 860 tall), and a box the screen still refuses opens anyway, placed by Chrome (`createWindow()`, also
+  for the service worker's windows). Node: four new tests (every swarm window on the screen, 1 to 16 at once, six
+  screens; the fallback; swarm task lines and counts). Lab test 98w: Chrome itself refuses a box mostly off the
+  screen and `createWindow` opens it; the AI window and the pop-out fit.
 - Remote control: `lib/remote.js` (`parseCommand`, `mayRun`, `statusText`, `helpText`, `RemoteLink` with backoff,
   the per-minute limit, old commands and its own answers left alone), the panel's remote section (`runRemote`,
   `doRemote`, answers from afar pressing the card's own button, tasks from afar in a new tab, the brain from afar,
@@ -537,8 +546,13 @@ before it runs; say why a job waits). No rule, card or protection changed.
 - Version 6.0.0; LEGO: instinct.js and local-ai.js in Brains, engine-swarm.js in Engine, remote.js in Runs on its
   own, the flow step "It thinks of ONE step" (69 code bricks, 113 capability bricks).
 - Verification (Linux lab only; nothing has run on Windows): final full run `python -W default -m unittest
-  tests.test_helper tests.test_spider2` = 136 run in 838 s, OK, 3 skipped (no tkinter). New: 96, 97, 98, 98s,
-  98t; 47, 65, 65b and 82 extended. Node 90/90 over the six suites (new: test_brains, test_remote; the 6.0
-  switches test in test_settings). `make_lego.py --check` ok. Lab evidence 6.0.0: 103 records, none failed;
-  9 Windows-only pieces "not testable here"; AG-SWARM, AI-OWN, RC-REMOTE, AI-LOCAL and UI-CRAWL GREEN. The two
-  full runs before it passed 135 of 136 each (98s: the real bug above, fixed; 65: the race in the test, fixed).
+  tests.test_helper tests.test_spider2` = 137 run in 840 s, OK, 3 skipped (no tkinter). New: 96, 97, 98, 98s,
+  98t, 98w; 47, 65, 65b and 82 extended. Node 94/94 over the six suites (new: test_brains, test_remote, window
+  fitting and swarm units; the 6.0 switches test in test_settings). `make_lego.py --check` ok. Lab evidence
+  6.0.0: 103 records, none failed; 9 Windows-only pieces "not testable here"; AG-SWARM, AI-OWN, RC-REMOTE,
+  AI-LOCAL and UI-CRAWL GREEN. Runs before it: 135 of 136 twice (98s: the real bug above, fixed; 65: the race in
+  the test, fixed), then 136 of 136 before the window fix. The welcome page's window button checked by hand in
+  the lab (440 by 600 on an 800 by 600 screen).
+- Demo: a recording from the real extension in the lab (swarm of two, each window by Chrome's own screencast,
+  the phone's real exchanges through the ntfy stand-in: refused without the PIN, the swarm's status with it,
+  idle afterwards), made into a video (Spider6.0-swarm-demo.mp4, sent to the owner).

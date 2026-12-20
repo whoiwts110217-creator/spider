@@ -3317,6 +3317,46 @@ class Spider2(unittest.TestCase):
             self.close_swarm_windows(rows)
         H.reset_settings()
 
+    def test_98w_every_window_spider_opens_fits_the_screen(self):
+        """6.0: the swarm's windows, Spider's AI window and the panel's own window are cut to the screen
+        and put wholly on it; a box the screen still refuses opens anyway, placed by Chrome. (The 6.0 demo
+        recording found a swarm window refused on a small screen: "Bounds must be at least 50% within
+        visible screen space"; 5.2's found the same for the AI window.)"""
+        scr = H.js("({w: screen.availWidth, h: screen.availHeight, l: screen.availLeft || 0, t: screen.availTop || 0})")
+
+        def on_screen(b, what):
+            self.assertTrue(b["left"] >= scr["l"] and b["top"] >= scr["t"] and b["left"] + b["width"] <= scr["l"] + scr["w"]
+                            and b["top"] + b["height"] <= scr["t"] + scr["h"], "%s is not wholly on the %r screen: %r" % (what, scr, b))
+        off = {"url": "about:blank", "type": "normal", "focused": False, "left": scr["l"] + scr["w"] - 40,
+               "top": scr["t"] + scr["h"] - 40, "width": 600, "height": 500}
+        said = H.js("chrome.windows.create(%s).then((w) => chrome.windows.remove(w.id).then(() => 'made'), (e) => String(e.message || e))"
+                    % json.dumps(off))
+        self.assertIn("bounds", said.lower(), "Chrome itself refuses a window mostly off the screen")
+        made = H.js("import('./lib/util.js').then((u) => u.createWindow(%s)).then((w) => chrome.windows.remove(w.id).then(() => 'made'),"
+                    " (e) => String(e.message || e))" % json.dumps(off))
+        self.assertEqual(made, "made", "createWindow opens it anyway, placed by Chrome")
+        # sixteen swarm windows at once on this screen, with the panel's strip kept free: every one on it
+        for i, b in enumerate(H.js("import('./lib/engine-swarm.js').then((m) => Array.from({length: 16}, (_, i) => m.tileFor(i, 16, screen, 416)))")):
+            on_screen(b, "swarm window %d of 16" % (i + 1))
+        # Spider's AI window
+        ai = H.js("window.spider.engine.brainHost()")
+        on_screen(H.js("chrome.windows.get(%d)" % ai["win"]), "Spider's AI window")
+        # the panel's own window (the panel's pop-out button): never taller or wider than the screen
+        before = set(H.js("chrome.windows.getAll().then((ws) => ws.map((w) => w.id))"))
+        H.js("document.querySelector('#popout').click(); true")
+        new, end = None, time.time() + 10
+        while not new and time.time() < end:
+            ws = H.js("chrome.windows.getAll({populate: true}).then((ws) => ws.map((w) => ({id: w.id, left: w.left, top: w.top,"
+                      " width: w.width, height: w.height, url: (w.tabs[0] || {}).url || (w.tabs[0] || {}).pendingUrl || ''})))")
+            new = next((w for w in ws if w["id"] not in before and "panel.html" in w["url"]), None)
+            time.sleep(0.1)
+        self.assertIsNotNone(new, "the pop-out window did not open")
+        try:
+            self.assertLessEqual(new["height"], scr["h"])
+            self.assertLessEqual(new["width"], scr["w"])
+        finally:
+            H.js("chrome.windows.remove(%d).then(() => true, () => true)" % new["id"])
+
     # ------------------------------------------------------------ remote control (6.0)
     def phone_send(self, topic, text, age=0):
         """Send a message to the lab's ntfy topic, the way the ntfy app on your phone would."""

@@ -5,7 +5,7 @@
 import { Silk } from './lib/silk.js';
 import { Engine } from './lib/engine.js';
 import { loadAdapters, brainChoices } from './lib/ai.js';
-import { download, isWebUrl, sleep, clean, workable, pageInTask, sameUrl, spiderPage } from './lib/util.js';
+import { download, isWebUrl, sleep, clean, workable, pageInTask, sameUrl, spiderPage, createWindow } from './lib/util.js';
 import * as SC from './lib/schedule.js';
 import { notify } from './lib/notify.js';
 import { board } from './lib/status.js';
@@ -1841,7 +1841,8 @@ async function main() {
     // your AIs, and a brain built into Spider when it is your brain or judge (6.0)
     await engine.checkAIs([...new Set(settings.ais.concat([settings.brain, settings.judge].filter((n) => n && (adapters[n] || {}).builtin)))]);
   });
-  $('#popout').addEventListener('click', () => chrome.windows.create({ url: chrome.runtime.getURL('panel.html'), type: 'popup', width: 440, height: 860 }));
+  $('#popout').addEventListener('click', () => createWindow({ url: chrome.runtime.getURL('panel.html'), type: 'popup',
+    width: Math.min(440, screen.availWidth || 440), height: Math.min(860, screen.availHeight || 860) }));   // never taller than the screen
   $('#settingsbtn').addEventListener('click', () => openSettingsPage());
   $('#debugbtn').addEventListener('click', () => openOwnPage('debug.html'));
   window.addEventListener('beforeunload', () => { if (engine.busy || engine.looping) engine.stop(); });

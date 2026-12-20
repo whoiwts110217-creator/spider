@@ -418,3 +418,72 @@ test('engine bricks: no brick replaces a method of another brick or of the Engin
     }
   }
 });
+
+// 6.0: every window Spider opens fits the screen (Chrome refuses one less than half on it).
+import * as SW from '../extension/lib/engine-swarm.js';
+
+test('6.0: a window box is cut to the screen and moved onto it', () => {
+  const scr = { availWidth: 1366, availHeight: 728, availLeft: 0, availTop: 0 };
+  assert.deepEqual(U.fitWindow({ left: 100, top: 50, width: 520, height: 600 }, scr), { left: 100, top: 50, width: 520, height: 600 });
+  assert.deepEqual(U.fitWindow({ left: 1200, top: 40, width: 520, height: 760 }, scr), { left: 846, top: 0, width: 520, height: 728 });
+  assert.deepEqual(U.fitWindow({ width: 440, height: 860 }, { availWidth: 400, availHeight: 300 }), { left: 0, top: 0, width: 400, height: 300 });
+  // a second screen to the right of the first: its own corner
+  assert.deepEqual(U.fitWindow({ left: 3000, top: 900, width: 520, height: 760 }, { availWidth: 1280, availHeight: 984, availLeft: 1920, availTop: 0 }),
+    { left: 2680, top: 224, width: 520, height: 760 });
+});
+
+test('6.0: swarm windows: every one wholly on the screen, 1 to 16 at once, small and scaled screens too', () => {
+  const screens = [
+    { availWidth: 1920, availHeight: 1040 },                        // a big screen
+    { availWidth: 1366, availHeight: 728 },                         // the HP at 100%
+    { availWidth: 1093, availHeight: 582 },                         // the HP at 125%
+    { availWidth: 910, availHeight: 485 },                          // the HP at 150%
+    { availWidth: 400, availHeight: 300 },                          // tiny (the 6.0 demo recording found this)
+    { availWidth: 1280, availHeight: 984, availLeft: 1920, availTop: 24 },   // a second screen
+  ];
+  for (const s of screens) {
+    const L = s.availLeft || 0, T = s.availTop || 0;
+    for (const reserve of [0, 416, 520]) {
+      for (let n = 1; n <= 16; n++) {
+        for (let i = 0; i < n; i++) {
+          const b = SW.tileFor(i, n, s, reserve);
+          const where = `${s.availWidth}x${s.availHeight} reserve ${reserve}, window ${i + 1} of ${n}: ${JSON.stringify(b)}`;
+          assert.ok(b.left >= L && b.top >= T, where);
+          assert.ok(b.left + b.width <= L + s.availWidth && b.top + b.height <= T + s.availHeight, where);
+          assert.ok(b.width >= Math.min(420, s.availWidth) && b.height >= Math.min(360, s.availHeight), where);
+        }
+      }
+    }
+  }
+  // on a big screen up to 4 tile without overlapping, left of the panel's strip
+  const big = { availWidth: 1920, availHeight: 1040 };
+  const four = [0, 1, 2, 3].map((i) => SW.tileFor(i, 4, big, 416));
+  assert.deepEqual(four, [{ left: 0, top: 0, width: 752, height: 520 }, { left: 752, top: 0, width: 752, height: 520 },
+    { left: 0, top: 520, width: 752, height: 520 }, { left: 752, top: 520, width: 752, height: 520 }]);
+});
+
+test('6.0: a screen that still refuses the box gets the window anyway; other errors are said', async () => {
+  const was = globalThis.chrome;
+  const calls = [];
+  try {
+    globalThis.chrome = { windows: { create: async (o) => {
+      calls.push(o);
+      if (o.width != null) throw new Error('Invalid value for bounds. Bounds must be at least 50% within visible screen space.');
+      return { id: 7, tabs: [{ id: 70 }] };
+    } } };
+    const w = await U.createWindow({ url: 'about:blank', type: 'popup', focused: false, left: 10, top: 10, width: 520, height: 760 });
+    assert.equal(w.id, 7);
+    assert.deepEqual(calls[1], { url: 'about:blank', type: 'popup', focused: false }, 'the second try leaves the size and place to Chrome');
+    globalThis.chrome = { windows: { create: async () => { throw new Error('No current window'); } } };
+    await assert.rejects(U.createWindow({ url: 'about:blank', width: 100 }), /No current window/);
+  } finally {
+    globalThis.chrome = was;
+  }
+});
+
+test('6.0: swarm tasks are one per line; the board counts what is done, waiting, queued and working', () => {
+  assert.deepEqual(SW.swarmTasks('- open a.com\n\n# a note\n2. click Buy\n  * wait 3 seconds  \n'), ['open a.com', 'click Buy', 'wait 3 seconds']);
+  assert.deepEqual(SW.swarmTasks('a\nb\nc', 2), ['a', 'b']);
+  assert.deepEqual(SW.swarmCounts([{ status: 'DONE' }, { status: 'FAILED' }, { state: 'waiting' }, { state: 'queued' }, { state: 'thinking' }]),
+    { total: 5, done: 2, waiting: 1, queued: 1, working: 1 });
+});

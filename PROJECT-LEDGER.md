@@ -235,24 +235,28 @@ Linux lab only.
   among others), so it asks for a few clicks even when the owner runs Fully autonomous.
 - A lab screen without a window manager keeps every Tk window on top, so "keep above other windows" can
   only be checked on Windows.
-- Found in 5.2 while recording a demo, not changed (older code, from 3.0): Spider opens the AI's window at
-  520 by 760 near the top right (`engine.js` `brainHost`). On a screen under about 420 px tall in
-  Windows' scaled pixels, Chrome refuses that ("Bounds must be at least 50% within visible screen space") and the
-  task stops at its start. The HP at 1366x768 is fine at 100% and 125% scaling. Fix when wanted: fit the window to
-  `screen.availWidth/availHeight`.
+- Found in 5.2 while recording a demo, fixed in 6.0: Spider opened the AI's window at 520 by 760 near the top
+  right (`engine.js` `brainHost`), and on a screen under about 420 px tall in Windows' scaled pixels Chrome refused
+  it ("Bounds must be at least 50% within visible screen space"). The 6.0 demo recording found the same for the
+  swarm's windows (a 13th window on the HP at 125% would have been 41% on the screen). Now every window Spider
+  opens is cut to the screen and put wholly on it (`fitWindow`), and a box still refused opens anyway, placed by
+  Chrome (`createWindow`). Node tests and lab test 98w.
 - Lab test 24 (a link that opens a new tab) failed once in the first full 5.0 run and passed in every run
   since (alone, in order with tests 01-24, and in the final full run). Its cause is unknown: the old
   failure dump showed only older log lines. Dumps now show the newest lines; if it fails again, read them.
 
 ## Verification evidence (Linux lab only; nothing has run on Windows)
 - 6.0.0 on `spider/6.0-swarm-brains-remote`: `python -W default -m unittest tests.test_helper tests.test_spider2`
-  = 136 run in 838 s, OK, 3 skipped (no tkinter). New: tests 96 (the page spider's moves), 97 (Spider's own brain),
-  98 (a local AI), 98s (the swarm), 98t (remote control); 47, 65, 65b and 82 extended. Node 90/90 (new: test_brains,
-  test_remote; the 6.0 switches in test_settings); `make_lego.py --check` ok. Lab evidence 6.0.0: 103 records, none
-  failed; 9 Windows-only pieces "not testable here"; AG-SWARM, AI-OWN, RC-REMOTE, AI-LOCAL and UI-CRAWL GREEN. The
-  first two full runs passed 135 of 136 each: one real bug (a swarm task that names no page started on Spider's AI
-  chat page when that window was the last one used; fixed, test 98s sets that case up) and one race in test 65
-  (fixed in the test). Remote control has met only the lab's ntfy stand-in, the local AI only the lab's stand-ins.
+  = 137 run in 840 s, OK, 3 skipped (no tkinter). New: tests 96 (the page spider's moves), 97 (Spider's own brain),
+  98 (a local AI), 98s (the swarm), 98t (remote control), 98w (every window fits the screen); 47, 65, 65b and 82
+  extended. Node 94/94 (new: test_brains, test_remote, window fitting and swarm units; the 6.0 switches in
+  test_settings); `make_lego.py --check` ok. Lab evidence 6.0.0: 103 records, none failed; 9 Windows-only pieces
+  "not testable here"; AG-SWARM, AI-OWN, RC-REMOTE, AI-LOCAL and UI-CRAWL GREEN. Earlier full runs passed 135 of
+  136 twice: one real bug (a swarm task that names no page started on Spider's AI chat page when that window was
+  the last one used; fixed, test 98s sets that case up) and one race in test 65 (fixed in the test); a third run,
+  136 of 136, came before the window fix that the demo recording found. The welcome page's window button checked
+  once by hand in the lab (440 by 600 on an 800 by 600 screen). Remote control has met only the lab's ntfy
+  stand-in, the local AI only the lab's stand-ins.
 - 5.2.0 on `spider/5.2-page-spider`: `python -W default -m unittest tests.test_helper tests.test_spider2` = 131 run
   in 738 s, OK, 3 skipped (no tkinter). New: test 95 (the spider on the page). Node 64/64 (new: walk times, legs
   and gait, where it stands, no brick replacing another's method); `make_lego.py --check` ok. Lab evidence 5.2.0:

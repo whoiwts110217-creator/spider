@@ -43,7 +43,7 @@ Three kinds of bricks:
 
 Small shared pieces everything stands on: waits that stay on time, the silk ledger, and the records Spider keeps.
 
-- `extension/lib/util.js` (140 lines): Small shared helpers.
+- `extension/lib/util.js` (168 lines): Small shared helpers.
 - `extension/lib/timer-worker.js` (3 lines): Keeps Spider's waits on time even when its window is hidden.
 - `extension/lib/silk.js` (296 lines): The ledger, inside the browser.
   - snaps onto: `util.js`
@@ -86,7 +86,7 @@ Talking to your web AIs in your own browser, and turning pages and answers into 
 
 The worker. It runs a task step by step: look, ask the AI, ask you, act, write it down, repeat.
 
-- `extension/lib/engine.js` (1299 lines): The Web: Spider's kernel, inside your browser.
+- `extension/lib/engine.js` (1301 lines): The Web: Spider's kernel, inside your browser.
   - snaps onto: `ai.js`, `brain.js`, `debug.js`, `engine-actions.js`, `engine-crawl.js`, `engine-loop.js`, `engine-replay.js`, `engine-research.js`, `engine-swarm.js`, `guess.js`, `instinct.js`, `local-ai.js`, `policy.js`, `records.js`, `semantic-controls.js`, `skills.js`, `tab.js`, `util.js`
   - capabilities: BR-CLICK, BR-COMBO, BR-TYPE, BR-NAV, BR-NEWTAB, BR-OPERATE, POL-APPROVE, POL-RISKY, POL-CODEGATE, VIS-LOOK, AI-FAILOVER, AI-OWN, AG-PLAN, AG-VERIFY, AG-MISSION, TL-REUSE, TL-GITHUB, SET-POLICY, SET-SITES, SET-PRACTICE, DBG-TRAIL, FAST-SETTLE, FAST-PLAN, FAST-EXPECT, SEC-PAGECLICK, UI-ROUTE, UI-WHY
 - `extension/lib/engine-replay.js` (244 lines): A brick of the Engine: Replay and guessing: same task again replays saved steps, a similar one is guessed from them, a renamed control is matched, and every guess is scored.
@@ -104,7 +104,7 @@ The worker. It runs a task step by step: look, ask the AI, ask you, act, write i
 - `extension/lib/engine-crawl.js` (201 lines): A brick of the Engine: the spider you can watch on the page.
   - snaps onto: `crawler.js`, `debug.js`, `emblem.js`, `look.js`, `tab.js`, `util.js`
   - capabilities: UI-CRAWL
-- `extension/lib/engine-swarm.js` (284 lines): A brick of the Engine: the swarm (6.0), several tasks at once.
+- `extension/lib/engine-swarm.js` (287 lines): A brick of the Engine: the swarm (6.0), several tasks at once.
   - snaps onto: `debug.js`, `settings.js`, `util.js`
   - capabilities: AG-SWARM
 
@@ -129,8 +129,8 @@ Schedules, page watchers and notifications. The browser wakes Spider at the righ
 - `extension/lib/notify.js` (39 lines): Tells you when Spider needs you or finished something: a Windows notification, and (if you set it up) a short alert on your phone through ntfy.sh.
   - snaps onto: `records.js`, `remote.js`
   - capabilities: NOTE-SEND
-- `extension/sw.js` (126 lines): Background. Tiny on purpose: the real work happens in the Spider panel, so nothing runs (or uses memory) when you are not using Spider.
-  - snaps onto: `schedule.js`
+- `extension/sw.js` (127 lines): Background. Tiny on purpose: the real work happens in the Spider panel, so nothing runs (or uses memory) when you are not using Spider.
+  - snaps onto: `schedule.js`, `util.js`
   - capabilities: SCH-RUN
 - `extension/lib/remote.js` (313 lines): Remote control (6.0): your phone, any message, and the SPHERE website.
   - snaps onto: `util.js`
@@ -214,7 +214,7 @@ The panel you work in, and the map, the board, the Python workbench and this Leg
 
 - `extension/panel.html` (215 lines): The page: Spider
   - snaps onto: `panel.js`
-- `extension/panel.js` (1945 lines): The Spider panel: where you give jobs, say yes or no, and see everything Spider does.
+- `extension/panel.js` (1946 lines): The Spider panel: where you give jobs, say yes or no, and see everything Spider does.
   - snaps onto: `ai.js`, `bay.js`, `brain.js`, `debug.js`, `desktop.js`, `dom.js`, `emblem.js`, `engine-swarm.js`, `engine.js`, `guess.js`, `helper.js`, `look.js`, `notify.js`, `records.js`, `remote.js`, `schedule.js`, `selftest.js`, `settings.js`, `silk.js`, `skills.js`, `status.js`, `steps.js`, `util.js`
   - capabilities: BR-TAB, POL-APPROVE, AG-SWARM, AG-MISSION, AG-RECOVER, TL-GITHUB, SKL-REPO, SCH-RUN, SCH-WATCH, RC-REMOTE, REP-BUNDLE, UPD-APPLY, UI-SILK, SET-LEDGER, DBG-PAGE, SEC-LEDGERCHECK, UI-ROUTE, UI-STEPS, UI-WHY, UI-EVIDENCE, UI-DOHERE
 - `extension/sphere.html` (80 lines): The page: SPHERE - Caveman Focus
@@ -244,11 +244,11 @@ The panel you work in, and the map, the board, the Python workbench and this Leg
 - `extension/lego.js` (323 lines): LEGO: Spider, brick by brick.
   - snaps onto: `blocks.js`, `lego-data.js`, `look.js`, `skills.js`, `status.js`
   - capabilities: UI-LEGO
-- `extension/lib/lego-data.js` (1594 lines): Made by tools/make_lego.py from the real code.
+- `extension/lib/lego-data.js` (1598 lines): Made by tools/make_lego.py from the real code.
 - `extension/welcome.html` (69 lines): The page: Spider 5.0 is installed
   - snaps onto: `welcome.js`
-- `extension/welcome.js` (12 lines): The welcome page: opens Spider in its own window.
-  - snaps onto: `look.js`
+- `extension/welcome.js` (13 lines): The welcome page: opens Spider in its own window.
+  - snaps onto: `look.js`, `util.js`
 
 ## What it can do (113 capability bricks)
 

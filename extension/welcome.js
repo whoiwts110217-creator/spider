@@ -7,5 +7,6 @@ try {
   document.title = `Spider ${v} is installed`;
 } catch (e) { /* opened outside the extension: keep the page's own text */ }
 document.getElementById('window').addEventListener('click', () => {
-  chrome.windows.create({ url: chrome.runtime.getURL('panel.html'), type: 'popup', width: 440, height: 860 });
+  const box = { url: chrome.runtime.getURL('panel.html'), type: 'popup', width: Math.min(440, screen.availWidth || 440), height: Math.min(860, screen.availHeight || 860) };
+  import('./lib/util.js').then((u) => u.createWindow(box)).catch(() => chrome.windows.create(box));   // never taller than the screen
 });

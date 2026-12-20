@@ -38,6 +38,10 @@ before: nothing new is looser than Spider was unless the owner switches it on.
   you, queued, done). A task that names no page starts on the page you are looking at, found the way Go finds
   it (`lookingAt()` in `panel.js`: never Spider's AI window, then the website tab you used last); the first
   full lab run caught the swarm starting such a task on the AI's chat page.
+- **Every window fits the screen** (`fitWindow()` and `createWindow()` in `lib/util.js`): the swarm's tiles,
+  Spider's AI window and the panel's pop-out are cut to the screen and put wholly on it (on a small or scaled
+  screen the swarm's windows overlap instead), and a box the screen still refuses ("Bounds must be at least 50%
+  within visible screen space") opens anyway, placed by Chrome. Found while recording the 6.0 demo.
 - **Remote control** (`lib/remote.js`, the panel's remote section, `sphere-bridge.js`, `sw.js`). Three
   channels: your phone (an ntfy.sh topic: `RemoteLink` polls `<topic>/json?poll=1&since=...` every
   `remoteEvery` seconds while a panel is open, held by the lock `spider-remote-listener` so only one panel

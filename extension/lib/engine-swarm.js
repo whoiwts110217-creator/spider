@@ -14,7 +14,7 @@
 // STOP stops every worker; Pause pauses every worker at its next safe point. The ledger has one
 // SWARM line at the start and one at the end, and each task its own TASK lines as always.
 
-import { sleep, clean, StopError, oneAtATime } from './util.js';
+import { sleep, clean, StopError, oneAtATime, fitWindow, createWindow } from './util.js';
 import { debug } from './debug.js';
 import { def } from './settings.js';
 
@@ -34,17 +34,20 @@ export function swarmTasks(text, max = 12) {
 }
 
 // Where window i of n goes: a grid over the screen, left to right and top to bottom, leaving
-// the strip on the right where the Spider panel usually is (reserve, in pixels).
+// the strip on the right where the Spider panel usually is (reserve, in pixels). Every window
+// stays wholly on the screen (fitWindow): on a small or scaled screen the tiles overlap instead.
+// (Before, a fourth row or a narrow screen put windows mostly off it, and Chrome refused them.)
 export function tileFor(i, n, scr, reserve = 0) {
   const s = scr || {};
-  const W = Math.max(640, (s.availWidth || 1280) - Math.max(0, reserve)), H = Math.max(480, s.availHeight || 800);
+  const SW = Math.max(100, s.availWidth || 1280), SH = Math.max(100, s.availHeight || 800);
+  const W = Math.min(SW, Math.max(640, SW - Math.max(0, reserve))), H = SH;
   const L = s.availLeft || 0, T = s.availTop || 0;
   const count = Math.max(1, n);
   const cols = Math.ceil(Math.sqrt(count)), rows = Math.ceil(count / cols);
   const w = Math.floor(W / cols), h = Math.floor(H / rows);
   const k = ((i % count) + count) % count;
   const c = k % cols, r = Math.floor(k / cols);
-  return { left: L + c * w, top: T + r * h, width: Math.max(420, w), height: Math.max(360, h) };
+  return fitWindow({ left: L + c * w, top: T + r * h, width: Math.max(420, w), height: Math.max(360, h) }, s);
 }
 
 const WORD = { DONE: 'Done', FAILED: 'Problem', STOPPED: 'Stopped', LIMIT: 'Step limit', ASK: 'Needs an answer' };
@@ -187,7 +190,7 @@ export const Swarm = {
     } else {
       const n = most('swarmMax', this.settings.swarmMax, 3);
       const box = tileFor(lane.i, Math.min(n, (this.swarmRows || []).length || n), globalThis.screen, Math.min(520, (globalThis.innerWidth || 0) + 16));
-      const win = await chrome.windows.create(Object.assign({ url: 'about:blank', focused: false, type: 'normal' }, box));
+      const win = await createWindow(Object.assign({ url: 'about:blank', focused: false, type: 'normal' }, box));   // refused anyway: Chrome places it
       t = win.tabs[0];
       lane.win = win.id;
     }
