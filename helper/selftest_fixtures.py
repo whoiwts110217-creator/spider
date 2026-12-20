@@ -590,19 +590,34 @@ ADAPTERS = {
 }
 
 
-STATE = {"products_v2": False, "watch": {}, "ntfy": [], "local_ai": [], "ntfy_topics": {}, "ntfy_polls": []}
+STATE = {"products_v2": False, "watch": {}, "ntfy": [], "local_ai": [], "ntfy_topics": {}, "ntfy_polls": [], "ntfy_files": {}}
 NTFY_SEQ = [0]
 
 
-def ntfy_store(path, body, headers):
+def header_word(v):
+    """ntfy reads RFC 2047 headers (=?UTF-8?B?...?=) back into words, and so does the stand-in."""
+    import base64
+    import re
+    v = v or ""
+    m = re.fullmatch(r"=\?UTF-8\?B\?([A-Za-z0-9+/=]*)\?=", v.strip(), re.I)
+    return base64.b64decode(m.group(1)).decode("utf-8", "replace") if m else v
+
+
+def ntfy_store(path, body, headers, attachment=None):
     """A stand-in for an ntfy.sh topic: what is posted to it becomes a message a poll returns.
-    X-Test-Age (lab only) makes a message that many seconds old."""
+    X-Test-Age (lab only) makes a message that many seconds old. With a Filename header the body
+    is a file (6.1: "screen" sends a picture): the message says so, the way ntfy.sh does."""
     NTFY_SEQ[0] += 1
     age = int(headers.get("X-Test-Age") or 0)
     msg = {"id": "m%06d" % NTFY_SEQ[0], "time": int(time.time()) - age, "event": "message",
            "topic": path.rstrip("/").split("/")[-1], "message": body}
+    if attachment:
+        msg["message"] = header_word(headers.get("Message")) or "You received a file: " + attachment["name"]
+        msg["attachment"] = {"name": attachment["name"], "type": attachment["type"], "size": attachment["size"],
+                             "url": "/ntfy-file/" + msg["id"]}
+        STATE["ntfy_files"][msg["id"]] = attachment
     if headers.get("Title"):
-        msg["title"] = headers.get("Title")
+        msg["title"] = header_word(headers.get("Title"))
     tags = [t.strip() for t in (headers.get("Tags") or "").split(",") if t.strip()]
     if tags:
         msg["tags"] = tags
@@ -723,16 +738,37 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
+    def do_PUT(self):                         # ntfy takes a file with PUT too
+        self.do_POST()
+
     def do_POST(self):                        # a stand-in for ntfy.sh (phone alerts), and for a local AI
         n = int(self.headers.get("Content-Length") or 0)
-        body = self.rfile.read(n).decode("utf-8", "replace")
+        raw = self.rfile.read(n)
         u = urllib.parse.urlsplit(self.path)
+        name = header_word(self.headers.get("Filename") or self.headers.get("X-Filename") or "")
+        if name:                              # a file (6.1: a picture of the page): kept as bytes, never decoded
+            att = {"name": name, "type": self.headers.get("Content-Type", ""), "size": len(raw), "data": raw,
+                   "jpeg": raw[:3] == b"\xff\xd8\xff"}
+            STATE["ntfy"].append({"path": self.path, "title": header_word(self.headers.get("Title", "")),
+                                  "body": header_word(self.headers.get("Message", "")), "tags": self.headers.get("Tags", ""),
+                                  "priority": self.headers.get("Priority", ""), "auth": self.headers.get("Authorization", ""),
+                                  "file": {"name": name, "type": att["type"], "size": att["size"], "jpeg": att["jpeg"]}})
+            msg = ntfy_store(u.path, "", self.headers, att)
+            data = json.dumps(msg).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+            return
+        body = raw.decode("utf-8", "replace")
         got = local_ai(u.path, body)
         if got is not None:
             self.send_json(*got)
             return
         STATE["ntfy"].append({"path": self.path, "title": self.headers.get("Title", ""), "body": body,
-                              "tags": self.headers.get("Tags", ""), "auth": self.headers.get("Authorization", "")})
+                              "tags": self.headers.get("Tags", ""), "priority": self.headers.get("Priority", ""),
+                              "auth": self.headers.get("Authorization", "")})
         msg = ntfy_store(u.path, body, self.headers)
         data = json.dumps(msg).encode()
         self.send_response(200)
@@ -780,6 +816,13 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if u.path == "/ntfy-log":
             data = json.dumps(STATE["ntfy"]).encode()
             self.send_response(200); self.send_header("Content-Type", "application/json"); self.end_headers(); self.wfile.write(data)
+            return
+        if u.path.startswith("/ntfy-file/"):  # a file sent to a topic (6.1: a picture), as ntfy.sh serves it
+            f = STATE["ntfy_files"].get(u.path[len("/ntfy-file/"):])
+            if not f:
+                self.send_response(404); self.end_headers(); return
+            self.send_response(200); self.send_header("Content-Type", f["type"] or "application/octet-stream")
+            self.send_header("Content-Length", str(f["size"])); self.end_headers(); self.wfile.write(f["data"])
             return
         if u.path == "/watch":
             k = qs.get("id", [""])[0]

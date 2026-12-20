@@ -165,3 +165,14 @@ export async function createWindow(opts) {
     return chrome.windows.create(o);
   }
 }
+
+// Words for the SPHERE website (6.0, only with "Also show the task and next step"):
+// one line, at most 120 characters, card numbers and whatever follows "password",
+// "PIN" or "code" hidden.
+export function siteWords(text, most = 120) {
+  let t = String(text || '').replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!t) return '';
+  t = t.replace(/\b(?:\d[ -]?){13,19}\b/g, '••••');
+  t = t.replace(/\b(pass(?:word|code|phrase)?|pin|cvv|cvc|code|otp|token|secret)\b(\s*(?:is|:|=)?\s*)(\S+)/gi, (m, w, gap) => `${w}${gap || ' '}••••`);
+  return t.length > most ? t.slice(0, most - 1) + '…' : t;
+}

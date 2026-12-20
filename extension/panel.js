@@ -5,7 +5,7 @@
 import { Silk } from './lib/silk.js';
 import { Engine } from './lib/engine.js';
 import { loadAdapters, brainChoices } from './lib/ai.js';
-import { download, isWebUrl, sleep, clean, workable, pageInTask, sameUrl, spiderPage, createWindow } from './lib/util.js';
+import { download, isWebUrl, sleep, clean, workable, pageInTask, sameUrl, spiderPage, createWindow, siteWords } from './lib/util.js';
 import * as SC from './lib/schedule.js';
 import { notify } from './lib/notify.js';
 import { board } from './lib/status.js';
@@ -20,6 +20,7 @@ import { debug, debugError, configure as configureDebug, catchPageErrors, trail,
 import { setOwnPagesAllowed } from './lib/util.js';
 import { swarmTasks, swarmCounts } from './lib/engine-swarm.js';
 import * as RM from './lib/remote.js';
+import { LiveFeed } from './lib/live.js';
 import * as B from './lib/brain.js';
 import { Emblem, STATE_WORD } from './lib/emblem.js';
 import { prefersCalm } from './lib/look.js';
@@ -333,12 +334,15 @@ const ui = {
     state.mission = { tid: live.tid, state: live.state, cap: live.cap, goal: live.task, next: live.next || '', last: live.last || '',
       route: rt ? live.route : '', why, steps: steps.list.map((x) => ({ n: x.n, text: x.text, route: x.route, st: x.st })) };
   },
+  // Every change of what Spider does goes to the live feed (6.1, lib/live.js: your phone, when you ask for it).
+  feed(live, patch) { if (liveFeed) liveFeed.see(live, patch); },
   // The swarm board (6.0): one row per task, in its worker's colour. Clicking a row shows its window.
   swarm(rows) {
     state.swarm = rows;
     const box = $('#swarm');
     if (!box) return;
     box.classList.toggle('hidden', !rows || !rows.length);
+    wallRows(rows);                                  // 6.1: the live wall under the board
     if (!rows || !rows.length) return;
     const fin = rows.filter((r) => r.status).length;
     $('#sw_sum').textContent = `${fin} of ${rows.length} finished`;
@@ -414,6 +418,128 @@ const ui = {
   },
 };
 
+// ---------------------------------------------------------------- the live wall (6.1)
+// A small, live picture of each swarm worker's page under the swarm board, taken in turn while you
+// look at the panel (Settings, Swarm: "Live pictures of each worker's page in the panel", on as
+// Spider ships). Chrome takes at most two pictures a second, so Spider takes one at a time, at most
+// one every 0.6 seconds, and each page again every few seconds ("Live pictures: a new one of each
+// page every"). Only pages Spider may show (a web page, not on your "Never" list), and never by
+// taking hold of a tab just for a picture: a worker behind another tab shows words instead. A new
+// picture shows only when Spider took one; the pictures stay in this panel and are never kept.
+const wall = { timer: null, at: new Map(), busy: false, sid: '', taken: 0, missed: 0, last: '', lastAt: 0, force: false };
+const wallSettings = () => (engine && engine.settings) || settings || {};   // (the same object, but for "Prove it", which runs on the shipped rules)
+
+function wallWanted() {
+  // force: "Prove it on this PC" checks the wall even when the panel is behind another tab (the lab)
+  return !!(wallSettings().liveWall !== false && engine && (engine.workers || []).length && (!document.hidden || wall.force));
+}
+
+function wallSoon(ms = 600) {
+  if (wall.timer || !wallWanted()) return;
+  wall.timer = setTimeout(() => { wall.timer = null; wallTick().catch((e) => debugError('wall', e)); }, ms);
+}
+
+// The board changed: a new swarm clears the wall; a finished one keeps its last pictures, dimmed.
+function wallRows(rows) {
+  const box = $('#sw_wall');
+  if (!box) return;
+  const sid = engine && engine.swarmRows && engine.swarmRows.length ? String(engine.tid || '') : '';
+  const off = wallSettings().liveWall === false;
+  if (!rows || !rows.length || off || (sid && sid !== wall.sid)) {
+    box.replaceChildren();
+    wall.at.clear();
+    if (sid) wall.sid = sid;
+  }
+  box.classList.toggle('hidden', !rows || !rows.length || off || !box.children.length);
+  for (const r of rows || []) {
+    const fig = box.querySelector(`figure[data-n="${r.n}"]`);
+    if (fig) fig.classList.toggle('ended', !!r.status);
+  }
+  wallSoon();
+}
+
+function wallTile(n) {
+  const box = $('#sw_wall');
+  let fig = box.querySelector(`figure[data-n="${n}"]`);
+  if (fig) return fig;
+  fig = el('figure', 'swtile');
+  fig.dataset.n = String(n);
+  const img = el('img');
+  img.alt = `Worker #${n}'s page`;
+  img.decoding = 'async';
+  const cap = el('figcaption');
+  fig.append(img, cap);
+  fig.onclick = () => {                              // like its row: shows that worker's window
+    const r = (state.swarm || []).find((x) => x.n === n);
+    if (r && r.win != null) chrome.windows.update(r.win, { focused: true }).catch(() => {});
+    if (r && r.tab != null) chrome.tabs.update(r.tab, { active: true }).catch(() => {});
+  };
+  const after = [...box.children].find((x) => Number(x.dataset.n) > n);
+  box.insertBefore(fig, after || null);
+  return fig;
+}
+
+async function wallTick() {
+  if (!wallWanted() || wall.busy) return;
+  const ws = wallSettings();
+  const every = Math.max(1, Math.min(60, Number(ws.liveWallEvery) || 3)) * 1000;
+  const now = Date.now();
+  const age = (w) => now - (wall.at.get(w.worker.n) || 0);
+  const due = (engine.workers || []).filter((w) => w.worker && age(w) >= every).sort((a, b) => age(b) - age(a))[0];
+  if (due) {
+    const n = due.worker.n;
+    wall.busy = true;
+    wall.at.set(n, now);
+    const sid = wall.sid;
+    try {
+      const pic = await due.livePicture({ quality: 45, hold: false, wait: 2500 });
+      // its task ended meanwhile: its last picture stays as it is (the board dims it), nothing missed
+      if (!pic.ok && !due.busy) { wall.at.delete(n); return; }
+      // switched off, or a new swarm, while the picture was on its way: it is not shown
+      if (wallSettings().liveWall === false || wall.sid !== sid) return;
+      const box = $('#sw_wall');
+      const fig = wallTile(n);
+      const row = (state.swarm || []).find((x) => x.n === n) || {};
+      fig.style.setProperty('--c', (due.badge && due.badge.color) || row.color || '');
+      const cap = fig.querySelector('figcaption');
+      const badge = el('span', 'swn', String(n));
+      if (pic.ok) {
+        fig.querySelector('img').src = 'data:image/jpeg;base64,' + pic.b64;
+        fig.dataset.shots = String((Number(fig.dataset.shots) || 0) + 1);
+        fig.classList.remove('none');
+        cap.replaceChildren(badge, document.createTextNode([pic.tid, pic.step ? 'step ' + pic.step : ''].filter(Boolean).join(' · ')));
+        fig.title = `Worker #${n}: ${pic.title || pic.tid} (a picture from ${new Date().toTimeString().slice(0, 8)}). Click: show its window.`;
+        if (!(ws.reduceMotion === true || prefersCalm())) { fig.classList.remove('fresh'); void fig.offsetWidth; fig.classList.add('fresh'); }
+        wall.taken++;
+        wall.last = `#${n} ${pic.how}`;
+      } else {
+        // no new picture: an older one shows grey (never passed off as live), with the reason
+        fig.classList.add('none');
+        cap.replaceChildren(badge, document.createTextNode(pic.why));
+        fig.title = `Worker #${n}: no new picture just now (${pic.why}).${fig.dataset.shots ? ' The grey one is older.' : ''}`;
+        wall.missed++;
+        wall.last = `#${n} none: ${pic.why}`;
+      }
+      wall.lastAt = Date.now();
+      box.classList.remove('hidden');
+      debug('wall', pic.ok ? 'picture' : 'none', { n, how: pic.how || '', kb: pic.kb || 0, why: pic.ok ? '' : pic.why }, 3);
+    } finally { wall.busy = false; wallSoon(600); }
+    return;
+  }
+  wallSoon(600);
+}
+
+document.addEventListener('visibilitychange', () => wallSoon(150));
+
+function wallState() {
+  const box = $('#sw_wall');
+  const figs = box ? [...box.querySelectorAll('figure')] : [];
+  const pictured = figs.filter((f) => /^data:image\/jpeg;base64,./.test(f.querySelector('img').src || ''));
+  return { tiles: figs.length, withPicture: pictured.length, liveNow: pictured.filter((f) => !f.classList.contains('none')).length,
+    shots: figs.map((f) => Number(f.dataset.shots) || 0), shown: !!(box && !box.classList.contains('hidden')),
+    taken: wall.taken, missed: wall.missed, last: wall.last, captions: figs.map((f) => f.querySelector('figcaption').textContent) };
+}
+
 // ---------------------------------------------------------------- settings
 function plain(o) { return JSON.parse(JSON.stringify(o)); }
 
@@ -453,6 +579,7 @@ async function saveSettings(patch, opts = {}) {
   ownWrites.add(lastSaved);
   await chrome.storage.local.set({ settings: plain(settings) });
   await applySettings();
+  await followRemoteLock(r.changes);
   if (!opts.quiet && r.changes.length) await noteSettingChanges(r.changes, opts.where || 'panel');
   return r;
 }
@@ -487,6 +614,7 @@ async function applySettings() {
   applyLook();
   if ($('#brain')) fillSelectors();
   if (remote) remote.poke();             // remote control follows its switches at once (lib/remote.js)
+  wallRows(state.swarm || []);           // the live wall too (6.1): off clears it at once, on starts again
   if (document.querySelector('#autoallow')) showAuto();
   if ($('#project') && document.activeElement !== $('#project')) $('#project').value = settings.project || '';
   if ($('#loopruns') && document.activeElement !== $('#loopruns')) $('#loopruns').value = settings.loopRuns;
@@ -553,6 +681,7 @@ chrome.storage.onChanged.addListener(async (ch, area) => {
   settings = derived(r.settings);
   lastSaved = JSON.stringify(plain(settings));
   await applySettings();
+  await followRemoteLock(changes);
   if (changes.length) log('⚙', `Settings changed outside the panel (Settings or Debug page): ${changes.slice(0, 4).map((c) => SET.def(c.key).label).join('; ')}${changes.length > 4 ? ` and ${changes.length - 4} more` : ''}.`);
 });
 
@@ -884,7 +1013,8 @@ async function proveIt(opts = {}) {
   $('#go').disabled = true;
   log('🧪', 'Self-test started.');
   try {
-    const t = new SelfTest({ engine, helper, ui, settings, hooks: { runSchedule, makeReport, notes: () => state.notes || [], remote: (text, ch) => runRemote(text, ch) } });
+    const t = new SelfTest({ engine, helper, ui, settings, hooks: { runSchedule, makeReport, notes: () => state.notes || [], remote: (text, ch) => runRemote(text, ch),
+      wall: { force: (on) => { wall.force = !!on; if (on) wallSoon(100); }, state: wallState } } });
     const r = await t.run({ interactive: opts.interactive !== false, desktop: opts.desktop !== false, only: opts.only || null });
     const bad = r.records.filter((x) => x.pass === false);
     ui.result({ title: 'Self-test finished', text: `${r.env.label}\n${r.passed} passed, ${r.failed} failed, ${r.open} not run, in ${r.seconds}s.` +
@@ -1325,6 +1455,10 @@ function snapshot() {
     swarm: state.swarm && state.swarm.length ? Object.assign(swarmCounts(state.swarm),
       { rows: state.swarm.map((r) => ({ n: r.n, state: r.state, tid: r.tid || '', step: r.step || 0, status: r.status || '', cap: String(r.cap || '').slice(0, 80) })) }) : null,
     remote: remote ? Object.assign({}, remote.info, { holder: remoteHolder, locked: pinLocked(), lockedMins: pinLocked() ? Math.ceil((pinLockUntil - Date.now()) / 60000) : 0 }) : null,
+    live: liveFeed ? liveFeed.state() : null,                  // 6.1: the live feed to your phone
+    wall: { on: settings.liveWall !== false, every: Number(settings.liveWallEvery) || 3, running: !!wall.timer || wall.busy,
+      tiles: ($('#sw_wall') || { children: [] }).children.length, taken: wall.taken, missed: wall.missed, last: wall.last,
+      lastAt: wall.lastAt ? new Date(wall.lastAt).toISOString() : '' },
     pageSpiders: crawlPorts.size,
     loosened: SET.loosened(settings), notes: startNotes.slice(), log: state.log.slice(-40),
   };
@@ -1423,6 +1557,7 @@ async function taskFromDesktop(text) {
 // here. Each goes through the same rules (Settings, Remote control), shows in the log with where
 // it came from, and goes in the silk ledger as REMOTE, done or refused.
 let remote = null;
+let liveFeed = null;           // 6.1: each step to your phone as it happens (lib/live.js; Settings, Remote control)
 let remoteHolder = false;      // only one open panel listens (the first; another takes over when it closes)
 const pinMisses = [];          // when wrong PINs came
 let pinLockUntil = 0;
@@ -1461,6 +1596,22 @@ async function notePin(c) {
     debug('remote', 'locked', { tries: most, minutes: mins }, 1);
     await silkRemote(`LOCKED for ${mins} minutes after ${most} wrong PIN(s)`);
   }
+}
+
+// The person at the PC can lift the lock (6.1): a new PIN (the wrong guesses were at the old one), or
+// remote control from the phone switched off. Only from Settings: never by a command from afar.
+async function followRemoteLock(changes) {
+  const pin = (changes || []).some((c) => c.key === 'remotePin');
+  const off = (changes || []).some((c) => c.key === 'remotePhone' && c.to !== true);
+  if (!(pin || off) || (!pinLocked() && !pinMisses.length)) return;
+  const was = pinLocked();
+  pinMisses.length = 0;
+  pinLockUntil = 0;
+  if (!was) return;
+  const why = pin ? 'the PIN changed' : 'remote control from your phone was switched off';
+  log('🔓', `Remote control: unlocked at the PC (${why}).`);
+  debug('remote', 'unlocked', { why }, 1);
+  await silkRemote(`UNLOCKED at the PC: ${why}`);
 }
 
 async function silkRemote(summary) {
@@ -1526,6 +1677,12 @@ async function doRemote(c, channel) {
     case 'allow': case 'skip': case 'pick': case 'answer': return answerFromAfar(c.cmd, c.arg, details);
     case 'do': case 'swarm': return remoteStart(c.cmd, c.arg, channel, details);
     case 'brain': return c.arg ? remoteBrain(c.arg, channel) : brainWords();
+    case 'live': {                                   // 6.1: the live feed (lib/live.js)
+      const said = liveFeed.start();
+      return engine.busy || engine.looping ? `${said} Now: ${RM.statusText(remoteSnapshot(), { details })}` : said;
+    }
+    case 'quiet': return liveFeed.quiet();
+    case 'screen': return remoteScreen(c.arg, details);
     default: return 'Spider does not know that command (send help).';
   }
 }
@@ -1579,6 +1736,36 @@ function remoteStart(kind, text, channel, details) {
     : `Starting the task${details ? ': ' + clean(lines[0], 160) : ''}. ${settings.remoteHere === true ? 'It picks its tab the way Go does at the PC' : 'It works in a new tab'} and asks for your Allow as usual.`;
 }
 
+// "screen" (6.1): a picture of the page each running task works on, to your phone. In a swarm,
+// one for each worker that works now (at most 4 for one command; "screen 2": worker 2 only).
+// The ledger says how many pictures went, never what they show.
+async function remoteScreen(arg, details) {
+  if (!(engine.busy || engine.looping)) return 'Spider is idle: there is no page to show.';
+  const n = parseInt(String(arg || '').replace(/^#/, ''), 10);
+  const workers = engine.workers || [];
+  let list = workers.length ? workers.filter((w) => !Number.isFinite(n) || (w.worker && w.worker.n === n)) : [engine];
+  if (!workers.length && Number.isFinite(n) && n !== 1) return 'No swarm runs now: send screen alone for the page Spider works on.';
+  if (!list.length) return `No swarm worker #${n} works now.`;
+  list = list.slice().sort((a, b) => ((a.worker && a.worker.n) || 0) - ((b.worker && b.worker.n) || 0));
+  const more = list.length > 4 ? list.length - 4 : 0;
+  const sent = [], not = [];
+  for (const e of list.slice(0, 4)) {
+    const who = e.worker ? `#${e.worker.n}` : '';
+    const pic = await e.livePicture({ quality: 60 });
+    if (!pic.ok) { not.push(`${who ? who + ': ' : ''}${pic.why}`); continue; }
+    const words = [who, pic.tid, pic.step ? 'step ' + pic.step : ''].filter(Boolean).join(' · ') + (details && pic.title ? ` · ${siteWords(pic.title, 100)}` : '');
+    const r = await remote.sendPicture(RM.pictureBytes(pic.b64), words, `spider-${pic.tid || 'page'}${who ? '-' + e.worker.n : ''}-step${pic.step || 0}.jpg`);
+    if (r.ok) sent.push(who || pic.tid || 'the page');
+    else not.push(`${who ? who + ': ' : ''}your topic did not take the picture${r.status ? ` (it answered ${r.status}${r.status === 413 ? ': too big for it' : ''})` : ''}`);
+    debug('remote', 'picture', { worker: e.worker ? e.worker.n : 0, tid: pic.tid, kb: pic.kb, how: pic.how, ok: !!r.ok, status: r.status || 0 }, 1);
+  }
+  const out = [];
+  if (sent.length) out.push(`Sent ${sent.length} picture${sent.length === 1 ? '' : 's'}${workers.length ? ' (' + sent.join(', ') + ')' : ''}.`);
+  if (not.length) out.push(`No picture: ${not.join('; ')}.`);
+  if (more) out.push(`${more} more worker${more === 1 ? '' : 's'}: send screen <number> for one of them.`);
+  return out.join(' ');
+}
+
 async function remoteTab(task) {
   const want = pageInTask(task);
   const url = want && (isWebUrl(want) || spiderPage(want)) ? want : 'https://duckduckgo.com/';
@@ -1628,6 +1815,21 @@ function sphereChannel(sender) {
 function startRemote() {
   remote = new RM.RemoteLink({ settings: () => settings, onCommand: (text, ch) => runRemote(text, ch), log,
     debug: (what, data, lvl) => debug('remote', what, data, lvl) });
+  // The live feed (6.1): only from the panel that listens, only to your command topic, only while
+  // "Take commands from your phone" is on and "Live feed of each step to your phone" says so.
+  liveFeed = new LiveFeed({
+    settings: () => settings,
+    send: (text, o) => remote.sendLive(text, !!(o && o.urgent)),
+    canSend: () => remoteHolder && remote.on(),
+    busy: () => !!(engine && (engine.busy || engine.looping)),
+    // a card's phone alert goes to the same topic now (Settings, Notifications): it says the card, the feed need not
+    alertCovers: () => settings.notify !== false && /^https?:\/\//.test(String(settings.phoneUrl || '')) &&
+      RM.topicUrl({ phoneUrl: settings.phoneUrl }) === RM.topicUrl(settings) && away(),
+    note: (what, data) => {
+      debug('live', what, data, 1);                      // (everything that leaves this PC shows in the Debug page's log)
+      if (what === 'task') silkRemote(`LIVE ${data.tid} :: ${data.messages} message${data.messages === 1 ? '' : 's'} to your phone`);
+    },
+  });
   const listen = () => { remoteHolder = true; remote.start(); return new Promise(() => {}); };     // held while this panel is open
   if (globalThis.navigator && navigator.locks) navigator.locks.request('spider-remote-listener', listen).catch(() => {});
   else listen();

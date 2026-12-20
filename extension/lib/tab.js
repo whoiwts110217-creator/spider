@@ -120,6 +120,9 @@ export class Tab {
     return chrome.debugger.sendCommand({ tabId: this.id }, method, params || {});
   }
 
+  // Does Spider hold this tab now (the debugger is on it)? (6.1: live pictures)
+  held() { return attached.has(this.id); }
+
   // Start noting what this page loads (for the quick page check). Needs the debugger, which
   // Spider attaches for clicks and typing anyway. Returns false if the browser said no.
   async watchNet() {

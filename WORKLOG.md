@@ -560,3 +560,68 @@ before it runs; say why a job waits). No rule, card or protection changed.
   owner. The zip was unpacked and tested on its own: extension folder identical to the tested one, Node 94/94,
   `make_lego.py --check` ok, helper 35/35, lab 01, 47, 98s, 98w. The owner then asked for more live capabilities
   (6.1) and to keep building toward 10.0 before the next HP test, with a download at each version.
+
+# Spider 6.1 (2026-12-20, branch spider/6.1-live on top of spider/6.0-swarm-brains-remote = d58d995): live from afar, and live on every screen
+- Why: the owner, while 6.0 was being finished: "Need more live capabilities while you're at this". Promised: a
+  live feed of each step to the phone, a live picture of the work tab on request, live pictures of every swarm
+  window in the panel, and more live information on the SPHERE pages, each behind its own switch with a safe
+  default. Then: "Make sure you resume any tests I accidentally made you overlook by interrupting" (done: the 6.0
+  lab tests that were running were rerun), and keep building toward 10.0 before the next HP test, with a
+  download at each version.
+- Live feed (`lib/live.js`, pure): `LiveFeed` gets every `signal()` through `ui.feed(live, patch)` (workers through
+  `workerUi`), batches lines (at most one message every `remoteLiveEvery` seconds; a waiting card, the main
+  task's end and "the feed is off now" at once; a waiting card left to the phone alert when that alert goes to
+  the same topic), numbers and step kinds only without `phoneDetails`, `siteWords()` (moved to util.js) with it.
+  `remoteLive` off / asked / always (caution); phone commands `live` and `quiet` (`quiet` needs no PIN). One
+  ledger line per task, `LIVE T-n :: N messages to your phone`. Found by its Node tests: the rig shared one
+  `live` between the main task and the workers (fixed in the rig); the swarm's end was not urgent (`hurry`);
+  the ledger counted 1 of 2 messages when a send was still on its way (now awaited; the test fails without it).
+  Found in the lab: own-brain steps had no step number in 6.0 ("step ?"); every `step++` now signals it.
+- Picture (`engine.livePicture()`, `tab.held()`): held tab by CDP, else `captureVisibleTab`, else held just for
+  it (`screen`), 4 s at most; never a non-web page or one the Never/Only lists refuse at that moment. `screen` and
+  `screen N` (phone only, `remoteScreens` typed YES, PIN), sent as ntfy attachments (`RemoteLink.sendPicture`,
+  RFC 2047 `headerWord()`), `SCREEN from phone: N :: Sent 1 picture (#2).` in the ledger. The helper's ntfy
+  stand-in takes files (`ntfy_store`, `/ntfy-file/<id>`, `do_PUT`).
+- Live wall (`panel.js` wall*, `#sw_wall`, `liveWall`, `liveWallEvery`): one picture at a time, at most one every
+  0.6 s, only while the panel is in front, never holding a tab for it; grey with the reason when a page cannot be
+  drawn; a finished worker keeps its last picture, dimmed; a late picture from a switched-off wall or an earlier
+  swarm is dropped; the setting applies at once (`applySettings`). Self-test piece `wall` (hooks.wall: force and
+  state, because the lab's panel is a background tab).
+- SPHERE (`sphere.js`): workers on lines of their own (`seeWorker`, `renderWorkers`; the "Spider now" card no
+  longer flips between them), "Recent steps" (`noteStep`, `renderTrail`, from `R.emit('state', {live, ran})`),
+  task nodes flash per worker; `window.sphere.state()` has `workers` and `trail`. The website hears the swarm in
+  numbers (`shareSphere` `rec.swarm`, `sphere-bridge.js cleanLive`); sphere-site Rev L commit 3be59b8 shows them
+  (cleaned again: 1 to 99, parts never above the total), on GitHub (branch only). Test 65b now starts from an
+  empty `live`, so an earlier test's swarm cannot add numbers to what it checks.
+- Debug page: the Remote control row (live mode, messages, pictures; pictures on is LOOK), now-facts Live feed,
+  Pictures to your phone, Live wall; `live` events at level 1 (everything that leaves this PC is in the log).
+  Owner's bay: 6.1 history, the phone, swarm and website parts, a tip, a saying.
+- Found by the first full 6.1 lab run (140 run, 1 failed: 98u): test 98t ends with remote commands locked
+  after wrong PINs, and the lock (in the panel's memory, 10 minutes) carried into 98u, whose "screen" was
+  refused as locked. Alone, each test passed. The real gap: nothing but waiting lifted the lock, not even the
+  owner at the PC. Now a new PIN or switching remote control from the phone off lifts it at once
+  (`followRemoteLock`, Settings only), `UNLOCKED at the PC: the PIN changed` in the ledger; 98t checks that
+  another setting keeps it locked and a new PIN unlocks it; 98t then 98u pass together.
+- Found by the second full 6.1 lab run (on a slower machine, 1007 s; 140 run, 2 failed: 55 and 99zz):
+  - 99zz worked in a "Blue widget" page that no test had opened for it, so it finished in one step with no card
+    to press. Cause: 98u (new in 6.1) runs a swarm and left the swarm's two windows open; one of them was the
+    last window used, so 99z's task (which names no page) started in it and moved it to the blue widget, and
+    99zz found it there. Run 1 hid this because 98u stopped before its swarm. 98u now closes its swarm's
+    windows, and the lab opens each tab the way a person does: in the window they are using, focused.
+  - 55 read an earlier schedule's result: the browser's alarm was slow on that machine, the test waited only
+    15 s for its task to start, and the new schedule had the same id as one the self-test had just removed
+    (ids were "highest in the list + 1"), so even the id check passed. The real gaps, now fixed in
+    `lib/schedule.js`: ids are never given twice (a `scheduleSeq` counter remembers the highest ever given),
+    and removing a watch forgets its page snapshot (`watch:<id>`), which a reused id would have compared
+    against. Node test for both. Test 55 waits up to 2 minutes for its task to start and for its own result,
+    and removes its schedule and the tab it opened, pass or fail.
+- Pieces RC-LIVE, RC-SCREEN, UI-WALL, UI-TRAIL (117). Settings 192 in 22 groups. Version 6.1.0; LEGO: live.js in
+  its layer (70 code bricks, 117 capability bricks).
+- Verification (Linux lab only; nothing has run on Windows): third full run `python -W default -m unittest
+  tests.test_helper tests.test_spider2` = 140 run in 915 s, OK, 3 skipped (no tkinter). New: 98u, 98v, 98x;
+  47, 65b and 98t extended; 55 hardened. Node 109/109 over the seven suites (new: test_live; schedule ids in
+  test_js_units). `make_lego.py --check` ok. Lab evidence 6.1.0: 107 records, none failed; 9 Windows-only
+  pieces "not testable here"; RC-LIVE, RC-SCREEN, UI-WALL and UI-TRAIL GREEN. Runs before it: 139 of 140 (98u:
+  the remote lock, fixed) and 138 of 140 (55 and 99zz: schedule ids and the lab's leftover swarm windows,
+  fixed); the six tests involved then passed in order on their own (55, 56, 98u, 99, 99z, 99zz). The website
+  half: sphere-site 3be59b8, its smoke test 269 passed, on GitHub (branch only).

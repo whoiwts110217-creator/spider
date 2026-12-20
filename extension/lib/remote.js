@@ -13,11 +13,14 @@
 // word, stop, pause and resume. Answering cards and starting tasks each have their own switch,
 // risky cards (send, pay, delete, agree, log in) their own again, and so does working without a PIN.
 // Nothing here is looser than at the PC: a task started from afar goes through the same approvals.
+// 6.1: "live" sends each step to your phone as it happens (lib/live.js) and "screen" sends a
+// picture of the page Spider works on; each has its own switch, off as Spider ships.
 
 import { clean } from './util.js';
 
 // cls: watch (only looks) · brake (stops or pauses: always the safe way) · control (carries on
-// with what you started) · answer (answers the card that waits) · start (starts something new).
+// with what you started) · answer (answers the card that waits) · start (starts something new) ·
+// see (a picture of the page: 6.1). phone: only from your phone (what it sends goes there).
 export const COMMANDS = [
   { cmd: 'help', cls: 'watch', words: ['help', 'commands', 'h'], use: 'help', says: 'this list' },
   { cmd: 'status', cls: 'watch', words: ['status', 'state', '?', 'where', 'what'], use: 'status', says: 'what Spider is doing now' },
@@ -31,6 +34,9 @@ export const COMMANDS = [
   { cmd: 'do', cls: 'start', words: ['do', 'task', 'start'], arg: true, use: 'do <task>', says: 'starts a task in a new tab' },
   { cmd: 'swarm', cls: 'start', words: ['swarm'], arg: true, use: 'swarm <task> ; <task>', says: 'starts several tasks at once' },
   { cmd: 'brain', cls: 'start', words: ['brain', 'use'], arg: 'maybe', use: 'brain <name>', says: 'chooses the AI that plans each step (alone: says which)' },
+  { cmd: 'live', cls: 'watch', phone: true, words: ['live', 'feed', 'follow'], use: 'live', says: 'sends each step here as it happens' },
+  { cmd: 'quiet', cls: 'brake', phone: true, words: ['quiet', 'mute', 'silence', 'shh'], use: 'quiet', says: 'stops the live feed' },
+  { cmd: 'screen', cls: 'see', phone: true, words: ['screen', 'screenshot', 'picture', 'pic', 'photo', 'snap', 'show'], arg: 'maybe', use: 'screen', says: 'a picture of the page Spider works on (screen 2: swarm worker 2)' },
 ];
 
 const BY_WORD = new Map(COMMANDS.flatMap((c) => c.words.map((w) => [w, c])));
@@ -91,15 +97,19 @@ export function mayRun(c, ctx = {}) {
   if (ch !== 'phone' && (cls === 'answer' || cls === 'start') && s.remoteSphereAll !== true) {
     return no('SPHERE can only see, stop, pause and resume Spider', 'remoteSphereAll');
   }
+  const d = COMMANDS.find((x) => x.cmd === c.cmd) || {};
+  if (d.phone && ch !== 'phone') return no('that one goes to your phone: send it from there');
   if (ch === 'phone') {
     const pinSet = !!String(s.remotePin || '').trim();
-    const free = c.cmd === 'help' || c.cmd === 'stop';                 // stopping is always allowed: it is the safe way
+    const free = c.cmd === 'help' || c.cmd === 'stop' || c.cmd === 'quiet';   // stopping (and hushing) is always allowed: the safe way
     if (pinSet && !free && ctx.locked) return no(`too many wrong PINs: remote commands are locked for ${Number(s.remotePinLock) || 10} minutes (stop still works)`, 'remotePinTries');
     if (pinSet && !free && !c.pinOk) return no(c.pinGiven ? 'that PIN is wrong' : `that needs your PIN first, like: 1234 ${c.word || c.cmd}`, 'remotePin');
-    if (!pinSet && (cls === 'answer' || cls === 'start') && s.remoteNoPin !== true) {
+    if (!pinSet && (cls === 'answer' || cls === 'start' || cls === 'see') && s.remoteNoPin !== true) {
       return no('set a PIN first (Settings, Remote control), then put it before the command', 'remoteNoPin');
     }
   }
+  if (c.cmd === 'live' && s.remoteLive !== 'asked' && s.remoteLive !== 'always') return no('the live feed is off', 'remoteLive');
+  if (cls === 'see' && s.remoteScreens !== true) return no('pictures of the page are off', 'remoteScreens');
   if (cls === 'answer') {
     if (s.remoteAnswers !== true) return no('answering cards from afar is off', 'remoteAnswers');
     if (ctx.card && ctx.card.risky && c.cmd !== 'skip' && s.remoteRed !== true) {
@@ -139,11 +149,15 @@ export function statusText(snap = {}, opts = {}) {
 export function helpText(s = {}, channel = 'phone') {
   const on = (cls) => cls === 'watch' || cls === 'brake' || cls === 'control' ||
     ((cls === 'answer' ? s.remoteAnswers === true : s.remoteTasks === true) && (channel === 'phone' || s.remoteSphereAll === true));
-  const list = (cls) => COMMANDS.filter((c) => c.cls === cls).map((c) => c.use).join(' · ');
+  const list = (cls) => COMMANDS.filter((c) => c.cls === cls && !c.phone).map((c) => c.use).join(' · ');
   const parts = [`Spider understands: ${list('watch')} · ${list('brake')} · ${list('control')}`];
   parts.push(on('answer') ? `Cards: ${list('answer')}` : 'Answering cards is off (Settings, Remote control)');
   parts.push(on('start') ? `New work: ${list('start')}` : 'Starting tasks is off (Settings, Remote control)');
-  if (channel === 'phone' && String(s.remotePin || '').trim()) parts.push('Put your PIN first, like: 1234 allow (stop needs none)');
+  if (channel === 'phone') {
+    parts.push(s.remoteLive === 'asked' || s.remoteLive === 'always' ? 'Live feed: live · quiet' : 'The live feed is off (Settings, Remote control)');
+    parts.push(s.remoteScreens === true ? 'Pictures: screen · screen 2 (swarm worker 2)' : 'Pictures of the page are off (Settings, Remote control)');
+  }
+  if (channel === 'phone' && String(s.remotePin || '').trim()) parts.push('Put your PIN first, like: 1234 allow (stop and quiet need none)');
   return parts.join('. ') + '.';
 }
 
@@ -178,6 +192,28 @@ export function authHeaders(s = {}) {
   return tok ? { Authorization: 'Bearer ' + tok } : {};
 }
 
+// A header carries plain ASCII; other words go in RFC 2047 form, which ntfy reads back.
+export function headerWord(v) {
+  const t = String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f]+/g, ' ').trim();
+  if (/^[\x20-\x7e]*$/.test(t)) return t;
+  let bin = '';
+  for (const b of new TextEncoder().encode(t)) bin += String.fromCharCode(b);
+  return `=?UTF-8?B?${btoa(bin)}?=`;
+}
+
+// The live feed's text: its lines kept, no other control characters, at most 1500 characters.
+export function liveText(text) {
+  return String(text == null ? '' : text).replace(/\r/g, '').replace(/[\u0000-\u0009\u000b-\u001f\u007f]+/g, ' ').slice(0, 1500).trim() || '-';
+}
+
+// A picture's bytes, from the base64 the browser gives.
+export function pictureBytes(b64) {
+  const bin = atob(String(b64 || ''));
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
 // Listens to your command topic while the panel is open, and answers there.
 // hooks: { settings(): object, onCommand(text, channel, meta): Promise<string>, log(icon, text), debug(what, data, lvl), fetch, now }
 export class RemoteLink {
@@ -192,7 +228,7 @@ export class RemoteLink {
     this.busy = false;
     this.fails = 0;
     this.recent = [];             // when commands came (the "most commands a minute" limit)
-    this.info = { on: false, topic: false, polls: 0, handled: 0, refused: 0, ignored: 0, replies: 0, last: '', lastAt: '', error: '', since: null };
+    this.info = { on: false, topic: false, polls: 0, handled: 0, refused: 0, ignored: 0, replies: 0, live: 0, pictures: 0, last: '', lastAt: '', error: '', since: null };
   }
 
   settings() { return (this.h.settings && this.h.settings()) || {}; }
@@ -288,17 +324,42 @@ export class RemoteLink {
     return true;
   }
 
-  // Spider's answer goes to the same topic, tagged "spider" so it is never read back as a command.
-  async reply(text) {
+  // Everything Spider sends goes to the same topic, tagged "spider" so it is never read back as a command.
+  async post(body, headers) {
     const s = this.settings();
     const topic = topicUrl(s);
-    if (!topic) return false;
+    if (!topic) return { ok: false, status: 0, why: 'no command topic' };
     try {
-      const r = await this.fetch(topic, { method: 'POST', body: clean(text, 1500), headers: Object.assign({ Title: 'Spider', Tags: 'spider,remote', Priority: 'default' }, authHeaders(s)) });
-      if (r && r.ok) { this.info.replies++; return true; }
-    } catch (e) { /* no network: the command was still done (or refused), and the ledger says so */ }
-    this.debug('reply failed', {}, 1);
+      const r = await this.fetch(topic, { method: 'POST', body, headers: Object.assign({}, headers, authHeaders(s)) });
+      return { ok: !!(r && r.ok), status: r ? r.status : 0 };
+    } catch (e) { return { ok: false, status: 0, why: clean(String((e && e.message) || e), 120) }; }   // no network
+  }
+
+  // Spider's answer. No network: the command was still done (or refused), and the ledger says so.
+  async reply(text) {
+    const r = await this.post(clean(text, 1500), { Title: 'Spider', Tags: 'spider,remote', Priority: 'default' });
+    if (r.ok) { this.info.replies++; return true; }
+    this.debug('reply failed', { status: r.status }, 1);
     return false;
+  }
+
+  // The live feed (6.1, lib/live.js): a few lines at a time, quiet on the phone ("low") unless a
+  // card waits for you or a task ends.
+  async sendLive(text, urgent) {
+    const r = await this.post(liveText(text), { Title: 'Spider live', Tags: 'spider,live', Priority: urgent ? 'default' : 'low' });
+    if (r.ok) { this.info.live++; return true; }
+    this.debug('live failed', { status: r.status }, 1);
+    return false;
+  }
+
+  // A picture of the page ("screen", 6.1): the JPEG itself with a line of words; ntfy keeps it as an
+  // attachment for a few hours (ntfy.sh: 3 hours) and your phone shows it.
+  async sendPicture(bytes, text, name) {
+    const r = await this.post(new Blob([bytes], { type: 'image/jpeg' }), { Title: 'Spider', Tags: 'spider,remote,picture', Priority: 'default',
+      Filename: headerWord(name || 'spider.jpg'), Message: headerWord(clean(text, 300)) });
+    if (r.ok) { this.info.pictures++; return r; }
+    this.debug('picture failed', { status: r.status }, 1);
+    return r;
   }
 
   failed(e) {

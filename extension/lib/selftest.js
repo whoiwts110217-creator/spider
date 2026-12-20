@@ -19,6 +19,7 @@ import * as B2 from './blocks.js';
 import * as SET from './settings.js';
 import * as P from './policy.js';
 import * as RM from './remote.js';
+import { LiveFeed } from './live.js';
 import { LocalChat } from './local-ai.js';
 import { BUILT_IN_BRAINS } from './ai.js';
 
@@ -75,6 +76,8 @@ export const TESTS = [
   { id: 'report', kind: 'auto', blocks: ['REP-BUNDLE'], name: '"Report a problem" makes one complete file' },
   { id: 'swarm', kind: 'auto', blocks: ['AG-SWARM', 'AI-OWN'], name: "A swarm: two tasks at once, each in its own tab with its own numbered spider, and Spider's own brain does their plain steps with no AI (for this test only, ordinary steps go ahead without asking)" },
   { id: 'remote', kind: 'auto', blocks: ['RC-REMOTE'], name: "Remote control: Spider's SPHERE page asks for the status and it goes in the ledger; a command topic (the helper's stand-in for ntfy.sh, on this PC) is read and answered under the rules Spider ships with" },
+  { id: 'wall', kind: 'auto', blocks: ['UI-WALL'], name: "The live wall: a swarm of two (Spider's own brain, each waits a few seconds on its page), and the panel shows a live picture of each worker's page under the swarm board" },
+  { id: 'live', kind: 'auto', blocks: ['RC-LIVE', 'RC-SCREEN'], name: "Live from afar: a short task's live feed and a picture of a test page go to a command topic (the helper's stand-in for ntfy.sh) as ntfy takes them, with no task words; from Spider's SPHERE page the phone-only commands are refused and the ledger says so" },
   { id: 'localai', kind: 'auto', blocks: ['AI-LOCAL'], name: 'A local AI: Spider talks to an AI program on this PC (the helper\'s stand-in for Ollama) and gets an answer, written in the ledger first' },
   { id: 'approve', kind: 'click', blocks: ['POL-APPROVE', 'BR-OPERATE', 'SKL-LEARN', 'UI-WHY', 'UI-CRAWL'], name: 'A task with clicks: you press Allow on Spider\'s cards (and Spider learns it); the panel says why it waits; the spider on the page walks to each thing first' },
   { id: 'replay', kind: 'click', blocks: ['SKL-REPLAY'], name: 'The same task again: saved steps replay without asking the AI (press Allow + trust once)' },
@@ -896,6 +899,98 @@ export class SelfTest {
       ok = false;
       bits.push('command topic: ' + String((err && err.message) || err));
     } finally { link.stopListening(); }
+    return [ok, bits.join('; ')];
+  }
+
+  // 6.1: the live wall. A swarm of two in windows of their own, each waiting a few seconds on a test
+  // page, and the panel's wall shows a live picture of each (for this test even when the panel is
+  // behind another tab: in the lab it is a tab of its own; on your PC it is in front while you watch).
+  async t_wall() {
+    if (!this.hooks.wall) return [null, 'needs the panel'];
+    const e = this.engine;
+    const was = e.settings;
+    e.settings = Object.assign({}, was, { brain: 'spider', preBrain: 'spider', approveOrdinary: 'auto', swarmMax: 2, swarmTasks: 12, swarmWindows: 'tile',
+      liveWall: true, liveWallEvery: 1, waitMaxSecs: 10, learn: false, replay: false, guess: false });
+    this.hooks.wall.force(true);
+    try {
+      const list = [
+        { task: `open ${this.base}/store?wall=${this.nonce}1, then wait 5 seconds`, url: '' },
+        { task: `open ${this.base}/products?wall=${this.nonce}2, then wait 5 seconds`, url: '' },
+      ];
+      const r = await e.runSwarm(list, { project: 'Self-test', brain: 'spider' });
+      for (const row of e.swarmRows || []) {
+        if (row.tab != null && !this.tabs.includes(row.tab)) this.tabs.push(row.tab);
+        if (row.win != null) chrome.windows.remove(row.win).catch(() => {});      // its own window: closed again
+      }
+      const w = this.hooks.wall.state();
+      // each worker's page had a picture, and at least one was taken again (live, not a one-off)
+      const ok = r.status === 'DONE' && w.tiles === 2 && w.withPicture === 2 && w.shots.every((x) => x >= 1) && Math.max(...w.shots) >= 2;
+      return [ok, `${r.sid}: ${r.status}; the wall showed ${w.withPicture} of 2 pages, pictures per page: ${w.shots.join(', ') || 'none'}` +
+        `${w.missed ? '; ' + w.missed + ' times no picture (' + w.last + ')' : ''}`];
+    } finally { this.hooks.wall.force(false); e.settings = was; }
+  }
+
+  // 6.1: live from afar, without the internet. The live feed (lib/live.js) of a short task, told the
+  // way the engine tells it, and a picture of a test page (the engine's own livePicture) go to a
+  // command topic served by the helper; the stand-in says what arrived. Then the panel's own path:
+  // "screen" from Spider's SPHERE page is refused (pictures go to your phone) and the ledger says so.
+  async t_live() {
+    const bits = [];
+    let ok = true;
+    const topic = `${this.base}/ntfy/selftest-live-${this.nonce}`;
+    const s = Object.assign({}, this.engine.settings, { remotePhone: true, remoteTopic: topic, phoneToken: '', remoteLive: 'always', remoteLiveEvery: 3,
+      phoneDetails: false, remoteScreens: true });
+    const link = new RM.RemoteLink({ settings: () => s, log: () => {}, debug: () => {}, onCommand: async () => '' });
+    const feed = new LiveFeed({ settings: () => s, send: (t, o) => link.sendLive(t, !!(o && o.urgent)) });
+    const tid = `T-LIVE-${this.nonce}`;
+    let live = {};
+    const sig = (p) => { live = Object.assign({}, live, p); feed.see(live, p); };
+    const raw = async () => (await (await fetch(`${topic}/json?poll=1&since=all`, { cache: 'no-store' })).text()).split('\n').filter(Boolean).map((l) => JSON.parse(l));
+    try {
+      sig({ state: 'thinking', tid, task: `buy the private thing ${this.nonce}`, step: 0, next: '', last: '' });
+      sig({ state: 'thinking', step: 1 }); sig({ next: 'Click [3] link "Products"' }); sig({ state: 'browser' }); sig({ last: 'Clicked [3] link "Products"' });
+      sig({ state: 'thinking', step: 2 }); sig({ next: 'Click [4] button "Buy"' }); sig({ state: 'waiting' });
+      await sleep(300);
+      sig({ state: 'browser' }); sig({ last: 'Clicked [4] button "Buy"' });
+      sig({ state: 'done', cap: 'DONE', result: 'bought' });
+      await sleep(500);
+      const msgs = (await raw()).filter((m) => (m.tags || []).includes('live'));
+      const text = msgs.map((m) => m.message).join('\n');
+      const words = ['private thing', 'Products', 'Buy', 'bought'].filter((w) => text.includes(w));
+      const good = msgs.length >= 2 && msgs.every((m) => (m.tags || []).includes('spider')) && text.includes(`${tid} started`) && /step 1 click/.test(text)
+        && text.includes(`${tid} waits for you`) && /step 2 click/.test(text) && text.includes(`${tid} done`) && !words.length && feed.state().sent === msgs.length;
+      ok = ok && good;
+      bits.push(`live feed: ${msgs.length} message${msgs.length === 1 ? '' : 's'} (${text.split('\n').length} lines)${words.length ? ', LEAKED task words: ' + words.join(', ') : ', no task words'}`);
+    } catch (err) { ok = false; bits.push('live feed: ' + String((err && err.message) || err)); }
+    let tab = null;
+    try {
+      const t = await chrome.tabs.create({ url: `${this.base}/store?live=${this.nonce}`, active: false });
+      this.tabs.push(t.id);
+      tab = new Tab(t.id);
+      await tab.waitLoad(20000);
+      await tab.settle(3000);
+      const pic = await this.engine.livePicture.call({ work: tab, busy: true, settings: s, tid, live: { step: 2 }, worker: null }, { quality: 50 });
+      if (!pic.ok) throw new Error('no picture: ' + pic.why);
+      const name = `spider-${tid}-step2.jpg`;
+      const r = await link.sendPicture(RM.pictureBytes(pic.b64), `${tid} · step 2`, name);
+      const log = await (await fetch(`${this.base}/ntfy-log`, { cache: 'no-store' })).json();
+      const got = log.filter((x) => x.file && x.file.name === name).pop();
+      const msg = (await raw()).filter((m) => m.attachment && m.attachment.name === name).pop();
+      const good = r.ok && got && got.file.jpeg && got.file.size > 1000 && /spider/.test(got.tags) && msg && (msg.tags || []).includes('spider');
+      ok = ok && !!good;
+      bits.push(`picture: ${got ? `${Math.round(got.file.size / 1024)} KB JPEG${got.file.jpeg ? '' : ' (NOT a JPEG)'}` : 'NOT received'} (${pic.how}), ${msg ? 'on the topic as a file' : 'NOT on the topic'}`);
+      const far = await this.engine.livePicture.call({ work: tab, busy: true, settings: Object.assign({}, s, { siteBlock: ['127.0.0.1'] }), tid, live: {}, worker: null }, {});
+      ok = ok && !far.ok && /Never work on these sites/.test(far.why || '');
+      bits.push(far.ok ? 'a site on your Never list: TAKEN (wrong)' : 'a site on your Never list: refused');
+    } catch (err) { ok = false; bits.push('picture: ' + String((err && err.message) || err)); }
+    finally { if (tab) await tab.detach().catch(() => {}); }
+    if (this.hooks.remote) {
+      const said = String(await this.hooks.remote('screen', 'page') || '');
+      const tail = (await this.engine.silk.exportText()).split('\n').slice(-8).join('\n');
+      const kept = /\|REMOTE\|DECISION\|REFUSED from page: screen :: that one goes to your phone/.test(tail);
+      ok = ok && /^Not done: that one goes to your phone/.test(said) && kept;
+      bits.push(`"screen" from the SPHERE page: ${said.startsWith('Not done') ? 'refused' : 'NOT refused'}${kept ? ', in the ledger' : ', NOT in the ledger'}`);
+    }
     return [ok, bits.join('; ')];
   }
 

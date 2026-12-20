@@ -1,9 +1,35 @@
-SPIDER 6.0 - START HERE
+SPIDER 6.1 - START HERE
 =======================
 
-Spider 6.0 lives inside your web browser (Microsoft Edge or Google Chrome) and uses the logins
+Spider 6.1 lives inside your web browser (Microsoft Edge or Google Chrome) and uses the logins
 you already have. A small helper program on your PC lets it run Python and use the Windows
 desktop. Spider can prove what works on your PC, and it learns skills as it goes.
+
+WHAT'S NEW IN 6.1: LIVE FROM AFAR, AND LIVE ON EVERY SCREEN
+ - Follow Spider from your phone. Send "live" (with your PIN first, like every command but stop,
+   help and quiet) and Spider sends each step there as it happens: "T-0012 step 3 click", a few
+   steps to a message, at most one message every 10 seconds; a card that waits for you and the
+   end of the task come at once. Send "quiet" to stop it. Off as Spider ships: Settings, Remote
+   control, "Live feed of each step to your phone": "When you send "live" from your phone" or
+   "Every task" (one more click). It only says the task and step numbers and the kind of each
+   step (open, click, type...), unless you also switched on "Put task details in phone alerts".
+ - A picture of the page from your phone. Send "<your PIN> screen" and Spider sends a picture of
+   the page it works on ("screen 2": only swarm worker 2). It has its own switch, "Send a picture of
+   the page when you ask", and you type YES to turn it on, because a picture shows whatever is on
+   the page. Never a page on your "Never work on these sites" list, never a page that is not a
+   website. The ledger says how many pictures went, never what was on them.
+ - The live wall. During a swarm, under the swarm board in the panel, a small live picture of each
+   worker's page, new every few seconds while you look at the panel. Click one to bring its window
+   up. The pictures stay in the panel and are never kept. Settings, Swarm (on as Spider ships).
+ - SPHERE follows the swarm. Each worker gets its own line in the "Spider now" card, in its colour
+   (before, the card flipped between them), and "Recent steps" lists the newest steps. With
+   sharing on, the SPHERE website says "a swarm of 4 tasks: 2 working, 1 waiting for you,
+   1 finished": numbers only.
+ - Every step now has its number, also the steps Spider's own brain does by itself.
+ - The Debug page shows the live feed, the pictures and the live wall as they happen, and "Prove it
+   on this PC" proves all three (with stand-ins the helper serves: nothing goes to the internet).
+   192 settings now.
+ - Everything else is 6.0, 5.2, 5.1 and 5.0, below.
 
 WHAT'S NEW IN 6.0: A SWARM, MORE BRAINS, REMOTE CONTROL, AND A SWITCH FOR EVERY LIMIT
  - Spider's own brain. Plain steps your task names ("open example.com", "click Products", "type
@@ -629,7 +655,7 @@ Open it: click "Debug" at the bottom of Spider (or the DEBUG link on the Setting
  - The red STOP at the top right stops everything, like the one in the panel.
 
 
-PART 10 - CHECK 6.0 ON YOUR PC (about 25 minutes; this is how we know it works on the HP)
+PART 10 - CHECK 6.1 ON YOUR PC (about 30 minutes; this is how we know it works on the HP)
 ------------------------------------------------------------------------------------------
 S1. Click "Settings" at the bottom of Spider. The top should say
        "Every protection is at its safest".
@@ -712,9 +738,27 @@ S20. (6.0) On https://cavemanfocus.si, open the Spider tab. In Spider, Settings,
 S21. (6.0, only if you use Ollama or LM Studio) Settings, AI brain: choose "Local AI (on this PC)"
     as the brain, check its address and model, and give Spider a small task. The log says "Using
     Local AI (on this PC)", and no AI window opens. Click Debug: Health says "Local AI OK".
-S22. Click "Prove it on this PC" once more (it now also proves the 5.0, 5.2 and 6.0 pieces), then
-    click "Report a problem", type "6.0 checks", and send me the file (or tell me which step did
-    not do what it says).
+S22. (6.1) After S19: Settings, Remote control, "Live feed of each step to your phone": choose
+    "When you send "live" from your phone" (one more click). Send "<your PIN> live" from your
+    phone (it answers "Live feed on for the next task"), then give Spider a small task with two or
+    three clicks at the PC. Within about 10 seconds your phone shows lines like "T-0012 step 1
+    click", and at the end "T-0012 done" and "The live feed is off now". Send "<your PIN> live"
+    again, start a longer task, and send "quiet" (no PIN needed): the lines stop.
+S23. (6.1) Settings, Remote control: switch on "Send a picture of the page when you ask (screen)"
+    (type YES). Give Spider "open example.com, then wait 40 seconds" and send "<your PIN> screen":
+    your phone gets a picture of that page and "Sent 1 picture." Press STOP, then switch the
+    pictures off again.
+S24. (6.1) Run the S18 swarm again and keep the Spider panel in front: under the swarm rows a small
+    picture of each window appears and changes every few seconds. Click one: its window comes to
+    the front. Settings, Swarm: switch "Live pictures of each worker's page in the panel" off: the
+    pictures go at once. Switch it back on.
+S25. (6.1) Click SPHERE, then run the S18 swarm once more: the "Spider now" card keeps saying the
+    swarm, a "Swarm" list shows one line per window in its colour, and "Recent steps" fills in,
+    newest first. If you did S15, the SPHERE website's Spider tab says "a swarm of 2 tasks" and how
+    many are working and finished.
+S26. Click "Prove it on this PC" once more (it now also proves the 5.0, 5.2, 6.0 and 6.1 pieces),
+    then click "Report a problem", type "6.1 checks", and send me the file (or tell me which step
+    did not do what it says).
 
 
 PART 11 - CONTROL SPIDER FROM YOUR PHONE (6.0, once, 5 minutes)
@@ -750,6 +794,11 @@ What your phone can say (put your PIN first where it is needed, like:  4321 allo
    swarm <task> ; <task>   starts several tasks at once
    brain           says which brain plans; "brain spider", "brain local" or "brain claude"
                    changes it (between tasks)
+   live            (6.1) sends each step of the next task here as it happens (its own switch,
+                   "Live feed of each step to your phone")
+   quiet           (6.1) stops the live feed (no PIN needed)
+   screen          (6.1) a picture of the page Spider works on; "screen 2" for swarm worker 2
+                   (its own switch, "Send a picture of the page when you ask", type YES)
 
 The switches (Settings, Remote control), all off as Spider ships:
    "Answer Spider's cards from afar" (allow, skip, pick, answer), "Risky cards too" (type YES:
@@ -759,8 +808,12 @@ The switches (Settings, Remote control), all off as Spider ships:
    (type YES), "Read commands sent while Spider was closed", "Take commands from the SPHERE
    website" and "Let SPHERE answer cards and start tasks too" (type YES). Also how often Spider
    checks (10 seconds), how old a command may be (120 seconds), how many commands a minute (20),
-   and how many wrong PINs lock it (5) and for how long (10 minutes). While locked, only stop
-   and help work.
+   and how many wrong PINs lock it (5) and for how long (10 minutes). While locked, only stop,
+   help and quiet work; at the PC, a new PIN (or switching "Take commands from your phone" off)
+   lifts the lock at once. (6.1) "Live feed of each step to your phone" (off; "When you send "live"
+   from your phone" or "Every task", one more click each), "Live feed: at most one message every"
+   (10 seconds), and "Send a picture of the page when you ask (screen)" (type YES). Live and screen only come from your phone, never
+   from the SPHERE website.
 
 When a card waits and you are away, the phone alert (Notifications, "Phone alerts") says how to
 answer it from there, if answering from afar is on.

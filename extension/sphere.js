@@ -17,6 +17,9 @@ import { drawSpider, stateKind, stateColor, STATE_WORD, toRgb } from './lib/embl
 import * as LOOK from './lib/look.js';
 import { ROUTES } from './lib/brain.js';
 import * as SET from './lib/settings.js';
+import { clean } from './lib/util.js';
+import { stepKind } from './lib/live.js';
+import { SWARM_COLORS } from './lib/engine-swarm.js';
 
 const $ = (s) => document.querySelector(s);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -738,6 +741,69 @@ function renderMission() {
   $('#m_last').textContent = live.result || live.last || '-';
 }
 
+// ---------------------------------------------------------------- the swarm and the newest steps (6.1)
+// A swarm's workers each say what they do on a line of their own (before 6.1 their events took
+// turns in the card above, which flipped between them); the card stays the swarm itself. "Recent
+// steps": the newest steps that ran, newest first, from the main task and every worker.
+const workers = new Map();                 // worker number -> its live state
+let trail = [];                            // { who, tid, step, kind, text, bad, at }
+const TRAIL_MOST = 10;
+const ENDED = new Set(['done', 'error', 'idle']);
+const BAD = /^(FAILED|BLOCKED|SKIPPED|NOT DONE)/;
+const asked = new Set();                   // task nodes a rebuild was already asked for
+const colorOf = (n) => SWARM_COLORS[(Math.max(1, n) - 1) % SWARM_COLORS.length];
+
+function noteStep(l, who) {
+  trail.unshift({ who, tid: l.tid || '', step: l.step || 0, kind: stepKind(l.next), text: clean(l.last, 160), bad: BAD.test(String(l.last || '')), at: l.at || Date.now() });
+  if (trail.length > TRAIL_MOST) trail.length = TRAIL_MOST;
+  renderTrail();
+}
+
+function renderTrail() {
+  const box = $('#m_trail');
+  if (!box) return;
+  $('#m_trailbox').classList.toggle('hidden', !trail.length);
+  box.replaceChildren(...trail.map((t) => {
+    const li = el('li', t.bad ? 'bad' : '');
+    if (t.who) { const b = el('span', 'swn', String(t.who)); b.style.setProperty('--c', colorOf(t.who)); li.append(b); }
+    li.append(el('b', '', String(t.step || '?')), document.createTextNode(t.text || t.kind));
+    li.title = `${t.who ? 'Worker #' + t.who + ', ' : ''}${t.tid} step ${t.step || '?'}, ${new Date(t.at).toTimeString().slice(0, 8)}: ${t.text}`;
+    return li;
+  }));
+}
+
+function renderWorkers() {
+  const box = $('#m_workers');
+  if (!box) return;
+  const list = [...workers.entries()].sort((a, b) => a[0] - b[0]);
+  $('#m_swarm').classList.toggle('hidden', !list.length);
+  box.replaceChildren(...list.map(([n, w]) => {
+    const li = el('li', ENDED.has(w.state) ? 'ended' : '');
+    li.style.setProperty('--c', colorOf(n));
+    const st = el('span', 'state ' + (w.state || 'idle'), w.state || 'idle');
+    st.title = STATE_WORD[w.state] || '';
+    li.append(el('span', 'swn', String(n)), el('b', '', w.tid || '-'), document.createTextNode(w.step ? ` · step ${w.step}` : ''), st);
+    const sub = ENDED.has(w.state) ? (w.result || w.cap || '') : (w.next || w.cap || '');
+    if (sub) li.append(el('div', 'sub', clean(sub, 140)));
+    li.title = `Worker #${n}: ${clean(w.task || '', 200)}`;
+    li.onclick = () => { if (w.tid && nodeById.has('task:' + w.tid)) select('task:' + w.tid); };
+    return li;
+  }));
+}
+
+function seeWorker(l, ran) {
+  const n = Number(l.worker) || 0;
+  if (!n) return;
+  const prev = workers.get(n) || {};
+  workers.set(n, l);
+  if (ran) noteStep(l, n);
+  const tnode = l.tid ? 'task:' + l.tid : null;
+  if (tnode && l.state !== prev.state && (l.state === 'done' || l.state === 'error')) flash.set(tnode, { at: performance.now(), color: l.state === 'done' ? pal.green : pal.red });
+  if (tnode && !nodeById.has(tnode) && !asked.has(tnode)) { asked.add(tnode); soon(300); }
+  else if (l.state !== prev.state && ENDED.has(l.state)) soon();
+  renderWorkers();
+}
+
 // Stop, Pause and Resume from here (6.0): the same as the panel's buttons. They go to Spider's
 // panel, which says what it did in the line under them and writes it in the ledger (REMOTE).
 for (const b of document.querySelectorAll('#mission [data-cmd]')) {
@@ -820,8 +886,13 @@ const soon = (ms = 700) => { clearTimeout(rebuildTimer); rebuildTimer = setTimeo
 R.listen((m) => {
   if (!m) return;
   if (m.type === 'state' && m.live) {
+    if (m.live.worker) { seeWorker(m.live, m.ran); dirty = true; return; }      // a swarm worker: its own line (6.1)
     const prev = live;
     live = m.live;
+    if (live.tid && live.tid !== prev.tid && !ENDED.has(live.state)) {         // a new task (or swarm): a fresh list
+      workers.clear(); trail = []; asked.clear(); renderWorkers(); renderTrail();
+    }
+    if (m.ran) noteStep(live, 0);
     renderMission();
     const tnode = live.tid ? 'task:' + live.tid : null;
     if (live.state === 'done' && prev.state !== 'done' && tnode) flash.set(tnode, { at: performance.now(), color: pal.green });
@@ -868,7 +939,9 @@ if (PROBE) {
 }
 
 window.sphere = {
-  state: () => ({ nodes: G.nodes.length, edges: G.edges.length, selected, info: $('#info').innerText, live, actions: (G.actions || []).slice(), ids: G.nodes.map((n) => n.id) }),
+  state: () => ({ nodes: G.nodes.length, edges: G.edges.length, selected, info: $('#info').innerText, live, actions: (G.actions || []).slice(), ids: G.nodes.map((n) => n.id),
+    workers: [...workers.entries()].sort((a, b) => a[0] - b[0]).map(([n, w]) => ({ n, tid: w.tid || '', state: w.state || '', step: w.step || 0 })),
+    trail: trail.map((t) => Object.assign({}, t)) }),
   select, rebuild,
   doCoverage,
   find: (q) => G.nodes.filter((n) => n.label.toLowerCase().includes(String(q).toLowerCase())).map((n) => n.id),

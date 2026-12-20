@@ -245,6 +245,7 @@ export const Swarm = {
         this.swarmLive();
       },
       result: (r) => { row.result = { title: r.title, text: r.text || '' }; this.showSwarm(); },
+      feed: (live, patch) => { if (main.feed) main.feed(live, patch); },       // each worker's steps in the live feed (6.1)
     };
   },
 

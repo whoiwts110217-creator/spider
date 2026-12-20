@@ -100,6 +100,10 @@ LAB_BLOCKS = {
     "test_98_a_local_ai_on_this_pc_can_be_the_brain": ["AI-LOCAL", "AI-FAILOVER"],
     "test_98s_a_swarm_runs_several_tasks_at_once_each_with_its_own_spider": ["AG-SWARM"],
     "test_98t_remote_control_from_your_phone_messages_and_the_sphere_website": ["RC-REMOTE", "NOTE-SEND", "POL-RISKY"],
+    # 6.1: live
+    "test_98u_live_from_afar_each_step_and_a_picture_to_your_phone": ["RC-LIVE", "RC-SCREEN", "AG-SWARM"],
+    "test_98v_the_live_wall_shows_each_swarm_workers_page_in_the_panel": ["UI-WALL", "AG-SWARM"],
+    "test_98x_sphere_shows_each_swarm_worker_on_its_own_line_and_the_newest_steps": ["UI-TRAIL", "UI-SPHERE", "AG-SWARM"],
 }
 
 CHROME = shutil.which("google-chrome") or shutil.which("chromium") or find_browser()
@@ -348,8 +352,10 @@ class Harness:
         # open it the way a person would: a new tab in the browser window
         self.n += 1
         url = self.base + path + ("&" if "?" in path else "?") + "t=%d" % self.n
+        # (and that window is the one in use: a task that names no page starts here, whatever
+        # windows earlier tests left open; the full 6.1 lab run found a swarm's window chosen)
         self.js("chrome.tabs.getCurrent().then(me => chrome.tabs.create({windowId: me.windowId, url: %s, active: true}))"
-                ".then(() => true)" % json.dumps(url))
+                ".then((t) => chrome.windows.update(t.windowId, {focused: true}).catch(() => null)).then(() => true)" % json.dumps(url))
         t = None
         for _ in range(60):
             for tg in self.b._http("/json/list"):
@@ -1145,7 +1151,8 @@ class Spider2(unittest.TestCase):
                   "SKL-PACK", "SKL-REPO", "SKL-GUESS", "UI-LEGO",
                   "UI-ROUTE", "UI-STEPS", "UI-WHY", "UI-EVIDENCE", "UI-DOHERE", "UI-CHAIN", "UI-BAY", "UI-LOOK",     # 5.0
                   "UI-CRAWL",                                                                                           # 5.2
-                  "AG-SWARM", "AI-OWN", "RC-REMOTE", "AI-LOCAL"):                                                       # 6.0
+                  "AG-SWARM", "AI-OWN", "RC-REMOTE", "AI-LOCAL",                                                        # 6.0
+                  "RC-LIVE", "RC-SCREEN", "UI-WALL"):                                                                   # 6.1
             self.assertIn(b, passed)
         desk = [x for x in r["records"] if x["block"].startswith("DK-") and x["block"] != "DK-NOTE"]
         self.assertTrue(desk and all(x["pass"] is None for x in desk), "off Windows the desktop pieces are 'not testable here', not passed")
@@ -1642,13 +1649,19 @@ class Spider2(unittest.TestCase):
 
     def test_55_a_schedule_runs_a_task_by_itself(self):
         H.settings(notifyWhen="always", phoneUrl=H.srv.base + "/ntfy/spider-test")
+        before = set(H.js("chrome.tabs.query({}).then(ts => ts.map(t => t.id))"))
+        rec = None
         try:
             url = H.srv.base + "/store"
             rec = H.js("window.spider.schedules.addSchedule({name: 'Price check', kind: 'task', text: 'Find the price of the blue widget', "
                        "url: %s, when: {once: Date.now() + 4000}, project: 'Caveman Focus'})" % json.dumps(url))
             self.assertEqual(rec["id"][:2], "S-")
-            self.press_until_idle(timeout=180)                  # the browser's alarm wakes Spider; you press Allow
-            st = H.state()
+            sched = "window.spider.schedules.loadSchedules().then(l => l.find(x => x.id === %s) || null)" % json.dumps(rec["id"])
+            # The browser's alarm wakes Spider (a busy machine can be slow to fire it),
+            # so wait for the task to really start before acting as the person.
+            self.until(lambda: H.busy() or H.state()["waiting"] or (H.js(sched) or {}).get("last"), 120, "the schedule to start by itself")
+            self.press_until_idle(timeout=180)                  # you press Allow
+            st = self.until(lambda: (lambda s: s if (s.get("lastSchedule") or {}).get("id") == rec["id"] else None)(H.state()), 30, "this schedule's result")
             self.assertEqual(st["lastSchedule"]["id"], rec["id"])
             self.assertEqual(st["lastSchedule"]["status"], "DONE")
             self.assertIn("$19", st["lastSchedule"]["note"])
@@ -1664,6 +1677,16 @@ class Spider2(unittest.TestCase):
             self.assertTrue(all("$19" not in b for b in bodies), "phone alerts carry no page details")
         finally:
             H.settings(notifyWhen="away", phoneUrl="")
+            # pass or fail, leave nothing behind: a schedule that fires later, or the tab it opened,
+            # would start the next tests' tasks in the wrong place
+            if rec:
+                H.js("window.spider.schedules.removeSchedule(%s).then(() => true)" % json.dumps(rec["id"]))
+            if H.js("window.spider.engine.busy || !!window.spider.state().waiting"):
+                H.js("window.spider.engine.stop(); true")
+                H.wait_idle(60)
+            mine = [H.srv.base + "/store", H.srv.base + "/widget/"]       # where its task starts and ends
+            H.js("chrome.tabs.query({}).then(ts => Promise.all(ts.filter(t => !%s.includes(t.id) && %s.some(u => (t.url || '').indexOf(u) === 0))"
+                 ".map(t => chrome.tabs.remove(t.id).catch(() => null)))).then(() => true)" % (json.dumps(sorted(before)), json.dumps(mine)))
 
     def test_56_a_watch_tells_you_when_a_page_changes(self):
         H.settings(notifyWhen="always", phoneUrl=H.srv.base + "/ntfy/spider-test")
@@ -1821,6 +1844,7 @@ class Spider2(unittest.TestCase):
         # bridge gets one yes/no and never reads your settings; off takes it back.
         site = H.b.new_tab(H.base + "/sphere-site/index.html")
         was = H.js("JSON.stringify(window.spider.engine.live || {})")
+        H.js("window.spider.engine.live = {}; true")           # (from nothing: an earlier test's swarm says nothing here)
         try:
             def wait_for(page, expr, what):
                 for _ in range(60):
@@ -3209,6 +3233,82 @@ class Spider2(unittest.TestCase):
         return H.js("chrome.scripting.executeScript({ target: { tabId: %d }, func: () => { const C = globalThis.__spiderCrawler;"
                     " return C ? C.where() : null; } }).then((r) => r[0].result).catch(() => null)" % tab_id)
 
+    def wall_tiles(self):
+        return H.js("[...document.querySelectorAll('#sw_wall figure')].map((f) => ({n: +f.dataset.n, shots: +(f.dataset.shots || 0),"
+                    " none: f.classList.contains('none'), ended: f.classList.contains('ended'), c: f.style.getPropertyValue('--c'),"
+                    " jpeg: /^data:image\\/jpeg;base64,./.test(f.querySelector('img').src), cap: f.querySelector('figcaption').textContent}))")
+
+    def wall_shown(self):
+        return H.js("!document.querySelector('#sw_wall').classList.contains('hidden')")
+
+    def panel_in_front(self):
+        H.js("chrome.tabs.getCurrent().then((t) => chrome.tabs.update(t.id, {active: true})).then(() => true)")
+        self.until(lambda: H.js("!document.hidden"), 10, "the panel in front")
+
+    def test_98v_the_live_wall_shows_each_swarm_workers_page_in_the_panel(self):
+        """6.1: the live wall. Under the swarm board, a small live picture of each worker's page, taken
+        in turn while the panel is in front (never while it is hidden), each in its worker's colour
+        with its task and step; its switch clears it at once; at the end the last pictures stay, dimmed.
+        The pictures stay in the panel: nothing goes anywhere, nothing is kept."""
+        H.reset_settings(learn=False, replay=False, approveOrdinary="auto", swarmMax=2, waitMaxSecs=60, liveWallEvery=1)
+        self.panel_in_front()
+        n0 = len(H.silk_lines())
+        H.go("swarm", "open %s/store?lw=1, then wait 55 seconds\nopen %s/products?lw=2, then wait 55 seconds" % (H.base, H.base))
+        rows = []
+        try:
+            self.until(lambda: len([r for r in (H.state().get("swarm") or []) if r.get("tid") and (r.get("step") or 0) >= 1 and not r.get("status")]) == 2,
+                       60, "both workers to wait")
+            rows = H.state().get("swarm") or []
+            # both pages on the wall, each taken again and again (live, not a one-off)
+            tiles = self.until(lambda: (lambda t: t if len(t) == 2 and all(x["jpeg"] and x["shots"] >= 2 for x in t) else None)(self.wall_tiles()),
+                               30, "two live pictures on the wall")
+            self.assertTrue(self.wall_shown())
+            self.assertEqual([x["n"] for x in tiles], [1, 2])
+            for x, r in zip(tiles, rows):
+                self.assertFalse(x["none"], x)
+                self.assertRegex(x["cap"], r"^%d%s · step \d+$" % (x["n"], re.escape(r["tid"])), "its number, its task, its step")
+                self.assertEqual(x["c"].strip().lower(), str(r["color"]).lower(), "its worker's colour")
+            # behind another tab the panel takes no pictures (Chrome would not draw it, and nobody looks)
+            self.work("/shop")
+            self.until(lambda: H.js("document.hidden"), 10, "the panel behind a tab")
+            time.sleep(1.5)                                  # (a picture already on its way lands)
+            before = [x["shots"] for x in self.wall_tiles()]
+            time.sleep(3.5)
+            self.assertEqual([x["shots"] for x in self.wall_tiles()], before, "no pictures while the panel is hidden")
+            self.panel_in_front()
+            self.until(lambda: sum(x["shots"] for x in self.wall_tiles()) > sum(before), 15, "pictures again with the panel in front")
+            # its switch: off clears the wall at once, and no more pictures; on brings it back
+            H.settings(approveOrdinary="auto", swarmMax=2, waitMaxSecs=60, liveWallEvery=1, liveWall=False)
+            self.assertEqual(self.wall_tiles(), [])
+            self.assertFalse(self.wall_shown())
+            time.sleep(2.5)
+            self.assertEqual(self.wall_tiles(), [], "off: no pictures")
+            H.settings(approveOrdinary="auto", swarmMax=2, waitMaxSecs=60, liveWallEvery=1, liveWall=True)
+            self.until(lambda: len([x for x in self.wall_tiles() if x["jpeg"]]) == 2, 20, "the wall back")
+            self.assertTrue(self.wall_shown())
+            # the Debug page says what the wall does
+            dp = H.own_page("debug.html")
+            try:
+                dp.js("document.querySelector('[data-tab=now]').click(); true")
+                self.wait_page(dp, "/Live wall/.test(document.querySelector('#nowfacts').innerText)", "the panel's facts")
+                now = dp.js("document.querySelector('#nowfacts').innerText")
+                self.assertRegex(now, r"Live wall\s+on, each page every 1 s · (taking pictures|resting[^·]*) · 2 on the board · \d+ taken")
+            finally:
+                dp.close()
+            # STOP: the last pictures stay, dimmed, with their own words (not "not working")
+            H.js("window.spider.engine.stop(); true")
+            H.wait_idle(30)
+            end = self.until(lambda: (lambda t: t if len(t) == 2 and all(x["ended"] for x in t) else None)(self.wall_tiles()), 10, "the ended look")
+            self.assertTrue(all(x["jpeg"] for x in end), end)
+            self.assertFalse([x for x in end if "not working" in x["cap"] or "no page" in x["cap"]], end)
+            self.assertTrue(self.wall_shown())
+            # nothing about the pictures in the ledger: they never left the panel, and were never kept
+            new = H.silk_lines()[n0:]
+            self.assertFalse([l for l in new if re.search(r"picture|\|SCREEN |\|LIVE ", l, re.I)], new)
+        finally:
+            H.js("window.spider.engine.stop(); true")
+            self.close_swarm_windows(rows or H.state().get("swarm") or [])
+
     def close_swarm_windows(self, rows):
         for w in sorted({r.get("win") for r in rows or [] if r.get("win") is not None}):
             H.js("chrome.windows.remove(%d).then(() => true, () => true)" % w)
@@ -3317,6 +3417,87 @@ class Spider2(unittest.TestCase):
             self.close_swarm_windows(rows)
         H.reset_settings()
 
+    def test_98x_sphere_shows_each_swarm_worker_on_its_own_line_and_the_newest_steps(self):
+        """6.1: on SPHERE, a swarm's workers each have a line of their own, in their colours (before,
+        their events took turns in the "Spider now" card, which flipped between them); the card stays
+        the swarm. "Recent steps": the newest steps of every worker, newest first, each with its
+        worker's number. With "Show what Spider is doing on the SPHERE website" on, the website hears
+        how many of the swarm's tasks are working, waiting for you and finished: numbers only."""
+        H.reset_settings(learn=False, replay=False, approveOrdinary="auto", swarmMax=2, sphereSiteState=True)
+        sp = H.b.new_tab("chrome-extension://%s/sphere.html" % H.ext)
+        site = H.b.new_tab(H.base + "/sphere-site/index.html")
+        rows = []
+        try:
+            self.wait_page(sp, "!!(window.sphere && window.sphere.state().nodes > 0)", "SPHERE", 30)
+            # every text the card's task line shows while the swarm runs
+            sp.js("""window.__goals = new Set(); const g = document.querySelector('#m_goal');
+                new MutationObserver(() => window.__goals.add(g.textContent)).observe(g, {subtree: true, childList: true, characterData: true}); true""")
+            self.wait_page(site, "!!(window.sphereSite && window.sphereSite.spinState().linked)", "the website to find Spider", 30)
+            site.js("""window.__got = []; addEventListener('message', (e) => { const m = e.data;
+                if (m && m.channel === 'spider-sphere' && m.from === 'spider') window.__got.push(JSON.parse(JSON.stringify(m))); });
+                window.postMessage({channel: 'spider-sphere', from: 'site', type: 'hello'}, location.origin); true""")
+            H.go("swarm", "open %s/store?sp=1, then click Products, then wait 4 seconds\n"
+                          "open %s/products?sp=2, then click Red widget, then wait 4 seconds" % (H.base, H.base))
+            # both at work: two lines, while the card stays the swarm
+            during = self.until(lambda: (lambda s: s if len(s["workers"]) == 2 and all(w["tid"] for w in s["workers"]) else None)(sp.js("window.sphere.state()")),
+                                60, "two workers on SPHERE")
+            self.assertRegex(during["live"]["tid"], r"^S-\d+$")
+            self.assertEqual([w["n"] for w in during["workers"]], [1, 2])
+            got = self.until(lambda: site.js("(window.__got.filter((m) => m.live && m.live.swarm && m.live.swarm.total === 2).pop() || null)"), 30,
+                             "the swarm's numbers on the website")
+            self.assertEqual(sorted(got["live"].keys()), ["at", "route", "state", "step", "swarm"])
+            self.assertEqual(sorted(got["live"]["swarm"].keys()), ["done", "total", "waiting", "working"])
+            H.wait_idle(90)
+            rows = H.state().get("swarm") or []
+            self.assertEqual([r["status"] for r in rows], ["DONE", "DONE"], rows)
+            end = self.until(lambda: (lambda s: s if [w["state"] for w in s["workers"]] == ["done", "done"] else None)(sp.js("window.sphere.state()")),
+                             15, "both lines done")
+            self.assertEqual([w["tid"] for w in end["workers"]], [r["tid"] for r in rows], "each line is its worker's task")
+            self.assertRegex(end["live"]["tid"], r"^S-\d+$", "the card stayed the swarm")
+            goals = sp.js("[...window.__goals]")
+            self.assertFalse([g for g in goals if "click" in g.lower() or "open " in g.lower()], "no worker's task in the card: %r" % goals)
+            # the newest steps, newest first, each with its worker's number
+            trail = end["trail"]
+            self.assertEqual({t["who"] for t in trail}, {1, 2}, trail)
+            for who in (1, 2):
+                kinds = [t["kind"] for t in trail if t["who"] == who]
+                self.assertIn("click", kinds, trail)
+                self.assertIn("wait", kinds, trail)
+                steps = [t["step"] for t in trail if t["who"] == who]
+                self.assertEqual(steps, sorted(steps, reverse=True), "newest first")
+            self.assertTrue(all(a["at"] >= b["at"] for a, b in zip(trail, trail[1:])), "newest first")
+            dom = sp.js("""({lines: [...document.querySelectorAll('#m_workers li')].map((li) => ({n: li.querySelector('.swn').textContent,
+                c: li.style.getPropertyValue('--c'), ended: li.classList.contains('ended'), text: li.innerText})),
+                trail: [...document.querySelectorAll('#m_trail li')].map((li) => li.innerText),
+                shown: !document.querySelector('#m_swarm').classList.contains('hidden') && !document.querySelector('#m_trailbox').classList.contains('hidden')})""")
+            self.assertTrue(dom["shown"])
+            self.assertEqual([x["n"] for x in dom["lines"]], ["1", "2"])
+            self.assertEqual([x["c"].strip().lower() for x in dom["lines"]], [str(r["color"]).lower() for r in rows], "in their workers' colours")
+            self.assertTrue(all(x["ended"] for x in dom["lines"]))
+            self.assertEqual(len(dom["trail"]), len(trail))
+            # the website: the end in numbers, and never a task's words
+            fin = self.until(lambda: site.js("(window.__got.filter((m) => m.live && m.live.swarm && m.live.swarm.done === 2).pop() || null)"), 20,
+                             "the swarm's end on the website")
+            self.assertEqual(fin["live"]["swarm"], {"working": 0, "waiting": 0, "done": 2, "total": 2})
+            heard = site.js("JSON.stringify(window.__got)")
+            for words in ("Products", "Red widget", "store?sp", "products?sp"):
+                self.assertNotIn(words, heard, "numbers only")
+            # a new task: SPHERE's lists start again
+            self.work("/shop")
+            H.go("do", "open %s/store?sp=3" % H.base)
+            H.wait_idle(60)
+            self.until(lambda: (lambda s: s if not s["workers"] and all(t["who"] == 0 for t in s["trail"]) else None)(sp.js("window.sphere.state()")),
+                       15, "a fresh list for the new task")
+            self.assertTrue(sp.js("document.querySelector('#m_swarm').classList.contains('hidden')"))
+        finally:
+            H.settings(sphereSiteState=False)
+            self.close_swarm_windows(rows or H.state().get("swarm") or [])
+            for pg in (sp, site):
+                try:
+                    H.b.close_tab(pg.id)
+                except Exception:
+                    pass
+
     def test_98w_every_window_spider_opens_fits_the_screen(self):
         """6.0: the swarm's windows, Spider's AI window and the panel's own window are cut to the screen
         and put wholly on it; a box the screen still refuses opens anyway, placed by Chrome. (The 6.0 demo
@@ -3364,9 +3545,30 @@ class Spider2(unittest.TestCase):
                                      headers={"X-Test-Age": str(age)} if age else {})
         return json.loads(urllib.request.urlopen(req, timeout=5).read())
 
-    def phone_replies(self, topic):
+    def phone_log(self, topic):
         log = json.loads(urllib.request.urlopen(H.srv.base + "/ntfy-log", timeout=5).read())
-        return [x for x in log if x["path"] == topic and "spider" in (x.get("tags") or "")]
+        return [x for x in log if x["path"] == topic]
+
+    def phone_replies(self, topic):
+        """Spider's answers to commands (tagged spider,remote): not its live feed or its pictures (6.1)."""
+        return [x for x in self.phone_log(topic) if "remote" in (x.get("tags") or "") and not x.get("file")]
+
+    def phone_live(self, topic):
+        """The live feed (6.1, tagged spider,live)."""
+        return [x for x in self.phone_log(topic) if "live" in (x.get("tags") or "").split(",")]
+
+    def phone_pictures(self, topic):
+        """Pictures of the page (6.1): files on the topic."""
+        return [x for x in self.phone_log(topic) if x.get("file")]
+
+    def until(self, fn, timeout, what):
+        end = time.time() + timeout
+        while time.time() < end:
+            got = fn()
+            if got:
+                return got
+            time.sleep(0.25)
+        self.fail("timed out waiting for %s: %s" % (what, H.brief(H.state())))
 
     def phone_ask(self, topic, text, timeout=25):
         """Send a command and wait for Spider's answer on the topic."""
@@ -3392,6 +3594,148 @@ class Spider2(unittest.TestCase):
                 pass
             time.sleep(0.25)
         raise AssertionError("timed out waiting for " + what)
+
+    def test_98u_live_from_afar_each_step_and_a_picture_to_your_phone(self):
+        """6.1: live from afar. "live" sends each step of a task to your phone as it happens (a few
+        steps to a message; a card that waits and the end at once), "quiet" stops it, and "screen"
+        sends a picture of the page Spider works on (in a swarm, one per worker). Each has its own
+        switch, off as Spider ships; without task details the feed says only task and step numbers
+        and the kind of each step; the ledger says how many messages and pictures went, never what."""
+        topic = "/ntfy/live-%d" % int(time.time() * 1000)
+        url = H.srv.base + topic
+        H.reset_settings(learn=False, replay=False)
+        n0 = len(H.silk_lines())
+        phone = dict(remotePhone=True, remoteTopic=url, remoteEvery=2, remoteRate=600)
+        try:
+            H.settings(**phone)
+            time.sleep(2.5)
+            # off as Spider ships: live and screen are refused, and help says so
+            self.assertEqual(self.phone_ask(topic, "live"), 'Not done: the live feed is off. (Settings, Remote control: "Live feed of each step to your phone")')
+            self.assertIn("Not done: set a PIN first", self.phone_ask(topic, "screen"))
+            h = self.phone_ask(topic, "help")
+            self.assertIn("The live feed is off", h)
+            self.assertIn("Pictures of the page are off", h)
+            # "When you send live": nothing goes until you ask
+            H.settings(remoteLive="asked", remoteLiveEvery=3, **phone)
+            self.work("/shop")
+            H.go("do", "open %s/store?live=0" % H.base)
+            self.press_until_idle()
+            time.sleep(1.5)
+            self.assertEqual(self.phone_live(topic), [], "not asked: nothing goes")
+            self.assertIn("Live feed on for the next task", self.phone_ask(topic, "live"))
+            # the next task: its steps come to the phone, a card that waits at once, and the feed ends with the task
+            self.work("/shop")
+            H.go("do", "open %s/store?live=1, then click Products" % H.base)
+            H.wait_card("approve")
+            card = self.until(lambda: [m for m in self.phone_live(topic) if "waits for you" in m["body"]], 15, "the card on the phone")[0]
+            self.assertEqual(card["priority"], "default", "a card that waits: the phone sounds")
+            self.press_until_idle()
+            self.until(lambda: [m for m in self.phone_live(topic) if "live feed is off now" in m["body"]], 20, "the end on the phone")
+            feed = self.phone_live(topic)
+            text = "\n".join(m["body"] for m in feed)
+            self.assertRegex(text, r"T-\d+ started")
+            self.assertRegex(text, r"step 1 open")
+            self.assertRegex(text, r"step 2 click")
+            self.assertRegex(text, r"T-\d+ done")
+            for w in ("store", "Products", "live=1", "127.0.0.1"):
+                self.assertNotIn(w, text, "task details are off: never " + w)
+            self.assertTrue(all(m["title"] == "Spider live" and m["priority"] in ("low", "default") for m in feed), feed)
+            self.assertEqual([m for m in self.phone_replies(topic) if "waits for you (your PIN" in m["body"]], [], "the feed is not taken for an answer")
+            # "Every task", with task details, a PIN and pictures switched on
+            H.settings(remoteLive="always", remoteLiveEvery=3, phoneDetails=True, remotePin="4321", remoteScreens=True, approveOrdinary="auto", waitMaxSecs=60, **phone)
+            self.assertIn("that needs your PIN first", self.phone_ask(topic, "screen"))
+            self.assertEqual(self.phone_ask(topic, "4321 screen"), "Spider is idle: there is no page to show.")
+            n_feed = len(self.phone_live(topic))
+            self.work("/store?live=2")
+            H.go("do", "wait 40 seconds")
+            self.until(lambda: [m for m in self.phone_live(topic)[n_feed:] if "started: wait 40 seconds" in m["body"]], 15, "the start, with its words")
+            self.assertEqual(self.phone_ask(topic, "4321 screen"), "Sent 1 picture.")
+            pic = self.phone_pictures(topic)[-1]
+            self.assertTrue(pic["file"]["jpeg"], pic)
+            self.assertGreater(pic["file"]["size"], 2000)
+            self.assertRegex(pic["file"]["name"], r"^spider-T-\d+-step\d+\.jpg$")
+            self.assertRegex(pic["body"], r"^T-\d+ · step \d+ · Widget Store$", "with task details: the page's title")
+            self.assertIn("picture", pic["tags"])
+            # ...as ntfy keeps it: a file on the topic that your phone opens
+            polled = [json.loads(l) for l in urllib.request.urlopen(url + "/json?poll=1&since=all", timeout=5).read().decode().splitlines() if l.strip()]
+            att = [m["attachment"] for m in polled if m.get("attachment")][-1]
+            jpeg = urllib.request.urlopen(H.srv.base + att["url"], timeout=5).read()
+            self.assertEqual(jpeg[:3], b"\xff\xd8\xff")
+            self.assertEqual(len(jpeg), pic["file"]["size"])
+            # quiet: the rest of this task stays off the phone, not even its end
+            self.assertIn("Live feed muted for the rest of this task", self.phone_ask(topic, "4321 quiet"))
+            n_feed = len(self.phone_live(topic))
+            self.assertEqual(self.phone_ask(topic, "stop"), "Stopping everything Spider was doing.")
+            H.wait_idle(15)
+            time.sleep(4)
+            self.assertEqual(len(self.phone_live(topic)), n_feed, "muted: nothing more about this task")
+            # a page on your Never list (put there while the task runs): no picture of it, whatever the switches say
+            H.settings(remoteLive="off", remotePin="4321", remoteScreens=True, approveOrdinary="auto", waitMaxSecs=60, **phone)
+            self.work("/store?live=3")
+            H.go("do", "wait 30 seconds")
+            H.wait(lambda s: (s.get("status") or "") not in ("Idle", "Starting"), 20, "the task to start")
+            H.settings(remoteLive="off", remotePin="4321", remoteScreens=True, approveOrdinary="auto", waitMaxSecs=60,
+                       siteBlock=[urllib.parse.urlsplit(H.base).netloc + "/store"], **phone)
+            n_pics = len(self.phone_pictures(topic))
+            said = self.phone_ask(topic, "4321 screen")
+            self.assertTrue(said.startswith("No picture:") and "Never work on these sites" in said, said)
+            self.assertEqual(len(self.phone_pictures(topic)), n_pics, "nothing went")
+            self.assertEqual(self.phone_ask(topic, "stop"), "Stopping everything Spider was doing.")
+            H.wait_idle(15)
+            # a swarm: one picture per worker ("screen 2": worker 2 only), and each worker's steps say its number
+            H.settings(remoteLive="always", remoteLiveEvery=3, remotePin="4321", remoteScreens=True, approveOrdinary="auto", swarmMax=2, siteBlock=[],
+                       waitMaxSecs=60, **phone)
+            n_feed, n_pics = len(self.phone_live(topic)), len(self.phone_pictures(topic))
+            self.work("/shop")
+            H.go("swarm", "open %s/store?sw=1, then wait 40 seconds\nopen %s/products?sw=2, then wait 40 seconds" % (H.base, H.base))
+            swarm_rows = []
+            # (each starts on the page its task names, so its first step is the wait)
+            self.until(lambda: len([r for r in (H.state().get("swarm") or []) if r.get("tid") and (r.get("step") or 0) >= 1 and not r.get("status")]) == 2,
+                       60, "both workers to wait")
+            swarm_rows = H.state().get("swarm") or []
+            reply = self.phone_ask(topic, "4321 screen")
+            self.assertEqual(reply, "Sent 2 pictures (#1, #2).")
+            self.assertEqual(self.phone_ask(topic, "4321 screen 2"), "Sent 1 picture (#2).")
+            self.assertEqual(self.phone_ask(topic, "4321 screen 7"), "No swarm worker #7 works now.")
+            pics = self.phone_pictures(topic)[n_pics:]
+            self.assertEqual(len(pics), 3)
+            self.assertTrue(all(p["file"]["jpeg"] and p["file"]["size"] > 2000 for p in pics), pics)
+            self.assertEqual([p["file"]["name"].split("-step")[0].rsplit("-", 1)[1] for p in pics], ["1", "2", "2"], "named for their workers")
+            self.assertEqual(self.phone_ask(topic, "stop"), "Stopping everything Spider was doing.")
+            H.wait_idle(30)
+            self.until(lambda: [m for m in self.phone_live(topic)[n_feed:] if re.search(r"S-\d+ stopped", m["body"])], 15, "the swarm's end on the phone")
+            swarm_text = "\n".join(m["body"] for m in self.phone_live(topic)[n_feed:])
+            self.assertRegex(swarm_text, r"S-\d+ started")
+            self.assertRegex(swarm_text, r"#1 T-\d+ started")
+            self.assertRegex(swarm_text, r"#2 T-\d+ started")
+            # the ledger: how many went, never what; the Debug page relays it
+            new = "\n".join(H.silk_lines()[n0:])
+            self.assertRegex(new, r"\|REMOTE\|DECISION\|REFUSED from phone: live :: the live feed is off")
+            self.assertRegex(new, r"\|REMOTE\|DECISION\|LIVE from phone :: Live feed on for the next task")
+            self.assertRegex(new, r"\|REMOTE\|DECISION\|LIVE T-\d+ :: \d+ messages? to your phone")
+            self.assertRegex(new, r"\|REMOTE\|DECISION\|LIVE S-\d+ :: \d+ messages? to your phone")
+            self.assertRegex(new, r"\|REMOTE\|DECISION\|SCREEN from phone: 2 :: Sent 1 picture \(#2\)\.")
+            self.assertRegex(new, r"\|REMOTE\|DECISION\|QUIET from phone :: Live feed muted")
+            said = "\n".join(l.split("|")[5] for l in H.silk_lines()[n0:])      # (what each line says: not its hashes)
+            self.assertNotIn("4321", said, "the PIN is never written down")
+            dp = H.own_page("debug.html")
+            try:
+                rows = "\n".join(dp.js("[...document.querySelectorAll('#checks tr')].map((r) => r.innerText.replace(/\\s+/g, ' '))"))
+                self.assertRegex(rows, r"Live feed: every task \(\w[^)]*\d+ messages? sent")
+                self.assertRegex(rows, r"Pictures \(screen\): on \(loosened\), \d+ sent")
+                dp.js("document.querySelector('[data-tab=now]').click(); true")     # "What Spider is doing"
+                self.wait_page(dp, "/Pictures to your phone/.test(document.querySelector('#nowfacts').innerText)", "the panel's facts")
+                now = dp.js("document.querySelector('#nowfacts').innerText")
+                self.assertRegex(now, r"Pictures to your phone\s+\d+ sent")
+                self.assertRegex(now, r"Live feed\s+every task · (sending|not sending)")
+                whats = dp.js("[...new Set(window.spiderDebug.events().filter((e) => e.source === 'live').map((e) => e.what))]")
+                self.assertIn("sent", whats)
+                self.assertIn("picture", dp.js("[...new Set(window.spiderDebug.events().filter((e) => e.source === 'remote').map((e) => e.what))]"))
+            finally:
+                dp.close()
+        finally:
+            H.reset_settings(learn=False, replay=False)
+            self.close_swarm_windows(locals().get("swarm_rows") or H.state().get("swarm") or [])
 
     def test_98t_remote_control_from_your_phone_messages_and_the_sphere_website(self):
         """6.0: commands from afar. Your phone (an ntfy.sh topic, here the lab's stand-in) and the
@@ -3512,6 +3856,8 @@ class Spider2(unittest.TestCase):
             self.assertTrue(H.js("window.spider.remote().locked"))
             self.assertIn("too many wrong PINs", self.phone_ask(topic, "4321 status"))
             self.assertEqual(self.phone_ask(topic, "stop"), "Spider was not doing anything.")
+            H.settings(remotePinTries=3)                       # another setting changed at the PC: still locked
+            self.assertTrue(H.js("window.spider.remote().locked"), "only a new PIN, or the phone switched off, lifts it")
             new = "\n".join(H.silk_lines()[n0:])
             self.assertRegex(new, r"\|REMOTE\|DECISION\|STATUS from phone :: Spider is idle")
             self.assertRegex(new, r"\|REMOTE\|DECISION\|REFUSED from phone: allow :: set a PIN first")
@@ -3536,6 +3882,13 @@ class Spider2(unittest.TestCase):
                 self.assertNotIn(topic, dp.js("JSON.stringify(window.spiderDebug.events())"), "never the topic")
             finally:
                 dp.close()
+            # 6.1: at the PC, a new PIN lifts the lock (the wrong guesses were at the old one)
+            H.settings(remotePinTries=3, remotePin="5678")
+            self.assertFalse(H.js("window.spider.remote().locked"))
+            self.assertTrue(self.phone_ask(topic, "5678 status").startswith("Spider is idle"))
+            new = "\n".join(H.silk_lines()[n0:])
+            self.assertRegex(new, r"\|REMOTE\|DECISION\|UNLOCKED at the PC: the PIN changed")
+            self.assertNotIn("5678", new, "the PIN is never written down")
         finally:
             H.reset_settings(learn=False, replay=False)
         # the SPHERE website: off, then on (Stop, Pause, Resume, Status), never more without its own switch

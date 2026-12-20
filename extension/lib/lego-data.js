@@ -29,7 +29,7 @@ export const LAYERS = [
  {
   "id": "own",
   "name": "Runs on its own",
-  "about": "Schedules, page watchers and notifications. The browser wakes Spider at the right time. Since 6.0 your phone and the SPHERE website can reach it too, through your switches."
+  "about": "Schedules, page watchers and notifications. The browser wakes Spider at the right time. Since 6.0 your phone and the SPHERE website can reach it too, through your switches; since 6.1 it can tell your phone each step and send a picture of the page."
  },
  {
   "id": "helper",
@@ -63,7 +63,7 @@ export const FILES = [
   "path": "extension/lib/util.js",
   "name": "util.js",
   "layer": "foundation",
-  "lines": 168,
+  "lines": 179,
   "role": "Small shared helpers.",
   "snaps": [],
   "holds": [
@@ -77,6 +77,7 @@ export const FILES = [
    "extension/lib/engine-research.js",
    "extension/lib/engine-swarm.js",
    "extension/lib/engine.js",
+   "extension/lib/live.js",
    "extension/lib/local-ai.js",
    "extension/lib/remote.js",
    "extension/lib/selftest.js",
@@ -84,6 +85,7 @@ export const FILES = [
    "extension/lib/skills.js",
    "extension/lib/tab.js",
    "extension/panel.js",
+   "extension/sphere.js",
    "extension/sw.js",
    "extension/welcome.js"
   ],
@@ -157,7 +159,7 @@ export const FILES = [
   "path": "extension/lib/tab.js",
   "name": "tab.js",
   "layer": "hands",
-  "lines": 360,
+  "lines": 363,
   "role": "One browser tab, driven the way a person drives it.",
   "snaps": [
    "extension/lib/crawler.js",
@@ -353,7 +355,7 @@ export const FILES = [
   "path": "extension/lib/engine.js",
   "name": "engine.js",
   "layer": "engine",
-  "lines": 1301,
+  "lines": 1355,
   "role": "The Web: Spider's kernel, inside your browser.",
   "snaps": [
    "extension/lib/ai.js",
@@ -524,7 +526,7 @@ export const FILES = [
   "path": "extension/lib/engine-swarm.js",
   "name": "engine-swarm.js",
   "layer": "engine",
-  "lines": 287,
+  "lines": 288,
   "role": "A brick of the Engine: the swarm (6.0), several tasks at once.",
   "snaps": [
    "extension/lib/debug.js",
@@ -533,7 +535,8 @@ export const FILES = [
   ],
   "holds": [
    "extension/lib/engine.js",
-   "extension/panel.js"
+   "extension/panel.js",
+   "extension/sphere.js"
   ],
   "bricks": [
    "AG-SWARM"
@@ -603,7 +606,7 @@ export const FILES = [
   "path": "extension/lib/schedule.js",
   "name": "schedule.js",
   "layer": "own",
-  "lines": 82,
+  "lines": 89,
   "role": "Jobs that run on their own: a task, a Boba work loop, or a watch on a page (\"tell me when this changes\").",
   "snaps": [],
   "holds": [
@@ -653,7 +656,7 @@ export const FILES = [
   "path": "extension/lib/remote.js",
   "name": "remote.js",
   "layer": "own",
-  "lines": 313,
+  "lines": 374,
   "role": "Remote control (6.0): your phone, any message, and the SPHERE website.",
   "snaps": [
    "extension/lib/util.js"
@@ -665,7 +668,27 @@ export const FILES = [
    "extension/panel.js"
   ],
   "bricks": [
-   "RC-REMOTE"
+   "RC-REMOTE",
+   "RC-LIVE",
+   "RC-SCREEN"
+  ]
+ },
+ {
+  "path": "extension/lib/live.js",
+  "name": "live.js",
+  "layer": "own",
+  "lines": 206,
+  "role": "The live feed (6.1): what Spider does, sent to your phone as it happens.",
+  "snaps": [
+   "extension/lib/util.js"
+  ],
+  "holds": [
+   "extension/lib/selftest.js",
+   "extension/panel.js",
+   "extension/sphere.js"
+  ],
+  "bricks": [
+   "RC-LIVE"
   ]
  },
  {
@@ -795,7 +818,7 @@ export const FILES = [
   "path": "extension/lib/settings.js",
   "name": "settings.js",
   "layer": "controls",
-  "lines": 961,
+  "lines": 979,
   "role": "Every setting Spider has, in one place.",
   "snaps": [],
   "holds": [
@@ -936,7 +959,7 @@ export const FILES = [
   "path": "extension/debug.js",
   "name": "debug.js",
   "layer": "controls",
-  "lines": 542,
+  "lines": 558,
   "role": "Debug.js (the page) -- health checks, the live debug trail, what Spider is doing right now, quick modes, page tools, the ledger and storage.",
   "snaps": [
    "extension/lib/brain.js",
@@ -959,7 +982,7 @@ export const FILES = [
   "path": "extension/lib/selftest.js",
   "name": "selftest.js",
   "layer": "proof",
-  "lines": 981,
+  "lines": 1076,
   "role": "\"Prove it on this PC\".",
   "snaps": [
    "extension/lib/ai.js",
@@ -967,6 +990,7 @@ export const FILES = [
    "extension/lib/brain.js",
    "extension/lib/guess.js",
    "extension/lib/lego-data.js",
+   "extension/lib/live.js",
    "extension/lib/local-ai.js",
    "extension/lib/policy.js",
    "extension/lib/records.js",
@@ -987,7 +1011,7 @@ export const FILES = [
   "path": "extension/lib/blocks.js",
   "name": "blocks.js",
   "layer": "proof",
-  "lines": 214,
+  "lines": 222,
   "role": "MILLENNIUM: Spider's capabilities as pieces you can inspect.",
   "snaps": [],
   "holds": [
@@ -1026,7 +1050,7 @@ export const FILES = [
   "path": "helper/selftest_fixtures.py",
   "name": "selftest_fixtures.py",
   "layer": "proof",
-  "lines": 871,
+  "lines": 914,
   "role": "A tiny fake internet for testing Spider 2, served on 127.0.0.1 only: - websites: a shop with a newsletter form, a store with products, a members login page, a hostile page that tries to trick and auto-approve Spider, a l",
   "snaps": [],
   "holds": [
@@ -1101,7 +1125,7 @@ export const FILES = [
   "path": "extension/lib/bay.js",
   "name": "bay.js",
   "layer": "look",
-  "lines": 968,
+  "lines": 971,
   "role": "The owner's bay at the bottom of the Spider panel (5.0).",
   "snaps": [
    "extension/lib/brain.js",
@@ -1123,7 +1147,7 @@ export const FILES = [
   "path": "extension/panel.html",
   "name": "panel.html",
   "layer": "views",
-  "lines": 215,
+  "lines": 216,
   "role": "The page: Spider",
   "snaps": [
    "extension/panel.js"
@@ -1135,7 +1159,7 @@ export const FILES = [
   "path": "extension/panel.js",
   "name": "panel.js",
   "layer": "views",
-  "lines": 1946,
+  "lines": 2148,
   "role": "The Spider panel: where you give jobs, say yes or no, and see everything Spider does.",
   "snaps": [
    "extension/lib/ai.js",
@@ -1149,6 +1173,7 @@ export const FILES = [
    "extension/lib/engine.js",
    "extension/lib/guess.js",
    "extension/lib/helper.js",
+   "extension/lib/live.js",
    "extension/lib/look.js",
    "extension/lib/notify.js",
    "extension/lib/records.js",
@@ -1176,6 +1201,9 @@ export const FILES = [
    "SCH-RUN",
    "SCH-WATCH",
    "RC-REMOTE",
+   "RC-LIVE",
+   "UI-WALL",
+   "RC-SCREEN",
    "REP-BUNDLE",
    "UPD-APPLY",
    "UI-SILK",
@@ -1193,7 +1221,7 @@ export const FILES = [
   "path": "extension/sphere.html",
   "name": "sphere.html",
   "layer": "views",
-  "lines": 80,
+  "lines": 83,
   "role": "The page: SPHERE - Caveman Focus",
   "snaps": [
    "extension/sphere.js"
@@ -1205,15 +1233,17 @@ export const FILES = [
   "path": "extension/sphere.js",
   "name": "sphere.js",
   "layer": "views",
-  "lines": 900,
+  "lines": 973,
   "role": "SPHERE: the navigable map of Caveman Focus, drawn only from Spider's real records.",
   "snaps": [
    "extension/lib/ai.js",
    "extension/lib/blocks.js",
    "extension/lib/brain.js",
    "extension/lib/emblem.js",
+   "extension/lib/engine-swarm.js",
    "extension/lib/graph.js",
    "extension/lib/helper.js",
+   "extension/lib/live.js",
    "extension/lib/look.js",
    "extension/lib/records.js",
    "extension/lib/schedule.js",
@@ -1221,7 +1251,8 @@ export const FILES = [
    "extension/lib/silk.js",
    "extension/lib/skills.js",
    "extension/lib/spin.js",
-   "extension/lib/status.js"
+   "extension/lib/status.js",
+   "extension/lib/util.js"
   ],
   "holds": [
    "extension/sphere.html"
@@ -1229,6 +1260,7 @@ export const FILES = [
   "bricks": [
    "RC-REMOTE",
    "UI-SPHERE",
+   "UI-TRAIL",
    "UI-EVIDENCE",
    "UI-DOHERE"
   ]
@@ -1263,12 +1295,13 @@ export const FILES = [
   "path": "extension/sphere-bridge.js",
   "name": "sphere-bridge.js",
   "layer": "views",
-  "lines": 106,
+  "lines": 115,
   "role": "Connects the SPHERE website to Spider, so the spin you set on the website and the spin on Spider's SPHERE page stay the same.",
   "snaps": [],
   "holds": [],
   "bricks": [
-   "RC-REMOTE"
+   "RC-REMOTE",
+   "UI-TRAIL"
   ]
  },
  {
@@ -1392,7 +1425,7 @@ export const FILES = [
   "path": "extension/lib/lego-data.js",
   "name": "lego-data.js",
   "layer": "views",
-  "lines": 1598,
+  "lines": 1631,
   "role": "Made by tools/make_lego.py from the real code.",
   "snaps": [],
   "holds": [

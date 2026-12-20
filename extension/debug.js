@@ -164,7 +164,14 @@ async function runChecks() {
       bits.push(`Tasks from afar: ${cur.remoteTasks === true ? (cur.remoteHere === true ? 'on, may use the tab you left open' : 'on, in a new tab') : 'off'}`);
       if (cur.remoteCatchUp === true) bits.push(`reads commands sent while Spider was closed (up to ${cur.remoteMaxAge} seconds old)`);
       bits.push(String(cur.remotePin || '').trim() ? 'PIN set' : (cur.remoteNoPin === true ? 'no PIN needed (loosened)' : 'no PIN: only status, stop, pause and resume'));
-      if (st === 'good' && (cur.remoteRed === true || cur.remoteNoPin === true || cur.remoteSphereAll === true)) st = 'warn';
+      if (cur.remotePhone === true) {                   // 6.1: the live feed and pictures
+        const lv = panelState && panelState.live;
+        const mode = { always: 'every task', asked: 'when you send live' }[cur.remoteLive] || 'off';
+        bits.push(`Live feed: ${mode}${lv && mode !== 'off' ? ` (${lv.flowing ? 'sending now' : 'not sending now'}, ${lv.sent} message${lv.sent === 1 ? '' : 's'} sent` +
+          `${lv.failed ? ', ' + lv.failed + ' failed' : ''}, at most one every ${lv.every} seconds)` : ''}`);
+        bits.push(`Pictures (screen): ${cur.remoteScreens === true ? `on (loosened)${r && r.pictures ? ', ' + r.pictures + ' sent' : ''}` : 'off'}`);
+      }
+      if (st === 'good' && (cur.remoteRed === true || cur.remoteNoPin === true || cur.remoteSphereAll === true || cur.remoteScreens === true)) st = 'warn';
       add('Remote control', st, bits.join(' · '));
     }
   }
@@ -284,6 +291,14 @@ async function renderNow() {
     ['Remote control', s.remote ? (s.remote.on ? `listening${s.remote.holder ? '' : ' (another panel)'} · ${s.remote.polls} checks · ${s.remote.handled} commands` +
       `${s.remote.last ? ` · last: "${s.remote.last}" ${String(s.remote.lastAt).slice(11, 19)}` : ''}${s.remote.error ? ' · problem: ' + s.remote.error : ''}${s.remote.locked ? ' · LOCKED' : ''}`
       : 'phone off') : '?'],
+    // 6.1
+    ['Live feed', s.live ? (s.live.mode === 'off' ? 'off' : `${s.live.mode === 'always' ? 'every task' : 'when you send live'} · ${s.live.flowing ? 'sending' : 'not sending'}` +
+      `${s.live.muted ? ' (muted for this task)' : ''} · ${s.live.sent} sent${s.live.failed ? ', ' + s.live.failed + ' failed' : ''}${s.live.waiting ? ` · ${s.live.waiting} line(s) waiting to go` : ''}` +
+      `${s.live.last ? ` · last: "${s.live.last}" ${String(s.live.lastAt).slice(11, 19)}` : ''}`) : '?'],
+    ['Pictures to your phone', s.remote ? `${s.remote.pictures || 0} sent` : '?'],
+    ['Live wall', s.wall ? (s.wall.on ? `on, each page every ${s.wall.every} s · ${s.wall.running ? 'taking pictures' : 'resting (no swarm, or the panel is hidden)'} · ` +
+      `${s.wall.tiles} on the board · ${s.wall.taken} taken${s.wall.missed ? ', ' + s.wall.missed + ' not drawn' : ''}${s.wall.last ? ` · last: ${s.wall.last} ${String(s.wall.lastAt).slice(11, 19)}` : ''}`
+      : 'off (words only)') : '?'],
   ];
   dl.replaceChildren(...facts.flatMap(([k, v]) => [el('dt', '', k), el('dd', '', String(v))]));
   $('#nowlog').replaceChildren(...(s.log || []).slice().reverse().map((l) => el('li', '', typeof l === 'string' ? l : `${l.icon || ''} ${l.text || JSON.stringify(l)}`)));
@@ -294,6 +309,7 @@ const TIPS = {
   health: ['OK, LOOK, PROBLEM and OFF are in words beside each part: OFF only means you switched it off (or it is not set up).',
     'Nothing on this tab changes anything. "Run all checks again" after you change a setting or start the helper.',
     'Remote control (6.0): send help to your command topic for the list; stop always works, even without the PIN.',
+    'Live (6.1): live sends each step to your phone, quiet stops it, screen sends a picture of the page; each has its own switch in Settings, Remote control.',
     'Local AI: Ollama must be started with OLLAMA_ORIGINS=chrome-extension://* or it refuses Spider (403).'],
   live: ['Click a part (a chip above the log) to see only its lines: remote, swarm, brain and crawl are new in 6.0.',
     'More detail: Modes, "How much to record" to verbose or trace. Lines are kept in this browser only.',

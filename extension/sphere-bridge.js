@@ -54,6 +54,15 @@
       if (task) out.task = task;
       if (next) out.next = next;
     }
+    // a swarm (6.1): how many of its tasks are working, waiting for you, finished; numbers only
+    const sw = v.swarm && typeof v.swarm === 'object' ? v.swarm : null;
+    const total = sw ? Math.floor(num(sw.total, 0, 99, 0)) : 0;
+    if (total > 0) {
+      const done = Math.min(total, Math.floor(num(sw.done, 0, 99, 0)));
+      const waiting = Math.min(total - done, Math.floor(num(sw.waiting, 0, 99, 0)));
+      const working = Math.min(total - done - waiting, Math.floor(num(sw.working, 0, 99, 0)));
+      out.swarm = { working, waiting, done, total };
+    }
     return out;
   };
   const post = (type, state, extra) => {

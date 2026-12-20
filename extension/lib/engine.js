@@ -18,7 +18,7 @@ import { AIChat } from './ai.js';
 import { LocalChat } from './local-ai.js';
 import * as I from './instinct.js';
 import * as B from './brain.js';
-import { sleep, norm, clean, StopError, isWebUrl, host, sameUrl, sha256hex, spiderPage, workable, oneAtATime, fitWindow, createWindow } from './util.js';
+import { sleep, norm, clean, StopError, isWebUrl, host, sameUrl, sha256hex, spiderPage, workable, oneAtATime, fitWindow, createWindow, siteWords } from './util.js';
 import * as R from './records.js';
 import * as S from './skills.js';
 import * as G from './guess.js';
@@ -27,7 +27,7 @@ import { Actions } from './engine-actions.js';
 import { Loop } from './engine-loop.js';
 import { Research } from './engine-research.js';
 import { Crawl } from './engine-crawl.js';
-import { Swarm } from './engine-swarm.js';
+import { Swarm, swarmCounts } from './engine-swarm.js';
 import { resolveControl, targetFrom } from './semantic-controls.js';
 import * as P from './policy.js';
 import { debug } from './debug.js';
@@ -37,16 +37,8 @@ import { debug } from './debug.js';
 const OPENS_TABS = new Set(['click', 'double_click', 'key', 'select', 'type']);
 const WATCHED = new Set(['click', 'double_click', 'right_click', 'type', 'drag', 'key', 'select']);
 
-// Words for the SPHERE website (6.0, only with "Also show the task and next step"):
-// one line, at most 120 characters, card numbers and whatever follows "password",
-// "PIN" or "code" hidden.
-export function siteWords(text) {
-  let t = String(text || '').replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim();
-  if (!t) return '';
-  t = t.replace(/\b(?:\d[ -]?){13,19}\b/g, '••••');
-  t = t.replace(/\b(pass(?:word|code|phrase)?|pin|cvv|cvc|code|otp|token|secret)\b(\s*(?:is|:|=)?\s*)(\S+)/gi, (m, w, gap) => `${w}${gap || ' '}••••`);
-  return t.length > 120 ? t.slice(0, 119) + '…' : t;
-}
+// (siteWords: in util.js since 6.1, so the live feed uses the same rule; still exported from here.)
+export { siteWords };
 
 export class Engine {
   // worker: a swarm worker (engine-swarm.js), { n, color, host }: one of several tasks at once
@@ -183,15 +175,17 @@ export class Engine {
   signal(patch) {
     this.live = Object.assign({}, this.live, patch, { at: Date.now() }, this.worker ? { worker: this.worker.n } : {});
     if (this.ui.mission) this.ui.mission(this.live);
-    R.emit('state', { live: this.live });
+    if (this.ui.feed) this.ui.feed(this.live, patch);   // the live feed to your phone (6.1, lib/live.js)
+    R.emit('state', { live: this.live, ran: !!patch.last });   // ran: a step just ran (SPHERE's "Recent steps", 6.1)
     if (!this.worker) this.shareSphere();         // (the SPHERE website hears the swarm as one Spider)
     this.crawlState();                            // the spider on the page (engine-crawl.js), during a task
   }
 
   // The SPHERE website may show what Spider is doing, only if you turned that on
-  // (Settings, Connected apps; off as Spider ships). It gets four things: the
-  // state word, the step number, where the next step goes and when that was
-  // said. Never the page or anything typed, and the task and next step only
+  // (Settings, Connected apps; off as Spider ships). It gets the state word,
+  // the step number, where the next step goes and when that was said; in a
+  // swarm, how many of its tasks are working, waiting for you and finished
+  // (numbers only, 6.1). Never the page or anything typed, and the task and next step only
   // with a second yes ("Also show the task and next step", 6.0; off as Spider
   // ships), cut short with card numbers and passwords hidden. sphere-bridge.js
   // passes them to that website only; the panel takes them back when you switch it off.
@@ -205,7 +199,12 @@ export class Engine {
       if (task) rec.task = task;
       if (next) rec.next = next;
     }
-    const said = rec.state + '|' + rec.step + '|' + rec.route + '|' + (rec.task || '') + '|' + (rec.next || '');
+    if (/^S-\d+$/.test(String(l.tid || '')) && (this.swarmRows || []).length) {
+      const c = swarmCounts(this.swarmRows);
+      rec.swarm = { working: c.working, waiting: c.waiting, done: c.done, total: c.total };
+    }
+    const said = rec.state + '|' + rec.step + '|' + rec.route + '|' + (rec.task || '') + '|' + (rec.next || '') +
+      '|' + (rec.swarm ? [rec.swarm.working, rec.swarm.waiting, rec.swarm.done, rec.swarm.total].join(',') : '');
     if (said === this.sphereSaid && !again) return;        // nothing new to say
     this.sphereSaid = said;
     try { chrome.storage.local.set({ sphereLive: rec }).catch(() => {}); } catch (e) { /* not in Spider's panel */ }
@@ -546,6 +545,9 @@ export class Engine {
           maxSteps += 15;
         }
         step++;
+        // the step number goes out as each step starts, whoever plans it (6.1: steps by Spider's own brain or
+        // a replay said no number before; the panel, SPHERE and your phone's live feed show it)
+        if (!this.live || this.live.step !== step) this.signal({ step });
         let info = await this.work.info().catch(() => null);
         const back = lastUrl || ctx.startUrl || '';
         if (!info && !ctx.reopened && workable(back)) {
@@ -1295,6 +1297,58 @@ export class Engine {
     return `Screenshot taken with ${n} numbered boxes. It goes with my next message: the yellow numbers match the [n] list.`;
   }
 }
+
+// A picture of the page Spider works on now (6.1): for your phone ("screen", Settings, Remote
+// control, off as Spider ships) and the live wall of a swarm's windows in the panel. Only while a
+// task runs, only a web page, never a site your lists keep Spider off (Settings, Websites). While
+// Spider holds the tab, the browser draws it without bringing it forward; otherwise the tab must
+// be the one showing in its window, or Spider holds it for the picture (a task running behind
+// another tab: the debugger is on its tab for clicks anyway) and lets go if the task ended meanwhile.
+// Nothing is saved: the picture goes where it was asked for, and the ledger says only that it went.
+async function within(p, ms) {
+  let t;
+  try { return await Promise.race([p, new Promise((resolve) => { t = setTimeout(() => resolve(null), ms); })]); } finally { clearTimeout(t); }
+}
+
+Engine.prototype.livePicture = async function livePicture(opts = {}) {
+  const tab = this.work;
+  if (!this.busy) return { ok: false, why: 'Spider is not working on a page now' };
+  if (!tab) return { ok: false, why: 'it has no page yet' };
+  let t;
+  try { t = await chrome.tabs.get(tab.id); } catch (e) { return { ok: false, why: 'its tab is closed' }; }
+  if (!isWebUrl(t.url)) return { ok: false, why: 'it is not on a web page now' };
+  const site = P.siteAllowed(t.url, this.settings || {});
+  if (!site.ok) return { ok: false, why: site.why };
+  const quality = Math.max(20, Math.min(90, Math.round(Number(opts.quality) || 60)));
+  let data = '', how = '';
+  const viaDebugger = async () => {
+    const shot = await within(chrome.debugger.sendCommand({ tabId: tab.id }, 'Page.captureScreenshot', { format: 'jpeg', quality }), opts.wait || 4000);
+    return shot && shot.data ? shot.data : '';
+  };
+  try { if (tab.held()) { data = await viaDebugger(); how = 'held'; } } catch (e) { /* let go meanwhile */ }
+  if (!data && t.active) {
+    try {
+      const w = await chrome.windows.get(t.windowId);
+      if (w && w.state !== 'minimized') {
+        const url = await within(chrome.tabs.captureVisibleTab(t.windowId, { format: 'jpeg', quality }), opts.wait || 4000);
+        data = url ? String(url).split(',')[1] || '' : '';
+        how = 'shown';
+      }
+    } catch (e) { /* the browser said no (too many pictures a second, or the window is gone) */ }
+  }
+  if (!data && opts.hold !== false && this.busy) {
+    let mine = false;
+    try {
+      mine = await tab.attach();
+      data = await viaDebugger();
+      how = 'held for it';
+    } catch (e) { /* the browser said no */ }
+    if (mine && !this.busy) await tab.detach();              // the task ended meanwhile: let go, as its end would have
+  }
+  if (!data) return { ok: false, why: !t.active && opts.hold === false ? 'its tab is behind another one just now' : 'the browser would not draw it just now (try again in a moment)' };
+  return { ok: true, b64: data, mime: 'image/jpeg', how, url: t.url, title: t.title || '', tid: this.tid || '', step: (this.live && this.live.step) || 0,
+    worker: this.worker ? this.worker.n : 0, kb: Math.round(data.length * 0.75 / 1024) };
+};
 
 // The Engine's other bricks snap on here (each file says what it does).
 Object.assign(Engine.prototype, Replay, Actions, Loop, Research, Crawl, Swarm);

@@ -244,6 +244,19 @@ button.k-trust { background: color-mix(in srgb, var(--cf-green) 16%, transparent
 #swarm .sw.end-stopped .swcap { color: var(--cf-ink-3); }
 @media (prefers-reduced-motion: no-preference) { #swarm .sw.st-thinking .swbadge, #swarm .sw.st-browser .swbadge { animation: swpulse 1.6s ease-in-out infinite; } }
 @keyframes swpulse { 50% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--c) 18%, transparent); } }
+/* 6.1: the live wall, a live picture of each worker's page (a new one only when Spider took one) */
+#swarm .swwall { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: .35rem; margin-top: .45rem; }
+#swarm .swtile { margin: 0; position: relative; border-radius: var(--cf-radius-s); overflow: hidden; cursor: pointer;
+  border: 1px solid color-mix(in srgb, var(--c, var(--cf-line)) 55%, transparent); background: var(--cf-surface-1); aspect-ratio: 16 / 10; }
+#swarm .swtile img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top left; }
+#swarm .swtile.none img { opacity: .35; filter: grayscale(1); }
+#swarm .swtile.ended img { opacity: .55; }
+#swarm .swtile figcaption { position: absolute; left: 0; right: 0; bottom: 0; padding: .12rem .3rem; font: 600 .66rem var(--cf-font-mono);
+  color: #fff; background: linear-gradient(transparent, rgba(0, 0, 0, .78)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#swarm .swtile .swn { display: inline-grid; place-items: center; width: 1.1rem; height: 1.1rem; margin-right: .25rem; border-radius: 50%;
+  background: var(--c, var(--cf-blue)); color: #111; font-weight: 800; }
+@media (prefers-reduced-motion: no-preference) { #swarm .swtile.fresh { animation: swfresh .6s ease-out; } }
+@keyframes swfresh { from { box-shadow: inset 0 0 0 2px var(--c, var(--cf-blue)); } to { box-shadow: inset 0 0 0 0 transparent; } }
 /* the state the mission card speaks for */
 #mission.st-idle, #mission.st-done { --sc: var(--cf-green); }
 #mission.st-thinking, #mission.st-research { --sc: var(--cf-violet); }

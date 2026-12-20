@@ -95,6 +95,7 @@ const TIPS = {
   tools: ['Find tools reads READMEs and SKILL.md files and records what it learned. It never installs or runs anything.',
     'A tool climbs Found, Understood, Available, Tested, Reusable as it proves itself.'],
   swarm: ['One task per line (or split them with ;). Each gets its own spider, colour and card; STOP stops them all.',
+    'Keep this panel in front during a swarm: under the board, a small live picture of each worker\'s page changes every few seconds. Click one to bring its window up.',
     'Settings, Swarm: how many run at once (each one is a browser window, so a 4 GB PC likes 2 or 3) and how many one swarm may hold.'],
   any: ['STOP stops everything at once. Pause waits for the next safe point; Resume carries on.',
     'Evidence (on the task card) opens this task\'s lines in the silk ledger: every step, every yes and no.',
@@ -144,7 +145,7 @@ const NODES = [
   { id: 'instinct', lane: 'spider', row: 7, word: 'Spider\'s own brain', color: 'gold', file: 'lib/instinct.js',
     what: 'Since 6.0: the pre-brain. The plain steps a task names (open a page, click or type into something it names, wait) are done without asking an AI; anything unclear goes to the brain you chose. It never guesses and never skips a check, and it can be the brain itself (no AI at all).', set: 'brain' },
   { id: 'swarm', lane: 'spider', row: 8, word: 'Swarm', color: 'blue', file: 'lib/engine-swarm.js',
-    what: 'Since 6.0: several tasks at once, one spider each, in its own window or tab. Each worker has its own colour, asks for your Allow on its own card and writes its own silk lines; STOP stops them all.', set: 'swarm' },
+    what: 'Since 6.0: several tasks at once, one spider each, in its own window or tab. Each worker has its own colour, asks for your Allow on its own card and writes its own silk lines; STOP stops them all. Since 6.1: a live wall under the swarm board, a small picture of each worker\'s page, new every few seconds while you look at the panel (never kept), and on SPHERE each worker has a line of its own.', set: 'swarm' },
   { id: 'tabs', lane: 'web', row: 0, word: 'Your tabs', color: 'blue', file: 'chrome.debugger (CDP)',
     what: 'Spider works in your own tabs with your own logins: it reads the page and sends real clicks and keys through Chrome\'s debugger. An orange outline shows what it points at.', set: 'abilities' },
   { id: 'ais', lane: 'web', row: 1, word: 'AI websites', color: 'violet', file: 'lib/ai.js · adapters.json',
@@ -154,13 +155,13 @@ const NODES = [
   { id: 'github', lane: 'web', row: 3, word: 'GitHub', color: 'teal', file: 'Find tools · skills',
     what: 'Find tools reads READMEs and SKILL.md files there, and skills can be added from a repo link. Nothing is installed or run.', set: 'learning' },
   { id: 'site', lane: 'web', row: 4, word: 'SPHERE website', color: 'violet', file: 'sphere-bridge.js · lib/spin.js',
-    what: 'cavemanfocus.si and your local copy: the bridge passes the SPHERE spin back and forth, so the website and Spider\'s SPHERE spin the same way. Since 5.1, if you turn it on (Connected apps), the website can also show Spider\'s state word, step and next route; never the task, the page or anything typed.', set: 'connections' },
+    what: 'cavemanfocus.si and your local copy: the bridge passes the SPHERE spin back and forth, so the website and Spider\'s SPHERE spin the same way. Since 5.1, if you turn it on (Connected apps), the website can also show Spider\'s state word, step and next route, and since 6.1 how many swarm tasks are working, waiting or finished; never the task, the page or anything typed.', set: 'connections' },
   { id: 'mc', lane: 'web', row: 5, word: 'Mission Control', color: 'amber', file: 'your local dashboard',
     what: 'Your always-on local dashboard. Spider only checks that it answers (Debug page) and opens it for you; it never drives it.', set: 'connections' },
   { id: 'crawler', lane: 'web', row: 6, word: 'Page spider', color: 'blue', file: 'lib/crawler.js · lib/engine-crawl.js',
     what: 'Since 5.2: the spider you can watch on the page while Spider works. It walks to each link, button or box before Spider uses it, taps what Spider clicks, drums while it types, scans while it reads, waits beside what Spider asks you about, and climbs away at the end. Only a picture: clicks pass through it, the page cannot see it, and the AI\'s screenshots leave it out. It holds a line to this panel and leaves at once if the panel closes.', set: 'look' },
   { id: 'phone', lane: 'web', row: 7, word: 'Your phone', color: 'pink', file: 'lib/remote.js · ntfy.sh',
-    what: 'Since 6.0: remote control. Send status, stop, pause or resume to your command topic (allow, skip, answers and tasks each have their own switch and your PIN); Spider answers there. Off as Spider ships, it listens only while the panel is open, and every command, done or refused, is in the silk ledger as REMOTE.', set: 'remote' },
+    what: 'Since 6.0: remote control. Send status, stop, pause or resume to your command topic (allow, skip, answers and tasks each have their own switch and your PIN); Spider answers there. Off as Spider ships, it listens only while the panel is open, and every command, done or refused, is in the silk ledger as REMOTE. Since 6.1, each with its own switch: "live" sends each step there as it happens ("quiet" stops it), and "screen" sends a picture of the page Spider works on.', set: 'remote' },
   { id: 'helper', lane: 'pc', row: 0, word: 'Helper', color: 'amber', file: 'helper/spider_helper.py',
     what: 'The small program on your PC (Python standard library only) that lets Spider run Python, use Windows, drive the Auto Clicker and prove itself on this PC. The browser only starts it for the extensions on its list.', set: 'python' },
   { id: 'python', lane: 'pc', row: 1, word: 'Python', color: 'cyan', file: 'workbench · runs folder',
@@ -851,6 +852,7 @@ function fillDev(body) {
 
 // ================================================================ SERIAL AND FUN
 const HISTORY = [
+  ['6.1', 'Live from afar and on every screen: each step to your phone, a picture of the page when you ask, a live wall of the swarm\'s pages, and the swarm on SPHERE and the website'],
   ['6.0', 'Swarm, brains and remote control: several tasks at once, Spider\'s own brain and a local AI, commands from your phone and the SPHERE website, and a switch for every limit'],
   ['5.2', 'The spider on the page: watch it walk to each link, box and button before Spider uses it, tap, type, and leave when the task ends'],
   ['5.1', 'SPHERE live: the SPHERE website can show what Spider is doing, only after your yes'],
@@ -884,6 +886,7 @@ const SAYS = [
   'Send me "status" from your phone and I answer there. "stop" always works, PIN or not.',
   'Five tasks? Five spiders. Every one of them still asks for your Allow.',
   'Easy steps I think through myself. The hard ones go to the brain you picked.',
+  'Send me "live" and follow every step from your phone. Send "quiet" and I hush.',
 ];
 function fillFun(body) {
   const plate = el('div', 'bay-plate');

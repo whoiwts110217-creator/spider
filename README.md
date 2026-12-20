@@ -1,6 +1,74 @@
-# Spider 6.0: the browser extension, the helper, Spider Desktop, skills, SPHERE, MILLENNIUM, LEGO, Settings and Debug
+# Spider 6.1: the browser extension, the helper, Spider Desktop, skills, SPHERE, MILLENNIUM, LEGO, Settings and Debug
 
 **To install it, read INSTRUCTIONS.txt.** This file is for anyone looking under the hood.
+
+## What's new in Spider 6.1: live from afar, and live on every screen
+
+The owner's ask during 6.0: "Need more live capabilities". 6.1 adds four, each behind its own switch with a safe
+default, on top of 6.0. Nothing leaves the PC unless the owner switches it on.
+
+- **The live feed** (`lib/live.js`, pure, Node-tested: `LiveFeed`, `stepKind()`, `composeLive()`). Every
+  `engine.signal()` now also goes to `ui.feed(live, patch)` (a swarm worker's through its `workerUi`), and the
+  panel's `LiveFeed` turns it into short lines for your phone: `T-0012 started`, `step 3 click`, `#2 T-0013 step
+  1 open`, `T-0012 waits for you (your PIN allow / skip)`, `T-0012 done`. `remoteLive`: off as shipped;
+  "When you send live" (the phone's `live` turns it on until that task ends) or "Every task" (`quiet` mutes one
+  task); both ask for one more click. Lines are batched, at most one message every `remoteLiveEvery` seconds
+  (10 as shipped); a card that waits for you, the main task's end and "the live feed is off now" go at once
+  (a waiting card is left to the phone alert when that alert goes to the same topic). Without `phoneDetails`
+  a line says only numbers and the kind of step (the first word of the step); with it, the step's words too,
+  through `siteWords()` (card numbers and passwords hidden). Messages go to the command topic with Title "Spider
+  live", Tags `spider,live` and low priority (the listener never reads them back). The ledger gets one line
+  per task, `LIVE T-0012 :: 4 messages to your phone` (actor REMOTE), never what they said; a slow send is
+  awaited before that line is written (a Node test fails without it). Every step now signals its number at
+  `step++` (6.0's own-brain and replay steps had none).
+- **A picture of the page** (`engine.livePicture()`, the phone's `screen` and `screen 2`). The held tab through
+  the debugger (`Page.captureScreenshot`), else the visible tab (`chrome.tabs.captureVisibleTab`, at most two a
+  second), else, for `screen`, the tab is held just for the picture and let go if the task ended meanwhile;
+  4 seconds at most. Never a page that is not a website, never one your Never/Only lists refuse (checked at the
+  moment of the picture). Sent to the topic as an ntfy attachment (raw JPEG, `Filename`, `Message` and RFC 2047
+  headers for non-ASCII), named `spider-T-0012-step3.jpg` (`-2` for worker 2), with `#2 · T-0013 · step 3`
+  (and the page title with `phoneDetails`). Its own switch, `remoteScreens` (typed YES: a picture shows whatever
+  is on the page), a PIN (or `remoteNoPin`), and phone only: from the SPHERE pages it is refused. The ledger
+  says `SCREEN from phone: 2 :: Sent 1 picture (#2).`, never what the picture showed. `live`, `quiet` and
+  `screen` are phone-only commands; `quiet`, like `stop` and `help`, never needs the PIN.
+- **The live wall** (`panel.js` wall*, `#sw_wall`): under the swarm board, a small live picture of each
+  worker's page in its colour with its task and step, taken in turn while the panel is in front (never while it
+  is hidden), one at a time and at most one every 0.6 seconds, each page again every `liveWallEvery` seconds
+  (3 as shipped). Never by taking hold of a tab just for a picture (`hold: false`): a page it cannot draw
+  shows grey with the reason. A finished worker keeps its last picture, dimmed; a new swarm starts a new wall;
+  `liveWall` off clears it at once. The pictures stay in the panel and are never kept. On as shipped, like the
+  page spider (nothing leaves the PC).
+- **SPHERE**: a swarm's workers each on a line of their own (before, their events took turns in the "Spider
+  now" card, which flipped between them; the card stays the swarm), and "Recent steps", the newest ten steps of
+  the main task and every worker, newest first (`R.emit('state', {live, ran})`: `ran` marks a step that ran).
+  The SPHERE website, with "Show what Spider is doing" on, also hears the swarm in numbers only:
+  `swarm: {working, waiting, done, total}` (`engine.shareSphere`, checked again by `sphere-bridge.js` and by the
+  website). The website half is the sphere-site repository's Rev L commit 3be59b8: "Thinking, a swarm of 4
+  tasks: 2 working, 1 waiting for you, 1 finished".
+- **The Debug page**: the Remote control row says the live feed's mode, how many messages and pictures went;
+  "What Spider is doing" has Live feed, Pictures to your phone and Live wall; every message and picture that
+  leaves the PC is in the live log (`live`, `remote` events). The owner's bay: 6.1 in the history, the phone,
+  swarm and website parts say what is new, a swarm tip, one more "Spider says".
+- **Proof**: MILLENNIUM pieces RC-LIVE, RC-SCREEN, UI-WALL and UI-TRAIL (117 pieces). "Prove it on this PC"
+  proves the live feed and the picture against the helper's ntfy stand-in, which now takes attachments
+  (`/ntfy-file/<id>`), and the live wall with a swarm of two. Lab tests 98u (the feed, quiet, pictures,
+  Never-list refusal, swarm pictures, ledger, PIN never written, Debug page), 98v (the wall: live pictures,
+  hidden panel, the switch, the end, Debug) and 98x (SPHERE's swarm lines and steps, the website's numbers);
+  test 47 expects the new pieces. Node: tests/test_live.mjs (14 tests).
+- **Found by the first full 6.1 lab run** (139 of 140): the lock after too many wrong PINs could only be waited
+  out (10 minutes), even by the owner at the PC, and it carried into the next test. Now a new PIN (the wrong
+  guesses were at the old one) or switching remote control from the phone off lifts it at once
+  (`followRemoteLock` in `panel.js`, from Settings only, never from afar), with `UNLOCKED at the PC: the PIN
+  changed` in the ledger. Test 98t checks that another setting keeps it locked and a new PIN unlocks it.
+- **Found by the second full 6.1 lab run** (138 of 140): schedule ids could be given twice (a new schedule took
+  the id of one just removed), and removing a watch kept its page snapshot. Now ids are never reused (a counter
+  in `lib/schedule.js`) and a removed watch forgets its snapshot. The lab's new phone test left a swarm's
+  windows open, so a later task that names no page started in one of them; it now closes them, and the lab
+  opens each tab in a focused window, as a person would.
+- Versions: Spider 6.1.0. The helper program (3.1.1) and Spider Desktop (1.2.2) did not change; the helper's
+  test pages (`helper/selftest_fixtures.py`) gained attachments in the ntfy stand-in, so install the helper
+  folder from the 6.1 zip too. 192 settings in 22 groups (new: `remoteLive`, `remoteLiveEvery`,
+  `remoteScreens`, `liveWall`, `liveWallEvery`); "Careful (recommended)" puts the two protections back.
 
 ## What's new in Spider 6.0: the swarm, more brains, remote control, and a switch for every limit
 

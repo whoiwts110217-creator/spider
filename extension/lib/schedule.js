@@ -39,13 +39,19 @@ export function describeWhen(w) {
   return `${dn} at ${w.at}`;
 }
 
+// Ids are never used twice: a counter remembers the highest one ever given, so
+// a new schedule never inherits an old one's page snapshot or results.
+export const SEQ = 'scheduleSeq';
+
 export async function addSchedule(s) {
   const list = await loadSchedules();
-  const n = list.reduce((m, x) => Math.max(m, Number(String(x.id).slice(2)) || 0), 0) + 1;
+  let seq = 0;
+  try { seq = Number((await chrome.storage.local.get(SEQ))[SEQ]) || 0; } catch (e) { seq = 0; }
+  const n = Math.max(seq, list.reduce((m, x) => Math.max(m, Number(String(x.id).slice(2)) || 0), 0)) + 1;
   const rec = Object.assign({ id: 'S-' + String(n).padStart(3, '0'), enabled: true, created: new Date().toISOString(), runs: 0, last: null }, s);
   rec.next = nextRun(rec.when);
   list.push(rec);
-  await saveSchedules(list);
+  await chrome.storage.local.set({ [KEY]: list, [SEQ]: n });
   return rec;
 }
 
@@ -61,6 +67,7 @@ export async function updateSchedule(id, patch) {
 
 export async function removeSchedule(id) {
   await saveSchedules((await loadSchedules()).filter((x) => x.id !== id));
+  try { await chrome.storage.local.remove('watch:' + id); } catch (e) { /* nothing to forget */ }
 }
 
 // ---------------------------------------------------------------- page watching

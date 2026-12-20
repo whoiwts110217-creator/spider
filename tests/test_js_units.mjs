@@ -145,6 +145,34 @@ test('schedule.js computes next runs and line diffs', () => {
   assert.deepEqual(diff, { added: ['Price: $12'], removed: ['Price: $10'] });
 });
 
+test('schedule.js never gives an old id to a new schedule and forgets a removed watch', async () => {
+  const old = globalThis.chrome;
+  const store = {};
+  globalThis.chrome = { storage: { local: {
+    get: async (k) => (typeof k === 'string' ? (k in store ? { [k]: store[k] } : {}) : Object.assign({}, store)),
+    set: async (o) => { Object.assign(store, JSON.parse(JSON.stringify(o))); },
+    remove: async (k) => { for (const x of [].concat(k)) delete store[x]; },
+  } } };
+  try {
+    const a = await SC.addSchedule({ kind: 'watch', name: 'a', url: 'https://example.test/', when: { every: 60 } });
+    const b = await SC.addSchedule({ kind: 'task', name: 'b', text: 'x', when: { every: 60 } });
+    assert.deepEqual([a.id, b.id], ['S-001', 'S-002']);
+    store['watch:' + a.id] = { text: 'old page', at: 'then' };
+    store['watch:S-777'] = { text: 'someone else', at: 'then' };
+    await SC.removeSchedule(a.id);
+    await SC.removeSchedule(b.id);
+    assert.equal(('watch:' + a.id) in store, false, 'the removed watch forgets its page snapshot');
+    assert.ok('watch:S-777' in store, 'other snapshots stay');
+    const c = await SC.addSchedule({ kind: 'watch', name: 'c', url: 'https://example.test/', when: { every: 60 } });
+    assert.equal(c.id, 'S-003', 'ids are never used twice, even after removals');
+    assert.deepEqual((await SC.loadSchedules()).map((x) => x.id), ['S-003']);
+    store[SC.KEY].push({ id: 'S-041', kind: 'task', name: 'imported' });
+    assert.equal((await SC.addSchedule({ kind: 'task', name: 'd', text: 'y', when: { every: 5 } })).id, 'S-042', 'a higher id already in the list still wins');
+  } finally {
+    if (old === undefined) delete globalThis.chrome; else globalThis.chrome = old;
+  }
+});
+
 test('graph.js parses silk tasks and builds connected graph', () => {
   const entries = [
     { seq: 1, timestamp: '2026-11-26T10:00:00-05:00', actor: 'SPIDER', kind: 'INTENT', summary: 'TASK T-0001 START mode=do brain=chatgpt project=Caveman_Focus :: Find pricing' },

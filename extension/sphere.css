@@ -22,6 +22,18 @@ body.cf { overflow: hidden; display: flex; flex-direction: column; height: 100vh
 .ctl { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
 .ctl button { font-size: 12px; padding: 3px 9px; }
 .reply { font-size: 11px; color: var(--cf-ink-2); min-height: 1em; margin-top: 4px; }
+/* 6.1: a swarm's workers, each on a line of its own, and the newest steps */
+.swarmlist, .trailbox { margin-top: 8px; border-top: 1px solid var(--cf-line); padding-top: 6px; }
+.swarmlist h5, .trailbox h5 { margin: 0 0 4px; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--cf-ink-2); }
+#m_workers, #m_trail { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; font-size: 12px; }
+#m_workers li { padding: 3px 6px; border-radius: 6px; border-left: 3px solid var(--c, var(--cf-line)); background: var(--cf-surface-1); cursor: pointer; }
+#m_workers li.ended { opacity: .7; }
+#m_workers .sub { color: var(--cf-ink-2); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#m_workers .state { font-size: 10px; padding: 0 6px; margin: 0 0 0 4px; letter-spacing: .04em; }
+.swn { display: inline-grid; place-items: center; width: 16px; height: 16px; margin-right: 4px; border-radius: 50%; background: var(--c, var(--cf-blue)); color: #111; font-size: 10px; font-weight: 800; vertical-align: 1px; }
+#m_trail li { color: var(--cf-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#m_trail li b { color: var(--cf-ink-2); margin-right: 4px; font-family: var(--cf-font-mono); }
+#m_trail li.bad { color: var(--cf-red); }
 .why { margin-top: 6px; padding: 5px 8px; border-radius: 8px; font-size: 12px; background: var(--wait-bg); border: 1px solid color-mix(in srgb, var(--cf-gold) 45%, transparent); border-left: 3px solid var(--cf-gold); }
 #crumbs { margin: 0; padding-left: 18px; font-size: 12px; }
 #crumbs li { cursor: pointer; color: var(--cf-blue); margin: 2px 0; }
