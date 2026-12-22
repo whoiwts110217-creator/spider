@@ -1,5 +1,10 @@
 # Spider 3.0: the browser extension, the helper, skills, SPHERE, MILLENNIUM and LEGO
 
+## Public development status (2026-12-22)
+
+This default branch documents the original v3.0.0 source. The newer [v5.2.0 development branch](https://github.com/whoiwts110217-creator/spider/tree/spider/5.2-page-spider) is public; it is not a verified production replacement. Newer stability work remains under review. See the [Caveman Focus project index](https://github.com/whoiwts110217-creator) and [Buddy–Spider acceptance contract](https://github.com/whoiwts110217-creator/CF-0/blob/visual-library-2026-12-21/docs/BUDDY_SPIDER_DECISION_LOOP_CONTRACT.md) for design requirements, not a live integration.
+
+
 **To install it, read INSTRUCTIONS.txt.** This file is for anyone looking under the hood.
 
 ## What's new in Spider 3.0 (rebuilt & perfected from 2.6.1)
