@@ -917,3 +917,12 @@ second (1144 s) and third were green. Node 156/156 in 12 suites; `node tests/tes
 helper 36/36; `make_lego.py --check` ok. The board was also looked at outside the suite (moves-draw.js on its own
 page, panel size and SPHERE size: the gate, a red last move, Spider facing the Clock, the end in green). Spider at
 work has met only the lab's sample pages and fake AI.
+- Delivered (12-25): Spider6.5.0.zip (952,086 bytes, sha256 a8df0722...5da7d4, `git archive` of 4554fc6), tested
+  unpacked: the same files as the commit, Node 156/156, LEGO check ok, helper 36/36, lab tests 01, 11, 47 and 98zb
+  OK (143 s). Demo video Spider6.5-at-work-demo.mp4 (46 s), recorded from the unpacked zip, the panel and SPHERE
+  side by side: Do it on the lab's sample sign-up page (the AI asked, the gate across the You thread, two Allows,
+  the skill learned), the SPHERE website's `status` command (in from the Phone, red: refused, because the website's
+  buttons are off as Spider ships), then Read site on the sample garden (8 pages read, one 404 in red, one page
+  robots.txt kept Spider out of in grey) and a click on the Page station. 36 moves; 32 beads ran and 32 arrived;
+  SPHERE showed the same moves as the panel. Recording it found the missing grey move (above: fixed before the
+  zip).

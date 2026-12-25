@@ -395,6 +395,8 @@ Linux lab only.
   helper 36/36; `make_lego.py --check` ok. Lab evidence 6.5.0: 112 records, 101 passed, none failed, 11 "not
   tested here" (9 Windows-only, plus DK-NOTE and DK-CONFIG); UI-MOVES GREEN. The first full run failed 47 and 98zb
   (fixed: see WORKLOG); the second and third were green. Spider at work has met only the lab's sample pages and fake AI.
+  The zip (Spider6.5.0.zip, from 4554fc6) tested unpacked: same files, Node 156/156, LEGO ok, helper 36/36, lab 01,
+  11, 47 and 98zb OK; demo video recorded from it.
 - 6.4.0 on `spider/6.4-readers`: `python -W default -m unittest tests.test_helper tests.test_spider2` = 144 run
   in 1124 s, OK, 3 skipped (no tkinter). New: test 98za (readers at once, slow garden, request log), 55 checks Go
   after a scheduled task, 47 expects AG-READERS, the helper's locked-manifest test. Node 143/143 in 11 suites (new:
