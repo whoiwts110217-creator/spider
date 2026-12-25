@@ -360,7 +360,7 @@ export const FILES = [
   "path": "extension/lib/engine.js",
   "name": "engine.js",
   "layer": "engine",
-  "lines": 1419,
+  "lines": 1453,
   "role": "The Web: Spider's kernel, inside your browser.",
   "snaps": [
    "extension/lib/ai.js",
@@ -412,14 +412,15 @@ export const FILES = [
    "FAST-EXPECT",
    "SEC-PAGECLICK",
    "UI-ROUTE",
-   "UI-WHY"
+   "UI-WHY",
+   "UI-MOVES"
   ]
  },
  {
   "path": "extension/lib/engine-replay.js",
   "name": "engine-replay.js",
   "layer": "engine",
-  "lines": 264,
+  "lines": 266,
   "role": "A brick of the Engine: Replay and guessing: same task again replays saved steps, a similar one is guessed from them, a renamed control is matched, and every guess is scored.",
   "snaps": [
    "extension/lib/guess.js",
@@ -466,7 +467,7 @@ export const FILES = [
   "path": "extension/lib/engine-loop.js",
   "name": "engine-loop.js",
   "layer": "engine",
-  "lines": 226,
+  "lines": 229,
   "role": "A brick of the Engine: The Boba work loop: check in with Boba for the next task, run it with the chosen brain, report back, and keep going.",
   "snaps": [
    "extension/lib/ai.js",
@@ -487,7 +488,7 @@ export const FILES = [
   "path": "extension/lib/engine-research.js",
   "name": "engine-research.js",
   "layer": "engine",
-  "lines": 596,
+  "lines": 610,
   "role": "A brick of the Engine: Ask AIs, Research and Read a site: the same question to several AIs, web research with sources, reading one site politely (robots.txt), and checking which AIs are ready.",
   "snaps": [
    "extension/lib/brain.js",
@@ -535,7 +536,7 @@ export const FILES = [
   "path": "extension/lib/engine-swarm.js",
   "name": "engine-swarm.js",
   "layer": "engine",
-  "lines": 294,
+  "lines": 297,
   "role": "A brick of the Engine: the swarm (6.0), several tasks at once.",
   "snaps": [
    "extension/lib/debug.js",
@@ -829,7 +830,7 @@ export const FILES = [
   "path": "extension/lib/settings.js",
   "name": "settings.js",
   "layer": "controls",
-  "lines": 993,
+  "lines": 1007,
   "role": "Every setting Spider has, in one place.",
   "snaps": [],
   "holds": [
@@ -970,7 +971,7 @@ export const FILES = [
   "path": "extension/debug.js",
   "name": "debug.js",
   "layer": "controls",
-  "lines": 594,
+  "lines": 599,
   "role": "Debug.js (the page) -- health checks, the live debug trail, what Spider is doing right now, quick modes, page tools, the ledger and storage.",
   "snaps": [
    "extension/lib/brain.js",
@@ -994,7 +995,7 @@ export const FILES = [
   "path": "extension/lib/selftest.js",
   "name": "selftest.js",
   "layer": "proof",
-  "lines": 1192,
+  "lines": 1220,
   "role": "\"Prove it on this PC\".",
   "snaps": [
    "extension/lib/ai.js",
@@ -1024,7 +1025,7 @@ export const FILES = [
   "path": "extension/lib/blocks.js",
   "name": "blocks.js",
   "layer": "proof",
-  "lines": 229,
+  "lines": 231,
   "role": "MILLENNIUM: Spider's capabilities as pieces you can inspect.",
   "snaps": [],
   "holds": [
@@ -1139,7 +1140,7 @@ export const FILES = [
   "path": "extension/lib/bay.js",
   "name": "bay.js",
   "layer": "look",
-  "lines": 994,
+  "lines": 1005,
   "role": "The owner's bay at the bottom of the Spider panel (5.0).",
   "snaps": [
    "extension/lib/brain.js",
@@ -1221,7 +1222,7 @@ export const FILES = [
   "path": "extension/panel.html",
   "name": "panel.html",
   "layer": "views",
-  "lines": 224,
+  "lines": 232,
   "role": "The page: Spider",
   "snaps": [
    "extension/panel.js"
@@ -1233,7 +1234,7 @@ export const FILES = [
   "path": "extension/panel.js",
   "name": "panel.js",
   "layer": "views",
-  "lines": 2233,
+  "lines": 2290,
   "role": "The Spider panel: where you give jobs, say yes or no, and see everything Spider does.",
   "snaps": [
    "extension/lib/ai.js",
@@ -1293,14 +1294,15 @@ export const FILES = [
    "UI-WHY",
    "UI-EVIDENCE",
    "UI-DOHERE",
-   "UI-WEB"
+   "UI-WEB",
+   "UI-MOVES"
   ]
  },
  {
   "path": "extension/sphere.html",
   "name": "sphere.html",
   "layer": "views",
-  "lines": 90,
+  "lines": 98,
   "role": "The page: SPHERE - Caveman Focus",
   "snaps": [
    "extension/sphere.js"
@@ -1312,7 +1314,7 @@ export const FILES = [
   "path": "extension/sphere.js",
   "name": "sphere.js",
   "layer": "views",
-  "lines": 1022,
+  "lines": 1057,
   "role": "SPHERE: the navigable map of Caveman Focus, drawn only from Spider's real records.",
   "snaps": [
    "extension/lib/ai.js",
@@ -1344,7 +1346,8 @@ export const FILES = [
    "UI-TRAIL",
    "UI-EVIDENCE",
    "UI-DOHERE",
-   "UI-WEB"
+   "UI-WEB",
+   "UI-MOVES"
   ]
  },
  {
@@ -1507,7 +1510,7 @@ export const FILES = [
   "path": "extension/lib/lego-data.js",
   "name": "lego-data.js",
   "layer": "views",
-  "lines": 1713,
+  "lines": 1716,
   "role": "Made by tools/make_lego.py from the real code.",
   "snaps": [],
   "holds": [

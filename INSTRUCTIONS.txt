@@ -1,9 +1,29 @@
-SPIDER 6.4 - START HERE
+SPIDER 6.5 - START HERE
 =======================
 
-Spider 6.4 lives inside your web browser (Microsoft Edge or Google Chrome) and uses the logins
+Spider 6.5 lives inside your web browser (Microsoft Edge or Google Chrome) and uses the logins
 you already have. A small helper program on your PC lets it run Python and use the Windows
 desktop. Spider can prove what works on your PC, and it learns skills as it goes.
+
+WHAT'S NEW IN 6.5: WATCH SPIDER AT WORK, EVERY MOVE ON SCREEN
+ - While Spider works, the panel now draws everything it does, whatever you asked: "Spider at
+   work", above the swarm list. Spider sits in the middle of its web with a thread to each place
+   it can go: the Page, the AI, its own Tools (skills it learned), Python, You, Windows, the
+   Clock (your schedules) and your Phone. Each move runs along its thread as a small bead of light:
+   out from Spider when it does something there, back to Spider when an answer comes. A bead that
+   comes back red did not work; green went well.
+ - Spider turns to face the place it works and that thread lights up. While it waits for your yes,
+   a gate stands across the You thread. Two bars mean it is paused. At the end it rests in green
+   (done) or red (stopped or failed).
+ - Under the picture, the newest moves in words, and a key. Click a place (a circle) to read what
+   it is and the last thing Spider did there. Each circle counts this task's moves there.
+ - SPHERE shows the same picture, bigger. Open it in the middle of a task: it catches up.
+ - It only moves when Spider really does something. With "Reduce motion" (Settings, Look and
+   feel), or while you look at another tab, nothing runs: you see where everything is.
+ - Settings, Look and feel: "Spider at work: a picture of every move" (on as Spider ships; switch it
+   off and the picture goes), how many moves it keeps, and how many lines it shows. 202 settings now.
+   Nothing was taken away and no limit was tightened.
+ - The Debug page ("Spider at work"), the owner's bay and "Prove it on this PC" cover it.
 
 WHAT'S NEW IN 6.4: SEVERAL SPIDERS READ ONE SITE AT ONCE
  - Read site can now read several pages at the same time. Settings, Research and reading sites:
@@ -332,14 +352,15 @@ ALREADY HAVE SPIDER 2.3 TO 4.3? UPDATE IT (5 minutes, keeps your silk, skills an
 ------------------------------------------------------------------------------------------------
 From 2.4 on, Spider offers new versions itself (see "UPDATES FROM NOW ON" below), but only when
 the bottom of Spider says "Helper ready". If it says "set up for another copy", update by hand
-with U1-U5, then do PART 5 again. You don't need any version in between: go straight to 6.4.
-FOR 6.4, UPDATE BY HAND WITH U0-U7 BELOW, not with the green "Install update" bar: the helper
-you have now (3.1.1) can leave a mix of old and new files if Windows is still using one of them.
-6.4 brings helper 3.1.2, which checks every file first and puts everything back if something goes
-wrong, so from 6.4 on the green bar is safe again.
+with U1-U5, then do PART 5 again. You don't need any version in between: go straight to 6.5.
+COMING FROM 6.3 OR EARLIER, UPDATE BY HAND WITH U0-U7 BELOW, not with the green "Install update"
+bar: the helper you have now (3.1.1) can leave a mix of old and new files if Windows is still using
+one of them. 6.4 and 6.5 bring helper 3.1.2, which checks every file first and puts everything back
+if something goes wrong, so once you have 6.4 or 6.5 the green bar is safe again. (Coming from 6.4,
+the green bar is fine; U0 is still a good idea.)
 U0. Keep a copy of the Spider you have now (for "GOING BACK" at the end of this file): in File
-    Explorer, right-click C:\Spider2, Copy, then Paste in C:\ and rename the copy  Spider2-before-6.4
-U1. Right-click Spider6.4.0.zip and choose "Extract All...". Type   C:\   and click Extract.
+    Explorer, right-click C:\Spider2, Copy, then Paste in C:\ and rename the copy  Spider2-before-6.5
+U1. Right-click Spider6.5.0.zip and choose "Extract All...". Type   C:\   and click Extract.
 U2. Windows says files already exist: choose "Replace the files in the destination". If Windows
     says a file is in use, close the Spider panel and the note on your desktop (right-click the
     little spider, Exit), then click Try Again. Never click Skip: that leaves old and new files mixed.
@@ -347,13 +368,13 @@ U3. In Edge, go to   edge://extensions , find Spider, and click its round Reload
     (Edge may say Spider wants new permissions, for notifications and timers. That's expected.)
 U4. Close the Spider panel and open it again (click the orange spider). The log may say
     "Your settings moved to the Spider 4 list": nothing you set was lost.
-U5. Coming from 3.x: do PART 5 again (the helper is 3.1.2 in 6.4; U1 put it in place). Coming from 4.x:
+U5. Coming from 3.x: do PART 5 again (the helper is 3.1.2 in 6.5; U1 put it in place). Coming from 4.x:
     you don't need to; the helper starts by itself when the panel opens. An update never overwrites
     your helper set-up (unless you switch that off in Settings, Updates). Coming from 4.3.0 or
     earlier: the note on your desktop has the 4.3.1 fixes (it stays where you drag it; Desktop keys
     OFF lets go of the keys); it gets them the next time the note starts.
 U6. Click the green "Prove it on this PC" button (PART 6).
-U7. Do the quick checks in PART 10. They are how we know 6.4 works on YOUR PC.
+U7. Do the quick checks in PART 10. They are how we know 6.5 works on YOUR PC.
 
 UPDATES FROM NOW ON: when you download a newer Spider zip into your Downloads folder, Spider
 shows a green bar: "Spider 2.x is in your Downloads... Install update". Click it. Spider checks
@@ -485,7 +506,7 @@ HELP AND UPDATES
 
 PART 1 - PUT THE FOLDER IN PLACE (1 minute)
 -------------------------------------------
-1. Right-click the file Spider6.4.0.zip and choose "Extract All...".
+1. Right-click the file Spider6.5.0.zip and choose "Extract All...".
 2. In the box that shows where to extract, delete what's there and type:   C:\
    (that's C, colon, backslash). Click "Extract".
 3. You now have a folder called C:\Spider2 with the folders "extension" and "helper" inside.
@@ -611,10 +632,10 @@ D2. Open the Spider panel (click the orange spider). Within a few seconds:
          TYPE A MESSAGE BELOW TO COMMUNICATE WITH ME.
        (It says HP only if Windows reports an HP computer. Otherwise it says YOUR WINDOWS DESKTOP.)
      - a small spider appears to the right of the note
-     - the Spider panel's log says: "Spider is on your desktop: Spider Desktop 1.2.2 answered in ... ms"
+     - the Spider panel's log says: "Spider is on your desktop: Spider Desktop 1.2.3 answered in ... ms"
 D3. Read the four lines at the top of the note. They only say Connected when it is true:
-       Desktop connection   Connected to the Spider helper 3.1.1
-       Browser connection   Connected: Spider 6.4.0 panel, heard 2s ago
+       Desktop connection   Connected to the Spider helper 3.1.2
+       Browser connection   Connected: Spider 6.5.0 panel, heard 2s ago
        Spider's brain       ChatGPT (chosen in Spider's settings)
        Current task         None
 D4. THE TEST: click in the box at the bottom of the note, type
@@ -749,7 +770,7 @@ Open it: click "Debug" at the bottom of Spider (or the DEBUG link on the Setting
  - The red STOP at the top right stops everything, like the one in the panel.
 
 
-PART 10 - CHECK 6.4 ON YOUR PC (about 30 minutes; this is how we know it works on the HP)
+PART 10 - CHECK 6.5 ON YOUR PC (about 30 minutes; this is how we know it works on the HP)
 ------------------------------------------------------------------------------------------
 S1. Click "Settings" at the bottom of Spider. The top should say
        "Every protection is at its safest".
@@ -870,9 +891,16 @@ S28. (6.4) Settings, Research and reading sites: set "Readers at once in Read a 
     turns"). While it reads, three spiders walk the web, in three colours. Click Pause during the
     read: the spiders finish their pages and stop; the panel says "Paused". Click Resume: they carry
     on. Set "Readers at once" back to 1 if you like.
-S29. Click "Prove it on this PC" once more (it now also proves the 5.0, 5.2, 6.0, 6.1, 6.2, 6.3 and
-    6.4 pieces), then click "Report a problem", type "6.4 checks", and send me the file (or tell me
-    which step did not do what it says).
+S29. (6.5) Click Do it and type a small task on a page you know, such as  Open example.com and
+    tell me its heading , then Go. Watch "Spider at work" above the log: beads run from Spider to
+    the Page (and the AI) and back, and when a card asks for your yes, a gate stands across the
+    You thread until you click Allow. Click the Page circle: the line under the picture says what
+    it is and the last thing Spider did there. Click SPHERE: the same picture, bigger. Then
+    Settings, Look and feel: switch "Spider at work: a picture of every move" off: the picture
+    goes. Switch it back on.
+S30. Click "Prove it on this PC" once more (it now also proves the 5.0, 5.2, 6.0, 6.1, 6.2, 6.3,
+    6.4 and 6.5 pieces), then click "Report a problem", type "6.5 checks", and send me the file (or
+    tell me which step did not do what it says).
 
 
 PART 11 - CONTROL SPIDER FROM YOUR PHONE (6.0, once, 5 minutes)

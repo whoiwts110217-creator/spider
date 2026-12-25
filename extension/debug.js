@@ -311,6 +311,11 @@ async function renderNow() {
     // 6.4
     ['Readers at once', s.web ? (Number(s.web.readers) > 1 ? `${s.web.readers}: Read site reads ${s.web.readers} pages at a time, each reader with its own spider; they take turns at each site, so the pause between pages still holds`
       : '1: Read site reads one page at a time (Settings, Research and reading: "Readers at once")') : '?'],
+    // 6.5
+    ['Spider at work', s.moves ? (!s.moves.on ? 'off (no picture of the moves, and the engine says none; Settings, Look and feel)'
+      : `on · ${s.moves.summary} · ${s.moves.total} moves since the panel opened, ${s.moves.kept} kept (at most ${s.moves.keep}) · ` +
+        `${s.moves.calm ? 'Less motion: drawn at rest' : `${s.moves.beadsRun} beads ran, ${s.moves.beadsDone} arrived`}${s.moves.hidden ? ' · the panel is not in front, so nothing runs' : ''}` +
+        `${s.moves.gate ? ' · the gate is shut: Spider waits for you' : ''}`) : '?'],
   ];
   dl.replaceChildren(...facts.flatMap(([k, v]) => [el('dt', '', k), el('dd', '', String(v))]));
   $('#nowlog').replaceChildren(...(s.log || []).slice().reverse().map((l) => el('li', '', typeof l === 'string' ? l : `${l.icon || ''} ${l.text || JSON.stringify(l)}`)));

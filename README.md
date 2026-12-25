@@ -1,6 +1,77 @@
-# Spider 6.4: the browser extension, the helper, Spider Desktop, skills, SPHERE, MILLENNIUM, LEGO, Settings and Debug
+# Spider 6.5: the browser extension, the helper, Spider Desktop, skills, SPHERE, MILLENNIUM, LEGO, Settings and Debug
 
 **To install it, read INSTRUCTIONS.txt.** This file is for anyone looking under the hood.
+
+## What's new in Spider 6.5: Spider at work, every move on screen
+
+The owner, on Dec 25: "I want visuals of everything spider does". 5.2 put a spider on the page, 6.2 drew Read
+site's web. 6.5 draws everything else: every move Spider makes, whatever the mode, as it happens.
+
+- **One map from event to picture** (`lib/moves.js`). Spider sits in the middle; around it are eight
+  **stations**, the places a move can go to or come from: the Page (the web page it works on), the AI, its own
+  Tools (skills, tool notes, guesses), Python, You, Windows (apps and the Auto Clicker), the Clock (schedules
+  and watches) and your Phone (alerts, and commands from afar). Each **move** is one record: where (station),
+  what (one of 24 acts: a step, its result, a step that did not work, a page being read, a page robots.txt
+  kept Spider out of, a question to an AI
+  and its answer or no answer, waiting for you, your yes or no, a skill replayed or learned, a guess, an alert
+  and whether it arrived, a command from afar, a schedule coming due, pause, carry on, STOP, the start and the
+  end), which way (out to the station or back to Spider), its colour (red: it did not work; green: it went
+  well; grey: a rule said no) and its words, as the panel's log says them (an AI's answer is counted, never quoted; a page is named
+  by its address or title, never its text; the Debug page's live log gets only the station and the act). An
+  unknown station or act is no move: the picture never guesses. The moves stay in the extension (the panel and
+  SPHERE): nothing about them leaves the PC.
+- **The engine says each move once** (`engine.js move`): Do it's steps, approvals and answers, each AI asked
+  and its answer (Ask, Research, Boba's loop), Read site's readers (each page walked to is a bead out and one
+  back: read, could not be read, or kept out by robots.txt; with each reader's number when there are several;
+  a link your lists rule out is never walked to, so it is no move: the web draws it grey), a swarm's workers (with their numbers), learned and replayed skills, guesses, schedules coming due,
+  phone alerts (and whether the phone service took them), commands from afar (green: done; red: refused),
+  Pause, Resume, STOP and the end. A picture never breaks a task: a move that cannot be drawn is dropped.
+- **Spider at work** (the panel, above the swarm's board; `lib/moves-draw.js` MovesView): Spider in the middle
+  of its web, a thread to each station, and each move running along its thread as a bead of light, out to the
+  station or back to Spider, in its colour; the station rings once as it arrives. Spider turns to face where it
+  works and that thread is lit; its body takes the colour of what it is doing. A gate stands on the You thread
+  while Spider waits for you (in a swarm, until every worker that waits has its answer), two bars show a pause,
+  and at the end Spider rests in the colour of how it went. Each station shows how many moves this task made
+  there, a green or red dot for the last one, and one small dot for each AI, schedule or channel it heard from.
+  The line above the picture sums it up ("12 moves this task, waiting for you. Page 4, AI 3, You 2."), the
+  lines under it say the newest moves in words (the picture's text twin), and a click on a station says what
+  it is and its last move ("Page: the web page Spider works on... 4 moves this task; the last: Typed ...").
+  A key under it names every station (hover for what it means) and every mark.
+- **Only real moves move**: a frame is drawn only while a bead or a ring is on its way; then nothing moves.
+  With Less motion nothing runs and everything is drawn at rest, and a panel you are not looking at (another
+  tab in front, a minimised window) draws everything at rest too, so coming back shows where things are, never
+  old moves replayed as if live. At most 24 beads run at once; past that the oldest finish at once.
+- **SPHERE** draws the same picture, bigger (a "Spider at work" card above Spider's web). A SPHERE opened in
+  the middle of a task asks the panel for the moves so far (`moves-sync`) and draws them at rest; if it misses
+  a move it asks again, so it always shows the same moves as the panel.
+- **Settings, Look and feel** (202 settings now): "Spider at work: a picture of every move" (on as Spider
+  ships; off, the board goes and the engine says no moves), "Moves kept" (20 to 5000, 200 as Spider ships) and
+  "Lines under the picture" (1 to 30, 6 as Spider ships). Nothing else changed and nothing was tightened.
+- **The Debug page**: What Spider is doing: "Spider at work" (on or off, this task's moves and where Spider is,
+  the moves kept, the beads that ran and finished, whether the panel is hidden, whether the gate is shut).
+  Live log: a `moves` line for each move at the most detailed level ("trace"). The owner's bay: a "Spider at
+  work" part on the map that says how it is, its wires in the key, two tips and the 6.5 line in the history.
+  MILLENNIUM: piece UI-MOVES (122 pieces).
+- **Proof**: "Prove it on this PC" reads six pages of the lab's garden site and checks that each page started
+  and read is a move, drawn in the panel with its words, from the start to the end. Lab test 98zb does a task
+  with two approvals through the panel and checks: the gate and "waiting for you" while Spider waits; SPHERE,
+  opened mid-task, shows the same moves; after the two Allows, your yes, the page's step and its result and the
+  end in green; every bead that ran reached its station; a command from afar runs as a bead and comes to rest;
+  a click on the Page station explains it; the key; and the switch (off: the board goes and a second task adds
+  no moves). Node: tests/test_moves.mjs (13 tests: the map, the record, the log's gate, STOP, a swarm worker's
+  gate, what leads into a task and what belongs to the one that ended, the moves kept, the beads, Less motion,
+  the 24-bead cap, a click, the words and the key, the engine's `move`, and Read site's page events as moves).
+- **Nothing removed, no new limits**: 6.5 adds the picture and three settings, and keeps every 6.4 behaviour,
+  setting and value. The picture can be switched off; it never holds a task up (a move that cannot be drawn is
+  dropped) and sends nothing anywhere: it lives in the panel and SPHERE, from the panel's own live channel.
+- Verification (Linux lab only; nothing has run on Windows): Lab: `python -W default -m unittest tests.test_helper tests.test_spider2` = 145 run in 1125 s, OK, 3 skipped (no
+  tkinter). New: test 98zb (Spider at work through the panel and SPHERE); 47 expects UI-MOVES. Lab evidence 6.5.0:
+  112 records, 101 passed, none failed, 11 "not tested here" (9 Windows-only, plus DK-NOTE and DK-CONFIG);
+  UI-MOVES GREEN. The first full run failed two tests (the bay's new part had no state in words; beads cut short
+  by a new task were not counted as finished): both fixed, see WORKLOG; the next full run was green, and so was the
+  last one, after the grey "kept out" move. Node: 156 of 156 in 12 suites (new: tests/test_moves.mjs, 13); `node tests/test_stability.mjs`: 46 checks, 0 unmet. Helper: 36 of 36.
+  `make_lego.py --check`: the LEGO map matches the code.
+- Versions: Spider 6.5.0; the helper (3.1.2) and Spider Desktop (1.2.3) are as in 6.4.
 
 ## What's new in Spider 6.4: several readers on one site, each with its own spider
 
@@ -1125,7 +1196,7 @@ The tests use Python 3 plus Google Chrome or Chrome for Testing, and need nothin
 Chrome, which drives fake websites and fake AIs on 127.0.0.1. These include a planner AI that answers
 like ChatGPT (and writes Python), a page that tries to approve Spider's actions by itself, a login
 wall, a hung AI, a tampered ledger, a session cut off mid-task, a missing helper, and the full
-in-browser self-test, learning and replay, vision, schedules and updates, guessing, starter skills and repo installs, the swarm, remote control, the live feed and wall, Spider's web, and what changed since the last read. 142 tests in 6.3 (35 helper + 107 extension; 3 need tkinter and are skipped without it), about 17 minutes. A full run writes `extension/evidence/lab.json`. The Node tests (no browser) run with `node --test tests/*.mjs` (129 in 6.3).
+in-browser self-test, learning and replay, vision, schedules and updates, guessing, starter skills and repo installs, the swarm, remote control, the live feed and wall, Spider's web, what changed since the last read, several readers at once, and Spider at work (every move drawn). 145 tests in 6.5 (36 helper + 109 extension; 3 need tkinter and are skipped without it), about 19 minutes. A full run writes `extension/evidence/lab.json`. The Node tests (no browser) run with `node --test tests/*.mjs` (156 in 12 files in 6.5).
 
 ## What is NOT proven yet (honest status)
 

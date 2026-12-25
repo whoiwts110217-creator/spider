@@ -107,7 +107,9 @@ const TIPS = {
     'Evidence (on the task card) opens this task\'s lines in the silk ledger: every step, every yes and no.',
     'Alt+Shift+S opens Spider from anywhere in Chrome. Ctrl+Enter runs the task you typed.',
     'Practice mode (Debug page) lets you rehearse: Spider asks as usual but does nothing for real.',
-    'Settings, Look and feel: theme, text size and Reduce motion reach every Spider page, SPHERE and MILLENNIUM included.'],
+    'Settings, Look and feel: theme, text size and Reduce motion reach every Spider page, SPHERE and MILLENNIUM included.',
+    'Spider at work (above the swarm board) draws every move as it happens: a bead runs from Spider to the page, an AI, you, Python, Windows, the clock or your phone and back. A gate on the You thread means Spider waits for you. Click a station to see what it is and its last move.',
+    'The words under "Spider at work" are the picture in words: the newest moves, newest last. Settings, Look and feel: how many lines, how many moves are kept, or switch the picture off.'],
 };
 let tipIx = 0;
 function tipBox() {
@@ -154,6 +156,8 @@ const NODES = [
     what: 'Since 6.3: after Read site, Spider keeps a fingerprint of each page it read, in this browser on this PC only: its address, its title and short codes for its words and lines, never the words. The next read of the same site shows what changed: new pages, changed pages (with their new lines, taken from the page as it is now), pages that now fail and pages that work again. Up to 50 sites as shipped; the Debug page (Storage) forgets them.', set: 'research' },
   { id: 'swarm', lane: 'spider', row: 8, word: 'Swarm', color: 'blue', file: 'lib/engine-swarm.js',
     what: 'Since 6.0: several tasks at once, one spider each, in its own window or tab. Each worker has its own colour, asks for your Allow on its own card and writes its own silk lines; STOP stops them all. Since 6.1: a live wall under the swarm board, a small picture of each worker\'s page, new every few seconds while you look at the panel (never kept), and on SPHERE each worker has a line of its own.', set: 'swarm' },
+  { id: 'moves', lane: 'spider', row: 10, word: 'Spider at work', color: 'violet', file: 'lib/moves.js · lib/moves-draw.js',
+    what: 'Since 6.5: every move Spider makes, drawn as it happens, in the panel and bigger on SPHERE. Spider sits in the middle with a thread to each place a move can go (the page, the AI, its tools, Python, you, Windows, the clock, your phone); each move runs along its thread as a bead of light in its colour, Spider turns to face where it works, a gate stands on the You thread while it waits for you. The words under the picture say each move; click a station to see what it is and its last move. Only real moves move: nothing runs with Less motion or while the panel is hidden.', set: 'look' },
   { id: 'tabs', lane: 'web', row: 0, word: 'Your tabs', color: 'blue', file: 'chrome.debugger (CDP)',
     what: 'Spider works in your own tabs with your own logins: it reads the page and sends real clicks and keys through Chrome\'s debugger. An orange outline shows what it points at.', set: 'abilities' },
   { id: 'ais', lane: 'web', row: 1, word: 'AI websites', color: 'violet', file: 'lib/ai.js · adapters.json',
@@ -195,6 +199,7 @@ const EDGES = [
   ['views', 'site', 'bridge'], ['pages2', 'mc', 'web'], ['pages2', 'store', 'storage'], ['you', 'note', 'you'], ['panel', 'crawler', 'crawl'],
   ['panel', 'instinct', 'think'], ['panel', 'swarm', 'swarm'], ['phone', 'panel', 'remote'], ['site', 'panel', 'remote'], ['panel', 'localai', 'localai'],
   ['panel', 'siteweb', 'siteweb'], ['siteweb', 'views', 'bc'], ['panel', 'webmem', 'storage'], ['webmem', 'siteweb', 'siteweb'],
+  ['panel', 'moves', 'moves'], ['moves', 'views', 'bc'],
 ];
 const KINDS = {
   you: { word: 'Your yes and no', color: 'gold', dash: [] },
@@ -213,6 +218,7 @@ const KINDS = {
   remote: { word: 'Commands from afar (your phone, the SPHERE website), checked against your switches', color: 'pink', dash: [7, 3] },
   localai: { word: 'A local AI on this PC (nothing goes to a website)', color: 'teal', dash: [2, 2, 6, 2] },
   siteweb: { word: 'Spider\'s web: the site Read site reads, drawn as it reads it', color: 'violet', dash: [1, 2, 5, 2] },
+  moves: { word: 'Spider at work: every move the engine makes, drawn as it happens', color: 'violet', dash: [3, 1, 1, 1] },
 };
 // which lines carry the work right now, from the engine's live state
 const LIVE_EDGES = {
@@ -328,6 +334,10 @@ async function refreshStatus() {
     : (web ? `${web.host}: ${web.summary}${web.status ? '' : ' · reading now'}` : `On · at most ${s.crawlWebMost || 150} pages drawn · shows on Read site${Number(s.crawlReaders) > 1 ? ` · ${s.crawlReaders} readers at once` : ''}`));
   set('webmem', s.crawlRemember === false ? 'off' : 'good', s.crawlRemember === false ? 'Switched off (Settings, Research and reading)'
     : (web && web.changeLine ? web.changeLine : `On · up to ${s.crawlRememberSites || 50} sites · codes, never words${s.crawlChangeIgnoreNumbers ? ' · numbers ignored' : ''}`));
+  const mv = ((api.state && api.state()) || {}).moves || null;                 // Spider at work (6.5)
+  set('moves', s.movesOn === false ? 'off' : (busy ? 'work' : 'good'), s.movesOn === false ? 'Switched off (Settings, Look and feel)'
+    : (mv && mv.total ? `${mv.summary}${s.reduceMotion === true ? ' · Less motion: drawn at rest' : ''}`
+      : `On · draws every move · keeps ${Number(s.movesKeep) || 200} · ${Number(s.movesLines) || 6} lines under it${s.reduceMotion === true ? ' · Less motion: drawn at rest' : ''}`));
   set('mc', s.missionControlCheck === false || !s.missionControlUrl ? 'off' : 'good', s.missionControlCheck === false || !s.missionControlUrl ? 'Not checked (Settings, Connected apps)' : 'Checked on the Debug page');
   const ready = !!(h && h.ready);
   set('helper', ready ? 'good' : 'warn', h ? h.summary() : 'Not started');
@@ -869,6 +879,7 @@ function fillDev(body) {
 
 // ================================================================ SERIAL AND FUN
 const HISTORY = [
+  ['6.5', 'Spider at work: every move on screen. Each move Spider makes (a step and its result, each AI asked and its answer, your yes or no, a page read, a skill learned or replayed, a guess, a schedule coming due, a phone alert, a command from afar, Pause, STOP and the end) runs as a bead of light between Spider and the place it went, in the panel and bigger on SPHERE, with its words underneath and a key; nothing moves without a real move, and Less motion or a hidden panel draws it all at rest'],
   ['6.4', 'Several readers on one site: Read site reads up to 16 pages at once, each reader with its own spider, taking turns at the site so it is never asked sooner than the pause you set; Pause works in Read site; Spider learns before it says it is free; blended in every fix of the 6.3.1 stability candidate (true outcomes for tasks, loops and site reads, Stop and Pause during start-up and before each click or keystroke, schedules claimed once, a second panel never cuts off a live task, quoted searches kept whole, phone alerts only counted when accepted, helper 3.1.2 updates that roll back) with nothing removed and no new limits'],
   ['6.3', 'What changed: Spider remembers each site it reads (codes, never words), and the next read shows the new, changed and broken pages on the web and at the top of the file; a schedule can read a site again and tell you when it changes'],
   ['6.2', 'Spider\'s web: watch Read site draw the site as an orb web, a knot for each page and a thread for each link, with the spider walking the real threads to each page it reads'],

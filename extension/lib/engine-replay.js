@@ -38,6 +38,7 @@ export const Replay = {
     ctx.usedSkills.add(sk.key);
     ctx.recipeKey = sk.key;
     this.ui.log('📚', `${why}: replaying the skill "${sk.name}" (${sk.recipe.steps.length} saved steps, no AI needed until the end).`);
+    this.move?.('tools', 'replay', `Replaying the skill "${sk.name}" (${sk.recipe.steps.length} saved steps)`);
     this.silk.append('SPIDER', 'NOTE', `TASK ${this.tid} REPLAY skill=${sk.key} steps=${sk.recipe.steps.length}`).catch(() => {});
   },
 
@@ -256,6 +257,7 @@ export const Replay = {
         finish: ctx.finishMarks }, this.helper);
       if (rec) {
         this.ui.log('📚', `Learned: "${rec.name}" (${ctx.trace.length} steps). Next time the same task replays them without asking the AI at every step.`);
+        this.move?.('tools', 'learned', `Learned "${rec.name}" (${ctx.trace.length} steps): next time they replay without asking the AI at every step`);
         await this.silk.append('SPIDER', 'NOTE', `SKILL learned ${rec.key} steps=${ctx.trace.length} from=${this.tid}`);
       }
     } catch (e) { this.ui.log('ℹ', 'Could not save what this task taught: ' + String(e.message || e)); }

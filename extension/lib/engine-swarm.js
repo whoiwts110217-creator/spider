@@ -94,6 +94,7 @@ export const Swarm = {
       this.ui.log('🕸', `Swarm ${sid}: ${tasks.length} task${tasks.length === 1 ? '' : 's'}, ${lanes.length} at once. Each works in its own ` +
         `${st.swarmWindows === 'tabs' ? 'tab' : 'window'} with its own numbered spider; cards wait their turn here; STOP stops them all.`);
       debug('swarm', 'start', { sid, tasks: tasks.length, atOnce: lanes.length, where: st.swarmWindows || 'tile' }, 1);
+      this.move?.('', 'start', `Swarm ${sid}: ${tasks.length} task${tasks.length === 1 ? '' : 's'}, ${lanes.length} at once (each worker's moves carry its number)`);
       this.signal({ state: 'thinking', tid: sid, task: `Swarm: ${tasks.length} tasks`, step: 0, cap: `Swarm: ${tasks.length} tasks, ${lanes.length} at once`,
         next: '', last: '', made: [], route: '', waitWhy: '', waitSetting: '', source: 'Swarm' });
       this.showSwarm();
@@ -129,6 +130,7 @@ export const Swarm = {
       const title = this.stopped ? 'Swarm stopped' : (all ? 'Swarm done' : 'Swarm finished with problems');
       this.ui.result({ title, text: results.map((r) => `#${r.n}${r.tid ? ' ' + r.tid : ''} ${WORD[r.status] || r.status}: ${clean(r.note || '', 160)}`).join('\n') });
       this.signal({ state: this.stopped ? 'idle' : (all ? 'done' : 'error'), cap: title, result: `${done} of ${results.length} done`, next: '', route: '' });
+      if (sid) this.move?.('', 'end', `Swarm ${sid}: ${done} of ${results.length} done${count('STOPPED') ? `, ${count('STOPPED')} stopped` : ''}`, { status: this.stopped ? 'STOPPED' : (all ? 'DONE' : 'FAILED') });
       debug('swarm', 'end', { sid, done, failed, stopped: count('STOPPED') }, 1);
       this.showSwarm();
       this.workers = [];
@@ -252,6 +254,7 @@ export const Swarm = {
       },
       result: (r) => { row.result = { title: r.title, text: r.text || '' }; this.showSwarm(); },
       feed: (live, patch) => { if (main.feed) main.feed(live, patch); },       // each worker's steps in the live feed (6.1)
+      move: (m) => { if (main.move) main.move(m); },                            // each worker's moves on "Spider at work" (6.5: they carry its number)
     };
   },
 

@@ -538,6 +538,20 @@ export const SETTINGS = [
     label: 'Less motion (saves power)', help: 'Calmer SPHERE and no animated bars. The spider on the page does not walk: it just appears where the work is. Good for the HP.' },
   { key: 'showProtectionBar', group: 'look', kind: 'choice', type: 'toggle', default: true,
     label: 'Show a bar in the panel when protections are off', help: 'So you always see when Spider is running with fewer protections.' },
+  // 6.5: Spider at work, a picture of every move (lib/moves.js, lib/moves-draw.js)
+  { key: 'movesOn', group: 'look', kind: 'choice', type: 'toggle', default: true,
+    label: 'Spider at work: a picture of every move',
+    help: 'In the panel and on SPHERE: Spider in the middle of its web, a thread to each place a move can go (the page, the AI, its tools, Python, you, Windows, ' +
+      'the clock and your phone), and each move running along its thread as a bead of light, out to the place or back to Spider, in its colour. A gate stands ' +
+      'on the You thread while Spider waits for you; two bars show a pause; red means a move did not work, green that it went well. Only real moves are ' +
+      'drawn: nothing moves when Spider does nothing. With Less motion nothing runs; the lit thread, the gate, the counts and the words under the picture ' +
+      'say the same. Off: no picture and no list of moves (the log and the silk ledger are the same either way).' },
+  { key: 'movesKeep', group: 'look', kind: 'choice', type: 'number', min: 20, max: 5000, step: 10, unit: 'moves', default: 200,
+    label: 'Moves kept for the picture and its list',
+    help: 'How many of the newest moves Spider keeps in memory for "Spider at work" (the panel, SPHERE and the Debug page). They are not saved anywhere: the silk ledger is the record. More costs a little memory.' },
+  { key: 'movesLines', group: 'look', kind: 'choice', type: 'number', min: 1, max: 30, step: 1, unit: 'lines', default: 6,
+    label: 'Moves listed under the picture',
+    help: 'How many of the newest moves are written out under "Spider at work" (the picture\'s words, for screen readers and for a quick read).' },
   // the spider you can watch on the page while Spider works (lib/crawler.js, lib/engine-crawl.js)
   { key: 'pageSpider', group: 'look', kind: 'choice', type: 'toggle', default: true,
     label: 'Show the spider on the page while Spider works',

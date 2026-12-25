@@ -26,6 +26,8 @@ import { Emblem, STATE_WORD } from './lib/emblem.js';
 import { prefersCalm } from './lib/look.js';
 import * as TL from './lib/steps.js';
 import { WebView, showChanges } from './lib/web-draw.js';
+import { MoveLog } from './lib/moves.js';
+import { MovesView, showMoves, movesLegend } from './lib/moves-draw.js';
 import { knotWords, hostOf } from './lib/web.js';
 import * as WM from './lib/web-memory.js';
 
@@ -341,6 +343,7 @@ const ui = {
   feed(live, patch) { if (liveFeed) liveFeed.see(live, patch); },
   // Spider's web (6.2): what Read site does, drawn as it does it.
   web(ev) { webEvent(ev); },
+  move(m) { onMove(m); },                    // 6.5: Spider at work
   // The swarm board (6.0): one row per task, in its worker's colour. Clicking a row shows its window.
   swarm(rows) {
     state.swarm = rows;
@@ -462,6 +465,46 @@ function webInfo(k) {
   box.textContent = knotWords(k, webView ? webView.web.since : '', { via: true, more: true });
 }
 function webSnapshot() { return { snap: webView && webView.web.list.length ? webView.web.snapshot() : null, seq: webSeq }; }
+
+// ---------------------------------------------------------------- Spider at work (6.5)
+// Every move Spider makes, drawn as it happens (lib/moves.js, lib/moves-draw.js): Spider in the middle,
+// a thread to each place a move can go, a bead of light for each move. The words under it say the
+// same (the picture's text twin), and clicking a station says what it is and its last move. SPHERE
+// hears the same moves and draws a bigger one (the moves so far when it joins late). Settings, Look and
+// feel: "Spider at work: a picture of every move" (on as Spider ships) and "Moves kept".
+const movesLog = new MoveLog({ keep: () => Number(settings && settings.movesKeep) || 200 });
+let movesView = null, movesPick = null;
+const MOVES_HELP = 'Click a station, or Spider in the middle, to see what it is and its last move.';
+function movesOn() { return !settings || settings.movesOn !== false; }
+function movesShow(on) { const b = $('#moves'); if (b) b.classList.toggle('hidden', !on); }
+function movesBoard() {
+  if (movesView) return movesView;
+  const cv = $('#mv_canvas');
+  if (!cv) return null;
+  movesView = new MovesView(cv, { log: movesLog, calm: webCalm, onPick: (s) => { movesPick = s; movesInfo(); } });
+  movesLegend($('#mv_key'));
+  return movesView;
+}
+function movesInfo() {
+  const box = $('#mv_info');
+  if (box) box.textContent = movesPick === null || movesPick === undefined ? MOVES_HELP : movesLog.explain(movesPick);
+}
+function movesState() {
+  return Object.assign(movesView ? movesView.state() : { log: movesLog.state() }, { shown: !$('#moves').classList.contains('hidden'),
+    lines: [...document.querySelectorAll('#mv_list li')].map((li) => li.textContent), info: $('#mv_info').textContent });
+}
+function onMove(m) {
+  if (!m || !movesOn()) return;
+  const v = movesBoard();
+  if (v) v.add(m); else movesLog.add(m);
+  movesShow(true);
+  $('#mv_sum').textContent = movesLog.summary();
+  state.moves = { total: movesLog.total, summary: movesLog.summary(), now: movesLog.now, gate: movesLog.gate };   // (the owner's bay reads it)
+  showMoves($('#mv_list'), movesLog, Math.max(1, Math.min(30, Number(settings.movesLines) || 6)));
+  movesInfo();
+  R.emit('move', { m, total: movesLog.total });
+  debug('moves', m.act, { station: m.station || 'spider', worker: m.worker || 0 }, 3);
+}
 
 // ---------------------------------------------------------------- the live wall (6.1)
 // A small, live picture of each swarm worker's page under the swarm board, taken in turn while you
@@ -660,6 +703,7 @@ async function applySettings() {
   if ($('#brain')) fillSelectors();
   if (remote) remote.poke();             // remote control follows its switches at once (lib/remote.js)
   wallRows(state.swarm || []);           // the live wall too (6.1): off clears it at once, on starts again
+  if (typeof movesShow === 'function') movesShow(movesOn() && movesLog.list.length > 0);   // 6.5: Spider at work follows its switch at once
   if (settings.crawlWeb === false) {                   // Spider's web (6.2): off hides it at once, here and on SPHERE
     webShow(false);
     if (webView && webView.web.list.length) { webView.clear(); R.emit('web', { snap: null, seq: ++webSeq }); }
@@ -1064,7 +1108,7 @@ async function proveIt(opts = {}) {
   log('🧪', 'Self-test started.');
   try {
     const t = new SelfTest({ engine, helper, ui, settings, hooks: { runSchedule, makeReport, notes: () => state.notes || [], remote: (text, ch) => runRemote(text, ch),
-      wall: { force: (on) => { wall.force = !!on; if (on) wallSoon(100); }, state: wallState }, web: () => webView, lastFile: () => (lastFile ? lastFile.text : '') } });
+      wall: { force: (on) => { wall.force = !!on; if (on) wallSoon(100); }, state: wallState }, web: () => webView, lastFile: () => (lastFile ? lastFile.text : ''), moves: movesState, movesList: (n) => movesLog.snapshot(n) } });
     const r = await t.run({ interactive: opts.interactive !== false, desktop: opts.desktop !== false, only: opts.only || null });
     const bad = r.records.filter((x) => x.pass === false);
     ui.result({ title: 'Self-test finished', text: `${r.env.label}\n${r.passed} passed, ${r.failed} failed, ${r.open} not run, in ${r.seconds}s.` +
@@ -1113,10 +1157,15 @@ async function resume() {
 // ---------------------------------------------------------------- notifications
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 function away() { return settings.notifyWhen === 'always' || !document.hasFocus() || document.hidden; }
+const NOTE_WORD = { waiting: 'Spider is waiting for your OK', done: 'a task finished', failed: 'a task did not finish', watch: 'a page you watch changed', site: 'a site Spider reads for you changed', loop: 'a work loop ended' };
 async function tell(kind, title, message, extra) {
   if (!settings || settings.notify === false) return;
   if (kind === 'waiting' && !away()) return;
   const r = await notify(kind, title, message, settings, extra || {});
+  if (/^https?:\/\//.test(settings.phoneUrl || '')) {                  // 6.5: the phone alert as a move (its kind and task number only, as the alert)
+    engine.move('phone', 'alert', `Alert to your phone: ${NOTE_WORD[kind] || kind}${extra && extra.tid ? ' (' + extra.tid + ')' : ''}`, { who: 'alerts' });
+    engine.move('phone', r && r.phone ? 'accepted' : 'refused', r && r.phone ? 'The alert service took it (whether the phone shows it, only the phone knows)' : 'The alert service did not take it (no network, or the address or token is wrong)', { who: 'alerts' });
+  }
   // (the newest 30 are kept; each has a number, so a check can tell which came after a moment even when the list is full)
   state.noteN = (state.noteN || 0) + 1;
   state.notes = (state.notes || []).concat([{ n: state.noteN, kind, title, message: String(message || '').slice(0, 200), phone: !!(r && r.phone) }]).slice(-30);
@@ -1325,6 +1374,7 @@ async function runSchedule(id, automatic = false) {
   if (!s) return { status: 'GONE' };
   if (automatic && !s.enabled && !s.when?.once) return { status: 'STOPPED', note: 'schedule disabled' };
   log('⏰', `Running "${s.name}" (${s.id}, ${SC.describeWhen(s.when)}).`);
+  engine.move('clock', 'due', `${automatic ? 'Came due' : 'Run now'}: "${s.name}" (${s.id}, ${SC.describeWhen(s.when)})`, { who: s.id });   // 6.5: Spider at work
   let res;
   try {
     if (s.kind === 'watch') res = await watchOnce(s);
@@ -1535,6 +1585,9 @@ function snapshot() {
       remember: settings.crawlRemember !== false, sites: Number(settings.crawlRememberSites) || 50, numbers: settings.crawlChangeIgnoreNumbers === true,
       readers: Math.max(1, Number(settings.crawlReaders) || 1) },   // 6.2: Spider's web (6.3: what changed; 6.4: readers at once)
     pageSpiders: crawlPorts.size,
+    moves: (() => { const v = movesState(); return { on: movesOn(), keep: Number(settings.movesKeep) || 200, lines: Number(settings.movesLines) || 6,   // Spider at work (6.5)
+      total: v.log.total, kept: v.log.kept, task: v.log.task.count, now: v.log.now, gate: v.log.gate, paused: v.log.paused, summary: v.log.summary,
+      shown: v.shown, beadsRun: v.beadsRun || 0, beadsDone: v.beadsDone || 0, calm: !!v.calm, hidden: !!v.hidden }; })(),
     loosened: SET.loosened(settings), notes: startNotes.slice(), log: state.log.slice(-40),
   };
 }
@@ -1708,6 +1761,7 @@ async function runRemote(text, channel) {
   const verdict = RM.mayRun(c, { channel, settings, card: w ? { type: w.type, risky: !!w.risky } : null, locked: pinLocked() });
   if (channel === 'phone') await notePin(c);
   const said = remoteSaid(c);
+  engine.move('phone', 'command', `From ${where}: ${said}${verdict.ok ? '' : ' (not done: ' + verdict.why + ')'}`, { who: where, color: verdict.ok ? '' : 'error' });   // 6.5
   if (!verdict.ok) {
     const d = verdict.setting && SET.def(verdict.setting);
     log('📵', `From ${where}: ${said} - not done: ${verdict.why}.`);
@@ -2064,6 +2118,7 @@ async function main() {
     else if (m.cmd === 'open') { R.emit('ack', { cmd: 'open' }); openSheet(m.sheet, m.find); }
     else if (m.cmd === 'checkais') { R.emit('ack', { cmd: 'checkais' }); $('#checkais').click(); }
     else if (m.cmd === 'web-sync') R.emit('web', webSnapshot());          // SPHERE joined late: the web so far
+    else if (m.cmd === 'moves-sync') R.emit('moves', { list: movesLog.snapshot(80), total: movesLog.total });   // 6.5: the moves so far
   });
   $('#proveit').addEventListener('click', () => proveIt());
   $('#resumego').addEventListener('click', resume);
@@ -2183,6 +2238,8 @@ window.spider = {
   remoteCommand: (text, channel = 'phone') => runRemote(String(text), channel),
   pageSpiders: () => crawlPorts.size,
   web: () => (webView ? webView.state() : null),          // Spider's web (6.2)
+  moves: () => movesState(),                               // Spider at work (6.5)
+  movesList: (n = 80) => movesLog.snapshot(n),
   webView: () => webView,
   webMemory: {                                              // 6.3: what Spider remembers of each site (codes, never words)
     index: () => WM.memoryIndex(chrome.storage.local),

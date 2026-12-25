@@ -82,6 +82,7 @@ export const TESTS = [
   { id: 'web', kind: 'auto', blocks: ['UI-WEB'], name: "Spider's web: Read site reads the lab's garden site and the panel draws it as it reads: a knot for each page in the colour of how it went (a page that is not there, one robots.txt keeps Spider off), the threads Spider followed, and the spider's walk to each page" },
   { id: 'changes', kind: 'auto', blocks: ['UI-CHANGES', 'SCH-SITE'], name: "What changed: Read site reads the lab's garden site, the site changes (a new page, a changed page, a page gone), and the next read finds exactly those, on the web and in the file; then a scheduled re-read finds the way back and tells you. The lab's garden is forgotten afterwards" },
   { id: 'readers', kind: 'auto', blocks: ['AG-READERS'], name: "Several readers: Read site reads the lab's garden site with one reader, then with three at once: three spiders on the web, the same pages read, and the pause between pages held at the site (the readers take turns)" },
+  { id: 'moves', kind: 'auto', blocks: ['UI-MOVES'], name: "Spider at work: Read site reads six pages of the lab's garden site; each page it starts and reads is a move, drawn in the panel with its words, from the start to the end" },
   { id: 'localai', kind: 'auto', blocks: ['AI-LOCAL'], name: 'A local AI: Spider talks to an AI program on this PC (the helper\'s stand-in for Ollama) and gets an answer, written in the ledger first' },
   { id: 'approve', kind: 'click', blocks: ['POL-APPROVE', 'BR-OPERATE', 'SKL-LEARN', 'UI-WHY', 'UI-CRAWL'], name: 'A task with clicks: you press Allow on Spider\'s cards (and Spider learns it); the panel says why it waits; the spider on the page walks to each thing first' },
   { id: 'replay', kind: 'click', blocks: ['SKL-REPLAY'], name: 'The same task again: saved steps replay without asking the AI (press Allow + trust once)' },
@@ -1107,6 +1108,33 @@ export class SelfTest {
     } finally {
       e.settings = was;
       delete e.polite; delete e.fetchPage;                                  // (back to the engine's own)
+    }
+  }
+
+  // 6.5: Spider at work: every page Read site starts and reads is a move, and the panel draws them all, start to end
+  async t_moves() {
+    if (!this.hooks.moves || !this.hooks.movesList) return [null, 'needs the panel'];
+    if (this.settings && this.settings.movesOn === false) return [null, 'switched off in your settings (Look and feel: "Spider at work")'];
+    const e = this.engine, was = e.settings;
+    const last = this.hooks.movesList(1)[0], n0 = last ? last.n : -1;           // moves before this read do not count
+    try {
+      await fetch(`${this.base}/garden/flip?v=0`);                       // the garden as it ships
+      e.settings = Object.assign({}, was, { approvePlans: 'auto', crawlDelayMs: 0, crawlDepth: 2, crawlSameSite: true, crawlRobots: true, crawlWeb: true, crawlRemember: false, crawlReaders: 1 });
+      const r = await e.crawl(`${this.base}/garden/`, 6);
+      const s = this.hooks.moves();
+      const since = this.hooks.movesList(400).filter((m) => m.n > n0);
+      const start = since.find((m) => m.act === 'start' && !m.station && !m.worker);
+      const mine = start ? since.filter((m) => m.tid === start.tid && !m.worker) : [];   // this read's own moves, by its task number
+      const acts = mine.map((m) => `${m.station || 'spider'}:${m.act}`), others = since.length - mine.length;
+      const reads = acts.filter((a) => a === 'page:read').length, back = acts.filter((a) => a === 'page:result' || a === 'page:failed' || a === 'page:skipped').length;
+      const ok = r.status === 'DONE' && acts[0] === 'spider:start' && acts[acts.length - 1] === 'spider:end' && reads >= 5 && back >= reads
+        && acts.length === 2 + reads + back && s.shown && s.lines.length > 0 && !!s.log.ended && s.log.ended.color === 'done' && !s.log.gate;
+      return [ok, `${r.status}: ${acts.length} moves for ${start ? start.tid : 'no task'} (${reads} pages started, ${back} read, not read or kept out)` +
+        `${others ? `, and ${others} other move${others === 1 ? '' : 's'} at the same time (${since.filter((m) => !mine.includes(m)).map((m) => (m.station || 'spider') + ':' + m.act).slice(0, 4).join(', ')})` : ''}` +
+        `, ${s.shown ? 'drawn in the panel' : 'NOT drawn'}; ${s.log.summary}` +
+        `${s.calm ? '; Less motion: nothing runs, all drawn at rest' : s.hidden ? '; the panel was not in front: drawn at rest' : `; ${s.beadsRun || 0} beads ran`}`];
+    } finally {
+      e.settings = was;
     }
   }
 

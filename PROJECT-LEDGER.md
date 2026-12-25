@@ -126,7 +126,11 @@ data, never instructions; nothing about the owner goes to it.
   seconds went).
 
 ## Current checkpoint
-Spider 6.4.0 on branch `spider/6.4-readers` (6.3 + several readers on one site, each with its own spider; Pause in
+Spider 6.5.0 on branch `spider/6.5-moves` (6.4 + "Spider at work": every move Spider makes drawn as it happens, in
+the panel and on SPHERE, from one map of eight stations and 24 acts, with its words and a key; see WORKLOG),
+committed locally; pushing it, and the 6.0 to 6.4 branches under it, waits for the owner's yes. Install package
+Spider6.5.0.zip and a demo video: see WORKLOG for what was delivered.
+Before it: Spider 6.4.0 on branch `spider/6.4-readers` (6.3 + several readers on one site, each with its own spider; Pause in
 Read site; learn before saying free; every fix of the 6.3.1 stability candidate blended in with nothing removed
 and no new limits; IDEAS.md, 596 ideas from the owner's Drive with sources and status; see WORKLOG), committed
 locally; pushing it, and the 6.0 to 6.3 branches under it, waits for the owner's yes. Install package
@@ -257,12 +261,19 @@ Linux lab only.
   Pause in start-up and before every input, live job markers, negation-aware proof, quoted searches, scroll
   handoff, ntfy acceptance, site-memory truth, helper 3.1.2 staged updates, desktop 1.2.3), `sameRoute`,
   tests/test_stability.mjs (in CI); STABILITY-6.3.1.md; IDEAS.md. 199 settings in 22 groups.
+- 6.5: Spider at work (`lib/moves.js` STATIONS, ACTS, makeMove, MoveLog; `lib/moves-draw.js` MovesView,
+  showMoves, movesLegend; `engine.js move` and the moves said in runAgent, begin/end, Pause/Resume/STOP,
+  engine-research (Ask, Research, Read site's readers), engine-loop (Boba), engine-replay (replayed and learned
+  skills), engine-swarm (workers); the panel's schedules, phone alerts and commands from afar), the panel's board
+  and SPHERE's card (`moves-sync`), the Debug page's "Spider at work", the bay's part, tips and history,
+  MILLENNIUM UI-MOVES (122 pieces), "Prove it" test moves, lab test 98zb, Node test_moves (in CI). 202 settings in
+  22 groups (`movesOn`, `movesKeep`, `movesLines`).
 
 ## Outstanding requirements
-1. Verify on the owner's HP (nothing 4.x, 5.x or 6.x has run on Windows): install the newest zip (6.4, U0-U7 by hand),
-   PART 5, PART 6, PART 7 D1-D12 (still not done for 3.1 either), PART 10 S1-S29 (S11-S14 are the 5.0 checks,
+1. Verify on the owner's HP (nothing 4.x, 5.x or 6.x has run on Windows): install the newest zip (6.5, U0-U7 by hand),
+   PART 5, PART 6, PART 7 D1-D12 (still not done for 3.1 either), PART 10 S1-S30 (S11-S14 are the 5.0 checks,
    S15 the 5.1 check, S16 the page spider, S17-S21 the 6.0 checks, S22-S25 the 6.1 checks, S26 the 6.2 check,
-   S27 the 6.3 check, S28 the 6.4 readers),
+   S27 the 6.3 check, S28 the 6.4 readers, S29 the 6.5 Spider at work),
    PART 11 with a real phone. The page spider's speed on the HP (a 4 GB machine) is unmeasured: if it stutters, "Less motion" or
    Quick are the fixes, and a report says which. How many swarm windows the HP takes is unmeasured too (2 or 3
    is the guess in the help), and so is the live wall's cost there (one picture at a time, at most one every
@@ -377,6 +388,13 @@ Linux lab only.
   failure dump showed only older log lines. Dumps now show the newest lines; if it fails again, read them.
 
 ## Verification evidence (Linux lab only; nothing has run on Windows)
+- 6.5.0 on `spider/6.5-moves`: `python -W default -m unittest tests.test_helper tests.test_spider2` = 145 run
+  in 1125 s, OK, 3 skipped (no tkinter), on the final code. New: test 98zb (Spider at work: the gate while waiting, SPHERE mid-task,
+  the moves after two Allows, a command from afar as a bead, a click on a station, the key, the Debug page, the
+  switch); 47 expects UI-MOVES. Node 156/156 in 12 suites (new: test_moves, 13); stability 46 checks, 0 unmet;
+  helper 36/36; `make_lego.py --check` ok. Lab evidence 6.5.0: 112 records, 101 passed, none failed, 11 "not
+  tested here" (9 Windows-only, plus DK-NOTE and DK-CONFIG); UI-MOVES GREEN. The first full run failed 47 and 98zb
+  (fixed: see WORKLOG); the second and third were green. Spider at work has met only the lab's sample pages and fake AI.
 - 6.4.0 on `spider/6.4-readers`: `python -W default -m unittest tests.test_helper tests.test_spider2` = 144 run
   in 1124 s, OK, 3 skipped (no tkinter). New: test 98za (readers at once, slow garden, request log), 55 checks Go
   after a scheduled task, 47 expects AG-READERS, the helper's locked-manifest test. Node 143/143 in 11 suites (new:
@@ -481,13 +499,13 @@ Linux lab only.
 
 ## Next executable step
 Owner: say whether to push `spider/6.0-swarm-brains-remote`, `spider/6.1-live`, `spider/6.2-web`,
-`spider/6.3-changes` and `spider/6.4-readers` to GitHub, and whether "singularity" means what IDEAS.md assumes
+`spider/6.3-changes`, `spider/6.4-readers` and `spider/6.5-moves` to GitHub, and whether "singularity" means what IDEAS.md assumes
 (every Caveman Focus part joined into one Spider, 6.6). The owner plans to
 keep building toward 10.0 before the next HP test, with a download at each version. When the HP test comes:
 install the newest zip by hand (U0-U7 in INSTRUCTIONS.txt: not the green bar while the helper is 3.1.1), then
-PART 10 (S1-S29; S15, S20 and the website part of S25
+PART 10 (S1-S30; S15, S20 and the website part of S25
 need Rev L live on cavemanfocus.si; S16 is the page spider; S17-S21 are the 6.0 checks; S22-S25 the 6.1 checks;
-S26 the 6.2 web; S27 the 6.3 what changed; S28 the 6.4 readers; S29 "Prove it" again),
+S26 the 6.2 web; S27 the 6.3 what changed; S28 the 6.4 readers; S29 the 6.5 Spider at work; S30 "Prove it" again),
 PART 11 with your phone, and send the "Report a problem" file. Look at the website's
 `sphere/rev-l-living-network` (now also Spider's Stop, Pause, Resume and Status buttons and the task line, each
 only when Spider allows them) and say when to merge it to main, which publishes cavemanfocus.si. A session: if the

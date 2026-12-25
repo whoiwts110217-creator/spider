@@ -109,6 +109,8 @@ LAB_BLOCKS = {
     # 6.3: what changed
     "test_98z_what_changed_since_spider_last_read_the_site": ["UI-CHANGES", "SCH-SITE", "UI-WEB", "UI-SPHERE"],
     "test_98za_several_readers_read_one_site_each_with_its_own_spider": ["AG-READERS", "UI-WEB", "UI-SPHERE"],
+    # 6.5: every move on screen
+    "test_98zb_spider_at_work_draws_every_move": ["UI-MOVES", "UI-SPHERE", "AG-MISSION"],
 }
 
 CHROME = shutil.which("google-chrome") or shutil.which("chromium") or find_browser()
@@ -1199,7 +1201,8 @@ class Spider2(unittest.TestCase):
                   "RC-LIVE", "RC-SCREEN", "UI-WALL",                                                                    # 6.1
                   "UI-WEB",                                                                                             # 6.2
                   "UI-CHANGES", "SCH-SITE",                                                                             # 6.3
-                  "AG-READERS"):                                                                                        # 6.4
+                  "AG-READERS",                                                                                         # 6.4
+                  "UI-MOVES"):                                                                                          # 6.5
             self.assertIn(b, passed)
         desk = [x for x in r["records"] if x["block"].startswith("DK-") and x["block"] != "DK-NOTE"]
         self.assertTrue(desk and all(x["pass"] is None for x in desk), "off Windows the desktop pieces are 'not testable here', not passed")
@@ -4031,6 +4034,88 @@ class Spider2(unittest.TestCase):
                 H.wait_idle(30)
             H.settings(crawlReaders=1)
             H.js("window.spider.webMemory.forget(%s)" % json.dumps(origin))
+
+    def test_98zb_spider_at_work_draws_every_move(self):
+        """6.5: "Spider at work": each move the engine makes is drawn in the panel and on SPHERE, with its
+        words under the picture; a gate on the You thread while Spider waits for you; clicking a station says
+        what it is; switched off, no picture and no moves."""
+        H.reset_settings()
+        page = self.work("/shop")
+        H.go("do", "Sign me up for the newsletter with bob@example.com")
+        H.wait_card("approve")
+        mv = self.until(lambda: (lambda m: m if m and m["shown"] and m["log"]["gate"] else None)(H.js("window.spider.moves()")), 15, "the gate on the You thread")
+        log = mv["log"]
+        self.assertEqual(log["state"], "waiting")
+        self.assertIn("spider:start", log["acts"])
+        self.assertEqual(log["acts"][-1], "you:wait")
+        self.assertTrue(any("Waiting for your yes" in ln for ln in mv["lines"]), mv["lines"])
+        self.assertIn("waiting for you", H.js("document.querySelector('#mv_sum').textContent"))
+        # SPHERE opens while Spider waits: it asks for the moves so far, then follows each one
+        sp = self.sphere_tab(open_one=True)
+        got = self.until(lambda: (lambda m: m if m and m["shown"] and m["log"]["gate"] else None)(sp.js("window.sphere.state().moves")), 20, "SPHERE's picture")
+        self.assertEqual(got["log"]["acts"], log["acts"])
+        H.press("Allow")
+        H.wait_card("approve")
+        H.press("Allow")
+        H.wait(lambda s: s["result"] is not None, 60, "a result")
+        H.wait_idle()
+        self.assertIn("Thanks for subscribing, bob@example.com", page.js("document.body.innerText"))
+        mv = H.js("window.spider.moves()")
+        if mv["hidden"]:                                                               # (the work page was in front)
+            self.assertEqual(mv["beads"], 0, "a page you are not looking at animates nothing; it draws everything at rest")
+        acts = mv["log"]["acts"]
+        for want in ("you:yes", "page:step", "page:result", "spider:end"):
+            self.assertIn(want, acts)
+        self.assertEqual([x for x in acts if x.startswith("spider:")][-1], "spider:end")
+        self.assertIn(acts[-1], ("spider:end", "tools:learned"), "after the end, only what the task taught")
+        self.assertEqual(mv["log"]["ended"]["color"], "done")
+        self.assertFalse(mv["log"]["gate"])
+        self.assertEqual(mv["log"]["now"], "")
+        self.assertGreaterEqual(mv["log"]["per"]["you"]["count"], 4)                  # two waits, two yeses
+        self.assertTrue(any("You said yes" in ln for ln in mv["lines"]) or any("Task T-" in ln for ln in mv["lines"]), mv["lines"])
+        # SPHERE followed live, move for move
+        sp_moves = self.until(lambda: (lambda m: m if m and m["log"]["ended"] else None)(sp.js("window.sphere.state().moves")), 10, "SPHERE's end")
+        self.assertEqual(sp_moves["log"]["acts"], acts)
+        # in front, a real move runs as a bead and comes to rest: a command from afar (done or refused, it is a move)
+        self.panel_in_front()
+        run0 = H.js("window.spider.moves()")["beadsRun"]
+        H.js("window.spider.remoteCommand('status', 'sphere').then(() => true)")
+        got = self.until(lambda: (lambda m: m if m["beadsRun"] > run0 else None)(H.js("window.spider.moves()")), 10, "a bead for the command")
+        self.assertEqual(got["log"]["acts"][-1], "phone:command")
+        self.until(lambda: (lambda m: m if m["beads"] == 0 and m["beadsDone"] == m["beadsRun"] else None)(H.js("window.spider.moves()")), 10, "the bead to rest")
+        self.assertTrue(any("From " in ln and "status" in ln for ln in H.js("window.spider.moves()")["lines"]), H.js("window.spider.moves()")["lines"])
+        # "what am I looking at": a click on the Page station says what it is and its last move
+        H.js("(() => { const c = document.querySelector('#mv_canvas'); const r = c.getBoundingClientRect(); const p = window.spider.moves().stations.page;"
+             " c.dispatchEvent(new MouseEvent('click', {clientX: r.left + p.x, clientY: r.top + p.y, bubbles: true})); return true; })()")
+        info = H.js("document.querySelector('#mv_info').textContent")
+        self.assertIn("Page: the web page Spider works on", info)
+        self.assertIn("the last:", info)
+        # the key names every station
+        key = H.js("document.querySelector('#mv_key').textContent")
+        for word in ("Page", "AI", "Tools", "Python", "You", "Windows", "Clock", "Phone", "gate: waiting for you"):
+            self.assertIn(word, key)
+        # switched off: the picture goes at once, and the next task draws nothing
+        # the Debug page says it too
+        dp = H.own_page("debug.html")
+        try:
+            dp.js("document.querySelector('[data-tab=now]').click(); true")
+            self.wait_page(dp, "/Spider at work/.test(document.querySelector('#nowfacts').innerText)", "the panel's facts")
+            now = dp.js("document.querySelector('#nowfacts').innerText")
+            self.assertRegex(now, r"Spider at work\s+on · \d+ moves this task, finished \(")
+            self.assertRegex(now, r"\d+ beads ran, \d+ arrived")
+        finally:
+            dp.close()
+        total = H.js("window.spider.moves()")["log"]["total"]
+        H.settings(movesOn=False)
+        self.until(lambda: not H.js("window.spider.moves()")["shown"], 10, "the picture to go")
+        page2 = self.work("/shop")
+        H.go("do", "Sign me up for the newsletter with bob@example.com")
+        self.press_until_idle(timeout=90)
+        self.assertIn("Thanks for subscribing", page2.js("document.body.innerText"))
+        after = H.js("window.spider.moves()")
+        self.assertEqual(after["log"]["total"], total, "no moves while switched off")
+        self.assertFalse(after["shown"])
+        H.settings(movesOn=True)
 
     def test_98w_every_window_spider_opens_fits_the_screen(self):
         """6.0: the swarm's windows, Spider's AI window and the panel's own window are cut to the screen

@@ -106,3 +106,14 @@ body.cf { overflow: hidden; display: flex; flex-direction: column; height: 100vh
 .webcard .wchg .ring { display: inline-block; width: 9px; height: 9px; border-radius: 50%; border: 2px solid currentColor; vertical-align: -1px; margin: 0 3px 0 7px; }
 .webcard .wchg .ring.dash { border-style: dashed; }
 .webcard .wchg .legend { display: block; margin-top: 2px; color: var(--cf-ink-3); font-weight: 500; }
+/* Spider at work (6.5): every move Spider makes, drawn as it happens (lib/moves-draw.js) */
+.movescard { background: radial-gradient(120% 90% at 50% 50%, color-mix(in srgb, var(--cf-cyan) 9%, var(--cf-glass)), var(--cf-glass)); }
+.movescard .mvcanvas { display: block; width: 100%; height: 290px; }
+.mvlist { list-style: none; margin: 6px 0 0; padding: 0; font-size: 12px; color: var(--cf-ink-2); }
+.mvlist li { display: flex; gap: 6px; align-items: baseline; padding: 1px 0; overflow-wrap: anywhere; }
+.mvlist li b { color: var(--cf-ink); font-weight: 600; white-space: nowrap; }
+.mvwhen { font: 500 10.5px var(--cf-font-mono); color: var(--cf-ink-3); white-space: nowrap; }
+.mvdot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; flex: none; align-self: center; }
+.mvlegend { display: flex; flex-wrap: wrap; gap: 3px 10px; margin-top: 6px; font-size: 11px; color: var(--cf-ink-3); }
+.mvlegend .mvkey { display: inline-flex; align-items: center; gap: 4px; cursor: help; }
+.mvlegend .mvmarks { flex: 1 1 100%; margin-top: 2px; }

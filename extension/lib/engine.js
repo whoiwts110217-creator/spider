@@ -31,6 +31,9 @@ import { Swarm, swarmCounts } from './engine-swarm.js';
 import { resolveControl, targetFrom } from './semantic-controls.js';
 import * as P from './policy.js';
 import { debug } from './debug.js';
+import { makeMove, stationOfRoute } from './moves.js';
+
+const MODE_WORD = { ask: 'Question', research: 'Research', crawl: 'Read site', do: 'Task' };   // (6.5: the start and end moves)
 
 // Steps that can open a new tab (Spider looks for one after them), and steps whose effect
 // on the page Spider watches load (the quick page check, Settings, Limits and speed).
@@ -138,6 +141,7 @@ export class Engine {
     this.pausedFrom = from || 'panel';
     for (const w of this.workers || []) w.pauseTask(from);    // a swarm: every worker pauses at its next safe point
     this.signal({ paused: true });
+    if (!this.worker) this.move('', 'pause', `Pause pressed (${from || 'panel'}): Spider holds at its next safe point`);
     return true;
   }
 
@@ -146,6 +150,7 @@ export class Engine {
     this.paused = false;
     for (const w of this.workers || []) w.resumeTask();
     this.signal({ paused: false });
+    if (!this.worker) this.move('', 'resume', 'Resumed: Spider carries on');
     return true;
   }
 
@@ -163,6 +168,7 @@ export class Engine {
   }
 
   stop() {
+    if (!this.worker && (this.busy || this.looping) && !this.stopped) this.move('', 'stop', 'STOP pressed: everything stops');
     this.paused = false;
     this.stopped = true;
     for (const w of this.workers || []) w.stop();   // a swarm: STOP stops every worker
@@ -179,6 +185,18 @@ export class Engine {
     R.emit('state', { live: this.live, ran: !!patch.last });   // ran: a step just ran (SPHERE's "Recent steps", 6.1)
     if (!this.worker) this.shareSphere();         // (the SPHERE website hears the swarm as one Spider)
     this.crawlState();                            // the spider on the page (engine-crawl.js), during a task
+  }
+
+  // 6.5: one move, for the pictures of everything Spider does (lib/moves.js, lib/moves-draw.js): the panel's
+  // "Spider at work" board, SPHERE's card and the Debug page draw it. A swarm worker's moves carry its number.
+  // A picture never breaks a task: anything wrong here is dropped.
+  move(station, act, text, o = {}) {
+    try {
+      if (!this.ui || !this.ui.move || (this.settings && this.settings.movesOn === false)) return null;
+      const m = makeMove(station, act, text, Object.assign({ tid: this.tid || '', worker: this.worker ? this.worker.n : 0 }, o));
+      if (m) this.ui.move(m);
+      return m;
+    } catch (e) { return null; }
   }
 
   // The SPHERE website may show what Spider is doing, only if you turned that on
@@ -308,10 +326,13 @@ export class Engine {
         await this.silk.append('SPIDER', 'INTENT', `TASK ${this.tid} START mode=${mode}${extra ? ' ' + extra : ''} :: ${clean(text, 250)}`);
       });
     } catch (e) { this.releaseTask?.(); this.releaseTask = null; this.busy = false; throw e; }
+    this.taskMode = mode;
+    if (mode !== 'do') this.move('', 'start', `${MODE_WORD[mode] || mode} ${this.tid}: ${clean(text, 160)}`);   // (Do it says its own, with where the task came from)
     return this.tid;
   }
 
   async end(status, note, finalize) {
+    if (this.taskMode && this.taskMode !== 'do') this.move('', 'end', `${MODE_WORD[this.taskMode] || this.taskMode} ${this.tid} ${status}${note ? ': ' + note : ''}`, { status });
     try {
       await this.silk.append('SPIDER', 'RESULT', `TASK ${this.tid} ${status}${note ? ' :: ' + clean(note, 300) : ''}`);
       if (finalize) await finalize();
@@ -517,6 +538,7 @@ export class Engine {
       }
     };
     this.signal({ state: 'thinking', tid: this.tid, task, step: 0, cap: 'Starting', next: '', last: '', made: [], route: '', waitWhy: '', waitSetting: '', source: ctx.source, selftest: !!opts.selftest });
+    this.move('', 'start', `Task ${this.tid}${ctx.source && ctx.source !== 'panel' ? ' (from ' + ctx.source + ')' : ''}: ${task}`);
     try {
       await this.holdIfPaused(); this.check();
       this.ui.status('Starting', 'work');
@@ -608,10 +630,10 @@ export class Engine {
           : `STEP ${step}\nPAGE: ${host(info.url)} -- the user's settings block this site: Spider does not read it or act on it here (${siteOk.why}). Use goto to go to another site, or done.`;
         // A saved recipe supplies the next step when it still fits this page; the AI only
         // comes in where it does not (and at the end, to read the result and finish).
-        let action = null, replaying = false;
+        let action = null, replaying = false, from = '';
         if (ctx.recipe) {
           const m = this.recipeNext(ctx, obs, info);
-          if (m.action) { action = m.action; replaying = true; if (m.guess) await this.noteControlGuess(ctx, m.guess); }
+          if (m.action) { action = m.action; replaying = true; from = 'skill'; if (m.guess) await this.noteControlGuess(ctx, m.guess); }
           else await this.stopRecipe(ctx, m.fail);
         }
         // Spider's own brain: the task's plain steps, without the AI, until it is not sure.
@@ -661,6 +683,8 @@ export class Engine {
           ctx.aiTurns++;
           this.ui.status(`Thinking (${ctx.chat.label()})`, 'work');
           this.signal({ state: 'thinking', step, cap: `Thinking (${ctx.chat.label()})`, url: info.url });
+          this.move('ai', 'ask', `Asked ${ctx.chat.label()} for step ${step}`, { who: ctx.chat.label() });
+          from = 'ai';
           const tThink = Date.now();
           let reply = await this.think(msg, ctx);
           debug('engine', 'think', { step, ms: Date.now() - tThink });
@@ -727,9 +751,12 @@ export class Engine {
         await this.silk.append('SPIDER', 'INTENT', `STEP ${sid} PROPOSE ${clean(desc, 200)}${action.why ? ' :: ' + clean(action.why, 150) : ''}`);
         this.ui.log('→', desc + (action.why ? ' - ' + action.why : ''));
         this.signal({ next: desc, route: B.routeOf(action.action) });       // where it goes, before it runs
+        if (from === 'ai') this.move('ai', 'answer', `${ctx.chat ? ctx.chat.label() : 'The AI'}: ${desc}`, { who: ctx.chat ? ctx.chat.label() : '' });
+        else if (from === 'skill') this.move('tools', 'replay', `A learned step: ${desc}`);
         if (ctx.aiGuess && action.action !== 'done') {
           const g = await this.addGuess(ctx, 'ai-step', ctx.aiGuess.sure, ctx.aiGuess.what || desc);
           ctx.stepGuess = g.id;
+          this.move('tools', 'guess', `A guess${g.sure != null ? ` (${g.sure}% sure)` : ''}: ${ctx.aiGuess.what || desc}`);
           this.ui.log('🤔', `${ctx.chat ? ctx.chat.label() : 'The AI'} is guessing${g.sure != null ? ` (${g.sure}% sure)` : ''}: ${ctx.aiGuess.what || desc}`);
         }
 
@@ -832,7 +859,10 @@ export class Engine {
         if (pol.mode === 'ask') {
           this.ui.status('Waiting for you', 'wait');
           this.signal({ state: 'waiting', cap: 'Waiting for you', waitWhy: pol.why || '', waitSetting: pol.setting || '' });   // why it waits, in words
+          this.move('you', 'wait', `Waiting for your yes: ${desc}${pol.why ? ' (' + pol.why + ')' : ''}`);
           const d = await this.approve(this.work, action, desc, pol);
+          this.move('you', d === 'stop' || d === 'skip' ? 'no' : 'yes', d === 'auto' ? `Allowed after the countdown: ${desc}` : d === 'skip' ? `Skipped: ${desc}`
+            : d === 'stop' ? 'You pressed Stop' : `${this.approvedBy === 'page' ? 'A script on the page' : 'You'} said yes${d === 'trust' ? ' (trusted for this task)' : ''}: ${desc}`);
           if (d === 'auto') {
             const secs = pol.secs;
             await this.silk.append('AUTO', 'DECISION', `STEP ${sid} ALLOW auto-allowed after ${secs}s (Keeper's setting ${pol.setting})`);
@@ -856,6 +886,8 @@ export class Engine {
         }
         this.ui.status('Working', 'work');
         this.signal({ state: B.capOf(action.action), cap: B.capLabel(action.action), waitWhy: '', waitSetting: '' });
+        const station = action.action === 'done' ? '' : stationOfRoute(B.routeOf(action.action));
+        if (station) this.move(station, 'step', desc);
         this.spawned = [];
         if (!off && ((this.settings.learn !== false && !opts.noLearn) || ctx.queue.length || ctx.recipe)) ctx.bodyBefore = await this.work.dom('body').catch(() => '');   // to see what this step makes appear
         const tAct = Date.now();
@@ -899,6 +931,7 @@ export class Engine {
         ctx.history.push(`${step}. ${desc} -> ${result.split('\n')[0].slice(0, 120)}`);
         sigs.push(desc + '|' + result.slice(0, 60));
         this.signal({ last: result.split('\n')[0].slice(0, 220), made: ctx.made.slice(-6) });
+        if (station) this.move(station, /^FAILED|^BLOCKED|^ERROR/.test(result) ? 'failed' : 'result', result.split('\n')[0]);
         await this.afterStep(ctx, action, el, obs, info, result, desc, replaying);
         await remember(info.url);
         const gap = Number(this.settings.stepDelayMs) || 0;
@@ -915,6 +948,7 @@ export class Engine {
       // The final state goes out BEFORE Spider says it is free, so nothing (SPHERE, the
       // panel, a test) ever sees "thinking" on a task that has already ended.
       this.signal({ state: status === 'DONE' ? 'done' : (status === 'FAILED' ? 'error' : 'idle'), cap: status, result: note.slice(0, 300), next: '', route: '', waitWhy: '', waitSetting: '' });
+      this.move('', 'end', `Task ${this.tid} ${status}${note ? ': ' + note : ''}`, { status });
       this.crawlStop();                           // (the spider has its last word: done, a problem, or stopped, and leaves)
       // 6.4: guesses settled, what the task taught saved and the cut-off record cleared BEFORE Spider says it
       // is free, so a task started the moment this one ends finds the skill this one taught (before 6.4 they

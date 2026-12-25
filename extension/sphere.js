@@ -22,6 +22,7 @@ import { stepKind } from './lib/live.js';
 import { SWARM_COLORS } from './lib/engine-swarm.js';
 import { WebView, showChanges } from './lib/web-draw.js';
 import { knotWords } from './lib/web.js';
+import { MovesView, showMoves, movesLegend } from './lib/moves-draw.js';
 
 const $ = (s) => document.querySelector(s);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -926,6 +927,37 @@ function webHeard(m) {
   } else webSync();                                    // joined late, or missed some: ask for the web so far
 }
 
+// 6.5: Spider at work, bigger. The panel sends each move; opened in the middle of a task (or after one),
+// this card asks the panel for the moves so far. Only real moves are drawn (lib/moves-draw.js).
+let mv = null, mvPick = null, mvAsked = 0, mvTotal = -1;
+const MV_HELP = 'Click a station, or Spider in the middle, to see what it is and its last move.';
+function mvMake() {
+  if (mv) return mv;
+  mv = new MovesView($('#mvs_canvas'), { big: true, calm: () => calm, onPick: (s) => { mvPick = s; mvInfo(); } });
+  movesLegend($('#mvs_key'));
+  return mv;
+}
+function mvInfo() { $('#mvs_info').textContent = mvPick === null || mvPick === undefined || !mv ? MV_HELP : mv.log.explain(mvPick); }
+function mvShow() {
+  const on = !!(mv && mv.log.list.length);
+  $('#movescard').classList.toggle('hidden', !on);
+  if (!on) return;
+  $('#mvs_sum').textContent = mv.log.summary();
+  showMoves($('#mvs_list'), mv.log, 8);
+  mvInfo();
+}
+function mvSync() {
+  if (Date.now() - mvAsked < 1500) return;
+  mvAsked = Date.now();
+  R.emit('cmd', { cmd: 'moves-sync' });
+}
+function mvHeard(m) {
+  if (m.type === 'moves') { mvMake().load(m.list || []); mvTotal = Number(m.total) || 0; mvShow(); return; }
+  if (!m.m) return;
+  if (mvTotal >= 0 && Number(m.total) === mvTotal + 1) { mvMake().add(m.m); mvTotal = Number(m.total); mvShow(); }
+  else mvSync();                                       // joined late, or missed one: ask for the moves so far
+}
+
 // ---------------------------------------------------------------- live
 let rebuildTimer = null;
 const soon = (ms = 700) => { clearTimeout(rebuildTimer); rebuildTimer = setTimeout(rebuild, ms); };
@@ -933,6 +965,7 @@ const soon = (ms = 700) => { clearTimeout(rebuildTimer); rebuildTimer = setTimeo
 R.listen((m) => {
   if (!m) return;
   if (m.type === 'web') { webHeard(m); return; }
+  if (m.type === 'move' || m.type === 'moves') { mvHeard(m); return; }
   if (m.type === 'state' && m.live) {
     if (m.live.worker) { seeWorker(m.live, m.ran); dirty = true; return; }      // a swarm worker: its own line (6.1)
     const prev = live;
@@ -989,7 +1022,8 @@ if (PROBE) {
 window.sphere = {
   state: () => ({ nodes: G.nodes.length, edges: G.edges.length, selected, info: $('#info').innerText, live, actions: (G.actions || []).slice(), ids: G.nodes.map((n) => n.id),
     workers: [...workers.entries()].sort((a, b) => a[0] - b[0]).map(([n, w]) => ({ n, tid: w.tid || '', state: w.state || '', step: w.step || 0 })),
-    trail: trail.map((t) => Object.assign({}, t)), web: web ? web.state() : null }),
+    trail: trail.map((t) => Object.assign({}, t)), web: web ? web.state() : null,
+    moves: mv ? Object.assign(mv.state(), { shown: !$('#movescard').classList.contains('hidden'), lines: [...document.querySelectorAll('#mvs_list li')].map((li) => li.textContent) }) : null }),
   select, rebuild,
   doCoverage,
   find: (q) => G.nodes.filter((n) => n.label.toLowerCase().includes(String(q).toLowerCase())).map((n) => n.id),
@@ -1017,5 +1051,6 @@ window.sphere = {
   else if (p) select(p.id);
   requestAnimationFrame(frame);
   webSync();                                           // a read going on (or just done): its web
+  mvSync();                                            // 6.5: Spider at work, the moves so far
   if (PROBE) R.emit('probe-ready', { nonce: PROBE });
 })().catch((e) => { document.body.prepend(Object.assign(document.createElement('pre'), { textContent: 'SPHERE could not start: ' + (e.stack || e) })); });

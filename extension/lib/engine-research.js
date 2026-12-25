@@ -80,6 +80,7 @@ export const Research = {
     if (!chat) return { ai: name, label: this.label(name), status: 'SKIPPED', text: '' };
     try {
       this.ui.status(`Asking ${chat.label()}`, 'work');
+      this.move?.('ai', 'ask', `Asked ${chat.label()}`, { who: chat.label() });
       let r = await chat.send(prompt);
       if (r.status === 'BLOCKED') {
         const pick = await this.ui.choice(`Ask ${chat.label()} again?`,
@@ -101,6 +102,7 @@ export const Research = {
         if (pick === 'again') r = await chat.send(prompt);
       }
       this.ui.log(r.status === 'OK' ? '✓' : '⚠', `${chat.label()}: ${r.status === 'OK' ? `answered (${r.text.length} characters)` : (r.error || r.status)}`);
+      this.move?.('ai', r.status === 'OK' ? 'answer' : 'noanswer', `${chat.label()}: ${r.status === 'OK' ? `answered (${r.text.length} characters)` : (r.error || r.status)}`, { who: chat.label() });
       return Object.assign({ ai: name, label: chat.label() }, r);
     } finally {
       await chat.release();
@@ -394,6 +396,7 @@ export const Research = {
     const lines = st.crawlChangeLines == null ? 8 : Math.max(0, Number(st.crawlChangeLines) || 0);
     const mem = {}, tried = new Set(), parentOf = new Map(), slots = [], live = new Map();
     let changes = null;
+    this.crawlReadersNow = readers;
     this.webSay({ op: 'start', url: start, pages: maxPages, depth: depthMax, most: Number(st.crawlWebMost) || 150, since: before ? before.at : '', remember, afresh, readers });
     let status = 'DONE', note = '';
     try {
@@ -523,6 +526,17 @@ export const Research = {
   // board and SPHERE. Drawing never stops or slows a read.
   webSay(ev) {
     try { if (this.ui && this.ui.web) this.ui.web(ev); } catch (e) { /* a drawing problem is not a reading problem */ }
+    // 6.5: each page a reader starts, reads or cannot read is a move too ("Spider at work")
+    if (ev && (ev.op === 'go' || ev.op === 'read' || ev.op === 'fail' || ev.op === 'skip')) {
+      const path = (() => { try { const u = new URL(ev.url); return (u.pathname + u.search).slice(0, 120) || '/'; } catch (e) { return String(ev.url || '').slice(0, 120); } })();
+      const who = Number.isFinite(ev.reader) && (this.crawlReadersNow || 1) > 1 ? `reader ${ev.reader + 1}` : '';
+      if (ev.op === 'go') this.move?.('page', 'read', `${who ? who[0].toUpperCase() + who.slice(1) + ' reads' : 'Reading'} ${path}`, { who });
+      else if (ev.op === 'read') this.move?.('page', 'result', `Read ${ev.title ? '"' + clean(ev.title, 60) + '"' : path} (${ev.chars || 0} characters)`, { who });
+      else if (ev.op === 'skip') {                // grey: robots.txt said no after the walk there (a link your lists rule out is never walked to: no move)
+        if (Number.isFinite(ev.reader)) this.move?.('page', 'skipped', `Not read ${path}: ${clean(ev.why || 'a rule said no', 80)}`, { who });
+      }
+      else this.move?.('page', 'failed', `Could not read ${path}${ev.why ? ': ' + clean(ev.why, 80) : ''}`, { who });
+    }
   },
 
   // ---------------------------------------------------------------- report

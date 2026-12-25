@@ -841,3 +841,79 @@ have met only the lab's sample garden site.
   done at 19.6 s; the lab server's log: 17 pages asked for, each at least 0.30 s after the one before (the pause),
   11 asked while the one before was still coming. Sent with IDEAS.md.
 
+
+# Spider 6.5 (2026-12-25): Spider at work, every move on screen
+
+- Why: the owner, on 12-25: "I want visuals of everything spider does" (with "perfect ui"). 5.2 drew the page
+  spider and 6.2 Read site's web; the rest of Spider's work (Do it's steps and approvals, the AIs asked, the
+  Boba loop, swarms, schedules, phone alerts and commands, learned and replayed skills) was words only.
+  IDEAS.md plans 6.5 as "Every move on screen" (sections R, C, O, Y).
+- `lib/moves.js` (new): one map from event to picture. Eight stations around Spider (page, ai, tools, python,
+  you, windows, clock, phone; each with its words, colour, place on the ring and what it means), 24 acts (each
+  with its words, direction and colour; `wait` opens the gate on the You thread, `yes`/`no` shut it, `end` ends
+  the task), `makeMove` (null for an unknown station or act: the picture never guesses; text cut to 220
+  characters, one line) and `MoveLog`: the moves kept (Settings, "Moves kept", 200), this task's moves per
+  station (count, last, ok, bad), who at each station (each AI, schedule, channel), the station working now,
+  the gate (per swarm worker: shut only when every worker that waited has its answer or ended), paused,
+  stopping, the end, the state word for Spider's colour, `summary()` and `explain(station)` for "what am I
+  looking at". A schedule coming due or a command from afar just before a task leads into that task's
+  picture (under 60 s); an alert, a learned skill or a late result after a task's end stays with that task.
+- `lib/moves-draw.js` (new): `MovesView`, the canvas board. Spider in the middle of a small orb web with a
+  thread to each station; a bead runs along the thread for each move (650 ms, eased, with a short trail), the
+  station rings once as it arrives (460 ms), Spider turns to face the station (260 ms) and that thread is lit;
+  the gate on the You thread, two bars for a pause, and Spider in the colour of the end. Each station shows
+  this task's count, a green or red dot for its last move and a dot per AI/schedule/channel. A frame is drawn
+  only while a bead, ring or turn is on its way. At most 24 beads at once (the oldest finish at once). With
+  Less motion, or while the page is hidden (`document.hidden`; on `visibilitychange` to hidden everything
+  comes to rest), moves are drawn at rest. `showMoves` (the text twin: the newest moves in words) and
+  `movesLegend` (each station with what it means on hover, and every mark).
+- The engine says each move once (`engine.js move(station, act, text, o)`: tags the task and the swarm
+  worker, returns null when the panel has no picture or `movesOn` is off, and never throws into a task):
+  Do it (start; each AI asked and its answer, or a replayed skill; a guess; waiting for you and your yes or
+  no; each step at its route's station and its result or failure; the end), Ask/Research (each AI asked and
+  its answer or no answer), Read site (each page started and read or failed, with the reader's number when
+  several read), the Boba loop (each run asks Boba, and its answer), skills (replayed, learned), a swarm
+  (its start and end; each worker's moves with its number, through `workerUi`), Pause, Resume and STOP. The
+  panel adds a schedule coming due, phone alerts (accepted or refused by the phone service) and commands from
+  afar (green: done; red: refused). The mixins call `this.move?.(...)`, so a pretend engine without it (the
+  Node reader tests) works as before.
+- Panel: the "Spider at work" section above the swarm board (shown with the first move), its summary line,
+  the canvas, the line a click on a station writes, the list and the key. `R.emit('move')` for each move, and
+  `moves-sync` gives SPHERE the moves so far. `window.spider.moves()` and `movesList(n)` for the tests. SPHERE:
+  a bigger card above Spider's web; a late SPHERE asks for the moves so far and draws them at rest; a missed
+  move (the running total jumps) asks again.
+- Settings (Look and feel): `movesOn` (on), `movesKeep` (20 to 5000, 200), `movesLines` (1 to 30, 6). 202
+  settings. Nothing else changed; no limit added or tightened.
+- Debug page, What Spider is doing: "Spider at work" (the summary, the moves kept, the beads that ran and
+  arrived, whether the panel is hidden, whether the gate is shut); each move is a `moves` line in the live log
+  at the trace level. The owner's bay: a "Spider at work" part on the map with its wires, two tips and the 6.5
+  history line. MILLENNIUM: piece UI-MOVES (122 pieces); "Prove it on this PC": `t_moves` (Read site reads six
+  garden pages; each page started and read is a move, from start to end, drawn in the panel with its words).
+- Found while building it: `MoveLog` had a `state` field and a `state()` method (the field won and SPHERE's
+  `state()` call broke: renamed the field `doing`); a hidden panel ran beads it would never show (the lab's
+  panel is often behind the work page; now drawn at rest); the reader tests' pretend engine had no `move`
+  (the mixins call it optionally now); the self-test counted moves left over from the test before it, and
+  in the full lab other moves at the same time (it counts only its own read's moves now, by the task number).
+  The first full 6.5 lab run failed two tests: 47, because the bay's new "Spider at work" part had no state
+  in words and the bay's check waits for every part (the part now says how it is: switched off, the moves
+  so far, or what it keeps); and 98zb, because a new task dropped the beads still on their way without
+  counting them as finished, so after enough tasks "every bead that ran has finished" never came true (a
+  new task, a loaded snapshot, Clear and a hidden page now all finish the beads at once, counted). The demo
+  recording then showed a page robots.txt kept Spider out of as a bead out with nothing back, and words that
+  never said why: a 24th act, `skipped` (grey: a rule said no; neither red nor green in the counts), now
+  brings it back with "Not read /path: robots.txt says no". A link your Never / Only lists rule out is never
+  walked to, so it stays no move (the web draws it grey, as since 6.2).
+- Tests: tests/test_moves.mjs (new, 13): the map, the record, the log's gate and end, STOP, a swarm worker's
+  gate, what leads into a task and what belongs to the one that ended, the moves kept, the beads (start,
+  arrival, ring, turn, then nothing moves), Less motion, the 24-bead cap and a new task, a click, the words and
+  the key, `Engine.prototype.move` (tags, switch, no picture, a picture that breaks), and Read site's page
+  events as moves (read, failed, kept out by robots.txt in grey, a list-skip as no move, a reader's number). Lab test 98zb (new).
+  Test 47 expects UI-MOVES. CI runs the new Node file.
+- Verification (Linux lab only; nothing has run on Windows): `python -W default -m unittest tests.test_helper
+tests.test_spider2` = 145 run in 1125 s, OK, 3 skipped (no tkinter), on the final code (after the grey "kept
+out" move); lab evidence 6.5.0: 112 records, 101 passed, none failed, 11 "not tested here" (9 Windows-only, plus
+DK-NOTE and DK-CONFIG); UI-MOVES GREEN. Three full runs in all: the first failed 47 and 98zb (above: fixed), the
+second (1144 s) and third were green. Node 156/156 in 12 suites; `node tests/test_stability.mjs`: 46 checks, 0 unmet;
+helper 36/36; `make_lego.py --check` ok. The board was also looked at outside the suite (moves-draw.js on its own
+page, panel size and SPHERE size: the gate, a red last move, Spider facing the Clock, the end in green). Spider at
+work has met only the lab's sample pages and fake AI.

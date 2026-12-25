@@ -135,7 +135,10 @@ export const Loop = {
         this.ui.log('📮', n === 1 ? `Checking in with Boba about ${project}...` : `Reporting run ${n - 1} to Boba and asking what's next...`);
         const page = await chrome.tabs.get(workTabId).then((x) => ({ url: x.url, title: x.title })).catch(() => null);
         await this.holdIfPaused(); this.check();
+        this.move?.('ai', 'ask', `Run ${n}: asked Boba for the next task`, { who: 'Boba' });
         const reply = await this.checkInWithBoba(boba, { project, note, prev: n === 1 ? prev : null, last, n, runs, page, rules: this.rulesForBoba() });
+        this.move?.('ai', reply && (reply.task || reply.none) ? 'answer' : 'noanswer', reply && reply.none ? `Boba: nothing to do right now${reply.reason ? ' (' + B.oneLine(reply.reason, 80) + ')' : ''}`
+          : reply && reply.task ? `Boba: ${B.oneLine(reply.task, 160)}` : 'Boba gave no task', { who: 'Boba' });
         await this.holdIfPaused(); this.check();
         if (reply.none) {
           endReason = 'Boba says there is nothing to do' + (reply.reason ? ': ' + reply.reason : '');
