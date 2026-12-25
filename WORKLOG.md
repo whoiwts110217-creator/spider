@@ -834,3 +834,10 @@ none failed, 11 "not tested here" (9 Windows-only, plus DK-NOTE and DK-CONFIG); 
 it was stopped at 120 of 144 (the Go button after a scheduled task, above: fixed). Node 143/143 in 11 suites;
 `node tests/test_stability.mjs`: 46 checks, 0 unmet; helper 36/36; `make_lego.py --check` ok. Readers at once
 have met only the lab's sample garden site.
+- Delivered (12-25): Spider6.4.0.zip (918,641 bytes, sha256 5fb38633...49ffac, `git archive` of d3d9418), tested
+  unpacked: the same files as the commit, Node 143/143, LEGO check ok, helper 36/36, lab tests 01, 11, 47 and 98za
+  OK (170 s). Demo video Spider6.4-readers-demo.mp4 (38 s), recorded from the unpacked zip: Read site with three
+  readers on the lab's sample garden site (made slow, 1.1 s a page), Pause pressed at 10 s and held until 15 s,
+  done at 19.6 s; the lab server's log: 17 pages asked for, each at least 0.30 s after the one before (the pause),
+  11 asked while the one before was still coming. Sent with IDEAS.md.
+

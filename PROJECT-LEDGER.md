@@ -384,6 +384,8 @@ Linux lab only.
   evidence 6.4.0: 111 records, 100 passed, none failed, 11 "not tested here" (9 Windows-only, plus DK-NOTE and
   DK-CONFIG); AG-READERS GREEN. The run before it stopped at 120 of 144 (Go stayed off after a scheduled task:
   fixed). Readers at once have met only the lab's sample site.
+  The zip (Spider6.4.0.zip, from d3d9418) tested unpacked: same files, Node 143/143, LEGO ok, helper 36/36, lab 01,
+  11, 47 and 98za OK; demo video recorded from it.
 - 6.3.0 on `spider/6.3-changes`: `python -W default -m unittest tests.test_helper tests.test_spider2` = 142 run in
   1012 s, OK, 3 skipped (no tkinter). New: test 98z (what changed, end to end through the panel); 98y starts from a
   forgotten site; 47 expects UI-CHANGES and SCH-SITE; 88 waits for what Spider learns. Node 129/129 (new:
