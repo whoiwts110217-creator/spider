@@ -308,6 +308,9 @@ async function renderNow() {
     // 6.3
     ['What changed', s.web ? (s.web.remember === false ? 'off (Spider keeps nothing of the sites it reads)'
       : `on: Spider remembers up to ${s.web.sites} sites${s.web.numbers ? ', and ignores numbers when comparing' : ''} (Storage tab: how many now, and "Forget the sites' webs")`) : '?'],
+    // 6.4
+    ['Readers at once', s.web ? (Number(s.web.readers) > 1 ? `${s.web.readers}: Read site reads ${s.web.readers} pages at a time, each reader with its own spider; they take turns at each site, so the pause between pages still holds`
+      : '1: Read site reads one page at a time (Settings, Research and reading: "Readers at once")') : '?'],
   ];
   dl.replaceChildren(...facts.flatMap(([k, v]) => [el('dt', '', k), el('dd', '', String(v))]));
   $('#nowlog').replaceChildren(...(s.log || []).slice().reverse().map((l) => el('li', '', typeof l === 'string' ? l : `${l.icon || ''} ${l.text || JSON.stringify(l)}`)));

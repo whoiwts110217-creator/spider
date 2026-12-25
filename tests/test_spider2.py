@@ -108,6 +108,7 @@ LAB_BLOCKS = {
     "test_98y_spiders_web_draws_the_site_while_read_site_reads_it": ["UI-WEB", "UI-SPHERE"],
     # 6.3: what changed
     "test_98z_what_changed_since_spider_last_read_the_site": ["UI-CHANGES", "SCH-SITE", "UI-WEB", "UI-SPHERE"],
+    "test_98za_several_readers_read_one_site_each_with_its_own_spider": ["AG-READERS", "UI-WEB", "UI-SPHERE"],
 }
 
 CHROME = shutil.which("google-chrome") or shutil.which("chromium") or find_browser()
@@ -1197,7 +1198,8 @@ class Spider2(unittest.TestCase):
                   "AG-SWARM", "AI-OWN", "RC-REMOTE", "AI-LOCAL",                                                        # 6.0
                   "RC-LIVE", "RC-SCREEN", "UI-WALL",                                                                    # 6.1
                   "UI-WEB",                                                                                             # 6.2
-                  "UI-CHANGES", "SCH-SITE"):                                                                            # 6.3
+                  "UI-CHANGES", "SCH-SITE",                                                                             # 6.3
+                  "AG-READERS"):                                                                                        # 6.4
             self.assertIn(b, passed)
         desk = [x for x in r["records"] if x["block"].startswith("DK-") and x["block"] != "DK-NOTE"]
         self.assertTrue(desk and all(x["pass"] is None for x in desk), "off Windows the desktop pieces are 'not testable here', not passed")
@@ -1714,6 +1716,10 @@ class Spider2(unittest.TestCase):
             self.assertEqual(sc["last"]["status"], "DONE")
             self.assertFalse(sc["enabled"], "a one-time schedule turns itself off")
             self.assertIn("SCHEDULE %s ran task -> DONE" % rec["id"], "\n".join(H.silk_lines()))
+            # 6.4: once a task that a schedule started is over, Go works again (the first 6.4 lab run
+            # found it left off: the panel heard "Done" while Spider was still letting the job go)
+            self.until(lambda: not H.busy(), 30, "Spider free after the scheduled task")
+            self.assertFalse(H.js("document.querySelector('#go').disabled"), "Go works again after a scheduled task")
             kinds = [n["kind"] for n in st["notes"]]
             self.assertIn("waiting", kinds)
             self.assertIn("done", kinds)
@@ -2692,9 +2698,10 @@ class Spider2(unittest.TestCase):
             H.go("do", task)
             H.wait(lambda s: s["result"] is not None, 90, "learned")
             H.wait_idle()
-            # (Spider learns last, a moment after it is free again: wait for the skill, do not read the moment it is idle)
-            sk = self.until(lambda: H.js("window.spider.skills.loadSkills().then(s => Object.values(s).find(r => r.kind === 'learned' && r.name.startsWith('Fill in my delivery address')))"),
-                            30, "the learned skill saved")
+            # 6.4: Spider saves what a task taught BEFORE it says it is free (in 6.3 it learned a moment after),
+            # so the skill is there the moment Spider is idle: read it at once, no waiting
+            sk = H.js("window.spider.skills.loadSkills().then(s => Object.values(s).find(r => r.kind === 'learned' && r.name.startsWith('Fill in my delivery address')))")
+            self.assertTrue(sk, "the skill was saved by the time Spider said it was free")
             self.assertEqual(sk["recipe"]["finish"]["marks"], ["Address saved for Ada Lovelace: 12 Lake Road, Port Huron 48060."])
             page = self.work("/address")
             H.go("do", task)
@@ -2715,10 +2722,11 @@ class Spider2(unittest.TestCase):
             def last_task(s):
                 logs = [e["text"] for e in s["log"]]
                 return "\n".join(logs[max(i for i, t in enumerate(logs) if t.startswith("Task:")):])
-            # (4.3's "Not learned" line comes after the result, and after Spider is free again: learning runs
-            # last. The full 6.3 lab run read the log the moment the result showed and missed it once.)
-            st = H.wait(lambda s: "Not learned: the AI said this task could not be done" in last_task(s), 30, "the note that the failed run was not learned")
+            # 4.3's "Not learned" line comes after the result; 6.4: before Spider says it is free (in 6.3 it came
+            # after, and a full lab run read the log too early once), so it is there the moment Spider is idle
+            st = H.wait_idle()
             last = last_task(st)
+            self.assertIn("Not learned: the AI said this task could not be done", last)
             self.assertIn("stop fitting here (the page did not show what it showed last time)", last)
             self.assertNotIn("Finished without asking the AI", last)
             H.wait_idle()
@@ -3890,6 +3898,138 @@ class Spider2(unittest.TestCase):
             if H.state().get("busy"):
                 H.js("window.spider.engine.stop(); true")
                 H.wait_idle(30)
+            H.js("window.spider.webMemory.forget(%s)" % json.dumps(origin))
+
+    def test_98za_several_readers_read_one_site_each_with_its_own_spider(self):
+        """6.4: several readers on one site. With "Readers at once" at 3, Read site reads three pages at a
+        time, each reader with its own spider on the web (and on SPHERE). They take turns at the site: the
+        lab's server notes when each page was asked for and answered, and the site's pages were asked for
+        at least the pause apart while slow pages overlapped. The plan card says so; the same pages are
+        read as with one reader; the board and the Debug page say how many readers. Pause holds before the
+        next page (the pages being read finish) and Resume carries on; Stop ends the read with no page left
+        half-read. One reader: as before."""
+        gap = 200
+        H.reset_settings(crawlDelayMs=gap, crawlReaders=3)
+        self.panel_in_front()
+        host = urllib.parse.urlparse(H.base).netloc
+        origin = "%s://%s" % (urllib.parse.urlparse(H.base).scheme, host)
+        srv = lambda path: urllib.request.urlopen(H.srv.base + path, timeout=10).read()
+        web = lambda: H.js("window.spider.web()")
+        reading = lambda: self.until(lambda: (lambda w: w if w and w["host"] == host and not w["status"] and w["counts"]["read"] >= 2
+                                              and w["counts"]["reading"] >= 2 else None)(web()), 60, "two readers reading at once")
+        sp = None
+        try:
+            H.js("window.spider.webMemory.forget(%s)" % json.dumps(origin))
+            srv("/garden/flip?v=0")
+            srv("/garden/slow?ms=600")               # each garden page takes 0.6 s to come: readers overlap
+            srv("/garden/log?reset=1")
+            H.go("crawl", H.base + "/garden/", pages=16)
+            H.wait_card("plan")
+            card = " ".join(H.js("[...document.querySelectorAll('#waiting li')].map(x => x.textContent)"))   # the plan's lines
+            self.assertIn("up to 3 links deep, 3 readers at once", card)
+            self.assertIn("0.2 s between pages of a site (the readers take turns)", card)
+            sp = self.sphere_tab(open_one=True)
+            self.panel_in_front()
+            H.press("Run")
+            mid = reading()
+            self.assertEqual(mid["readers"], 3)
+            self.assertEqual(len([x for x in mid["spiders"] if x]), 3, "three spiders on the board")
+            self.assertRegex(self.web_board()["sum"], r"^\d+ read · .* · 3 readers$")
+            st = H.wait(lambda s: s["result"] is not None, 120, "result")
+            self.assertEqual(st["result"]["title"], "Read 16 pages")
+            end = self.until(lambda: (lambda w: w if w and w["status"] == "DONE" and not w["walking"] and not w["settling"] else None)(web()), 15, "the web finished")
+            c = end["counts"]
+            self.assertEqual([c["read"], c["reading"], c["waiting"], c["failed"], c["refused"]], [16, 0, 0, 1, 1], "the same pages one reader reads (6.2's lab test)")
+            self.assertEqual(end["knots"], 18)
+            self.assertGreaterEqual(end["most"], 2, "two or more spiders walked at the same moment")
+            self.assertEqual(end["walked"], end["walks"], "every walk drawn")
+            self.assertRegex(self.web_board()["sum"], r"^16 read · 1 could not be read · 1 refused \(robots\.txt or your lists\) · 3 readers · finished$")
+            self.assertRegex(self.web_board()["info"], r"3 readers: each spider is one reader, and the page it reads glows in its colour$")
+            self.assertTrue([l for l in H.silk_lines() if re.search(r"START mode=crawl .*pages=16 readers=3\b", l)], "the ledger says how many readers")
+            # the server's log: each page first asked for at least the pause apart, yet pages overlapped
+            log = json.loads(srv("/garden/log"))
+            first = {}
+            for x in log:
+                first.setdefault(x["path"], x)
+            asked = sorted(first.values(), key=lambda x: x["asked"])
+            self.assertEqual(len(asked), 17, "16 pages read and the one that is not there (robots.txt keeps Spider off the 18th)")
+            gaps = [b["asked"] - a["asked"] for a, b in zip(asked, asked[1:])]
+            self.assertGreaterEqual(min(gaps), gap - 15, "the readers took turns: %s" % gaps)
+            overlaps = sum(1 for a, b in zip(asked, asked[1:]) if b["asked"] < a["answered"])
+            self.assertGreaterEqual(overlaps, 8, "pages were being read at the same time: %s" % [(x["path"], x["asked"], x["answered"]) for x in asked])
+            # SPHERE: the same web, with three spiders
+            sp_end = self.until(lambda: (lambda w: w if w and w["status"] == "DONE" else None)(sp.js("window.sphere.state().web")), 15, "SPHERE's web finished")
+            self.assertEqual(sp_end["counts"], end["counts"])
+            self.assertEqual(sp_end["readers"], 3)
+            self.assertEqual(len([x for x in sp_end["spiders"] if x]), 3)
+            # the Debug page says how many readers
+            dp = H.own_page("debug.html")
+            try:
+                dp.js("document.querySelector('[data-tab=now]').click(); true")
+                self.wait_page(dp, "/Readers at once/.test(document.querySelector('#nowfacts').innerText)", "the panel's facts")
+                now = dp.js("document.querySelector('#nowfacts').innerText")
+                self.assertRegex(now, r"Readers at once\s+3: Read site reads 3 pages at a time, each reader with its own spider; they take turns at each site")
+            finally:
+                dp.close()
+            # Pause: no page is handed out while paused; the pages being read finish; Resume carries on
+            self.panel_in_front()
+            H.js("window.spider.webMemory.forget(%s)" % json.dumps(origin))
+            H.go("crawl", H.base + "/garden/", pages=16)
+            H.wait_card("plan")
+            H.press("Run")
+            reading()
+            H.js("document.querySelector('#pausebtn').click(); true")
+            H.wait(lambda s: s["status"] == "Paused", 60, "Spider holding at a safe point")
+            held = self.until(lambda: (lambda w: w if w["counts"]["reading"] == 0 else None)(web()), 15, "the pages being read finished")
+            time.sleep(1.0)                          # (a reader handed a page before the pause may still be waiting its turn)
+            n0 = len(json.loads(srv("/garden/log")))
+            time.sleep(2.0)
+            self.assertEqual(len(json.loads(srv("/garden/log"))), n0, "no page asked for while paused")
+            self.assertLess(web()["counts"]["read"], 16)
+            self.assertEqual(H.state()["status"], "Paused")
+            H.js("document.querySelector('#pausebtn').click(); true")
+            st = H.wait_idle(120)
+            self.assertEqual(st["result"]["title"], "Read 16 pages", "the read carried on")
+            self.assertEqual(self.until(lambda: (lambda w: w if w["status"] == "DONE" else None)(web()), 15, "done")["counts"]["read"], 16)
+            # Stop: the read ends with no page left half-read
+            H.js("window.spider.webMemory.forget(%s)" % json.dumps(origin))
+            H.go("crawl", H.base + "/garden/", pages=16)
+            H.wait_card("plan")
+            H.press("Run")
+            reading()
+            H.js("document.querySelector('#stop').click(); true")
+            st = H.wait(lambda s: s["result"] is not None and s["result"]["title"] == "Stopped", 60, "stopped")
+            stopped = self.until(lambda: (lambda w: w if w["status"] == "STOPPED" else None)(web()), 15, "the web stopped")
+            self.assertEqual(stopped["counts"]["reading"], 0, "no page left reading")
+            self.assertLess(stopped["counts"]["read"], 16)
+            H.wait_idle(30)
+            # one reader: one page at a time, and nothing says readers
+            srv("/garden/slow?ms=0")
+            H.settings(crawlDelayMs=150, crawlReaders=1)
+            H.go("crawl", H.base + "/garden/", pages=5)
+            H.wait_card("plan")
+            card = " ".join(H.js("[...document.querySelectorAll('#waiting li')].map(x => x.textContent)"))
+            self.assertIn("links deep", card, "the plan's lines were read")
+            self.assertNotIn("readers", card)
+            H.press("Run")
+            H.wait(lambda s: s["result"] is not None and s["result"]["title"] == "Read 5 pages", 60, "the one-reader read")
+            one = self.until(lambda: (lambda w: w if w["status"] == "DONE" else None)(web()), 15, "done")
+            self.assertEqual([one["readers"], one["most"] <= 1], [1, True])
+            self.assertNotIn("readers", self.web_board()["sum"])
+        finally:
+            try:
+                srv("/garden/slow?ms=0")
+            except Exception:
+                pass
+            if sp is not None:
+                try:
+                    H.b.close_tab(sp.id)
+                except Exception:
+                    pass
+            if H.state().get("busy"):
+                H.js("window.spider.engine.stop(); true")
+                H.wait_idle(30)
+            H.settings(crawlReaders=1)
             H.js("window.spider.webMemory.forget(%s)" % json.dumps(origin))
 
     def test_98w_every_window_spider_opens_fits_the_screen(self):

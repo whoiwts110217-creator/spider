@@ -3,10 +3,17 @@
 // Spider at the right time; the job runs in Spider's panel or window, with the
 // same Allow cards as always (a notification tells you when one is waiting).
 
+import { oneAtATime } from './util.js';
 export const KEY = 'schedules';
+const edit = fn => oneAtATime('spider-schedules', fn);
+async function readForEdit() {
+  const list = (await chrome.storage.local.get(KEY))[KEY] ?? [];
+  if (!Array.isArray(list)) throw new Error('Cannot read the saved schedules');
+  return list;
+}
 
-export async function loadSchedules() {
-  try { return (await chrome.storage.local.get(KEY))[KEY] || []; } catch (e) { return []; }
+export async function loadSchedules(strict = false) {
+  try { return await readForEdit(); } catch (e) { if (strict) throw e; return []; }
 }
 
 export async function saveSchedules(list) {
@@ -43,10 +50,11 @@ export function describeWhen(w) {
 // a new schedule never inherits an old one's page snapshot or results.
 export const SEQ = 'scheduleSeq';
 
-export async function addSchedule(s) {
-  const list = await loadSchedules();
-  let seq = 0;
-  try { seq = Number((await chrome.storage.local.get(SEQ))[SEQ]) || 0; } catch (e) { seq = 0; }
+export function addSchedule(s) { return edit(() => insertSchedule(s)); }
+
+async function insertSchedule(s) {
+  const list = await readForEdit();
+  const seq = Number((await chrome.storage.local.get(SEQ))[SEQ]) || 0;
   const n = Math.max(seq, list.reduce((m, x) => Math.max(m, Number(String(x.id).slice(2)) || 0), 0)) + 1;
   const rec = Object.assign({ id: 'S-' + String(n).padStart(3, '0'), enabled: true, created: new Date().toISOString(), runs: 0, last: null }, s);
   rec.next = nextRun(rec.when);
@@ -55,18 +63,44 @@ export async function addSchedule(s) {
   return rec;
 }
 
-export async function updateSchedule(id, patch) {
-  const list = await loadSchedules();
+export function updateSchedule(id, patch) { return edit(() => changeSchedule(id, patch)); }
+
+async function changeSchedule(id, patch) {
+  const list = await readForEdit();
   const s = list.find((x) => x.id === id);
   if (!s) return null;
+  if (typeof patch === 'function') patch = patch(s);
+  if (!patch) return null;
   Object.assign(s, patch);
+  if ('when' in patch || 'enabled' in patch) { s.due = 0; delete s.oncePending; }
   if ('when' in patch || 'enabled' in patch) s.next = s.enabled ? nextRun(s.when) : null;
   await saveSchedules(list);
   return s;
 }
 
-export async function removeSchedule(id) {
-  await saveSchedules((await loadSchedules()).filter((x) => x.id !== id));
+// A fired one-shot is auto-disabled. Its single delivery is distinct from an owner disabling work.
+export function markDue(id, at = Date.now()) {
+  return edit(async () => {
+    const list = await readForEdit();
+    const s = list.find(x => x.id === id);
+    if (!s?.enabled || !s.next || s.next > at + 1000) return false;
+    s.next = nextRun(s.when, at);
+    if (s.when?.once) { s.next = null; s.enabled = false; s.oncePending = true; }
+    s.due = 1; // repeated alarms while waiting coalesce instead of running stale copies back to back
+    await saveSchedules(list);
+    return true;
+  });
+}
+
+export async function claimDue(id) {
+  return !!await updateSchedule(id, s => (s.due > 0 && (s.enabled || (s.when?.once && s.oncePending)))
+    ? { due: 0, oncePending: false } : null);
+}
+
+export function removeSchedule(id) { return edit(() => deleteSchedule(id)); }
+
+async function deleteSchedule(id) {
+  await saveSchedules((await readForEdit()).filter((x) => x.id !== id));
   try { await chrome.storage.local.remove('watch:' + id); } catch (e) { /* nothing to forget */ }
 }
 

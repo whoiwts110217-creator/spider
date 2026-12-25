@@ -119,7 +119,7 @@ export const Crawl = {
     const t0 = Date.now();
     const res = await this.crawlTell('go', { x: r.x, y: r.y, how, box: r.w ? { w: r.w, h: r.h } : null, id: action.id },
       { wait: LIB.longestWalk(this.crawlOpts().speed) + 400 });
-    const said = { how, ms: Date.now() - t0, walked: !!(res && res.ms), calm: !!(res && res.calm), hidden: !!(res && res.hidden), at: Date.now() };
+    const said = { n: (this.crawlSeq = (this.crawlSeq || 0) + 1), how, ms: Date.now() - t0, walked: !!(res && res.ms), calm: !!(res && res.calm), hidden: !!(res && res.hidden), at: Date.now() };   // (6.4: n counts every walk, so a reader can find the ones since a moment even when the log of 20 is full)
     debug('crawl', 'walk', said);
     (this.crawlLog = (this.crawlLog || []).concat([said])).splice(0, Math.max(0, this.crawlLog.length - 20));   // the self-test reads it
     if (!res || !res.ms) return r;                      // it did not walk: nothing moved meanwhile

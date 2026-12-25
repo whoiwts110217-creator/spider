@@ -81,6 +81,7 @@ export const TESTS = [
   { id: 'live', kind: 'auto', blocks: ['RC-LIVE', 'RC-SCREEN'], name: "Live from afar: a short task's live feed and a picture of a test page go to a command topic (the helper's stand-in for ntfy.sh) as ntfy takes them, with no task words; from Spider's SPHERE page the phone-only commands are refused and the ledger says so" },
   { id: 'web', kind: 'auto', blocks: ['UI-WEB'], name: "Spider's web: Read site reads the lab's garden site and the panel draws it as it reads: a knot for each page in the colour of how it went (a page that is not there, one robots.txt keeps Spider off), the threads Spider followed, and the spider's walk to each page" },
   { id: 'changes', kind: 'auto', blocks: ['UI-CHANGES', 'SCH-SITE'], name: "What changed: Read site reads the lab's garden site, the site changes (a new page, a changed page, a page gone), and the next read finds exactly those, on the web and in the file; then a scheduled re-read finds the way back and tells you. The lab's garden is forgotten afterwards" },
+  { id: 'readers', kind: 'auto', blocks: ['AG-READERS'], name: "Several readers: Read site reads the lab's garden site with one reader, then with three at once: three spiders on the web, the same pages read, and the pause between pages held at the site (the readers take turns)" },
   { id: 'localai', kind: 'auto', blocks: ['AI-LOCAL'], name: 'A local AI: Spider talks to an AI program on this PC (the helper\'s stand-in for Ollama) and gets an answer, written in the ledger first' },
   { id: 'approve', kind: 'click', blocks: ['POL-APPROVE', 'BR-OPERATE', 'SKL-LEARN', 'UI-WHY', 'UI-CRAWL'], name: 'A task with clicks: you press Allow on Spider\'s cards (and Spider learns it); the panel says why it waits; the spider on the page walks to each thing first' },
   { id: 'replay', kind: 'click', blocks: ['SKL-REPLAY'], name: 'The same task again: saved steps replay without asking the AI (press Allow + trust once)' },
@@ -649,7 +650,7 @@ export class SelfTest {
       if (!why && live && live.state === 'waiting' && w && !w.classList.contains('hidden')) why = w.textContent;
     };
     let r;
-    const walks0 = (this.engine.crawlLog || []).length;
+    const walks0 = this.engine.crawlSeq || 0;                          // (6.4: by walk number: the log keeps only the last 20)
     try { r = await this.engine.runAgent(this.approveTask, tab.id, { selftest: true, noReplay: true }); } finally { ui.mission = shown; }
     const allows = (await this.engine.silk.entries()).filter((e) => e.actor === 'KEEPER' && e.summary.startsWith(`STEP ${this.engine.tid}#`) && /ALLOW|TRUST/.test(e.summary)).length;
     if (r.byUser || r.status === 'STOPPED') return [null, 'not finished: you stopped it (no result either way)'];
@@ -657,7 +658,7 @@ export class SelfTest {
     // 5.2: the spider on the page went to each thing before Spider clicked it, and left the page at the end
     if (this.engine.settings.pageSpider === false) this.rec('UI-CRAWL', 'approve', null, 'the page spider is switched off on this PC (Settings, Look and feel)');
     else {
-      const walks = (this.engine.crawlLog || []).slice(walks0).filter((w) => w.how === 'click');
+      const walks = (this.engine.crawlLog || []).filter((w) => (w.n || 0) > walks0 && w.how === 'click');
       const went = walks.filter((w) => w.walked || w.calm || w.hidden);
       let gone = false;
       for (const end = Date.now() + 5000; !gone && Date.now() < end;) { gone = (await new Tab(r.tabId).crawl('where')) == null; if (!gone) await sleep(250); }
@@ -1070,6 +1071,42 @@ export class SelfTest {
       if (rec) await SC.removeSchedule(rec.id);
       try { await fetch(`${this.base}/garden/flip?v=0`); } catch (err) { /* the helper went away */ }
       await WM.forgetMemory(store, origin);
+    }
+  }
+
+  // 6.4: several readers on one site. The garden site read with one reader, then with three at once: three
+  // spiders on the web, the same pages read, and the site's pages started at least the pause apart (the
+  // readers take turns). The real crawl and the real pause; the test only times them.
+  async t_readers() {
+    if (!this.hooks.web) return [null, 'needs the panel'];
+    const e = this.engine, was = e.settings, gap = 150;
+    const base = { approvePlans: 'auto', crawlDelayMs: gap, crawlDepth: 3, crawlSameSite: true, crawlRobots: true, crawlWeb: true, crawlWebMost: 150, crawlRemember: false };
+    const starts = [], polite = e.polite, fetchPage = e.fetchPage;
+    let now = 0, most = 0;
+    e.polite = async function (url) { await polite.call(this, url); starts.push(Date.now()); };
+    e.fetchPage = async function (url) { now++; most = Math.max(most, now); try { return await fetchPage.call(this, url); } finally { now--; } };
+    const urls = (v) => v.web.list.filter((x) => x.state === 'read').map((x) => x.url).sort().join(' ');
+    try {
+      await fetch(`${this.base}/garden/flip?v=0`);                       // the garden as it ships
+      e.settings = Object.assign({}, was, base, { crawlReaders: 1 });
+      const one = await e.crawl(`${this.base}/garden/`, 16);
+      const read1 = urls(this.hooks.web()), most1 = most;
+      starts.length = 0; most = 0;
+      e.settings = Object.assign({}, was, base, { crawlReaders: 3 });
+      const r = await e.crawl(`${this.base}/garden/`, 16);
+      const v = this.hooks.web(), s = v.state();
+      const gaps = starts.slice(1).map((t, i) => t - starts[i]), least = gaps.length ? Math.min(...gaps) : 0;
+      const bits = [`one reader: ${one.status}, ${most1} page at a time`, `three readers: ${r.status}: ${s.summary}`, `${most} pages at once`,
+        `${(s.spiders || []).length} spiders on the web`, s.calm ? 'Less motion: the spiders do not walk' : `at most ${s.most} walking at once`,
+        `the site's pages started at least ${least} ms apart (the pause: ${gap} ms)`];
+      const same = urls(v) === read1;
+      if (!same) bits.push('three readers read other pages than one reader');
+      const ok = one.status === 'DONE' && r.status === 'DONE' && most1 === 1 && most === 3 && s.readers === 3 && (s.spiders || []).length === 3
+        && same && s.counts.read === 16 && gaps.length >= 15 && least >= gap - 5 && (s.calm || s.most >= 2);
+      return [ok, bits.join('; ')];
+    } finally {
+      e.settings = was;
+      delete e.polite; delete e.fetchPage;                                  // (back to the engine's own)
     }
   }
 

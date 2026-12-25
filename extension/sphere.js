@@ -893,7 +893,7 @@ function webMake() {
 }
 function webPick(k) {
   const box = $('#w_info');
-  if (!k) { box.textContent = 'Click a knot to see its page; double-click opens it.'; return; }
+  if (!k) { const n = web ? web.web.readers : 1; box.textContent = 'Click a knot to see its page; double-click opens it.' + (n > 1 ? ` ${n} readers: each spider is one reader, and the page it reads glows in its colour.` : ''); return; }
   box.textContent = knotWords(k, web ? web.web.since : '');
 }
 function webShow() {
@@ -919,8 +919,8 @@ function webHeard(m) {
   }
   if (!m.ev) return;
   if (m.ev.op === 'start' || (web && m.seq === webSeq + 1)) {
-    if (m.ev.op === 'start') webPick(null);
     webMake().apply(m.ev);
+    if (m.ev.op === 'start') webPick(null);                          // (after the start: it says how many readers)
     webSeq = m.seq;
     webShow();
   } else webSync();                                    // joined late, or missed some: ask for the web so far

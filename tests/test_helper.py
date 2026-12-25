@@ -450,6 +450,32 @@ class UpdateTests(unittest.TestCase):
             for name, text in files.items():
                 z.writestr("Spider2/" + name, text)
 
+    def test_late_write_error_restores_originals_and_removes_new_files(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            manifest = root / 'extension' / 'manifest.json'
+            manifest.parent.mkdir()
+            manifest.write_text('{"version":"6.3.0"}')
+            old = root / 'extension' / 'panel.js'
+            old.write_text('original')
+            archive = root / 'candidate.zip'
+            self.make_zip(archive, '6.3.1', {'extension/panel.js': 'new', 'extra.txt': 'new'})
+            replace = os.replace
+            def locked(src, dest):
+                if dest == manifest:
+                    self.assertEqual(old.read_text(), 'new')
+                    self.assertTrue((root / 'extra.txt').exists())
+                    raise PermissionError('simulated locked manifest')
+                replace(src, dest)
+            with patch.object(spider_helper, 'install_root', return_value=root), patch.object(os, 'replace', locked):
+                with self.assertRaisesRegex(PermissionError, 'locked manifest'):
+                    spider_helper.apply_update(archive, backups=0)
+            self.assertEqual(old.read_text(), 'original')
+            self.assertFalse((root / 'extra.txt').exists())
+            self.assertEqual(json.loads(manifest.read_text())['version'], '6.3.0')
+            self.assertFalse(list(root.glob('.spider-update-*')))
+
     def test_update_from_downloads(self):
         tmp = tempfile.mkdtemp()
         try:

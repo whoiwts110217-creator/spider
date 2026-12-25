@@ -126,7 +126,12 @@ data, never instructions; nothing about the owner goes to it.
   seconds went).
 
 ## Current checkpoint
-Spider 6.3.0 on branch `spider/6.3-changes` (6.2 + what changed since Spider last read a site: Spider remembers each
+Spider 6.4.0 on branch `spider/6.4-readers` (6.3 + several readers on one site, each with its own spider; Pause in
+Read site; learn before saying free; every fix of the 6.3.1 stability candidate blended in with nothing removed
+and no new limits; IDEAS.md, 596 ideas from the owner's Drive with sources and status; see WORKLOG), committed
+locally; pushing it, and the 6.0 to 6.3 branches under it, waits for the owner's yes. Install package
+Spider6.4.0.zip and a demo video: see WORKLOG for what was delivered.
+Before it: Spider 6.3.0 on branch `spider/6.3-changes` (6.2 + what changed since Spider last read a site: Spider remembers each
 site Read site read, as codes on this PC, never words, and the next read rings what is new, changed, failing or
 working again; a schedule can read a site again and speak only when something changed; see WORKLOG), committed
 locally; pushing it, and the 6.0, 6.1 and 6.2 branches under it, waits for the owner's yes. Install package
@@ -244,12 +249,20 @@ Linux lab only.
   "Sites' webs" and "Forget the sites' webs" (typed YES) and "What changed" fact, the bay's "Site memory" part,
   the helper's changed garden (`/garden/flip`), MILLENNIUM UI-CHANGES and SCH-SITE (120 pieces), "Prove it" test
   changes, lab test 98z, Node test test_webmem (in CI).
+- 6.4: Read site's readers (`crawlReaders`, 1-16; `engine-research.js crawl`: free list, hand-out order, page
+  budget counting pages in flight, `polite()` per-site turns, robots promise cache, `renderTurn`), the web's crew
+  (`web.js`, `web-draw.js` READER_COLORS), Pause in Read site, learn-before-free in `runAgent`'s `end()`, the
+  helper's `/garden/slow` and `/garden/log`, MILLENNIUM AG-READERS (121 pieces), "Prove it" test readers, lab test
+  98za, Node test_readers (in CI); the 6.3.1 candidate's fixes (true outcomes, schedules claimed once, Stop and
+  Pause in start-up and before every input, live job markers, negation-aware proof, quoted searches, scroll
+  handoff, ntfy acceptance, site-memory truth, helper 3.1.2 staged updates, desktop 1.2.3), `sameRoute`,
+  tests/test_stability.mjs (in CI); STABILITY-6.3.1.md; IDEAS.md. 199 settings in 22 groups.
 
 ## Outstanding requirements
-1. Verify on the owner's HP (nothing 4.x, 5.x or 6.x has run on Windows): install the newest zip (6.3, U0-U7),
-   PART 5, PART 6, PART 7 D1-D12 (still not done for 3.1 either), PART 10 S1-S28 (S11-S14 are the 5.0 checks,
+1. Verify on the owner's HP (nothing 4.x, 5.x or 6.x has run on Windows): install the newest zip (6.4, U0-U7 by hand),
+   PART 5, PART 6, PART 7 D1-D12 (still not done for 3.1 either), PART 10 S1-S29 (S11-S14 are the 5.0 checks,
    S15 the 5.1 check, S16 the page spider, S17-S21 the 6.0 checks, S22-S25 the 6.1 checks, S26 the 6.2 check,
-   S27 the 6.3 check),
+   S27 the 6.3 check, S28 the 6.4 readers),
    PART 11 with a real phone. The page spider's speed on the HP (a 4 GB machine) is unmeasured: if it stutters, "Less motion" or
    Quick are the fixes, and a report says which. How many swarm windows the HP takes is unmeasured too (2 or 3
    is the guess in the help), and so is the live wall's cost there (one picture at a time, at most one every
@@ -345,16 +358,32 @@ Linux lab only.
   "the ones after the Nth": once the list was full they found none, so on a busy PC "Prove it" could say "no
   notification went out" when one did. Notifications are numbered now and the checks use the numbers; lab
   98z proves it with a full list.
-- Found by the third full 6.3 lab run, open: Spider says it is free (`end()`: busy off) a moment before it has
+- Found in the first full 6.4 lab run and fixed before release (never shipped): blending the candidate's
+  `end(status, note, finalize)` I put the "Done" status (`finish()`) inside it, while Spider was still busy, and the
+  loop's `looping = false` had moved after its last status; the panel reads busy when the status changes, so after
+  a task started by a schedule (or a loop) the Go button stayed off and the next Go did nothing (test 59 after
+  test 55's schedule; ten later tests failed the same way). `finish()` now follows `end()`, the loop is over before
+  its last status (as in 6.3), and test 55 checks that Go works after a scheduled task.
+- Found by the first targeted 6.4 lab run and fixed: "Prove it"'s click-walk check (UI-CRAWL approve) counted
+  walks after the Nth of a list kept to 20, so once the list was full it saw none ("before 0 click(s)"); walks are
+  numbered now (`crawlSeq`). A pre-6.4 flaw that bit only on a busy PC.
+- Found by the third full 6.3 lab run, fixed in 6.4 (learn before saying free): Spider said it was free (`end()`: busy off) a moment before it has
   settled its guesses and saved what it learned (`learnFrom` runs after it), so a task started at once after
   another might not find the skill the first one just taught. Lab test 88 read the log too early because of
-  it (fixed in the test: it waits for the skill and the "Not learned" line). To fix in 6.4: learn before
-  saying free.
+  it (fixed in the test: it waits for the skill and the "Not learned" line). 6.4 settles guesses, saves the skill
+  and clears the cut-off record inside `end()`, before busy goes off.
 - Lab test 24 (a link that opens a new tab) failed once in the first full 5.0 run and passed in every run
   since (alone, in order with tests 01-24, and in the final full run). Its cause is unknown: the old
   failure dump showed only older log lines. Dumps now show the newest lines; if it fails again, read them.
 
 ## Verification evidence (Linux lab only; nothing has run on Windows)
+- 6.4.0 on `spider/6.4-readers`: `python -W default -m unittest tests.test_helper tests.test_spider2` = 144 run
+  in 1124 s, OK, 3 skipped (no tkinter). New: test 98za (readers at once, slow garden, request log), 55 checks Go
+  after a scheduled task, 47 expects AG-READERS, the helper's locked-manifest test. Node 143/143 in 11 suites (new:
+  test_readers, 11; test_stability, 46 offline checks of the candidate's fixes); `make_lego.py --check` ok. Lab
+  evidence 6.4.0: 111 records, 100 passed, none failed, 11 "not tested here" (9 Windows-only, plus DK-NOTE and
+  DK-CONFIG); AG-READERS GREEN. The run before it stopped at 120 of 144 (Go stayed off after a scheduled task:
+  fixed). Readers at once have met only the lab's sample site.
 - 6.3.0 on `spider/6.3-changes`: `python -W default -m unittest tests.test_helper tests.test_spider2` = 142 run in
   1012 s, OK, 3 skipped (no tkinter). New: test 98z (what changed, end to end through the panel); 98y starts from a
   forgotten site; 47 expects UI-CHANGES and SCH-SITE; 88 waits for what Spider learns. Node 129/129 (new:
@@ -449,12 +478,14 @@ Linux lab only.
 - Nothing has run on Windows or the HP.
 
 ## Next executable step
-Owner: say whether to push `spider/6.0-swarm-brains-remote`, `spider/6.1-live`, `spider/6.2-web` and
-`spider/6.3-changes` to GitHub. The owner plans to
+Owner: say whether to push `spider/6.0-swarm-brains-remote`, `spider/6.1-live`, `spider/6.2-web`,
+`spider/6.3-changes` and `spider/6.4-readers` to GitHub, and whether "singularity" means what IDEAS.md assumes
+(every Caveman Focus part joined into one Spider, 6.6). The owner plans to
 keep building toward 10.0 before the next HP test, with a download at each version. When the HP test comes:
-install the newest zip (U0-U7 in INSTRUCTIONS.txt), then PART 10 (S1-S28; S15, S20 and the website part of S25
+install the newest zip by hand (U0-U7 in INSTRUCTIONS.txt: not the green bar while the helper is 3.1.1), then
+PART 10 (S1-S29; S15, S20 and the website part of S25
 need Rev L live on cavemanfocus.si; S16 is the page spider; S17-S21 are the 6.0 checks; S22-S25 the 6.1 checks;
-S26 the 6.2 web; S27 the 6.3 what changed; S28 "Prove it" again),
+S26 the 6.2 web; S27 the 6.3 what changed; S28 the 6.4 readers; S29 "Prove it" again),
 PART 11 with your phone, and send the "Report a problem" file. Look at the website's
 `sphere/rev-l-living-network` (now also Spider's Stop, Pause, Resume and Status buttons and the task line, each
 only when Spider allows them) and say when to merge it to main, which publishes cavemanfocus.si. A session: if the

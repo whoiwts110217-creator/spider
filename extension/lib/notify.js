@@ -29,8 +29,8 @@ export async function notify(kind, title, message, settings, extra = {}) {
       const body = `${short}${extra.tid ? ' (' + extra.tid + ')' : ''}${s.phoneDetails === true ? `\n${String(title).slice(0, 80)}: ${String(message || '').slice(0, 300)}` : ''}${replyHint(kind, s)}`;
       // a protected topic: your ntfy access token goes with it (Settings, Remote control)
       const auth = String(s.phoneToken || '').trim() ? { Authorization: 'Bearer ' + String(s.phoneToken).trim() } : {};
-      await quick(fetch(s.phoneUrl, { method: 'POST', body, headers: Object.assign({ Title: 'Spider', Priority: kind === 'waiting' ? 'high' : 'default', Tags: 'spider' }, auth) }));
-      phone = true;
+      const response = await quick(fetch(s.phoneUrl, { method: 'POST', body, headers: Object.assign({ Title: 'Spider', Priority: kind === 'waiting' ? 'high' : 'default', Tags: 'spider' }, auth) }));
+      phone = response?.ok === true; // service accepted the request, device receipt unknown
     } catch (e) { /* no network */ }
   }
   emit('notify', { kind, title, message, phone });

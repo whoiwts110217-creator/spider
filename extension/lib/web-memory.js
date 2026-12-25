@@ -13,6 +13,8 @@
 // Pure module (no DOM, no chrome.*): Node tests load it. The few functions that store and load take
 // the store as an argument (chrome.storage.local in Spider, a stand-in in the tests).
 
+import { oneAtATime } from './util.js';
+const write = fn => oneAtATime('spider-site-memory', fn);
 export const MEM_V = 1;
 export const KEY = 'webmem:';                    // + the site's origin
 export const INDEX = 'webmem:index';             // [{ origin, at, pages }], newest first
@@ -85,7 +87,8 @@ export function pageChange(before, now, text, most = 8, parentRead = true, cmp =
   const seen = new Set();
   for (const l of linesOf(text)) {
     const c = fnv(lineKey(l, cmp));
-    if (had.has(c) || seen.has(c)) continue;
+    // Only compare the range represented by both bounded memos.
+    if (!has.has(c) || had.has(c) || seen.has(c)) continue;
     seen.add(c);
     out.addedN++;
     if (out.added.length < most) out.added.push(l.length > 300 ? l.slice(0, 299) + '…' : l);
@@ -165,17 +168,23 @@ export function changeReport(rows, c, since) {
 }
 
 // ---------------------------------------------------------------- storing (store = chrome.storage.local)
-export async function loadMemory(store, origin) {
+export async function loadMemory(store, origin, strict = false) {
   try {
     const r = (await store.get(KEY + origin))[KEY + origin];
     return r && r.v === MEM_V && r.pages ? r : null;
-  } catch (e) { return null; }
+  } catch (error) {
+    if (strict) throw error;
+    return null;
+  }
 }
 
 // Saves a site's record and forgets the oldest sites past `keep`. Returns the index.
 export async function saveMemory(store, rec, keep = 50) {
-  let index = [];
-  try { index = (await store.get(INDEX))[INDEX] || []; } catch (e) { index = []; }
+  return write(() => saveRecord(store, rec, keep));
+}
+
+async function saveRecord(store, rec, keep) {
+  let index = (await store.get(INDEX))[INDEX] ?? [];
   index = [{ origin: rec.origin, at: rec.at, pages: Object.keys(rec.pages || {}).length }].concat(index.filter((x) => x.origin !== rec.origin));
   const drop = index.slice(Math.max(1, Number(keep) || 50));
   index = index.slice(0, Math.max(1, Number(keep) || 50));
@@ -190,10 +199,19 @@ export async function memoryIndex(store) {
 
 // Forget one site (origin) or every site (no origin). Returns how many were forgotten.
 export async function forgetMemory(store, origin) {
-  const index = await memoryIndex(store);
+  return write(() => removeRecords(store, origin));
+}
+
+async function removeRecords(store, origin) {
+  const index = (await store.get(INDEX))[INDEX] ?? [];
   const gone = origin ? index.filter((x) => x.origin === origin) : index;
   const keys = gone.map((x) => KEY + x.origin);
   if (origin && !keys.includes(KEY + origin)) keys.push(KEY + origin);
+  if (!origin && store.getKeys) {
+    for (const key of await store.getKeys()) {
+      if (key.startsWith(KEY) && key !== INDEX && !keys.includes(key)) keys.push(key);
+    }
+  }
   await store.remove(keys);
   await store.set({ [INDEX]: origin ? index.filter((x) => x.origin !== origin) : [] });
   return gone.length;

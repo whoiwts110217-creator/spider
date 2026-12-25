@@ -381,6 +381,8 @@ export const SETTINGS = [
     label: 'How far Read a site follows links', help: '1 = only pages linked from the first page.' },
   { key: 'crawlDelayMs', group: 'research', kind: 'limit', type: 'number', min: 0, max: 600000, unit: 'ms', default: 1000,
     label: 'Pause between pages of the same site', help: 'Being gentle with other people\'s websites. 1000 ms = 1 second.' },
+  { key: 'crawlReaders', group: 'research', kind: 'limit', type: 'number', min: 1, max: 16, step: 1, unit: 'readers', default: 1,
+    label: 'Readers at once in Read a site', help: 'How many pages Spider reads at the same time, each by its own spider on the web. They take turns at each website: a site never gets a page sooner than "Pause between pages of the same site" allows, however many readers there are. So more readers help most when pages are slow to come, when thin pages are opened in a tab, and when Read a site follows links to other websites. 1 as Spider ships: one page at a time, as before 6.4. Up to 16 (the same top as Tasks at once in the Swarm); past 6 readers the colours repeat.' },
   { key: 'crawlSameSite', group: 'research', kind: 'protection', type: 'toggle', default: true,
     label: 'Read a site stays on that site', help: 'Off: it also follows links to other websites.' },
   { key: 'crawlRobots', group: 'research', kind: 'protection', type: 'toggle', default: true, off: 'caution',

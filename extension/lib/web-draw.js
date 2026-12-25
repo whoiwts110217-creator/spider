@@ -10,6 +10,9 @@
 // 6.3: when Spider remembers the site from an earlier read, a ring around a knot says how its page
 // changed since then (CHANGE_RING), and the ring pulses once as Spider finds the change (a real event:
 // the page was just read). Pages that did not change, or were read for the first time, are only counted.
+// 6.4: Read site can read with several readers at once (Settings, "Readers at once"): each reader has
+// its own spider, in its own colour, walking to the page that reader starts reading; the page being
+// read glows in that colour. At the end they all rest together (green: done).
 // Shared by the panel's board and SPHERE's card; clicking a knot names its page.
 
 import { SiteWeb, knotLabel, MARKED } from './web.js';
@@ -20,6 +23,8 @@ const WALK_MIN = 220, WALK_MAX = 1100;    // ms
 const HIT = 10;                           // px: how near a click must be to a knot
 const SETTLE_MS = 480;                    // ms: knots sliding to their new places
 const PULSE_MS = 900;                     // ms: a ring's one pulse as Spider finds a change
+// 6.4: each reader's colour while it works (reader 1 keeps 6.2's violet; none is a knot's or a ring's colour)
+export const READER_COLORS = ['', '#4cc9f0', '#ff5d8f', '#c3f584', '#f8a5ff', '#e9ecef'];
 
 // The ring around a changed page (and the words for the legend).
 export const CHANGE_RING = {
@@ -75,9 +80,9 @@ export class WebView {
     this.big = !!o.big;                      // SPHERE: a bigger spider, more labels
     this.pick = -1;
     this.hover = -1;
-    this.spider = null;                      // { x, y, dir } in CSS pixels
-    this.walk = null;                        // { ids, from: {x, y}, t0, ms }
+    this.crew = [];                          // one per reader: { spider: { x, y, dir } in CSS pixels, walk: { ids, from: {x, y}, t0, ms } }
     this.walked = 0;                         // walks drawn to their end (or cut short by the next)
+    this.most = 0;                           // 6.4: the most spiders walking at once in this read
     this.frames = 0;
     this.raf = 0;
     this.w = 0; this.h = 0;
@@ -100,28 +105,32 @@ export class WebView {
   apply(ev) {
     const r = this.web.apply(ev);
     const fresh = !!(ev && ev.op === 'start');
-    if (fresh) { this.pick = -1; this.hover = -1; this.walk = null; this.spider = null; this.walked = 0; this.frames = 0; this.settles = 0; this.pulses = []; this.marks = 0; this.pulsed = 0; }   // counted per read
+    if (fresh) { this.pick = -1; this.hover = -1; this.crew = []; this.walked = 0; this.most = 0; this.frames = 0; this.settles = 0; this.pulses = []; this.marks = 0; this.pulsed = 0; }   // counted per read
     this.layout(fresh);
     if (r.mark) {
       this.marks++;
       if (!this.calm()) { this.pulses.push({ id: r.mark.id, change: r.mark.change, t0: performance.now() }); this.pulsed++; }
     }
     if (r.walk) this.startWalk(r.walk);
-    else if (this.walk || this.settle || this.pulses.length) this.tick();
+    else if (this.walking() || this.settle || this.pulses.length) this.tick();
     else this.draw();
     return r;
   }
 
   load(snap) {
     const ok = this.web.load(snap);
-    this.walk = null;
-    this.spider = null;
+    this.crew = [];
     this.layout(true);
     this.draw();
     return ok;
   }
 
-  clear() { this.web.reset(); this.walk = null; this.spider = null; this.pick = -1; this.pulses = []; this.layout(true); this.draw(); }
+  clear() { this.web.reset(); this.crew = []; this.pick = -1; this.pulses = []; this.layout(true); this.draw(); }
+
+  // 6.4: one spider per reader
+  member(r) { return this.crew[r] || (this.crew[r] = { spider: null, walk: null }); }
+  walking() { return this.crew.some((c) => c && c.walk); }
+  walkingNow() { return this.crew.filter((c) => c && c.walk).length; }
 
   // ---------------------------------------------------------------- size and place
   resize() {
@@ -190,34 +199,36 @@ export class WebView {
   }
 
   // ---------------------------------------------------------------- the walk
-  startWalk({ from, to }) {
+  startWalk({ from, to, reader }) {
     const pos = this.view.pos;
-    if (!pos[to]) { if (this.settle || this.pulses.length) this.tick(); else this.draw(); return; }
-    if (this.walk) this.walked++;                          // a walk cut short by the next one still counts as walked
-    const here = this.spider || pos[from] || pos[0] || pos[to];
+    if (!pos[to]) { if (this.walking() || this.settle || this.pulses.length) this.tick(); else this.draw(); return; }
+    const c = this.member(Math.max(0, Number(reader) || 0));
+    if (c.walk) this.walked++;                             // a walk cut short by the next one still counts as walked
+    const here = c.spider || pos[from] || pos[0] || pos[to];
     const ids = this.web.route(from, to);
     const pts = [here].concat(ids.map((i) => pos[i]).filter(Boolean));
     if (this.calm()) {                                     // Less motion: it is simply there
-      this.walk = null;
+      c.walk = null;
       const p = pos[to];
-      this.spider = { x: p.x, y: p.y, dir: this.dirOf(pts) };
+      c.spider = { x: p.x, y: p.y, dir: this.dirOf(pts, c) };
       this.walked++;
       if (this.settle || this.pulses.length) this.tick(); else this.draw();
       return;
     }
     let len = 0;
     for (let i = 1; i < pts.length; i++) len += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
-    this.walk = { ids, from: { x: here.x, y: here.y }, t0: performance.now(), ms: Math.max(WALK_MIN, Math.min(WALK_MAX, len / SPEED)) };
-    if (!this.spider) this.spider = { x: here.x, y: here.y, dir: 0 };
+    c.walk = { ids, from: { x: here.x, y: here.y }, t0: performance.now(), ms: Math.max(WALK_MIN, Math.min(WALK_MAX, len / SPEED)) };
+    if (!c.spider) c.spider = { x: here.x, y: here.y, dir: 0 };
+    this.most = Math.max(this.most, this.walkingNow());
     this.tick();
   }
 
-  dirOf(pts) {
+  dirOf(pts, c) {
     for (let i = pts.length - 1; i > 0; i--) {
       const dx = pts[i].x - pts[i - 1].x, dy = pts[i].y - pts[i - 1].y;
       if (Math.abs(dx) + Math.abs(dy) > 0.5) return Math.atan2(dy, dx) + Math.PI / 2;
     }
-    return this.spider ? this.spider.dir : 0;
+    return c && c.spider ? c.spider.dir : 0;
   }
 
   tick() {
@@ -226,18 +237,18 @@ export class WebView {
       this.raf = 0;
       const now = performance.now();
       if (this.pulses.length) this.pulses = this.pulses.filter((p) => now - p.t0 < PULSE_MS);
-      if (!this.walk && !this.settle && !this.pulses.length) { this.draw(); return; }      // (the last frame shows where everything rests)
+      if (!this.walking() && !this.settle && !this.pulses.length) { this.draw(); return; }      // (the last frame shows where everything rests)
       if (this.settle) this.stepSettle(now);
-      if (this.walk) this.stepWalk(now);
+      for (const c of this.crew) if (c && c.walk) this.stepWalk(c, now);
       this.frames++;
       this.draw();
-      if (this.walk || this.settle || this.pulses.length) this.raf = requestAnimationFrame(step);
+      if (this.walking() || this.settle || this.pulses.length) this.raf = requestAnimationFrame(step);
     };
     this.raf = requestAnimationFrame(step);
   }
 
-  stepWalk(now) {
-    const wk = this.walk;
+  stepWalk(c, now) {
+    const wk = c.walk;
     const pos = this.view.pos;
     const pts = [wk.from].concat(wk.ids.map((i) => pos[i]).filter(Boolean));     // the web may grow during a walk
     const segs = [];
@@ -245,7 +256,7 @@ export class WebView {
     for (let i = 1; i < pts.length; i++) { const d = Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y); segs.push(d); len += d; }
     const f = Math.min(1, (now - wk.t0) / wk.ms);
     const e = f < 0.5 ? 2 * f * f : 1 - ((-2 * f + 2) ** 2) / 2;                 // ease in and out, like a spider's dash
-    let goal = e * len, x = pts[pts.length - 1].x, y = pts[pts.length - 1].y, dir = this.spider.dir;
+    let goal = e * len, x = pts[pts.length - 1].x, y = pts[pts.length - 1].y, dir = c.spider.dir;
     for (let i = 0; i < segs.length; i++) {
       if (goal <= segs[i] && segs[i] > 0) {
         const t = goal / segs[i];
@@ -256,8 +267,8 @@ export class WebView {
       }
       goal -= segs[i];
     }
-    this.spider = { x, y, dir };
-    if (f >= 1) { this.walk = null; this.walked++; }
+    c.spider = { x, y, dir };
+    if (f >= 1) { c.walk = null; this.walked++; }
   }
 
   // ---------------------------------------------------------------- drawing
@@ -272,6 +283,10 @@ export class WebView {
     ctx.setTransform(this.dpr || 1, 0, 0, this.dpr || 1, 0, 0);
     ctx.clearRect(0, 0, this.w, this.h);
     if (!W.list.length) return;
+    const tint = (r) => READER_COLORS[(r || 0) % READER_COLORS.length] || violet;   // 6.4: each reader's colour while it works (past 6 they repeat)
+    const crew = (W.crew && W.crew.length ? W.crew : [{ at: W.at }]).map((m, r) => ({ r, at: m.at, c: this.crew[r] || null }));
+    const readingBy = new Map();                                              // knot id -> the reader reading it
+    for (const m of crew) if (m.at >= 0 && W.list[m.at] && W.list[m.at].state === 'reading' && !readingBy.has(m.at)) readingBy.set(m.at, m.r);
     ctx.lineCap = 'round';
     // the spiral: one ring per link depth
     ctx.strokeStyle = line;
@@ -309,9 +324,10 @@ export class WebView {
         ctx.fillStyle = k.via === 'browser' ? blue : gold;
         ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, Math.PI * 2); ctx.fill();
       } else if (k.state === 'reading') {
+        const col = tint(readingBy.has(k.id) ? readingBy.get(k.id) : 0);
         ctx.save();
-        ctx.shadowColor = violet; ctx.shadowBlur = 12;
-        ctx.fillStyle = violet;
+        ctx.shadowColor = col; ctx.shadowBlur = 12;
+        ctx.fillStyle = col;
         ctx.beginPath(); ctx.arc(p.x, p.y, 5.2, 0, Math.PI * 2); ctx.fill();
         ctx.restore();
       } else if (k.state === 'failed') {
@@ -361,9 +377,11 @@ export class WebView {
     if (this.big) { let n = 0; for (const k of W.list) if (k.depth === 1 && k.state === 'read' && n < 13) { order.push([k.id, false]); n++; } }
     const placed = [], seen = new Set();
     const hits = (r) => placed.some((q) => r.x < q.x + q.w && q.x < r.x + r.w && r.y < q.y + q.h && q.y < r.y + r.h);
-    // the resting spider: other knots' names keep off its legs too (its own knot's name already keeps its distance)
-    const rest = !this.walk && W.at >= 0 ? pos[W.at] : null, legs = (this.big ? 34 : 24) * 0.55;
-    const onSpider = (r) => !!rest && r.x < rest.x + legs && rest.x - legs < r.x + r.w && r.y < rest.y + legs && rest.y - legs < r.y + r.h;
+    // the resting spiders: other knots' names keep off their legs too (a spider's own knot's name already keeps its distance)
+    const legs = (this.big ? 34 : 24) * 0.55;
+    const resting = crew.filter((m) => !(m.c && m.c.walk) && m.at >= 0 && pos[m.at]).map((m) => ({ id: m.at, p: pos[m.at] }));
+    const homes = new Set(resting.map((m) => m.id));
+    const onSpider = (r, id) => resting.some((m) => m.id !== id && r.x < m.p.x + legs && m.p.x - legs < r.x + r.w && r.y < m.p.y + legs && m.p.y - legs < r.y + r.h);
     for (const [id, must] of order) {
       if (id == null || id < 0 || seen.has(id)) continue;
       seen.add(id);
@@ -371,14 +389,14 @@ export class WebView {
       if (!p) continue;
       const text = id === 0 && !k.title ? W.host : knotLabel(k, this.big ? 34 : 24);
       const tw = ctx.measureText(text).width;
-      const gap = id === W.at ? (this.big ? 21 : 16) : 9;
+      const gap = homes.has(id) ? (this.big ? 21 : 16) : 9;
       const tries = id === 0
         ? [[p.x - tw / 2, p.y + 20], [p.x - tw / 2, p.y - 13], [p.x + 12, p.y + 4], [p.x - 12 - tw, p.y + 4]]
         : [[p.x + gap, p.y + 4], [p.x - gap - tw, p.y + 4], [p.x - tw / 2, p.y + gap + 9], [p.x - tw / 2, p.y - gap - 2]];
       let spot = null;
       for (const [tx, ty] of tries) {
         const r = { x: tx - 3, y: ty - 10, w: tw + 6, h: 13, tx, ty };
-        if (r.x < 1 || r.x + r.w > this.w - 1 || r.y < 1 || r.y + r.h > this.h - 1 || hits(r) || (id !== W.at && onSpider(r))) continue;
+        if (r.x < 1 || r.x + r.w > this.w - 1 || r.y < 1 || r.y + r.h > this.h - 1 || hits(r) || onSpider(r, id)) continue;
         spot = r; break;
       }
       if (!spot && !must) continue;
@@ -389,25 +407,25 @@ export class WebView {
       placed.push(spot);
       ctx.fillStyle = hexA('#000000', 0.5);
       ctx.fillRect(spot.x, spot.y, spot.w, spot.h);
-      ctx.fillStyle = k.state === 'reading' ? violet : ink;
+      ctx.fillStyle = k.state === 'reading' ? tint(readingBy.has(id) ? readingBy.get(id) : 0) : ink;   // (6.4: in its reader's colour)
       ctx.fillText(text, spot.tx, spot.ty);
     }
-    // the spider: where it stands, or on its way
-    if (W.at >= 0) {
-      const p = this.walk ? this.spider : pos[W.at];                          // between walks it stands on its knot, wherever the knot is now
-      if (p) {
-        if (!this.spider) this.spider = { x: p.x, y: p.y, dir: 0 };
-        else if (!this.walk) Object.assign(this.spider, { x: p.x, y: p.y });
-        // done: resting, green; stopped by you: resting, grey; anything else that ended it: hurt, red
-        const calmEnd = W.status === 'STOPPED' || W.status === 'CANCELLED';
-        const kind = this.walk ? 'work' : (W.status ? (W.status === 'DONE' || calmEnd ? 'rest' : 'hurt') : 'still');
-        const color = W.status ? (W.status === 'DONE' ? green : calmEnd ? gray : red) : (this.walk ? violet : (STATE_COLOR.research || violet));
-        ctx.save();
-        ctx.translate(this.spider.x, this.spider.y);
-        ctx.rotate(this.spider.dir || 0);
-        drawSpider(ctx, 0, 0, this.big ? 34 : 24, { color, kind, t: performance.now(), glow: true });
-        ctx.restore();
-      }
+    // the spiders: one per reader, where it stands, or on its way (6.2: one reader, one spider)
+    // done: resting, green; stopped by you: resting, grey; anything else that ended it: hurt, red
+    const calmEnd = W.status === 'STOPPED' || W.status === 'CANCELLED';
+    for (const m of crew) {
+      const c = this.member(m.r);
+      const p = c.walk ? c.spider : pos[m.at];                               // between walks it stands on its knot, wherever the knot is now
+      if (!p) continue;
+      if (!c.spider) c.spider = { x: p.x, y: p.y, dir: 0 };
+      else if (!c.walk) Object.assign(c.spider, { x: p.x, y: p.y });
+      const kind = c.walk ? 'work' : (W.status ? (W.status === 'DONE' || calmEnd ? 'rest' : 'hurt') : 'still');
+      const color = W.status ? (W.status === 'DONE' ? green : calmEnd ? gray : red) : (c.walk || m.r ? tint(m.r) : (STATE_COLOR.research || violet));
+      ctx.save();
+      ctx.translate(c.spider.x, c.spider.y);
+      ctx.rotate(c.spider.dir || 0);
+      drawSpider(ctx, 0, 0, this.big ? 34 : 24, { color, kind, t: performance.now(), glow: true });
+      ctx.restore();
     }
   }
 
@@ -415,10 +433,12 @@ export class WebView {
   state() {
     const W = this.web;
     return { host: W.host, status: W.status, counts: W.counts(), summary: W.summary(), knots: W.list.length, threads: Math.max(0, W.list.length - 1),
-      cross: W.cross.length, walks: W.walks, walked: this.walked, walking: !!this.walk, settling: !!this.settle, settles: this.settles,
+      cross: W.cross.length, walks: W.walks, walked: this.walked, walking: this.walking(), settling: !!this.settle, settles: this.settles,
+      readers: W.readers || 1, walkingNow: this.walkingNow(), most: this.most,
       rings: this.lay ? this.lay.rings.length : 0, frames: this.frames, at: W.at,
       since: W.since, remember: W.remember, changes: W.changeCounts(), changeLine: W.changeLine(), marks: this.marks, pulsed: this.pulsed, pulsing: this.pulses.length,
-      spider: this.spider ? { x: Math.round(this.spider.x), y: Math.round(this.spider.y) } : null,
+      spider: this.crew[0] && this.crew[0].spider ? { x: Math.round(this.crew[0].spider.x), y: Math.round(this.crew[0].spider.y) } : null,
+      spiders: this.crew.map((c) => (c && c.spider ? { x: Math.round(c.spider.x), y: Math.round(c.spider.y) } : null)),
       size: { w: this.w, h: this.h }, pick: this.pick, calm: !!this.calm() };
   }
 

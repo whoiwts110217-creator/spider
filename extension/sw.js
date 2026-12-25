@@ -2,7 +2,7 @@
 // panel, so nothing runs (or uses memory) when you are not using Spider.
 // It also wakes Spider for your schedules, brings Spider forward when you
 // click one of its notifications, and keeps the SPHERE website's one yes/no.
-import { loadSchedules, saveSchedules, nextRun } from './lib/schedule.js';
+import { loadSchedules, markDue } from './lib/schedule.js';
 import { createWindow } from './lib/util.js';
 
 const PANEL = 'panel.html';
@@ -39,7 +39,7 @@ chrome.action.onClicked.addListener((tab) => {
 
 // ---------------------------------------------------------------- schedules
 async function arm() {
-  const list = await loadSchedules();
+  const list = await loadSchedules(true);
   const alarms = await chrome.alarms.getAll();
   for (const a of alarms) {
     if (a.name.startsWith('spider-sched:') && !list.some((s) => s.enabled && s.next && 'spider-sched:' + s.id === a.name)) await chrome.alarms.clear(a.name);
@@ -64,13 +64,7 @@ async function panelOpen() {
 chrome.alarms.onAlarm.addListener(async (al) => {
   if (!al.name.startsWith('spider-sched:')) return;
   const id = al.name.slice('spider-sched:'.length);
-  const list = await loadSchedules();
-  const s = list.find((x) => x.id === id);
-  if (!s || !s.enabled) return;
-  s.next = s.when && s.when.once ? null : nextRun(s.when);       // keep ticking even if this run fails
-  if (!s.next && s.when && s.when.once) s.enabled = false;
-  s.due = (s.due || 0) + 1;
-  await saveSchedules(list);
+  if (!(await markDue(id))) return;
   if (await panelOpen()) {
     chrome.runtime.sendMessage({ type: 'run-schedule', id }).catch(() => {});
   } else {

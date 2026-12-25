@@ -8,7 +8,9 @@
 // Silk stays the authoritative ledger; these are the working records it
 // points to. All in chrome.storage.local (this PC only).
 
-export const VERSION = (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.getManifest) ? chrome.runtime.getManifest().version : '6.3.0';
+import { oneAtATime } from './util.js';
+
+export const VERSION = (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.getManifest) ? chrome.runtime.getManifest().version : '6.4.0';
 
 // ---------------------------------------------------------------- live events
 let bus = null;
@@ -28,7 +30,7 @@ async function get(key, dflt) {
 async function put(key, value) { await chrome.storage.local.set({ [key]: value }); }
 // A stored list is read, changed and written back one change at a time, even with several
 // tasks at once (a swarm, 6.0) or another Spider page writing too: none is lost.
-const one = (fn) => (globalThis.navigator && navigator.locks ? navigator.locks.request('spider-records', fn) : fn());
+const one = fn => oneAtATime('spider-records', fn);
 
 // ---------------------------------------------------------------- environment
 // "Simulator GREEN is not Windows HP GREEN": every piece of evidence says where it came from.
@@ -160,7 +162,9 @@ export async function forgetTool(name, helper) {
 }
 
 // ---------------------------------------------------------------- the task in progress
-export async function saveCurrent(cur) { try { await put('current', cur); } catch (e) { /* best effort */ } }
+export async function saveCurrent(cur) {
+  try { await one(() => put('current', cur)); return true; } catch (e) { return false; }
+}
 export async function loadCurrent() { return get('current', null); }
 export async function clearCurrent(tid) {
   return one(async () => {

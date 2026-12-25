@@ -18,7 +18,16 @@ function timerWorker() {
 }
 // One at a time, across every Spider page and every task (navigator.locks, by name): for work that
 // reads something, then writes what follows from it (a task number, a stored list).
-export const oneAtATime = (name, fn) => (globalThis.navigator && navigator.locks ? navigator.locks.request(name, fn) : fn());
+const lockTails = new Map();
+export async function oneAtATime(name, fn) {
+  if (globalThis.navigator?.locks?.request) return navigator.locks.request(name, fn);
+  // Local fallback for tests or contexts without browser locks. Do not overlap same-key writes.
+  const tail = (lockTails.get(name) || Promise.resolve()).then(fn);
+  const barrier = tail.catch(() => {});
+  lockTails.set(name, barrier);
+  try { return await tail; }
+  finally { if (lockTails.get(name) === barrier) lockTails.delete(name); }
+}
 
 export const sleep = (ms) => new Promise((r) => {
   const w = typeof Worker !== 'undefined' ? timerWorker() : false;
@@ -123,6 +132,15 @@ export function sameUrl(a, b) {
   return n(a) === n(b);
 }
 
+// 6.4 (blended from the 6.3.1 candidate, which compared addresses exactly): the same page AND the same
+// route after '#', because a one-page app's #/inbox and #/sent are different screens and a click planned
+// on one must not land on the other. A trailing slash still makes no difference (example.com is
+// example.com/), so going to the page you are on is never mistaken for a page that would not change.
+export function sameRoute(a, b) {
+  const hash = (u) => { const t = String(u || ''), i = t.indexOf('#'); return i < 0 || i === t.length - 1 ? '' : t.slice(i); };
+  return sameUrl(a, b) && hash(a) === hash(b);
+}
+
 export function host(u) {
   try { return new URL(u).host; } catch (e) { return ''; }
 }
@@ -175,4 +193,22 @@ export function siteWords(text, most = 120) {
   t = t.replace(/\b(?:\d[ -]?){13,19}\b/g, '••••');
   t = t.replace(/\b(pass(?:word|code|phrase)?|pin|cvv|cvc|code|otp|token|secret)\b(\s*(?:is|:|=)?\s*)(\S+)/gi, (m, w, gap) => `${w}${gap || ' '}••••`);
   return t.length > most ? t.slice(0, most - 1) + '…' : t;
+}
+
+// Keep a live marker until the terminal ledger write. Closing a browser context drops
+// its Web Lock automatically. Without Web Locks this marker covers only the current realm.
+const activeJobs = new Set();
+export async function retainJob(id) {
+  const name = 'spider-active-' + id;
+  if (!globalThis.navigator?.locks?.request) {
+    if (activeJobs.has(name)) return null;
+    activeJobs.add(name);
+    return () => activeJobs.delete(name);
+  }
+  return new Promise((resolve, reject) => {
+    navigator.locks.request(name, { ifAvailable: true }, lock => {
+      if (!lock) { resolve(null); return; }
+      return new Promise(release => resolve(release));
+    }).catch(reject);
+  });
 }

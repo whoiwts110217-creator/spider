@@ -1,6 +1,111 @@
-# Spider 6.3: the browser extension, the helper, Spider Desktop, skills, SPHERE, MILLENNIUM, LEGO, Settings and Debug
+# Spider 6.4: the browser extension, the helper, Spider Desktop, skills, SPHERE, MILLENNIUM, LEGO, Settings and Debug
 
 **To install it, read INSTRUCTIONS.txt.** This file is for anyone looking under the hood.
+
+## What's new in Spider 6.4: several readers on one site, each with its own spider
+
+6.2 drew Read site's crawl, 6.3 gave it a memory. 6.4 lets it read several pages at once: each reader has its
+own spider on the web, in its own colour, and they take turns at each website, so a site never gets a page
+sooner than the pause you set.
+
+- **Readers at once** (`crawlReaders`, Settings, Research and reading sites; 1 to 16, 1 as Spider ships: one
+  page at a time, as before). With more, Read site hands each free reader the next page in the queue. Pages
+  being read count against the page budget, so it never reads more pages than you asked for; a page that
+  fails frees its reader and does not use the budget up. The result and the file list the pages in the order
+  they were started, not the order they happened to finish.
+- **Polite with any number of readers** (`polite`): readers sharing a site queue for their turn, one turn at a
+  time per site, and each turn waits the pause ("Pause between pages of the same site") from the moment the
+  turn before really started. Opening a thin page in Spider's window asks for that same page again straight
+  away, as it did before 6.4 (no extra pause was added). Another website does not wait for this one: with "Read a site
+  stays on that site" off, readers on different sites read at the same time. robots.txt is fetched once per
+  site even when readers reach it at the same moment (`robotsAllow` keeps the promise), and Spider's window
+  reads one page at a time (`renderPage` queues them). More readers help most when pages are slow to come.
+- **The plan card says it**: "…, up to 3 links deep, 3 readers at once" and "0.2 s between pages of a site
+  (the readers take turns)"; with no pause (your setting), "up to 3 pages of a site at the same moment". The
+  silk's START line gets `readers=3`. With one reader nothing changes.
+- **The web** (`lib/web.js` crew, `lib/web-draw.js` READER_COLORS): `start` says how many readers, `go`,
+  `read` and `fail` say which; each reader's spider walks its own threads, the page it reads glows in its
+  colour (reader 1 keeps 6.2's violet; then cyan, pink, lime, lilac and white; past 6 readers the colours repeat), and at the end they all rest
+  (green: done; grey: stopped). Names keep off every resting spider. The line under the web says "2 reading
+  now" and "3 readers"; the help under it says each spider is one reader. SPHERE draws the same, and a late
+  SPHERE gets the readers in the snapshot (a 6.3 snapshot is one reader).
+- **Pause works in Read site now**: it takes hold before the next page is handed out, and the pages being read
+  finish first. Before 6.4 the Pause button showed "Pausing" during Read site and the read went on.
+- **Stop**: no page is handed out after it, a reader waiting its turn stops waiting at once, and the read
+  ends after every reader has finished (no page left half-read, nothing said after the end).
+- **The Debug page**: What Spider is doing: "Readers at once". The owner's bay: the "Spider's web" part says
+  how many readers. MILLENNIUM: piece AG-READERS (121 pieces).
+- **Proof**: "Prove it on this PC" reads the lab's garden with one reader, then with three: one page at a time
+  and then three, three spiders on the web, the same 16 pages, and the site's pages started at least the
+  pause apart. Lab test 98za does it through the panel with slow garden pages (the helper's
+  `/garden/slow?ms=600`) and the helper's log of when each page was asked for and answered (`/garden/log`):
+  the plan card, two readers reading at once mid-read, three spiders on the board and on SPHERE, the same
+  pages as 6.2's lab test, each page first asked for at least the pause apart while pages overlapped, the
+  board's line and help, the silk's START line, the Debug page, Pause (no page asked for while paused, the
+  pages being read finished, Resume carries on), Stop (no page left reading) and one reader as before.
+  Node: tests/test_readers.mjs (11 tests: the real crawl, the real pause, the real robots.txt cache and the
+  real queue for Spider's window, with a pretend site) and the board's tests in tests/test_web.mjs (16).
+- **Learn before saying free** (found while building 6.4): a task said Spider was free a moment before it had
+  settled its guesses, saved what it taught and cleared its cut-off record, so a task started the instant the
+  first one ended could miss the new skill. `runAgent` now does all three inside `end()`, before the job is let go.
+
+### Blended in 6.4: every fix of the 6.3.1 stability candidate, with nothing removed and no new limits
+
+Another assistant built a "6.3.1 stability candidate" on our 6.3.0 (Drive, Dec 20). Its notes are kept as
+written in STABILITY-6.3.1.md, with a preface. Every fix it made is in 6.4. Each one makes Spider tell the
+truth or obey your own Stop, Pause and switches; none adds a limit on you. Its "feature freeze" banner is not
+adopted (the owner's later instructions: keep building toward 10.0).
+
+- **True outcomes.** A task the AI says cannot be done ends FAILED on the card, the result and the ledger
+  (it said DONE before). A loop's end says DONE, STOPPED or FAILED. Two failures in a row stop a loop set to two.
+  A site read where no page could be read is FAILED ("No pages could be read. Changes could not be verified."),
+  never "unchanged"; an unreadable site memory is left alone and the read says so; a failed memory save says so.
+- **Schedules.** A scheduled loop uses Settings' "runs", not how many times the schedule has run (that count
+  had been capping the loop by accident). Switching a schedule off clears its waiting runs; a one-shot that
+  fired is claimed once (`markDue`, `claimDue`); an alarm for a switched-off schedule runs nothing.
+- **Stop and Pause everywhere.** Stop or Pause while a task or a swarm worker is starting: no page opens until
+  Resume, or ever after Stop. Just before every click, double-click, right-click, hover, keystroke, typing,
+  choice, drag and scroll (`checkInput`): a Stop stops it; a Pause makes the step look at the page again after
+  Resume instead of using a target that may have moved.
+- **Two panels.** Live job markers (`retainJob`, Web Locks): opening a second panel never marks a live task,
+  loop or swarm as cut off, never clears its recovery record, and "Resume the cut-off task" resumes exactly the
+  task it offered. Where the browser has no Web Locks, Spider queues its own writes (`oneAtATime`).
+- **Proof that means what it says.** "Message not sent" never proves "Message sent"; words already on the page
+  before the step never prove the step worked (`supported`). A quoted search ("red then blue") stays one
+  search. When Spider's own brain has scrolled more than 12 times without reaching the edge you asked for, it hands
+  back to the AI instead of claiming done.
+  A planned click is cancelled when the page's route after # changes (`sameRoute`; 6.4 keeps `/page` and
+  `/page/` the same page, so a trailing slash never makes a step falsely fail with "the page did not change").
+- **Phone and desktop.** A phone alert counts as sent only when ntfy accepts it (403 and 503 are failures).
+  Spider Desktop 1.2.3's idle line says "Ready for text" (it never listened; now it does not say it does).
+- **Site memory.** Two sites read at once keep both memories; a one-line edit counts as one line changed (it
+  could say 101); forgetting all sites removes every stored site.
+- **Helper 3.1.2 updates.** Every file in the zip is read and checked before anything is replaced, the files
+  are staged, the manifest is written last, and a caught error puts every replaced file back; a rollback that
+  cannot finish says which files to restore and where the copies are.
+- **Tests.** tests/test_stability.mjs (46 offline checks, in CI) and a locked-manifest update test in
+  tests/test_helper.py.
+
+**Installing 6.4 on a PC that has helper 3.1.1 (the HP):** unzip Spider6.4.0.zip into a new folder and load
+that folder (INSTRUCTIONS, step 1). Do not use the in-Spider updater from 5.2 for this first step: the old 3.1.1
+helper can leave a mix of old and new files if Windows locks one of them. From helper 3.1.2 on, updates roll back.
+
+### Nothing removed, no new limits
+
+6.4 adds readers and keeps every 6.3 behaviour, setting and value. Two quiet tightenings that crept into the 6.4
+work were found before release and undone: the thin-page render waits no extra turn (as before 6.4), and "Readers
+at once" goes up to 16 (it had been capped at 6). Every limit is still a setting with a switch (199 settings).
+- Verification (Linux lab only; nothing has run on Windows): Lab: `python -W default -m unittest tests.test_helper tests.test_spider2` = 144 run in 1124 s, OK, 3 skipped (no
+  tkinter). New: test 98za (three readers on the garden made slow; the helper's request log shows each page asked
+  for a pause after the one before); 55 checks that Go works after a scheduled task; 47 expects AG-READERS; the
+  helper's locked-manifest test (from the candidate). Lab evidence 6.4.0: 111 records, 100 passed, none failed, 11
+  "not tested here" (9 Windows-only, plus DK-NOTE and DK-CONFIG); AG-READERS GREEN.
+  Node: 143 of 143 in 11 suites (new:
+  tests/test_readers.mjs, 11; tests/test_stability.mjs, one entry of 46 offline checks; two more in
+  test_web.mjs). Helper: 36 of 36. `make_lego.py --check`: the LEGO map matches the code.
+- Versions: Spider 6.4.0, helper 3.1.2 (staged updates that roll back), Spider Desktop 1.2.3 ("Ready for text").
+  The helper's test pages gained `/garden/slow?ms=N` and `/garden/log`, so install the helper folder from the
+  6.4 zip too (by unzipping, as INSTRUCTIONS says: not with the in-Spider updater from helper 3.1.1).
 
 ## What's new in Spider 6.3: what changed since Spider last read a site
 

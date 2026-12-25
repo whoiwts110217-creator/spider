@@ -93,7 +93,9 @@ const TIPS = {
     'While Spider reads, the panel draws the site as a web and the spider walks to each page. Gold knots were read, blue ones were opened in Spider\'s window, red could not be read, grey were refused. Click a knot to see its page; double-click opens it.',
     'SPHERE draws the same web, bigger: open it mid-read and it catches up. Settings, Research and reading: switch the web off, or draw fewer or more pages of it.',
     'Read the same site again later and the web shows what changed since: a mint ring for a new page, orange for a changed one, red dashes for a page that now fails. The file starts with "What changed", with each changed page\'s new lines.',
-    'Schedules can read a site again every hour or every day and tell you only when something changed (Schedules, "Read a site again and tell me what changed").'],
+    'Schedules can read a site again every hour or every day and tell you only when something changed (Schedules, "Read a site again and tell me what changed").',
+    'A slow site? Settings, Research and reading: "Readers at once in Read a site" (up to 16). Each reader gets its own spider on the web, in its own colour, and they take turns at the site, so it never gets a page sooner than the pause you set.',
+    'Pause works in Read site: the readers finish the pages they have and wait; Resume carries on.'],
   loop: ['Start a Boba loop with a small run limit (3 or so) and watch the first runs.',
     'Boba writes the work; Spider does it and reports back. Every step still asks the way your settings say.'],
   tools: ['Find tools reads READMEs and SKILL.md files and records what it learned. It never installs or runs anything.',
@@ -169,7 +171,7 @@ const NODES = [
   { id: 'phone', lane: 'web', row: 7, word: 'Your phone', color: 'pink', file: 'lib/remote.js · ntfy.sh',
     what: 'Since 6.0: remote control. Send status, stop, pause or resume to your command topic (allow, skip, answers and tasks each have their own switch and your PIN); Spider answers there. Off as Spider ships, it listens only while the panel is open, and every command, done or refused, is in the silk ledger as REMOTE. Since 6.1, each with its own switch: "live" sends each step there as it happens ("quiet" stops it), and "screen" sends a picture of the page Spider works on.', set: 'remote' },
   { id: 'siteweb', lane: 'web', row: 8, word: 'Spider\'s web', color: 'violet', file: 'lib/web.js · lib/web-draw.js',
-    what: 'Since 6.2: while Read site works, the panel draws the site as an orb web: the start page in the middle, a ring for each link depth, a knot for each page in the colour of how it went and a thread for each link, and the spider walks the real thread to each page as Spider starts reading it. SPHERE draws a bigger one. It is drawn only from what Read site really does; nothing is sent anywhere.', set: 'research' },
+    what: 'Since 6.2: while Read site works, the panel draws the site as an orb web: the start page in the middle, a ring for each link depth, a knot for each page in the colour of how it went and a thread for each link, and the spider walks the real thread to each page as Spider starts reading it. SPHERE draws a bigger one. It is drawn only from what Read site really does; nothing is sent anywhere. Since 6.4: with several readers at once, one spider per reader, each in its own colour, taking turns at the site.', set: 'research' },
   { id: 'helper', lane: 'pc', row: 0, word: 'Helper', color: 'amber', file: 'helper/spider_helper.py',
     what: 'The small program on your PC (Python standard library only) that lets Spider run Python, use Windows, drive the Auto Clicker and prove itself on this PC. The browser only starts it for the extensions on its list.', set: 'python' },
   { id: 'python', lane: 'pc', row: 1, word: 'Python', color: 'cyan', file: 'workbench · runs folder',
@@ -323,7 +325,7 @@ async function refreshStatus() {
     : (busy === 'browser' ? 'Walking on the page with Spider' : `On · ${({ quick: 'quick', normal: 'normal', show: 'slow' })[s.pageSpiderSpeed] || 'normal'} walks${s.reduceMotion === true ? ' · Less motion: it does not walk' : ''}`));
   const web = ((api.state && api.state()) || {}).web || null;
   set('siteweb', s.crawlWeb === false ? 'off' : (web && !web.status ? 'work' : 'good'), s.crawlWeb === false ? 'Switched off (Settings, Research and reading)'
-    : (web ? `${web.host}: ${web.summary}${web.status ? '' : ' · reading now'}` : `On · at most ${s.crawlWebMost || 150} pages drawn · shows on Read site`));
+    : (web ? `${web.host}: ${web.summary}${web.status ? '' : ' · reading now'}` : `On · at most ${s.crawlWebMost || 150} pages drawn · shows on Read site${Number(s.crawlReaders) > 1 ? ` · ${s.crawlReaders} readers at once` : ''}`));
   set('webmem', s.crawlRemember === false ? 'off' : 'good', s.crawlRemember === false ? 'Switched off (Settings, Research and reading)'
     : (web && web.changeLine ? web.changeLine : `On · up to ${s.crawlRememberSites || 50} sites · codes, never words${s.crawlChangeIgnoreNumbers ? ' · numbers ignored' : ''}`));
   set('mc', s.missionControlCheck === false || !s.missionControlUrl ? 'off' : 'good', s.missionControlCheck === false || !s.missionControlUrl ? 'Not checked (Settings, Connected apps)' : 'Checked on the Debug page');
@@ -867,6 +869,7 @@ function fillDev(body) {
 
 // ================================================================ SERIAL AND FUN
 const HISTORY = [
+  ['6.4', 'Several readers on one site: Read site reads up to 16 pages at once, each reader with its own spider, taking turns at the site so it is never asked sooner than the pause you set; Pause works in Read site; Spider learns before it says it is free; blended in every fix of the 6.3.1 stability candidate (true outcomes for tasks, loops and site reads, Stop and Pause during start-up and before each click or keystroke, schedules claimed once, a second panel never cuts off a live task, quoted searches kept whole, phone alerts only counted when accepted, helper 3.1.2 updates that roll back) with nothing removed and no new limits'],
   ['6.3', 'What changed: Spider remembers each site it reads (codes, never words), and the next read shows the new, changed and broken pages on the web and at the top of the file; a schedule can read a site again and tell you when it changes'],
   ['6.2', 'Spider\'s web: watch Read site draw the site as an orb web, a knot for each page and a thread for each link, with the spider walking the real threads to each page it reads'],
   ['6.1', 'Live from afar and on every screen: each step to your phone, a picture of the page when you ask, a live wall of the swarm\'s pages, and the swarm on SPHERE and the website'],
@@ -906,6 +909,7 @@ const SAYS = [
   'Easy steps I think through myself. The hard ones go to the brain you picked.',
   'Send me "live" and follow every step from your phone. Send "quiet" and I hush.',
   'Every web I spin is a map of where I have been. Gold where I read, red where the page was gone.',
+  'Three spiders on one web, and we still queue politely at the door.',
 ];
 function fillFun(body) {
   const plate = el('div', 'bay-plate');

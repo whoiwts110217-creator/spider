@@ -1,9 +1,42 @@
-SPIDER 6.3 - START HERE
+SPIDER 6.4 - START HERE
 =======================
 
-Spider 6.3 lives inside your web browser (Microsoft Edge or Google Chrome) and uses the logins
+Spider 6.4 lives inside your web browser (Microsoft Edge or Google Chrome) and uses the logins
 you already have. A small helper program on your PC lets it run Python and use the Windows
 desktop. Spider can prove what works on your PC, and it learns skills as it goes.
+
+WHAT'S NEW IN 6.4: SEVERAL SPIDERS READ ONE SITE AT ONCE
+ - Read site can now read several pages at the same time. Settings, Research and reading sites:
+   "Readers at once in Read a site" (1 as Spider ships, up to 16). With 3, three spiders walk the
+   web at once, each in its own colour, and the page each one is reading glows in its colour.
+   SPHERE shows them all. The line under the web says how many are reading now.
+ - Spider stays polite: the readers take turns at each website, so a site never gets a page
+   sooner than "Pause between pages of the same site" allows (1 second as Spider ships), however
+   many readers there are. More readers help most when a site is slow to answer, and when Read
+   site follows links to other websites. The plan card says how many readers and that they take
+   turns.
+ - It never reads more pages than you asked for, and the result and the file list the pages in
+   the order Spider started them.
+ - Pause now works in Read site: it holds before the next page (the pages being read finish), and
+   Resume carries on. Before 6.4 the Pause button said "Pausing" and the read went on.
+ - Stop ends the read with no page left half-read.
+ - Found while building it: Spider said it was free a moment before it had saved what a task had
+   taught it, so a task started at once after another could miss the new skill. It saves first now.
+ - 199 settings now. The Debug page ("Readers at once"), the owner's bay and "Prove it on this PC"
+   cover it.
+ - Also in 6.4: every fix of the "6.3.1 stability candidate" (made by another assistant from
+   6.3.0) is blended in, with nothing removed and no new limits. Spider now tells the truth in
+   more places: a task the AI says cannot be done says FAILED (not DONE), a loop's end says
+   DONE, STOPPED or FAILED, a site that could not be read is never called "unchanged", and a
+   phone alert only counts when the phone service accepted it. Stop and Pause now also work
+   while a task is starting and just before every click or keystroke; opening a second Spider
+   panel never cuts off a task that is running; a quoted search stays one search; schedules
+   run once per alarm. The note on your desktop says "Ready for text" when it waits. The
+   helper becomes 3.1.2: from now on its updates check the zip first and put everything back
+   if something goes wrong. Its notes are in STABILITY-6.3.1.md. (Its "feature freeze" is not
+   used: Spider keeps growing toward 10.0.)
+ - Nothing was taken away and no limit was tightened: every setting is as you left it.
+ - Everything else is 6.3, 6.2, 6.1, 6.0, 5.2, 5.1 and 5.0, below.
 
 WHAT'S NEW IN 6.3: SEE WHAT CHANGED ON A SITE SINCE SPIDER LAST READ IT
  - Spider now remembers each site Read site reads, and the next time you read the same site it
@@ -299,22 +332,28 @@ ALREADY HAVE SPIDER 2.3 TO 4.3? UPDATE IT (5 minutes, keeps your silk, skills an
 ------------------------------------------------------------------------------------------------
 From 2.4 on, Spider offers new versions itself (see "UPDATES FROM NOW ON" below), but only when
 the bottom of Spider says "Helper ready". If it says "set up for another copy", update by hand
-with U1-U5, then do PART 5 again. You don't need any version in between: go straight to 6.3.
+with U1-U5, then do PART 5 again. You don't need any version in between: go straight to 6.4.
+FOR 6.4, UPDATE BY HAND WITH U0-U7 BELOW, not with the green "Install update" bar: the helper
+you have now (3.1.1) can leave a mix of old and new files if Windows is still using one of them.
+6.4 brings helper 3.1.2, which checks every file first and puts everything back if something goes
+wrong, so from 6.4 on the green bar is safe again.
 U0. Keep a copy of the Spider you have now (for "GOING BACK" at the end of this file): in File
-    Explorer, right-click C:\Spider2, Copy, then Paste in C:\ and rename the copy  Spider2-before-6.3
-U1. Right-click Spider6.3.0.zip and choose "Extract All...". Type   C:\   and click Extract.
-U2. Windows says files already exist: choose "Replace the files in the destination".
+    Explorer, right-click C:\Spider2, Copy, then Paste in C:\ and rename the copy  Spider2-before-6.4
+U1. Right-click Spider6.4.0.zip and choose "Extract All...". Type   C:\   and click Extract.
+U2. Windows says files already exist: choose "Replace the files in the destination". If Windows
+    says a file is in use, close the Spider panel and the note on your desktop (right-click the
+    little spider, Exit), then click Try Again. Never click Skip: that leaves old and new files mixed.
 U3. In Edge, go to   edge://extensions , find Spider, and click its round Reload arrow.
     (Edge may say Spider wants new permissions, for notifications and timers. That's expected.)
 U4. Close the Spider panel and open it again (click the orange spider). The log may say
     "Your settings moved to the Spider 4 list": nothing you set was lost.
-U5. Coming from 3.x: do PART 5 again (the helper is 3.1.1 in 6.3, the same as in 4.3.1). Coming from 4.x:
+U5. Coming from 3.x: do PART 5 again (the helper is 3.1.2 in 6.4; U1 put it in place). Coming from 4.x:
     you don't need to; the helper starts by itself when the panel opens. An update never overwrites
     your helper set-up (unless you switch that off in Settings, Updates). Coming from 4.3.0 or
     earlier: the note on your desktop has the 4.3.1 fixes (it stays where you drag it; Desktop keys
     OFF lets go of the keys); it gets them the next time the note starts.
 U6. Click the green "Prove it on this PC" button (PART 6).
-U7. Do the quick checks in PART 10. They are how we know 6.3 works on YOUR PC.
+U7. Do the quick checks in PART 10. They are how we know 6.4 works on YOUR PC.
 
 UPDATES FROM NOW ON: when you download a newer Spider zip into your Downloads folder, Spider
 shows a green bar: "Spider 2.x is in your Downloads... Install update". Click it. Spider checks
@@ -446,7 +485,7 @@ HELP AND UPDATES
 
 PART 1 - PUT THE FOLDER IN PLACE (1 minute)
 -------------------------------------------
-1. Right-click the file Spider6.3.0.zip and choose "Extract All...".
+1. Right-click the file Spider6.4.0.zip and choose "Extract All...".
 2. In the box that shows where to extract, delete what's there and type:   C:\
    (that's C, colon, backslash). Click "Extract".
 3. You now have a folder called C:\Spider2 with the folders "extension" and "helper" inside.
@@ -575,7 +614,7 @@ D2. Open the Spider panel (click the orange spider). Within a few seconds:
      - the Spider panel's log says: "Spider is on your desktop: Spider Desktop 1.2.2 answered in ... ms"
 D3. Read the four lines at the top of the note. They only say Connected when it is true:
        Desktop connection   Connected to the Spider helper 3.1.1
-       Browser connection   Connected: Spider 6.3.0 panel, heard 2s ago
+       Browser connection   Connected: Spider 6.4.0 panel, heard 2s ago
        Spider's brain       ChatGPT (chosen in Spider's settings)
        Current task         None
 D4. THE TEST: click in the box at the bottom of the note, type
@@ -710,7 +749,7 @@ Open it: click "Debug" at the bottom of Spider (or the DEBUG link on the Setting
  - The red STOP at the top right stops everything, like the one in the panel.
 
 
-PART 10 - CHECK 6.3 ON YOUR PC (about 30 minutes; this is how we know it works on the HP)
+PART 10 - CHECK 6.4 ON YOUR PC (about 30 minutes; this is how we know it works on the HP)
 ------------------------------------------------------------------------------------------
 S1. Click "Settings" at the bottom of Spider. The top should say
        "Every protection is at its safest".
@@ -826,8 +865,13 @@ S27. (6.3) Read the same website as in S26 once more, with the same number of pa
     says "no change: ..." (or, if the site changed, you get a notification that says what). Delete
     the schedule. Then the Debug page, Storage tab: "Sites' webs" says how many sites Spider
     remembers; you can leave them.
-S28. Click "Prove it on this PC" once more (it now also proves the 5.0, 5.2, 6.0, 6.1, 6.2 and 6.3
-    pieces), then click "Report a problem", type "6.3 checks", and send me the file (or tell me
+S28. (6.4) Settings, Research and reading sites: set "Readers at once in Read a site" to 3. Read the
+    same website as in S26 again (the plan card now says "3 readers at once" and "the readers take
+    turns"). While it reads, three spiders walk the web, in three colours. Click Pause during the
+    read: the spiders finish their pages and stop; the panel says "Paused". Click Resume: they carry
+    on. Set "Readers at once" back to 1 if you like.
+S29. Click "Prove it on this PC" once more (it now also proves the 5.0, 5.2, 6.0, 6.1, 6.2, 6.3 and
+    6.4 pieces), then click "Report a problem", type "6.4 checks", and send me the file (or tell me
     which step did not do what it says).
 
 

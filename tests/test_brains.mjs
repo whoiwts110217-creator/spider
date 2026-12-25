@@ -141,7 +141,7 @@ test('own brain: search finds the one search box; scroll to the bottom stops at 
   assert.equal(steps, 3);                                                     // 0%, 40%, 80%: then 100% is the bottom
   st = run('scroll to the bottom');
   for (let k = 0; k < 12; k++) assert.equal(I.next(st, page([], { scrollPct: 10 }), k ? 'OK' : '').action.action, 'scroll');
-  assert.deepEqual(I.next(st, page([], { scrollPct: 10 }), 'OK'), { done: true });   // a page that never ends: 12 screens at most
+  assert.match(I.next(st, page([], { scrollPct: 10 }), 'OK').handoff, /scroll limit/);   // a page that never ends: 12 screens at most
 });
 
 test('own brain: a page that is already showing is not opened again', () => {

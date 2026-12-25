@@ -432,6 +432,8 @@ const ui = {
 // joins late). Settings, Research and reading: "Draw the site's web while Spider reads it".
 let webView = null, webSeq = 0, lastFile = null;
 const WEB_HELP = 'Click a knot to see its page; double-click opens it. Gold: read · blue: read in Spider\'s window · red: could not be read · grey: refused (robots.txt or your lists)';
+// 6.4: with several readers (Settings, "Readers at once") each reader has its own spider, in its own colour
+const WEB_HELP_READERS = (n) => ` · ${n} readers: each spider is one reader, and the page it reads glows in its colour`;
 function webCalm() { return (settings && settings.reduceMotion === true) || ((!settings || settings.pageSpiderSystemCalm !== false) && prefersCalm()); }
 function webShow(on) { const b = $('#webboard'); if (b) b.classList.toggle('hidden', !on); if (!on) state.web = null; }
 function webEvent(ev) {
@@ -442,12 +444,13 @@ function webEvent(ev) {
     webView = new WebView(cv, { most: Number(settings.crawlWebMost) || 150, calm: webCalm, onPick: webInfo,
       onOpen: (k) => { const u = k && (k.final || k.url); if (isWebUrl(u)) chrome.tabs.create({ url: u, active: true }).catch(() => {}); } });
   }
-  if (ev.op === 'start') { webShow(true); $('#web_host').textContent = hostOf(ev.url); webInfo(null); }
+  if (ev.op === 'start') { webShow(true); $('#web_host').textContent = hostOf(ev.url); }
   webView.apply(ev);
+  if (ev.op === 'start') webInfo(null);                                   // (after the start: it says how many readers)
   const W = webView.web;
   $('#web_sum').textContent = W.summary() + (W.status ? ` · ${W.status === 'DONE' ? 'finished' : W.status.toLowerCase()}` : '');
   showChanges($('#web_chg'), W);                                         // 6.3: what changed since the last read
-  state.web = { host: W.host, status: W.status, counts: W.counts(), summary: W.summary(), since: W.since, changes: W.changeCounts(), changeLine: W.changeLine() };
+  state.web = { host: W.host, status: W.status, counts: W.counts(), summary: W.summary(), since: W.since, changes: W.changeCounts(), changeLine: W.changeLine(), readers: W.readers || 1 };
   webSeq++;
   R.emit('web', { ev, seq: webSeq });
   if (ev.op === 'start' || ev.op === 'end') debug('web', ev.op, { host: W.host, counts: W.counts() }, 2);
@@ -455,7 +458,7 @@ function webEvent(ev) {
 function webInfo(k) {
   const box = $('#web_info');
   if (!box) return;
-  if (!k) { box.textContent = WEB_HELP; return; }
+  if (!k) { const n = webView ? webView.web.readers : 1; box.textContent = WEB_HELP + (n > 1 ? WEB_HELP_READERS(n) : ''); return; }
   box.textContent = knotWords(k, webView ? webView.web.since : '', { via: true, more: true });
 }
 function webSnapshot() { return { snap: webView && webView.web.list.length ? webView.web.snapshot() : null, seq: webSeq }; }
@@ -1082,7 +1085,7 @@ async function proveIt(opts = {}) {
 // A task that was cut off (browser or panel closed) can carry on.
 async function offerResume(cut) {
   const cur = await R.loadCurrent();
-  if (!cur || !cut.includes(cur.tid)) { if (cur) await R.clearCurrent(); return; }
+  if (!cur || !cut.includes(cur.tid)) return;   // another panel may still be working
   $('#resumetxt').textContent = `${cur.tid} was cut off${cur.steps.length ? ` after ${cur.steps.length} step(s)` : ''}: "${cur.task.slice(0, 160)}"` +
     (cur.source ? ` (from ${cur.source}${cur.loop ? ' loop ' + cur.loop : ''})` : '');
   $('#resume').classList.remove('hidden');
@@ -1090,10 +1093,12 @@ async function offerResume(cut) {
 }
 
 async function resume() {
+  const offered = state.resume?.tid;
+  if (!offered || engine.busy || engine.looping) return;
+  state.resume = null;
   const cur = await R.loadCurrent();
   $('#resume').classList.add('hidden');
-  state.resume = null;
-  if (!cur || engine.busy || engine.looping) return;
+  if (cur?.tid !== offered || engine.busy || engine.looping) return;
   let tab = null;
   if (cur.url && workable(cur.url)) tab = await chrome.tabs.create({ url: cur.url, active: true });
   else tab = await workTab(cur.task);
@@ -1237,14 +1242,7 @@ async function syncSkills(quiet) {
 const queue = [];
 let pumping = false;
 async function claim(id) {
-  let ok = false;
-  const doit = async () => {
-    const list = await SC.loadSchedules();
-    const s = list.find((x) => x.id === id);
-    if (s && s.due > 0) { s.due -= 1; await SC.saveSchedules(list); ok = true; }
-  };
-  if (navigator.locks) await navigator.locks.request('spider-schedules', doit); else await doit();
-  return ok;
+  return SC.claimDue(id);
 }
 function queueSchedule(id, now) {
   if (!queue.some((q) => q.id === id)) queue.push({ id, now: !!now });
@@ -1262,7 +1260,7 @@ async function pump() {
       }
       const q = queue.shift();
       if (!q.now && !(await claim(q.id))) continue;        // another Spider window already took it
-      await runSchedule(q.id);
+      await runSchedule(q.id, !q.now);
     }
   } finally { pumping = false; }
 }
@@ -1322,9 +1320,10 @@ async function siteOnce(s) {
   return { status: 'CHANGED', note: msg.slice(0, 200) };
 }
 
-async function runSchedule(id) {
+async function runSchedule(id, automatic = false) {
   const s = (await SC.loadSchedules()).find((x) => x.id === id);
   if (!s) return { status: 'GONE' };
+  if (automatic && !s.enabled && !s.when?.once) return { status: 'STOPPED', note: 'schedule disabled' };
   log('⏰', `Running "${s.name}" (${s.id}, ${SC.describeWhen(s.when)}).`);
   let res;
   try {
@@ -1332,9 +1331,9 @@ async function runSchedule(id) {
     else if (s.kind === 'site') res = await siteOnce(s);
     else if (s.kind === 'loop') {
       if (!isWebUrl(settings.bobaUrl)) throw new Error('set up the Boba loop first (Boba loop tab)');
-      const r = await engine.runLoop({ bobaUrl: settings.bobaUrl, project: s.project || settings.project, note: s.text || '', runs: s.runs || settings.loopRuns, pause: settings.loopPause });
-      res = { status: 'DONE', note: r.endReason };
-      await tell('loop', 'Spider: work loop ended', r.endReason);
+      const r = await engine.runLoop({ bobaUrl: settings.bobaUrl, project: s.project || settings.project, note: s.text || '', runs: settings.loopRuns, pause: settings.loopPause });
+      res = { status: r.status || (r.endReason === 'stopped by you' ? 'STOPPED' : 'FAILED'), note: r.endReason };
+      await tell('loop', 'Spider: work loop ' + res.status, res.status + ' — ' + r.endReason);
     } else {
       const start = spiderPage(s.url) || (isWebUrl(s.url) ? s.url : '');
       const tab = await chrome.tabs.create({ url: start || 'about:blank', active: true });
@@ -1347,8 +1346,7 @@ async function runSchedule(id) {
     res = { status: 'FAILED', note: String(e.message || e) };
     await tell('failed', `Spider: ${s.name}`, res.note);
   }
-  const cur = (await SC.loadSchedules()).find((x) => x.id === id);
-  await SC.updateSchedule(id, { last: { at: new Date().toISOString(), status: res.status, note: String(res.note || '').slice(0, 200) }, runs: ((cur && cur.runs) || 0) + 1 });
+  await SC.updateSchedule(id, cur => ({ last: { at: new Date().toISOString(), status: res.status, note: String(res.note || '').slice(0, 200) }, runs: (Number(cur.runs) || 0) + 1 }));
   await silk.append('SPIDER', 'NOTE', `SCHEDULE ${s.id} ran ${s.kind} -> ${res.status} :: ${clean(res.note || '', 150)}`);
   state.lastSchedule = Object.assign({ id }, res);
   renderSchedules();
@@ -1534,7 +1532,8 @@ function snapshot() {
       tiles: ($('#sw_wall') || { children: [] }).children.length, taken: wall.taken, missed: wall.missed, last: wall.last,
       lastAt: wall.lastAt ? new Date(wall.lastAt).toISOString() : '' },
     web: { on: settings.crawlWeb !== false, most: Number(settings.crawlWebMost) || 150, view: webView ? webView.state() : null,
-      remember: settings.crawlRemember !== false, sites: Number(settings.crawlRememberSites) || 50, numbers: settings.crawlChangeIgnoreNumbers === true },   // 6.2: Spider's web
+      remember: settings.crawlRemember !== false, sites: Number(settings.crawlRememberSites) || 50, numbers: settings.crawlChangeIgnoreNumbers === true,
+      readers: Math.max(1, Number(settings.crawlReaders) || 1) },   // 6.2: Spider's web (6.3: what changed; 6.4: readers at once)
     pageSpiders: crawlPorts.size,
     loosened: SET.loosened(settings), notes: startNotes.slice(), log: state.log.slice(-40),
   };
@@ -2068,7 +2067,7 @@ async function main() {
   });
   $('#proveit').addEventListener('click', () => proveIt());
   $('#resumego').addEventListener('click', resume);
-  $('#resumeno').addEventListener('click', async () => { $('#resume').classList.add('hidden'); state.resume = null; await R.clearCurrent(); });
+  $('#resumeno').addEventListener('click', async () => { $('#resume').classList.add('hidden'); const id = state.resume?.tid; state.resume = null; if (id) await R.clearCurrent(id); });
   $('#helperbtn').addEventListener('click', () => { showHelper(); $('#helperbox').classList.remove('hidden'); });
   $('#closehelper').addEventListener('click', () => $('#helperbox').classList.add('hidden'));
   $('#helperretry').addEventListener('click', async () => { $('#helpertxt').textContent = 'Checking...'; await helper.connect(); showHelper(); });

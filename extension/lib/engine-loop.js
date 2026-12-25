@@ -5,7 +5,7 @@
 import { AIChat } from './ai.js';
 import * as B from './brain.js';
 import * as R from './records.js';
-import { sleep, clean, StopError, isWebUrl, host } from './util.js';
+import { sleep, clean, StopError, isWebUrl, host, oneAtATime, retainJob } from './util.js';
 import { def } from './settings.js';
 
 export const Loop = {
@@ -100,30 +100,43 @@ export const Loop = {
     if (!this.silk.writable()) throw new Error(this.silk.broken + ' - Spider will not act until this is looked at (Settings, Protections).');
     if (!isWebUrl(bobaUrl)) throw new Error('Paste your Boba chat address first (or click "Use my open Boba tab").');
     this.looping = true;
-    this.stopped = false;
+    this.stopped = this.paused = false;
+    try { return await this.executeLoop({ bobaUrl, project, note, runs, pause, selftest }); }
+    finally { this.releaseLoop?.(); this.releaseLoop = null; this.looping = false; this.paused = false; }
+  },
+
+  async executeLoop({ bobaUrl, project, note, runs, pause, selftest }) {
     project = project || 'my project';
     runs = Math.max(1, Math.min(def('loopRuns').max, Number(runs) || 10));               // the most Settings allows
     const maxFails = Math.max(1, Math.min(1000, Number(this.settings.loopMaxFails) || 3));
     pause = Number.isFinite(Number(pause)) && pause !== '' && pause != null ? Math.max(0, Number(pause)) : 5;
-    const lid = await this.nextLoopId();
+    let lid, status = 'DONE';
     const boba = this.bobaAdapter(bobaUrl);
     const results = [];
     let endReason = '', fails = 0, last = null, workTabId = null;
     const prev = await this.loadLastRun(project);
-    await this.silk.append('SPIDER', 'INTENT', `LOOP ${lid} START project=${clean(project, 60)} runs<=${runs} ` +
-      `brain=${this.order(this.settings.brain)[0] || '-'} dispatcher=boba`);
+    await oneAtATime('spider-task-id', async () => {
+      lid = await this.nextLoopId();
+      this.releaseLoop = await retainJob(lid);
+      if (!this.releaseLoop) throw new Error('That job ID is still active');
+      await this.silk.append('SPIDER', 'INTENT', `LOOP ${lid} START project=${clean(project, 60)} runs<=${runs} ` +
+        `brain=${this.order(this.settings.brain)[0] || '-'} dispatcher=boba`);
+    });
     try {
       // Spider's own work tab: your tabs (including your Boba tab) are never taken over.
       const [cur] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
       const opt = { url: 'about:blank', active: true };
       if (cur && cur.windowId !== this.brainState.win) opt.windowId = cur.windowId;
+      await this.holdIfPaused(); this.check();
       workTabId = (await chrome.tabs.create(opt)).id;
       for (let n = 1; n <= runs; n++) {
         this.check();
         this.ui.status(`Loop ${n}/${runs}: asking Boba`, 'work');
         this.ui.log('📮', n === 1 ? `Checking in with Boba about ${project}...` : `Reporting run ${n - 1} to Boba and asking what's next...`);
         const page = await chrome.tabs.get(workTabId).then((x) => ({ url: x.url, title: x.title })).catch(() => null);
+        await this.holdIfPaused(); this.check();
         const reply = await this.checkInWithBoba(boba, { project, note, prev: n === 1 ? prev : null, last, n, runs, page, rules: this.rulesForBoba() });
+        await this.holdIfPaused(); this.check();
         if (reply.none) {
           endReason = 'Boba says there is nothing to do' + (reply.reason ? ': ' + reply.reason : '');
           await this.silk.append('SPIDER', 'RESULT', `LOOP ${lid} RUN ${n} NO TASK :: ${clean(reply.reason || '-', 200)}`);
@@ -137,7 +150,7 @@ export const Loop = {
         if (this.settings.loopAskTask === true) {                // Settings, Boba work loop: ask me before each task
           const ok = await this.ui.plan(`Boba's task ${n}`, [B.oneLine(reply.task, 400), reply.url ? 'Start page: ' + reply.url : ''].filter(Boolean), { auto: null });
           await this.silk.append('KEEPER', 'DECISION', `LOOP ${lid} RUN ${n} TASK ${ok ? 'ALLOW' : 'STOP'}`);
-          if (!ok) { endReason = 'you said no to a task from Boba'; break; }
+          if (!ok) { status = 'STOPPED'; endReason = 'you said no to a task from Boba'; break; }
         }
         const r = await this.runAgent(reply.task, workTabId, { loop: lid, run: n, startUrl: reply.url, source: 'Boba', project, selftest });
         workTabId = r.tabId || workTabId;
@@ -145,7 +158,7 @@ export const Loop = {
         results.push(last);
         await this.saveLastRun(project, last);
         this.ui.log(r.status === 'DONE' ? '✓' : '•', `Run ${n}: ${r.status}${r.note ? ' - ' + B.oneLine(r.note, 160) : ''}`);
-        if (r.byUser) { endReason = 'stopped by you'; break; }
+        if (r.byUser || r.status === 'STOPPED' || this.stopped) { status = 'STOPPED'; endReason = 'stopped by you'; break; }
         fails = r.status === 'FAILED' ? fails + 1 : 0;
         if (fails >= maxFails) { endReason = `${maxFails} run${maxFails === 1 ? '' : 's'} in a row hit a problem`; break; }
         if (n === runs) { endReason = `did ${runs} runs, the most you allowed (Start again to keep going)`; break; }
@@ -153,21 +166,28 @@ export const Loop = {
         await this.holdIfPaused();                  // Pause (pauseTask): between loop runs
       }
     } catch (e) {
+      status = e instanceof StopError ? 'STOPPED' : 'FAILED';
       endReason = e instanceof StopError ? 'stopped by you' : String((e && e.message) || e);
       if (!(e instanceof StopError)) this.ui.log('✗', endReason);
     } finally {
-      this.looping = false;
+      if (this.stopped) status = 'STOPPED';
+      if (status === 'DONE' && results.some(r => r.status !== 'DONE')) {
+        status = results.some(r => r.status === 'FAILED') ? 'FAILED' : results.find(r => r.status !== 'DONE').status;
+      }
       const ok = results.filter((r) => r.status === 'DONE').length;
       try {
-        await this.silk.append('SPIDER', 'RESULT', `LOOP ${lid} END :: ${results.length} runs, ${ok} done - ${clean(endReason || 'ended', 200)}`);
+        await this.silk.append('SPIDER', 'RESULT', `LOOP ${lid} END :: ${results.length} runs, ${ok} done - ${clean(endReason || 'ended', 200)} [${status}]`);
       } catch (e) { /* silk broken */ }
       await this.endBrain();
+      // The loop is over before the panel hears it (as in 6.3): the status below re-enables Go only
+      // when looping is false. (runLoop's finally lets the job marker go and says it again.)
+      this.looping = false;
       const lines = results.map((r, i) => `${i + 1}. ${r.status} - ${B.oneLine(r.task, 90)}${r.note ? '\n   ' + B.oneLine(r.note, 160) : ''}`);
-      this.ui.result({ title: 'Work loop finished', text: `${results.length} run(s), ${ok} done. ${endReason}.\n\n${lines.join('\n')}`,
+      this.ui.result({ title: 'Work loop finished', text: `${status} — ${results.length} run(s), ${ok} done. ${endReason}.\n\n${lines.join('\n')}`,
         report: this.loopReport(lid, project, results, endReason) });
-      this.ui.status(endReason === 'stopped by you' ? 'Stopped' : 'Idle', endReason === 'stopped by you' ? 'stop' : 'idle');
+      this.ui.status(status === 'STOPPED' ? 'Stopped' : status === 'DONE' ? 'Idle' : status, status === 'STOPPED' ? 'stop' : status === 'DONE' ? 'idle' : 'error');
     }
-    return { lid, runs: results, endReason };
+    return { lid, runs: results, endReason, status };
   },
 
   loopReport(lid, project, results, endReason) {

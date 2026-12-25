@@ -6,7 +6,8 @@
 //   start {url, pages, depth}             a new read: the start page is the hub
 //   links {from, to: [urls], cross: [urls]} links Spider will follow from a page it read (to), and
 //                                         links from it to pages already in the web (cross)
-//   go    {url}                           Spider starts reading this page: the spider walks to it
+//   go    {url, reader}                   Spider starts reading this page: that reader's spider walks to it
+//                                         (6.4: Read site can read with several readers at once, 0, 1, 2...)
 //   read  {url, final, title, chars, via} read ('light': fetched; 'browser': opened in Spider's window)
 //   fail  {url, why}                      could not be read (HTTP 404, a timeout, not a web page...)
 //   skip  {url, why}                      refused: robots.txt, or your Never / Only lists
@@ -75,7 +76,9 @@ export class SiteWeb {
     this.cross = [];                 // [a, b]: a link between two knots that is not how b was found
     this.crossKeys = new Set();
     this.root = null;
-    this.at = -1;                    // where the spider stands (a knot id)
+    this.at = -1;                    // where a spider went last (a knot id)
+    this.readers = 1;                // 6.4: readers at once, each with its own spider
+    this.crew = [];                  // ... where each reader's spider stands: [{ at }]
     this.depthMax = 3;
     this.pages = 0;                  // the most pages this read may read
     this.host = '';
@@ -105,7 +108,7 @@ export class SiteWeb {
 
   get(url) { return this.nodes.get(url) || null; }
 
-  // One event from Read site. Returns { walk: {from, to} | null }: the walk the spider takes.
+  // One event from Read site. Returns { walk: {from, to, reader} | null }: the walk that reader's spider takes.
   apply(ev) {
     const out = { walk: null };
     if (!ev || !ev.op) return out;
@@ -122,6 +125,8 @@ export class SiteWeb {
       this.afresh = !!ev.afresh;
       this.root = this.knot(String(ev.url || ''), null, 0);
       this.at = this.root ? this.root.id : -1;
+      this.readers = Math.max(1, Math.min(16, Number(ev.readers) || 1));
+      this.crew = Array.from({ length: this.readers }, () => ({ at: this.at }));      // every reader starts at the hub
       return out;
     }
     if (!this.root) return out;                       // events of a read that started before we listened
@@ -139,9 +144,15 @@ export class SiteWeb {
       for (const u of ev.cross || []) { const to = this.get(String(u)); if (to) this.thread(from, to); }
     } else if (ev.op === 'go') {
       if (!k) return out;
-      for (const x of this.list) if (x.state === 'reading' && x !== k) x.state = 'queued';
+      const r = Math.max(0, Math.min(15, Number(ev.reader) || 0));
+      while (this.crew.length <= r) this.crew.push({ at: this.root.id });
+      const c = this.crew[r];
+      // the page this reader was on, if no read or fail came for it, waits again (unless another reader is on it)
+      const was = c.at >= 0 ? this.list[c.at] : null;
+      if (was && was !== k && was.state === 'reading' && !this.crew.some((o, i) => i !== r && o.at === was.id)) was.state = 'queued';
       k.state = 'reading';
-      if (this.at !== k.id) { out.walk = { from: this.at, to: k.id }; this.walks++; }
+      if (c.at !== k.id) { out.walk = { from: c.at, to: k.id, reader: r }; this.walks++; }
+      c.at = k.id;
       this.at = k.id;
     } else if (ev.op === 'read') {
       if (!k) return out;
@@ -216,11 +227,12 @@ export class SiteWeb {
   summary() {
     const c = this.counts();
     const parts = [`${c.read} read`];
-    if (c.reading) parts.push('1 reading now');
+    if (c.reading) parts.push(`${c.reading} reading now`);
     if (c.waiting) parts.push(`${c.waiting} waiting`);
     if (c.failed) parts.push(`${c.failed} could not be read`);
     if (c.refused) parts.push(`${c.refused} refused (robots.txt or your lists)`);
     if (c.more) parts.push(`${c.more} more links not drawn`);
+    if (this.readers > 1) parts.push(`${this.readers} readers`);       // 6.4: readers at once, each with its own spider
     return parts.join(' · ');
   }
 
@@ -285,6 +297,7 @@ export class SiteWeb {
   snapshot() {
     return { v: 1, most: this.most, depthMax: this.depthMax, pages: this.pages, host: this.host, more: this.more, readN: this.readN,
       status: this.status, at: this.at, walks: this.walks, events: this.events, cross: this.cross.slice(),
+      readers: this.readers, crew: this.crew.map((c) => ({ at: c.at })),
       since: this.since, remember: this.remember, afresh: this.afresh, ended: this.ended,
       list: this.list.map((k) => Object.assign({}, k, { kids: k.kids.slice() })) };
   }
@@ -295,6 +308,8 @@ export class SiteWeb {
     this.most = Math.max(5, Number(s.most) || this.most);
     Object.assign(this, { depthMax: s.depthMax || 3, pages: s.pages || 0, host: s.host || '', more: s.more || 0, readN: s.readN || 0,
       status: s.status || '', at: s.at == null ? -1 : s.at, walks: s.walks || 0, events: s.events || 0,
+      readers: Math.max(1, Math.min(16, Number(s.readers) || 1)),
+      crew: Array.isArray(s.crew) && s.crew.length ? s.crew.map((c) => ({ at: Number(c && c.at) >= 0 ? Number(c.at) : -1 })) : [{ at: s.at == null ? -1 : s.at }],
       since: s.since || '', remember: !!s.remember, afresh: !!s.afresh, ended: s.ended || null });
     for (const k of s.list) {
       const c = Object.assign({}, k, { kids: (k.kids || []).slice() });

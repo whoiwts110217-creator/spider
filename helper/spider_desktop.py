@@ -34,7 +34,7 @@ import time
 from multiprocessing.connection import Client, Listener
 from pathlib import Path
 
-VERSION = "1.2.2"
+VERSION = "1.2.3"
 WIN = os.name == "nt"
 GENESIS = "0" * 64
 LOCAL_REPLY = "Yes. I received your message through the desktop interface."
@@ -272,7 +272,7 @@ def dpi_aware():
 # ---------------------------------------------------------------- the window
 COL = {"bg": "#0b1020", "panel": "#121a33", "line": "#26335c", "text": "#f1f5ff", "muted": "#93a4c8",
        "blue": "#4dabf7", "gold": "#ffd43b", "red": "#e03131", "green": "#51cf66", "yellow": "#fcc419", "gray": "#868e96"}
-STATES = {"listening": ("#51cf66", "listening: ready for your message"), "thinking": ("#4dabf7", "thinking"),
+STATES = {"listening": ("#51cf66", "Ready for text"), "thinking": ("#4dabf7", "thinking"),
           "working": ("#ff922b", "working"), "waiting": ("#fcc419", "waiting for you"), "error": ("#ff6b6b", "something went wrong"),
           "stopped": ("#ff6b6b", "stopped"), "paused": ("#b197fc", "paused: Resume carries on")}
 

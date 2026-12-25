@@ -14,7 +14,7 @@
 // STOP stops every worker; Pause pauses every worker at its next safe point. The ledger has one
 // SWARM line at the start and one at the end, and each task its own TASK lines as always.
 
-import { sleep, clean, StopError, oneAtATime, fitWindow, createWindow } from './util.js';
+import { sleep, clean, StopError, oneAtATime, retainJob, fitWindow, createWindow } from './util.js';
 import { debug } from './debug.js';
 import { def } from './settings.js';
 
@@ -85,6 +85,8 @@ export const Swarm = {
     try {
       await oneAtATime('spider-task-id', async () => {
         sid = await this.nextSwarmId();
+        this.releaseSwarm = await retainJob(sid);
+        if (!this.releaseSwarm) throw new Error('That job ID is still active');
         await this.silk.append('SPIDER', 'INTENT', `SWARM ${sid} START n=${tasks.length} at_once=${lanes.length}` +
           `${opts.project ? ' project=' + clean(opts.project, 40).replace(/\s+/g, '_') : ''} :: ${clean(tasks.map((t) => t.task).join(' · '), 400)}`);
       });
@@ -121,6 +123,8 @@ export const Swarm = {
         await this.silk.append('SPIDER', 'RESULT', `SWARM ${sid} END done=${done} failed=${failed} stopped=${count('STOPPED')} :: ` +
           clean(results.map((r) => `#${r.n} ${r.tid || '-'} ${r.status}`).join(', '), 400)).catch(() => {});
       }
+      this.releaseSwarm?.();
+      this.releaseSwarm = null;
       const all = done === results.length;
       const title = this.stopped ? 'Swarm stopped' : (all ? 'Swarm done' : 'Swarm finished with problems');
       this.ui.result({ title, text: results.map((r) => `#${r.n}${r.tid ? ' ' + r.tid : ''} ${WORD[r.status] || r.status}: ${clean(r.note || '', 160)}`).join('\n') });
@@ -161,6 +165,8 @@ export const Swarm = {
     let r;
     try {
       const tab = await this.swarmTab(lane);
+      while (this.paused && !this.stopped) await sleep(50);
+      if (this.stopped || w.stopped) throw new StopError();
       row.win = lane.win;
       row.tab = tab.id;
       debug('swarm', 'worker', { sid, n: row.n, tab: tab.id, lane: lane.i }, 1);

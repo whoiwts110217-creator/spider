@@ -182,28 +182,50 @@ export const Research = {
   async robotsAllow(url) {
     let u;
     try { u = new URL(url); } catch (e) { return false; }
+    // (6.4: kept as a promise, so readers that reach a new site at the same moment fetch its robots.txt once)
     if (!this.robots.has(u.origin)) {
-      let rules = [];
-      try { const r = await fetchT(u.origin + '/robots.txt', 8000); if (r.ok) rules = parseRobots(await r.text()); } catch (e) { /* none */ }
-      this.robots.set(u.origin, rules);
+      this.robots.set(u.origin, (async () => {
+        try { const r = await fetchT(u.origin + '/robots.txt', 8000); if (r.ok) return parseRobots(await r.text()); } catch (e) { /* none */ }
+        return [];
+      })());
     }
     const path = u.pathname + u.search;
     let best = null;
-    for (const r of this.robots.get(u.origin)) if (path.startsWith(r.path) && (!best || r.path.length > best.path.length)) best = r;
+    for (const r of await this.robots.get(u.origin)) if (path.startsWith(r.path) && (!best || r.path.length > best.path.length)) best = r;
     return !best || best.allow;
   },
 
+  // The pause between pages of a site (Settings, "Pause between pages of the same site"). 6.4: readers
+  // sharing a site queue for their turn (one turn at a time per site), and each turn waits the pause from
+  // the moment the turn before really started: a site never gets a page sooner than the pause allows,
+  // however many readers there are. A stop ends the wait at once. (Opening a thin page in Spider's window asks
+  // for that same page again straight away, as it did before 6.4: no extra pause was added.)
   async polite(url) {
-    const h = host(url);
-    const wait = (this.lastFetch.get(h) || 0) + (this.settings.crawlDelayMs == null ? 1000 : this.settings.crawlDelayMs) - Date.now();
-    if (wait > 0) await sleep(wait);
-    this.lastFetch.set(h, Date.now());
+    const h = host(url), gap = this.settings.crawlDelayMs == null ? 1000 : Number(this.settings.crawlDelayMs) || 0;
+    const turns = this.siteTurns || (this.siteTurns = new Map());
+    const before = turns.get(h) || Promise.resolve();
+    let done;
+    const mine = new Promise((res) => { done = res; });
+    turns.set(h, mine);
+    try {
+      await before;
+      for (;;) {
+        const wait = (this.lastFetch.get(h) || 0) + gap - Date.now();
+        if (wait <= 0 || this.stopped) break;
+        await sleep(Math.min(wait, 250));
+      }
+      this.lastFetch.set(h, Date.now());
+    } finally {
+      done();
+      if (turns.get(h) === mine) turns.delete(h);
+    }
   },
 
   async fetchPage(url) {
     if (this.settings.crawlRobots !== false && !(await this.robotsAllow(url))) return { url, ok: false, error: 'robots.txt says no' };
     this.check();
     await this.polite(url);
+    this.check();                                                          // (6.4: a stop pressed while a reader waited its turn)
     let page;
     try {
       const r = await fetchT(url, (Number(this.settings.fetchSecs) || 20) * 1000);
@@ -218,6 +240,7 @@ export const Research = {
       page = { url, ok: false, error: String(e.message || e), text: '', links: [] };
     }
     if ((!page.ok || page.text.length < (this.settings.thinChars == null ? 400 : Number(this.settings.thinChars))) && this.settings.renderThin !== false) {
+      this.check();                                                        // (6.4: a stop pressed while it read; the thin page opens straight away, as before 6.4)
       const full = await this.renderPage(url);
       if (full.ok && full.text.length > (page.text || '').length) page = full;
     }
@@ -233,7 +256,12 @@ export const Research = {
     return t;
   },
 
+  // (6.4: one page at a time in the brain tab, even with several readers: they queue for it)
   async renderPage(url) {
+    const before = this.renderTurn || Promise.resolve();
+    let free;
+    this.renderTurn = new Promise((res) => { free = res; });
+    await before;
     try {
       const t = await this.brainPage(url);
       const info = await t.info();
@@ -242,6 +270,8 @@ export const Research = {
       return { url: info.url, ok: true, via: 'browser', title: info.title || '', text, links };
     } catch (e) {
       return { url, ok: false, error: String(e.message || e), text: '', links: [] };
+    } finally {
+      free();
     }
   },
 
@@ -340,40 +370,43 @@ export const Research = {
     const depthMax = Math.max(1, Math.min(def('crawlDepth').max, Number(st.crawlDepth) || 3));
     const perPage = Number(st.crawlLinksPerPage) || 500, triesEach = Number(st.crawlTriesPerPage) || 4;   // Settings, Sizes and amounts
     const delay = st.crawlDelayMs == null ? 1000 : Number(st.crawlDelayMs);
-    const plan = [`Read up to ${maxPages} pages ${same ? `on ${host(start)} (this site only)` : `starting at ${host(start)} (links to other sites too)`}, up to ${depthMax} links deep`,
-      `${robots ? 'robots.txt honoured' : 'robots.txt NOT checked (your setting)'}, ${delay > 0 ? `${Math.round(delay / 100) / 10} s between pages of a site` : 'no pause between pages (your setting)'}`,
+    // 6.4: "Readers at once" (Settings, Research and reading): pages read at the same time, each by its own
+    // spider on the web. They take turns at each site (polite above), so the pause still holds per site.
+    const readers = Math.max(1, Math.min(def('crawlReaders').max, Math.round(Number(st.crawlReaders) || 1)));
+    const plan = [`Read up to ${maxPages} pages ${same ? `on ${host(start)} (this site only)` : `starting at ${host(start)} (links to other sites too)`}, up to ${depthMax} links deep`
+        + (readers > 1 ? `, ${readers} readers at once` : ''),
+      `${robots ? 'robots.txt honoured' : 'robots.txt NOT checked (your setting)'}, ${delay > 0 ? `${Math.round(delay / 100) / 10} s between pages of a site` + (readers > 1 ? ' (the readers take turns)' : '') : 'no pause between pages (your setting)' + (readers > 1 ? `: up to ${readers} pages of a site at the same moment` : '')}`,
       'Nothing is sent to any AI', 'You get one text file with everything Spider read'];
     const go = await this.askPlan('Read a site', plan);
     if (!go) return { status: 'CANCELLED' };
-    await this.begin('crawl', start, `pages=${maxPages}` + (go === 'auto' ? ' plan=auto-allowed' : ''));
+    await this.begin('crawl', start, `pages=${maxPages}` + (readers > 1 ? ` readers=${readers}` : '') + (go === 'auto' ? ' plan=auto-allowed' : ''));
     // 6.3: what Spider remembers of this site from the last read (lib/web-memory.js: codes, never words),
     // to show what changed. Settings, Research and reading: "Remember each site's web".
     const remember = st.crawlRemember !== false;
     const cmp = WM.cmpOf({ ignoreNumbers: st.crawlChangeIgnoreNumbers === true });
-    let before = remember ? await WM.loadMemory(chrome.storage.local, origin) : null;
+    let before = null, resultCard = null, memoryUnavailable = false;
+    try { if (remember) before = await WM.loadMemory(chrome.storage.local, origin, true); }
+    catch (error) { memoryUnavailable = true; } // still read the page, never replace an unread baseline
     // codes made the other way ("Ignore numbers when comparing" changed since the last read) cannot be
     // compared: this read starts the site afresh, and says why
     const afresh = !!(before && (before.cmp || '') !== cmp);
     if (afresh) before = null;
     const lines = st.crawlChangeLines == null ? 8 : Math.max(0, Number(st.crawlChangeLines) || 0);
-    const mem = {}, rows = [], tried = new Set(), parentOf = new Map(), done = [];
+    const mem = {}, tried = new Set(), parentOf = new Map(), slots = [], live = new Map();
     let changes = null;
-    this.webSay({ op: 'start', url: start, pages: maxPages, depth: depthMax, most: Number(st.crawlWebMost) || 150, since: before ? before.at : '', remember, afresh });
+    this.webSay({ op: 'start', url: start, pages: maxPages, depth: depthMax, most: Number(st.crawlWebMost) || 150, since: before ? before.at : '', remember, afresh, readers });
     let status = 'DONE', note = '';
     try {
-      const seen = new Set(), queue = [[start, 0]], pages = [];
-      let good = 0, tries = 0;
-      while (queue.length && good < maxPages && tries < maxPages * triesEach) {
-        this.check();
-        const [url, depth] = queue.shift();
-        if (seen.has(url) || (skipFiles && SKIP_EXT.test(url))) continue;
-        if (!P.siteAllowed(url, st).ok) { seen.add(url); this.webSay({ op: 'skip', url, why: 'your Never / Only lists' }); continue; }
-        seen.add(url);
-        tries++;
-        this.ui.status(`Reading page ${good + 1}`, 'work');
-        this.webSay({ op: 'go', url });                                        // Spider's web: the spider walks to it
+      const seen = new Set(), queue = [[start, 0]], free = Array.from({ length: readers }, (_, i) => i);
+      let good = 0, tries = 0, broke = null;
+      // One page, from the walk to its links, by reader r. 6.4: up to "Readers at once" of these run
+      // together. JavaScript runs one of them at a time between waits, so the counts and lists never clash;
+      // each page keeps its place in the order it was handed out (its slot), so the result and the file
+      // list the pages in the same order however many readers there were.
+      const readOne = async (r, url, depth, slot) => {
+        this.webSay({ op: 'go', url, reader: r });                           // Spider's web: reader r's spider walks to it
         const p = await this.fetchPage(url);
-        pages.push(p);
+        slot.p = p;
         if (p.ok) good++;
         const refused = !p.ok && /robots\.txt/i.test(p.error || '');
         let ch = null;
@@ -385,16 +418,16 @@ export const Research = {
             const par = parentOf.get(url), pm = par ? before.pages[par] : null;
             ch = WM.pageChange(before.pages[url], m, p.text, lines, !!(pm && pm.ok && !pm.q), cmp);
             const was = before.pages[url];
-            rows.push({ url, title: p.title || (was && was.t) || '', change: ch.change, added: ch.added, addedN: ch.addedN, goneN: ch.goneN,
-              titleWas: ch.title ? ch.title.was : undefined, why: ch.why });
+            slot.row = { url, title: p.title || (was && was.t) || '', change: ch.change, added: ch.added, addedN: ch.addedN, goneN: ch.goneN,
+              titleWas: ch.title ? ch.title.was : undefined, why: ch.why };
           }
         }
-        done.push({ url, p, ch });
+        slot.ch = ch;
         const said = ch ? { change: ch.change, addedN: ch.addedN, goneN: ch.goneN, first: ch.added[0] ? ch.added[0].slice(0, 140) : '', titleWas: ch.title ? ch.title.was : '' } : {};
-        if (p.ok) this.webSay(Object.assign({ op: 'read', url, final: p.url, title: p.title, chars: (p.text || '').length, via: p.via }, said));
+        if (p.ok) this.webSay(Object.assign({ op: 'read', url, final: p.url, title: p.title, chars: (p.text || '').length, via: p.via, reader: r }, said));
         else {                                                               // (a page that now fails keeps the name it had when Spider read it)
           const had = !refused && before && before.pages[url] && before.pages[url].t;
-          this.webSay(Object.assign({ op: refused ? 'skip' : 'fail', url, why: p.error }, refused ? {} : said, had ? { title: had } : {}));
+          this.webSay(Object.assign({ op: refused ? 'skip' : 'fail', url, why: p.error, reader: r }, refused ? {} : said, had ? { title: had } : {}));
         }
         this.ui.log(p.ok ? '📄' : '–', `${p.ok ? (p.title || url) : url}${p.ok ? '' : ' (' + p.error + ')'}`);
         // "This site only" means the same origin, not the same first letters: https://example.com.other.net
@@ -411,9 +444,34 @@ export const Research = {
           }
           this.webSay({ op: 'links', from: url, to, cross });
         }
+      };
+      for (;;) {
+        if (broke) throw broke;                                              // (a reader's stop or failure ends the read)
+        this.check();
+        // Pause (the panel's button, SPHERE, the phone): takes hold before the next page is handed out;
+        // pages already being read finish first (6.4: before, Read a site did not pause at all)
+        if (queue.length && good + live.size < maxPages) await this.holdIfPaused();
+        // hand out pages while a reader is free and the budget allows: pages being read count against it,
+        // so Spider never reads more pages than you asked for
+        while (free.length && queue.length && good + live.size < maxPages && tries < maxPages * triesEach) {
+          const [url, depth] = queue.shift();
+          if (seen.has(url) || (skipFiles && SKIP_EXT.test(url))) continue;
+          if (!P.siteAllowed(url, st).ok) { seen.add(url); this.webSay({ op: 'skip', url, why: 'your Never / Only lists' }); continue; }
+          seen.add(url);
+          tries++;
+          const r = free.shift(), slot = { url };
+          slots.push(slot);
+          this.ui.status(readers > 1 ? `Reading ${live.size + 1} page${live.size ? 's' : ''} at once, ${good} read` : `Reading page ${good + 1}`, 'work');
+          live.set(r, readOne(r, url, depth, slot).catch((e) => { if (!broke) broke = e; })
+            .finally(() => { live.delete(r); free.push(r); free.sort((a, b) => a - b); }));
+        }
+        if (!live.size) break;
+        await Promise.race(live.values());
       }
+      if (broke) throw broke;
+      const pages = slots.filter((x) => x.p).map((x) => x.p), rows = slots.filter((x) => x.row).map((x) => x.row), done = slots.filter((x) => x.p);
       const ok = pages.filter((p) => p.ok);
-      note = `${ok.length} pages read from ${host(start)}`;
+      note = `${ok.length} page${ok.length === 1 ? '' : 's'} read from ${host(start)}`;
       await this.silk.append('SPIDER', 'RESULT', `TASK ${this.tid} READ ${ok.length} pages`);
       if (before) {
         changes = WM.tally(Object.fromEntries(rows.map((r) => [r.url, r])), before, tried);
@@ -426,16 +484,33 @@ export const Research = {
       const head = changes ? [WM.sayChanges(changes, before.at)] : (remember ? [WM.sayChanges(null, '') + (afresh ? WM.AFRESH : '')] : []);
       const list = head.concat(done.filter((x) => x.p.ok).map((x) => '• ' + (x.p.title || x.p.url) + mark(x.ch)),
         done.filter((x) => x.ch && x.ch.change === 'fails').map((x) => `✕ ${(before.pages[x.url] && before.pages[x.url].t) || x.url}: now fails (${x.ch.why || '?'})`));
-      this.ui.result({ title: `Read ${ok.length} pages`, text: list.join('\n'),
+      if (!ok.length && !WM.anyChange(changes)) {                          // (6.3.1, blended: a site that is down twice is not "unchanged")
+        status = 'FAILED';
+        note = 'No pages could be read. Changes could not be verified.';
+        list.splice(0, list.length, note);
+      }
+      resultCard = { title: `Read ${ok.length} pages`, text: list.join('\n'),     // (shown once the memory is saved: below)
         file: { name: `spider-${host(start).replace(/[^\w.-]/g, '_')}.txt`, text },
-        changes: changes ? { since: before.at, counts: changes, words: WM.sayChanges(changes, before.at) } : null });
+        changes: changes ? { since: before.at, counts: changes, words: WM.sayChanges(changes, before.at) } : null };
     } catch (e) {
       [status, note] = this.failed(e);
     } finally {
-      if (remember) {                                                       // even a read you stopped: what it read is true
+      if (live.size) await Promise.allSettled([...live.values()]);          // (6.4: the other readers finish their pages first)
+      if (memoryUnavailable) {                                              // (6.3.1, blended: an unreadable memory is never overwritten)
+        if (status === 'DONE') status = 'FAILED';
+        note += ' — Could not read the saved site memory. No comparison or save was made.';
+        if (resultCard) Object.assign(resultCard, { title: 'Site memory unavailable', text: note });
+        this.ui.log('✗', note);
+      } else if (remember) {                                                // even a read you stopped: what it read is true
         try { await WM.saveMemory(chrome.storage.local, WM.merge(before, origin, mem, Date.now(), cmp), Number(st.crawlRememberSites) || 50); }
-        catch (e) { /* remembering is best effort: never a reason a read fails */ }
+        catch (e) {                                                         // (6.3.1, blended: a failed save says so)
+          if (status === 'DONE') status = 'FAILED';
+          note += ' — Site memory could not be saved. Check local storage.';
+          if (resultCard) Object.assign(resultCard, { title: 'Site memory save failed', text: note });
+          this.ui.log('✗', note);
+        }
       }
+      if (resultCard) this.ui.result(resultCard);
       this.webSay({ op: 'end', status, changes });
       await this.endBrain();
       await this.end(status, note);

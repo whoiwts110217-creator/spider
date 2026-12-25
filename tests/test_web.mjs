@@ -43,7 +43,7 @@ test('the spider walks only when Spider starts reading another page, along the t
   const w = small();
   assert.equal(w.walks, 1, 'from the hub to /a (the hub itself was where it stood)');
   const r = w.apply({ op: 'go', url: S + '/a/2' });
-  assert.deepEqual(r.walk, { from: 1, to: 5 });
+  assert.deepEqual(r.walk, { from: 1, to: 5, reader: 0 });
   assert.deepEqual(w.route(5, 3), [5, 1, 0, 3], 'from /a/2 back to /a, home, then out to /c');
   assert.deepEqual(w.route(4, 5), [4, 1, 5], 'siblings meet at their page');
   assert.deepEqual(w.route(2, 2), [2]);
@@ -347,4 +347,54 @@ test('the board: names keep off the resting spider (a crowded web where one land
     const r = { x: t.x - 3, y: t.y - 10, w: t.s.length * 6 + 6, h: 13 };
     assert.ok(!(r.x < p.x + legs && p.x - legs < r.x + r.w && r.y < p.y + legs && p.y - legs < r.y + r.h), `"${t.s}" is drawn on the spider`);
   }
+});
+
+test('6.4: several readers at once, each with its own place on the web', () => {
+  const w = new SiteWeb();
+  w.apply({ op: 'start', url: S + '/', pages: 10, depth: 3, readers: 3 });
+  assert.equal(w.readers, 3);
+  assert.deepEqual(w.crew.map((c) => c.at), [0, 0, 0], 'every reader starts at the hub');
+  w.apply({ op: 'go', url: S + '/', reader: 0 });
+  w.apply({ op: 'read', url: S + '/', title: 'Home', chars: 900 });
+  w.apply({ op: 'links', from: S + '/', to: [S + '/a', S + '/b', S + '/c'] });
+  const walks = [S + '/a', S + '/b', S + '/c'].map((u, r) => w.apply({ op: 'go', url: u, reader: r }).walk);
+  assert.deepEqual(walks, [{ from: 0, to: 1, reader: 0 }, { from: 0, to: 2, reader: 1 }, { from: 0, to: 3, reader: 2 }], 'each from where it stands');
+  assert.deepEqual(w.list.filter((k) => k.state === 'reading').map((k) => k.url), [S + '/a', S + '/b', S + '/c'], 'three pages read at once');
+  w.apply({ op: 'read', url: S + '/b', title: 'B', chars: 300 });
+  w.apply({ op: 'links', from: S + '/b', to: [S + '/b/1'] });
+  assert.deepEqual(w.apply({ op: 'go', url: S + '/b/1', reader: 1 }).walk, { from: 2, to: 4, reader: 1 });
+  assert.deepEqual([w.get(S + '/a').state, w.get(S + '/c').state], ['reading', 'reading'], 'one reader moving on leaves the others reading');
+  assert.equal(w.apply({ op: 'go', url: S + '/a', reader: 7 }).walk.reader, 7, 'a reader the start did not name joins at the hub');
+  assert.equal(w.crew.length, 8);
+  const copy = new SiteWeb();
+  copy.load(JSON.parse(JSON.stringify(w.snapshot())));
+  assert.deepEqual(copy.crew, w.crew, 'SPHERE, joining late, puts each spider where it is');
+  assert.equal(copy.readers, 3);
+  const old = new SiteWeb();
+  old.load(Object.assign(JSON.parse(JSON.stringify(w.snapshot())), { crew: undefined, readers: undefined, at: 2 }));
+  assert.deepEqual([old.readers, old.crew], [1, [{ at: 2 }]], 'a 6.2 or 6.3 snapshot: one reader, where the spider was');
+});
+
+test('6.4: the board walks every reader\'s spider at once, then they all rest; with Less motion they are simply there', () => {
+  clock.frames.length = 0;
+  const v = new WebView(fakeCanvas());
+  feed(v, [{ op: 'start', url: S + '/', pages: 10, depth: 3, readers: 3 }, { op: 'go', url: S + '/' }, { op: 'read', url: S + '/', title: 'Home', chars: 900 },
+    { op: 'links', from: S + '/', to: [S + '/a', S + '/b', S + '/c'] }]);
+  pump();
+  feed(v, [S + '/a', S + '/b', S + '/c'].map((u, r) => ({ op: 'go', url: u, reader: r })));
+  let s = v.state();
+  assert.deepEqual([s.readers, s.walkingNow, s.most, s.walking], [3, 3, 3, true], 'three spiders walking at once');
+  pump();
+  s = v.state();
+  assert.deepEqual([s.walkingNow, s.walking, s.walked, s.walks], [0, false, 3, 3], 'every walk drawn to its end');
+  const pos = v.view.pos;
+  assert.deepEqual(s.spiders, [1, 2, 3].map((id) => ({ x: Math.round(pos[id].x), y: Math.round(pos[id].y) })), 'each on the page it reads');
+  const calm = new WebView(fakeCanvas(), { calm: () => true });
+  clock.frames.length = 0;
+  feed(calm, [{ op: 'start', url: S + '/', pages: 10, depth: 3, readers: 2 }, { op: 'go', url: S + '/' }, { op: 'read', url: S + '/', title: 'Home', chars: 900 },
+    { op: 'links', from: S + '/', to: [S + '/a', S + '/b'] }, { op: 'go', url: S + '/a', reader: 0 }, { op: 'go', url: S + '/b', reader: 1 }]);
+  s = calm.state();
+  assert.deepEqual([s.walkingNow, s.walked, s.frames, clock.frames.length], [0, 2, 0, 0], 'Less motion: no walking, no frames');
+  calm.apply({ op: 'start', url: S + '/', readers: 1 });
+  assert.deepEqual([calm.state().readers, calm.state().spiders.length, calm.state().most], [1, 1, 0], 'a new read starts clean: one spider, at the hub');
 });

@@ -780,3 +780,57 @@ before it runs; say why a job waits). No rule, card or protection changed.
 - Delivered (2026-12-20): Spider6.3.0.zip (git archive of 7dce0b5) and Spider6.3-changes-demo.mp4, sent to the
   owner. The zip was unpacked and tested on its own: extension folder identical to the tested one, Node 129/129,
   `make_lego.py --check` ok, helper tests ok, lab 01, 11, 47 and 98z.
+
+# Spider 6.4 (2026-12-20 to 12-25): several readers on one site, and the 6.3.1 candidate blended in
+Owner (12-20, 6.x run toward 10.0): keep going, a download link now and then. Owner (12-25): "Resume but search
+drive for relevant update ideas at least 500 and perfect ui and singularity integration I want visuals of
+everything spider does and I want blending without silently removing or re-restricting" (the "of" corrected to
+"or" in the next message).
+- Readers at once (`crawlReaders`, 1 as shipped, up to 16): Read site hands each free reader the next page; pages
+  being read count against the budget; results keep the order pages were started. `polite()` gives each site
+  one turn at a time, each turn the pause after the one before really started; robots.txt fetched once per site
+  (promise cached); Spider's window renders one page at a time (`renderTurn`). The web gets a crew: one spider per
+  reader, READER_COLORS (violet, cyan, pink, lime, lilac, white, then they repeat), `go/read/fail/skip` carry
+  the reader. Panel, SPHERE (snapshot too), Debug "Readers at once", bay tips/history/saying, piece AG-READERS
+  (121 pieces), self-test `readers`, lab 98za (slow garden pages and the helper's request log), Node
+  tests/test_readers.mjs (11) and test_web.mjs (16). 199 settings.
+- Pause works in Read site (it held nothing before): it holds before the next page is handed out.
+- Learn before saying free: guesses settled, skill saved and the cut-off record cleared inside `end()`, before
+  busy goes off (the 6.3 gap noted in run 3 of the 6.3 lab).
+- Two quiet tightenings in the first 6.4 draft, found before release and undone (the owner's agreement: no silent
+  re-restricting): the thin-page render had been made to wait a polite turn (back to 6.3: it opens straight
+  away), and "Readers at once" had been capped at 6 (now 16, the swarm's top; colours repeat past 6).
+- Found by the first targeted lab run and fixed: the "Prove it" click-walk check (UI-CRAWL `approve`) read
+  "before 0 clicks" once the crawl log (kept to 20 walks) was full: walks are numbered now (`crawlSeq`), the
+  check counts walks after its own start (a pre-6.4 flaw that only bit on a busy PC); test 98za read the plan
+  lines from the wrong place (they are `#waiting li`).
+- The 6.3.1 stability candidate (made by another assistant from our 6.3.0; Drive, 12-20, sha256 fd7ca197...a9):
+  compared file by file against `git archive 7dce0b5` and blended in with `patch -p1 -F2`, docs and banners
+  excluded. Kept: true FAILED outcomes (task, loop, site read, memory read/save), schedule `markDue`/`claimDue`
+  and the loop's own run limit, Stop/Pause during start-up and before every input (`checkInput`), live job
+  markers (`retainJob`) and a serialized fallback for `oneAtATime`, `supported()` negation-aware proof, quoted
+  searches kept whole and the scroll-limit handoff, ntfy acceptance, bounded change counts, helper 3.1.2's
+  staged update with rollback, desktop 1.2.3 "Ready for text", tests/test_stability.mjs (in CI) and the
+  locked-manifest helper test. Resolved by hand: records.js needed its `oneAtATime` import; `runAgent`'s end
+  keeps 6.4's learn-first order inside the candidate's `end(status, note, finalize)`; the crawl's FAILED and
+  memory-unavailable results merged with the readers' code; the candidate compared addresses exactly (`===`),
+  which would fail a goto over a trailing slash with "the page did not change": `sameRoute()` (util.js) keeps
+  the hash check and treats `/a` and `/a/` alike. Not adopted: its "feature freeze" banner (the owner's later
+  instructions replace it). Its notes are kept as STABILITY-6.3.1.md with a preface.
+- Found by the first full 6.4 lab run and fixed before release: blending the candidate's `end(status, note,
+  finalize)` I had put the "Done" status (`finish()`) inside it, while busy was still on, and the loop's
+  `looping = false` had moved after its last status. The panel turns Go back on only when it hears a status and
+  Spider is free, so after a task that a schedule started (or a loop) Go stayed off and the next Go did nothing:
+  test 59 found test 55's result still showing, and ten later tests failed the same way (the run was stopped at
+  120 of 144). Found by isolating it (59 alone passed; 52, 55, 59 in a row failed; a wrapper printed the panel's
+  log and silk: no START line for 59). `finish()` now follows `end()`, the loop is over before its last status
+  (as in 6.3), and test 55 checks that Go works after a scheduled task. A swarm already did it in that order.
+- The ideas list says "the owner" where the Drive notes give a name (as these notes do).
+- Ideas from Drive: IDEAS.md (596 ideas, each with its Drive source and its status: in Spider, partly, planned
+  for a version, HP-only, or waiting on the owner), and the 6.5 to 10.0 plan built from them.
+Verification (Linux lab only; nothing has run on Windows): `python -W default -m unittest tests.test_helper
+tests.test_spider2` = 144 run in 1124 s, OK, 3 skipped (no tkinter); lab evidence 6.4.0: 111 records, 100 passed,
+none failed, 11 "not tested here" (9 Windows-only, plus DK-NOTE and DK-CONFIG); AG-READERS GREEN. The run before
+it was stopped at 120 of 144 (the Go button after a scheduled task, above: fixed). Node 143/143 in 11 suites;
+`node tests/test_stability.mjs`: 46 checks, 0 unmet; helper 36/36; `make_lego.py --check` ok. Readers at once
+have met only the lab's sample garden site.

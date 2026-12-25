@@ -14,6 +14,23 @@ export function dataTokens(s) {
   return [...new Set(m.map((t) => t.replace(/[.,:;/-]+$/, '')))].filter(Boolean);
 }
 
+// Conservative English check for fast completion. Ambiguous matches need a fresh review.
+function supported(body, token) {
+  const word = norm(token).toLowerCase();
+  if (!word) return false;
+  let found = false;
+  for (let i = body.indexOf(word); i >= 0; i = body.indexOf(word, i + word.length)) {
+    const end = i + word.length;
+    if ((/\w/.test(word[0]) && /\w/.test(body[i - 1] || '')) ||
+        (/\w/.test(word.at(-1)) && /\w/.test(body[end] || ''))) continue;
+    const nearby = body.slice(Math.max(0, i - 65), i).split(/[.!?]/).pop() + word +
+      body.slice(end, end + 30).split(/[.!?]/)[0];
+    if (/\b(?:no|not|never|cannot|failed|failure|error|unable|unsuccessful|pending|unsent)\b|n['’]t\b/i.test(nearby)) return false;
+    found = true;
+  }
+  return found;
+}
+
 export const Replay = {
   // ---------------------------------------------------------------- recipes (skills that replay)
   startRecipe(ctx, sk, why) {
@@ -115,9 +132,10 @@ export const Replay = {
     if (!f || !f.summary) return null;
     if (f.url && S.pageOf(info.url) !== f.url) return null;
     const body = norm(String((await this.work.dom('body').catch(() => '')) || '')).toLowerCase();
-    const has = (t) => body.includes(norm(t).toLowerCase());
+    const has = (t) => supported(body, t);
     const marks = (f.marks || []).filter(Boolean);
     if (marks.some((m) => !has(m))) return null;
+    if (ctx.bodyBefore && marks.length && marks.every(m => supported(norm(ctx.bodyBefore).toLowerCase(), m))) return null;
     const toks = dataTokens(f.summary);
     const inTask = (t) => norm(task).toLowerCase().includes(t.toLowerCase());
     if (toks.some((t) => !inTask(t) && !has(t))) return null;
@@ -139,7 +157,9 @@ export const Replay = {
     if (!(await this.pageShows(this.work, proof))) return `the page does not show "${clean(proof, 80)}"`;
     const body = norm(String((await this.work.dom('body').catch(() => '')) || '')).toLowerCase();
     const inTask = (t) => norm(task).toLowerCase().includes(t.toLowerCase());
-    const missing = dataTokens(a.summary || '').filter((t) => !inTask(t) && !body.includes(t.toLowerCase()));
+    if (!supported(body, proof)) return 'the visible result is missing or contradicted';
+    if (ctx.bodyBefore && supported(norm(ctx.bodyBefore).toLowerCase(), proof)) return 'the proof was already visible before this step';
+    const missing = dataTokens(a.summary || '').filter((t) => !inTask(t) && !supported(body, t));
     if (missing.length) return `the summary says ${missing.slice(0, 3).join(', ')}, which is not on the page or in the task`;
     this.ui.log('🏁', `Finished in the same reply as the plan: the page shows "${clean(proof, 80)}".`);
     await this.silk.append('SPIDER', 'NOTE', `TASK ${this.tid} PLAN FINISH page shows "${clean(proof, 120)}"`);
@@ -226,7 +246,7 @@ export const Replay = {
         if (k === 'learned-' + S.slug(task)) continue;              // that one is refreshed by learn() below
         await S.recordUse(k, status === 'DONE' && !ctx.doneFailed ? true : (status === 'FAILED' || ctx.doneFailed ? false : null), this.tid, `${status}: ${note.slice(0, 80)}`);
       }
-      if (status === 'DONE' && ctx.doneFailed && this.settings.learn !== false && !opts.noLearn && ctx.trace.length) {
+      if (ctx.doneFailed && this.settings.learn !== false && !opts.noLearn && ctx.trace.length) {
         this.ui.log('📚', 'Not learned: the AI said this task could not be done, so its steps are not saved as a skill.');
         await this.silk.append('SPIDER', 'NOTE', `SKILL not learned from=${this.tid} (the AI said the task could not be done)`);
         return;

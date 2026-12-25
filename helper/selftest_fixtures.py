@@ -656,7 +656,8 @@ ADAPTERS = {
 }
 
 
-STATE = {"products_v2": False, "garden_v2": False, "watch": {}, "ntfy": [], "local_ai": [], "ntfy_topics": {}, "ntfy_polls": [], "ntfy_files": {}}
+GARDEN_LOCK = threading.Lock()     # (6.4: the garden's log is written by several requests at once)
+STATE = {"products_v2": False, "garden_v2": False, "garden_ms": 0, "garden_log": [], "watch": {}, "ntfy": [], "local_ai": [], "ntfy_topics": {}, "ntfy_polls": [], "ntfy_files": {}}
 NTFY_SEQ = [0]
 
 
@@ -846,6 +847,24 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         u = urllib.parse.urlsplit(self.path)
         qs = urllib.parse.parse_qs(u.query)
+        # 6.4: the garden's pages can be slow to come (/garden/slow?ms=N), and the server notes when each
+        # was asked for and answered (/garden/log; reset=1 empties it), so the lab can see readers take turns
+        garden = (u.path.startswith("/garden/") or u.path.startswith("/private/garden")) and u.path not in ("/garden/flip", "/garden/slow", "/garden/log")
+        asked = time.time()
+        if garden and STATE.get("garden_ms"):
+            time.sleep(STATE["garden_ms"] / 1000.0)
+        if u.path == "/garden/slow":
+            STATE["garden_ms"] = max(0, min(5000, int(qs.get("ms", ["0"])[0])))
+            self.send_response(200); self.send_header("Cache-Control", "no-store"); self.end_headers(); self.wfile.write(b"ok")
+            return
+        if u.path == "/garden/log":
+            with GARDEN_LOCK:
+                if qs.get("reset", ["0"])[0] == "1":
+                    STATE["garden_log"] = []
+                data = json.dumps(STATE["garden_log"]).encode()
+            self.send_response(200); self.send_header("Content-Type", "application/json"); self.send_header("Cache-Control", "no-store")
+            self.send_header("Content-Length", str(len(data))); self.end_headers(); self.wfile.write(data)
+            return
         if u.path.startswith("/toggle/"):
             STATE[u.path[8:].replace("-", "_")] = not STATE.get(u.path[8:].replace("-", "_"))
             self.send_response(200); self.end_headers(); self.wfile.write(b"ok")
@@ -946,6 +965,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 body = body.replace(">Blue widget</a>", ">Blue widget (new)</a>")
         else:
             body = chat_page(u.path)
+        if garden:
+            with GARDEN_LOCK:
+                STATE["garden_log"] = (STATE["garden_log"] + [{"path": u.path, "asked": round(asked * 1000), "answered": round(time.time() * 1000)}])[-500:]
         if body is None:
             self.send_response(404)
             self.end_headers()

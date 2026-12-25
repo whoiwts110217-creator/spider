@@ -18,7 +18,7 @@ import { AIChat } from './ai.js';
 import { LocalChat } from './local-ai.js';
 import * as I from './instinct.js';
 import * as B from './brain.js';
-import { sleep, norm, clean, StopError, isWebUrl, host, sameUrl, sha256hex, spiderPage, workable, oneAtATime, fitWindow, createWindow, siteWords } from './util.js';
+import { sleep, norm, clean, StopError, isWebUrl, host, sameUrl, sameRoute, sha256hex, spiderPage, workable, oneAtATime, retainJob, fitWindow, createWindow, siteWords } from './util.js';
 import * as R from './records.js';
 import * as S from './skills.js';
 import * as G from './guess.js';
@@ -294,37 +294,56 @@ export class Engine {
   async begin(mode, text, extra) {
     if (this.busy) throw new Error('Spider is already working on something');
     if (!this.silk.writable()) throw new Error(this.silk.broken + ' - Spider will not act until this is looked at (Settings, Protections).');
+    if (!this.looping && !this.worker) { this.stopped = false; this.paused = false; }
+    this.check();
     this.busy = true;
-    if (!this.looping) { this.stopped = false; this.paused = false; }
     this.trusted = false;
     try {
       // the number and the START line together, one task at a time: two tasks starting at once
       // (a swarm) never get the same number
       await oneAtATime('spider-task-id', async () => {
         this.tid = await this.nextTaskId();
+        this.releaseTask = await retainJob(this.tid);
+        if (!this.releaseTask) throw new Error('That job ID is still active');
         await this.silk.append('SPIDER', 'INTENT', `TASK ${this.tid} START mode=${mode}${extra ? ' ' + extra : ''} :: ${clean(text, 250)}`);
       });
-    } catch (e) { this.busy = false; throw e; }
+    } catch (e) { this.releaseTask?.(); this.releaseTask = null; this.busy = false; throw e; }
     return this.tid;
   }
 
-  async end(status, note) {
-    try { await this.silk.append('SPIDER', 'RESULT', `TASK ${this.tid} ${status}${note ? ' :: ' + clean(note, 300) : ''}`); }
-    finally { this.busy = false; }
+  async end(status, note, finalize) {
+    try {
+      await this.silk.append('SPIDER', 'RESULT', `TASK ${this.tid} ${status}${note ? ' :: ' + clean(note, 300) : ''}`);
+      if (finalize) await finalize();
+    }
+    finally { this.releaseTask?.(); this.releaseTask = null; this.busy = false; }
   }
 
   // Close out tasks that were cut off (browser or panel closed mid-task).
   async markInterrupted() {
+    return oneAtATime('spider-task-id', () => this.reconcileJobs());
+  }
+
+  async reconcileJobs() {
     const open = new Map();
     for (const e of await this.silk.entries()) {
       const m = /^(?:TASK|LOOP|SWARM) ([TLS]-\d+) (START|DONE|STOPPED|FAILED|LIMIT|ASK|END|INTERRUPTED)\b/.exec(e.summary);
       if (!m) continue;
       if (m[2] === 'START') open.set(m[1], e); else open.delete(m[1]);
     }
+    const cuts = [];
     for (const id of open.keys()) {
-      await this.silk.append('SPIDER', 'SYSTEM', `${id.startsWith('L-') ? 'LOOP' : (id.startsWith('S-') ? 'SWARM' : 'TASK')} ${id} INTERRUPTED (Spider was closed while working)`);
+      const release = await retainJob(id);
+      if (!release) continue;
+      try {
+        // A job may have completed between our snapshot and the marker acquisition.
+        const ended = new RegExp('^(?:TASK|LOOP|SWARM) ' + id + ' (DONE|STOPPED|FAILED|LIMIT|ASK|END|INTERRUPTED)\\b');
+        if ((await this.silk.entries()).some(e => ended.test(e.summary))) continue;
+        await this.silk.append('SPIDER', 'SYSTEM', `${id.startsWith('L-') ? 'LOOP' : (id.startsWith('S-') ? 'SWARM' : 'TASK')} ${id} INTERRUPTED (Spider was closed while working)`);
+        cuts.push(id);
+      } finally { release(); }
     }
-    return [...open.keys()];
+    return cuts;
   }
 
   failed(e) {
@@ -401,7 +420,8 @@ export class Engine {
 
   async loadStartPage(startUrl) {
     const cur = await this.work.info().catch(() => ({ url: '' }));
-    if (sameUrl(cur.url, startUrl)) return;
+    await this.holdIfPaused(); this.check();
+    if (sameRoute(cur.url, startUrl)) return;
     const from = Date.now();
     await this.work.navigate(startUrl, this.loadMs());
     await this.work.settle(9000, () => this.check(), this.settleOpts(from));
@@ -477,7 +497,7 @@ export class Engine {
       (opts.resume ? ` resumes=${opts.resume.tid}` : '') + (opts.selftest ? ' selftest=1' : '') +
       (/^(Schedule|Watch) S-\d+/.test(opts.source || '') ? ` sched=${opts.source.split(' ')[1]}` : '') +
       (opts.project ? ` project=${clean(opts.project, 40).replace(/\s+/g, '_')}` : '') + (opts.swarm ? ` swarm=${opts.swarm}` : ''));
-    this.work = new Tab(tabId);
+    const taskTab = this.work = new Tab(tabId);
     this.spawned = [];
     this.crawlStart();                            // the spider on the page follows this task's steps (Settings, Look and feel)
     const ctx = { task, order: this.order(opts.brain || this.settings.brain), idx: -1, chat: null, history: [], pageText: '', started: false,
@@ -486,10 +506,19 @@ export class Engine {
       site: '', selftest: !!opts.selftest, aiGuess: null, stepGuess: null, openGuesses: [], recipeGuess: null, controlGuess: null, recipeDone: false,
       queue: [], planFrom: null, planStop: '', finishTried: false, finishMarks: null, t0: Date.now() };
     let status = 'DONE', note = '', question = '', byUser = false;
-    const remember = (url) => (opts.selftest || this.worker ? null : R.saveCurrent({ tid: this.tid, task, source: ctx.source, loop: opts.loop || '',
-      url: url || '', steps: (opts.resume ? opts.resume.steps : []).concat(ctx.history).slice(-(Number(this.settings.historySteps) || 12)), at: new Date().toISOString() }));
+    let warnedRecovery = false;
+    const remember = async (url) => {
+      if (opts.selftest || this.worker) return;
+      const saved = await R.saveCurrent({ tid: this.tid, task, source: ctx.source, loop: opts.loop || '',
+      url: url || '', steps: (opts.resume ? opts.resume.steps : []).concat(ctx.history).slice(-(Number(this.settings.historySteps) || 12)), at: new Date().toISOString() });
+      if (!saved && !warnedRecovery) {
+        warnedRecovery = true;
+        this.ui.log('⚠', 'Could not save the current step. Recovery may be incomplete.');
+      }
+    };
     this.signal({ state: 'thinking', tid: this.tid, task, step: 0, cap: 'Starting', next: '', last: '', made: [], route: '', waitWhy: '', waitSetting: '', source: ctx.source, selftest: !!opts.selftest });
     try {
+      await this.holdIfPaused(); this.check();
       this.ui.status('Starting', 'work');
       ctx.extras = await this.promptExtras(task, opts.resume ? opts.resume.steps : null);
       await remember('');
@@ -502,6 +531,7 @@ export class Engine {
       const lazyBrain = (ctx.own && (ctx.own.all || ctx.own.only)) || (this.settings.replay !== false && this.settings.replayFinish !== false && !opts.noReplay &&
         !!(await S.recipeFor(task, startUrl || (await this.work.info().catch(() => ({ url: '' }))).url).catch(() => null)));
       // With the quick page check on, the start page loads while the AI's page opens (both take a moment).
+      await this.holdIfPaused(); this.check();
       const startP = startUrl && this.settings.quickSettle !== false ? this.loadStartPage(startUrl).then(() => null, (e) => e || new Error('start page')) : null;
       if (!lazyBrain) {
         let brain = null;
@@ -509,6 +539,7 @@ export class Engine {
         if (!brain) throw new Error('no AI is ready. Click "Check AIs", log in to one, and try again.');
       }
       if (startP) { const e = await startP; if (e) throw e; } else if (startUrl) await this.loadStartPage(startUrl);
+      await this.holdIfPaused(); this.check();
       await this.work.front();
       const startInfo = await this.work.info().catch(() => ({ url: '' }));
       const startOk = P.siteAllowed(startInfo.url, this.settings);
@@ -714,7 +745,9 @@ export class Engine {
             guess = { id: g.id, sure: g.sure, what: ctx.aiGuess.what };
             this.ui.log('🤔', `That answer is a guess${g.sure != null ? ` (${g.sure}% sure)` : ''}. Tell Spider on the result card if it was right: that is how it learns to guess better.`);
           }
+          await this.holdIfPaused(); this.check();
           ctx.doneFailed = !!action.failed;          // the AI said it could not be done: nothing to learn from it
+          if (ctx.doneFailed) status = 'FAILED';
           this.ui.result({ title: ctx.doneFailed ? 'Could not be done' : 'Done', text: note, guess });
           break;
         }
@@ -824,7 +857,7 @@ export class Engine {
         this.ui.status('Working', 'work');
         this.signal({ state: B.capOf(action.action), cap: B.capLabel(action.action), waitWhy: '', waitSetting: '' });
         this.spawned = [];
-        if (this.settings.learn !== false && !opts.noLearn && !off) ctx.bodyBefore = await this.work.dom('body').catch(() => '');   // to see what this step makes appear
+        if (!off && ((this.settings.learn !== false && !opts.noLearn) || ctx.queue.length || ctx.recipe)) ctx.bodyBefore = await this.work.dom('body').catch(() => '');   // to see what this step makes appear
         const tAct = Date.now();
         if (this.settings.practiceMode && kind !== 'read') {
           // Practice mode (Settings, Debug): everything up to here happened for real
@@ -834,6 +867,7 @@ export class Engine {
           this.ui.log('🎭', 'Practice mode: not done for real.');
         } else {
           try {
+            await this.holdIfPaused(); this.check();
             result = off ? await this.actOff(ctx, action) : await this.act(ctx, action, el);
           } catch (e) {
             if (e instanceof StopError) throw e;
@@ -882,14 +916,21 @@ export class Engine {
       // panel, a test) ever sees "thinking" on a task that has already ended.
       this.signal({ state: status === 'DONE' ? 'done' : (status === 'FAILED' ? 'error' : 'idle'), cap: status, result: note.slice(0, 300), next: '', route: '', waitWhy: '', waitSetting: '' });
       this.crawlStop();                           // (the spider has its last word: done, a problem, or stopped, and leaves)
-      await this.end(status, note);
+      // 6.4: guesses settled, what the task taught saved and the cut-off record cleared BEFORE Spider says it
+      // is free, so a task started the moment this one ends finds the skill this one taught (before 6.4 they
+      // came just after). (Blended from the 6.3.1 candidate: end() runs them, then lets the job go.)
+      await this.end(status, note, async () => {
+        await this.settleAtEnd(ctx, status).catch(() => {});
+        await this.learnFrom(ctx, task, status, note, opts).catch(() => {});
+        if (!opts.selftest && !this.worker) await R.clearCurrent(this.tid);
+      });
+      // Only now, with the job let go, the panel shows Done and its Go button comes back (it reads
+      // engine.busy when the status changes). Inside end() the button stayed off after a task from a
+      // schedule or from afar: the full 6.4 lab caught it (test 59 found Go dead after test 55's schedule).
       this.finish(status);
-      await this.settleAtEnd(ctx, status).catch(() => {});
-      await this.learnFrom(ctx, task, status, note, opts);
-      if (!opts.selftest && !this.worker) await R.clearCurrent(this.tid);
     }
-    const info = await this.work.info().catch(() => ({ url: '', title: '' }));
-    return { status, note, question, byUser, tabId: this.work.id, url: info.url, title: info.title, history: ctx.history.slice(-(Number(this.settings.historySteps) || 12)) };
+    const info = await taskTab.info().catch(() => ({ url: '', title: '' }));
+    return { status, note, question, byUser, tabId: taskTab.id, url: info.url, title: info.title, history: ctx.history.slice(-(Number(this.settings.historySteps) || 12)) };
   }
 
   // Spider's own brain (instinct.js) for this task: null when it is switched off (Settings,
@@ -1000,7 +1041,7 @@ export class Engine {
     if (/EXPECTED NOT SEEN/.test(result)) return stop('the page did not show what you expected');
     if (q.bad) return stop(q.bad);
     // (a planned done is checked by what the page shows, wherever the plan ended up: plannedFinish)
-    if (q.action.action !== 'done' && !sameUrl(info.url, q.url)) return stop(`the page changed (it is now ${clean(info.url, 120)})`);
+    if (q.action.action !== 'done' && !sameRoute(info.url, q.url)) return stop(`the page changed (it is now ${clean(info.url, 120)})`);
     const a = JSON.parse(JSON.stringify(q.action));
     if (q.target) {
       const pick = resolveControl(obs.items || [], q.target);
@@ -1076,6 +1117,13 @@ export class Engine {
     }
   }
 
+  // STOP can arrive during a cursor animation, a focus change or a retry.
+  // A pause here invalidates the measured target. Let the next observation refresh it.
+  checkInput() {
+    this.check();
+    if (this.paused) throw new Error('Paused before input. Check the page again before continuing.');
+  }
+
   async act(ctx, action, el) {
     if (action.action === 'look') return this.look(ctx);
     const tab = this.work;
@@ -1104,6 +1152,7 @@ export class Engine {
         const r = await this.crawlBefore(tab, await tab.dom('rect', { id: action.id }), action, 'click', so);   // the spider walks there first
         if (!r || !r.ok) return 'FAILED: ' + (r ? r.why : 'could not find it');
         await this.crawlTap(r);
+        this.checkInput();
         await tab.click(r.x, r.y);
         let ok = await this.clickLanded(tab, r.token, so.quick ? 200 : 0);
         if (!so.quick) { await sleep(200); ok = await this.clickLanded(tab, r.token); }
@@ -1111,10 +1160,12 @@ export class Engine {
           const z = await chrome.tabs.getZoom(tab.id).catch(() => 1);
           if (Math.abs(z - 1) > 0.01) {
             const r2 = await tab.dom('rect', { id: action.id });
+            this.checkInput();
             if (r2 && r2.ok) { await tab.click(r2.x * z, r2.y * z); await sleep(200); ok = await this.clickLanded(tab, r2.token); }
           }
         }
         if (!ok) {
+          this.checkInput();
           const j = await tab.dom('jsclick', { id: action.id }).catch(() => null);
           if (!j || !j.ok) return 'FAILED: the click did not reach it' + (r.covered ? ` (something covers it: "${r.covered}")` : '');
         }
@@ -1124,6 +1175,7 @@ export class Engine {
         const r = await this.crawlBefore(tab, await tab.dom('rect', { id: action.id }), action, 'click', so);
         if (!r || !r.ok) return 'FAILED: ' + (r ? r.why : 'could not find it');
         await this.crawlTap(r, 'double');
+        this.checkInput();
         await tab.doubleClick(r.x, r.y);
         return after(`Double-clicked ${name}`.trim());
       }
@@ -1131,6 +1183,7 @@ export class Engine {
         const r = await this.crawlBefore(tab, await tab.dom('rect', { id: action.id }), action, 'click', so);
         if (!r || !r.ok) return 'FAILED: ' + (r ? r.why : 'could not find it');
         await this.crawlTap(r, 'right');
+        this.checkInput();
         await tab.rightClick(r.x, r.y);
         return after(`Right-clicked ${name}`.trim());
       }
@@ -1138,6 +1191,7 @@ export class Engine {
         const r = await this.crawlBefore(tab, await tab.dom('rect', { id: action.id }), action, 'hover', so);
         if (!r || !r.ok) return 'FAILED: ' + (r ? r.why : 'could not find it');
         this.crawlTell('feel', { x: r.x, y: r.y });   // its front legs reach over it
+        this.checkInput();
         await tab.hover(r.x, r.y);
         await sleep(300);
         return `Hovered over ${name || `[${action.id}]`}.`;
@@ -1146,15 +1200,18 @@ export class Engine {
         const r = await this.crawlBefore(tab, await tab.dom('rect', { id: action.id }), action, 'type', so);
         if (!r || !r.ok) return 'FAILED: ' + (r ? r.why : 'could not find it');
         await this.crawlTap(r);
+        this.checkInput();
         await tab.click(r.x, r.y);
         await sleep(so.quick ? 30 : 150);
         // A secret only gets this far when your settings allow typing secrets (policy.decide).
         const secret = P.categorize(action, el) === 'secret';
         const allowSecret = secret && (this.settings.secretsTyping || 'never') !== 'never';
+        this.checkInput();
         let f = await tab.dom('focus', { id: action.id, allowSecret });
-        if (so.quick && (!f || !f.ok) && !(f && f.why === 'password')) { await sleep(150); f = await tab.dom('focus', { id: action.id, allowSecret }); }
+        if (so.quick && (!f || !f.ok) && !(f && f.why === 'password')) { await sleep(150); this.checkInput(); f = await tab.dom('focus', { id: action.id, allowSecret }); }
         if (!f || !f.ok) return 'FAILED: ' + (f && f.why === 'password' ? 'that is a password field, and your setting says Spider does not type there (Settings, Protections)' : (f ? f.why : 'could not focus it'));
         this.crawlTell('type', { x: r.x, y: r.y, n: secret ? 8 : String(action.text || '').length });   // it drums on the box (a secret: never its length)
+        this.checkInput();
         await tab.insertText(action.text);
         const want = norm(action.text).slice(0, 20);
         let v = '';
@@ -1165,16 +1222,19 @@ export class Engine {
           await sleep(30);
         }
         if (!v.includes(want)) {
+          this.checkInput();
           await tab.dom('setvalue', { id: action.id, text: action.text });
           v = norm(await tab.dom('value', { id: action.id }).catch(() => ''));
         }
         if (!v.includes(want)) return 'FAILED: the text did not go into that box';
         const shown = secret && this.settings.secretsOutOfRecords !== false ? '••••••' : action.text.slice(0, 60);
+        this.checkInput();
         if (action.submit) { await tab.key('Enter'); return after(`Typed "${shown}" into ${name} and pressed Enter`); }
         return `Typed "${shown}" into ${name}.`;
       }
       case 'select': {
         if (this.crawlOn()) await this.crawlTap(await this.crawlBefore(tab, await tab.dom('rect', { id: action.id }).catch(() => null), action, 'click', so));
+        this.checkInput();
         const r = await tab.dom('select', { id: action.id, option: action.option });
         if (!r || !r.ok) return 'FAILED: ' + (r ? r.why : 'could not choose');
         this.crawlTell('say', { text: '▾ ' + r.chose, ms: 1600 });   // what it chose, in a bubble on your screen
@@ -1182,6 +1242,7 @@ export class Engine {
       }
       case 'key': {
         await this.crawlKey(action.key);              // it stomps, with the key's name
+        this.checkInput();
         try { await tab.key(action.key); } catch (e) { return `FAILED: Spider doesn't know the key "${action.key}"`; }
         return after(`Pressed ${action.key}`);
       }
@@ -1198,12 +1259,14 @@ export class Engine {
           x2 = t.x; y2 = t.y; onto = ` onto [${action.to}]`;
         }
         this.crawlTell('drag', { x: r.x, y: r.y, x2, y2, ms: 360 });   // it rides along
+        this.checkInput();
         await tab.drag(r.x, r.y, x2, y2);
         await sleep(300);
         return after(`Dragged ${name || `[${action.id}]`}${onto || ` by ${Math.round(x2 - r.x)}, ${Math.round(y2 - r.y)} pixels`}`);
       }
       case 'scroll': {
         this.crawlTell('scroll', { dir: action.direction });   // it holds on while the page moves under it
+        this.checkInput();
         const r = await tab.dom('scroll', { dir: action.direction });
         if (so.quick) await tab.settle(1500, () => this.check(), Object.assign({}, so, { from: Date.now(), still: Math.min(so.still, 250) }));
         else await sleep(400);
@@ -1220,7 +1283,8 @@ export class Engine {
         } else if (!isWebUrl(url)) url = /^[\w-]+(\.[\w-]+)+/.test(url) ? 'https://' + url : '';
         if (!url) return 'FAILED: that is not a web address. Use a full address like https://example.com';
         await this.crawlClimb();                       // it climbs out, and drops onto the new page
-        if (sameUrl(url, before)) {
+        await this.holdIfPaused(); this.check();
+        if (sameRoute(url, before)) {
           await chrome.tabs.reload(tab.id);
           await tab.waitLoad(this.loadMs());
           return after(`That page was already open, so Spider reloaded it`);
@@ -1229,7 +1293,7 @@ export class Engine {
         await tab.settle(9000, () => this.check(), so);
         this.settledAt = Date.now();
         const now = (await tab.info().catch(() => ({ url: before }))).url;
-        if (sameUrl(now, before)) {
+        if (sameRoute(now, before)) {
           return `FAILED: the page did not change - this tab is still on ${before}. The site may be asking "Leave this site?", ` +
             'or refusing the visit. Try a link on the page instead, or use ask_user.';
         }

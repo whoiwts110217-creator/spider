@@ -42,7 +42,16 @@ const tidy = (s) => String(s || '').toLowerCase().replace(/[“”"'‘’`]/g, 
 export function clauses(task) {
   const t = String(task || '').replace(/\s+/g, ' ').trim();
   if (!t) return [];
-  const parts = t.split(new RegExp(`\\s*(?:;|,\\s*(?:and\\s+)?then\\b|\\band then\\b|\\bthen\\b|\\.\\s+(?=[A-Z])|,\\s+(?=${VERB}\\b)|\\s+and\\s+(?=${VERB}\\b))\\s*`, 'i'));
+  // Keep indices in UTF-16 so quoted text is copied literally, even with emoji.
+  const masked = t.replace(/"(?:\\.|[^"\\])*"|“[^”]*”|(?<!\w)'[^']*'|‘[^’]*’/gu, m => '_'.repeat(m.length));
+  const separator = new RegExp(`\\s*(?:;|,\\s*(?:and\\s+)?then\\b|\\band then\\b|\\bthen\\b|\\.\\s+(?=[A-Z])|,\\s+(?=${VERB}\\b)|\\s+and\\s+(?=${VERB}\\b))\\s*`, 'ig');
+  const parts = [];
+  let start = 0;
+  for (const match of masked.matchAll(separator)) {
+    parts.push(t.slice(start, match.index));
+    start = match.index + match[0].length;
+  }
+  parts.push(t.slice(start));
   return parts.map((p) => p.replace(FILLER, '').replace(/[.!]+$/, '').trim()).filter(Boolean);
 }
 
@@ -171,7 +180,7 @@ export function next(state, obs, lastResult) {
     switch (s.do) {
       case 'goto':
         st.i++;
-        if (obs && obs.url && samePage(obs.url, s.url)) { st.skipped = (st.skipped || 0) + 1; continue; }   // already showing: nothing to open
+        if (obs && obs.url && samePage(obs.url, s.url) && new URL(obs.url).origin === new URL(s.url).origin && new URL(obs.url).hash === new URL(s.url).hash) { st.skipped = (st.skipped || 0) + 1; continue; }   // already showing: nothing to open
         return { action: { action: 'goto', url: s.url, why } };
       case 'back': st.i++; return { action: { action: 'back', why } };
       case 'reload': st.i++; return { action: { action: 'goto', url: (obs && obs.url) || '', why } };
@@ -183,7 +192,8 @@ export function next(state, obs, lastResult) {
           st.scrolls = (st.scrolls || 0) + 1;
           const pct = obs && Number(obs.scrollPct);
           const there = s.direction === 'down' ? pct >= 99 : pct <= 0;
-          if (there || st.scrolls > 12) { st.i++; st.scrolls = 0; continue; }
+          if (there) { st.i++; st.scrolls = 0; continue; }
+          if (st.scrolls > 12) return { handoff: 'scroll limit reached without confirming the requested edge' };
           return { action: { action: 'scroll', direction: s.direction, why } };
         }
         st.i++;

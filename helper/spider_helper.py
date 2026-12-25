@@ -35,6 +35,7 @@ import os
 import platform
 import re
 import shutil
+import tempfile
 import signal
 import struct
 import subprocess
@@ -46,7 +47,7 @@ import uuid
 import zipfile
 from pathlib import Path
 
-VERSION = "3.1.1"
+VERSION = "3.1.2"
 HOST = "com.cavemanfocus.spider"
 HERE = Path(__file__).resolve().parent
 WIN = os.name == "nt"
@@ -1536,11 +1537,52 @@ def apply_update(zpath, inside_only=True, keep_setup=True, backups=3):
             for sub in ("extension", "helper"):
                 if (root / sub).is_dir():
                     shutil.copytree(root / sub, backup / sub, ignore=shutil.ignore_patterns("__pycache__"))
-        for n, rel in members:
-            dest = Path(rel) if Path(rel).is_absolute() else root / rel
-            dest.parent.mkdir(parents=True, exist_ok=True)
-            with z.open(n) as src, open(dest, "wb") as out:
-                shutil.copyfileobj(src, out)
+        # Read and CRC-check all members before touching installed files. Publish
+        # the manifest last. This rolls back caught errors, not power loss.
+        stage = Path(tempfile.mkdtemp(prefix=".spider-update-", dir=root))
+        retain = False
+        plan, written, targets = [], [], set()
+        try:
+            for i, (n, rel) in enumerate(sorted(members, key=lambda item: item[0] == man)):
+                dest = root / rel
+                target = dest.resolve()
+                if inside_only and root.resolve() not in target.parents:
+                    raise ValueError("update destination outside Spider: %s" % rel)
+                if target in targets:
+                    raise ValueError("duplicate update destination: %s" % rel)
+                targets.add(target)
+                incoming = stage / ("%s.new" % i)
+                with z.open(n) as src, open(incoming, "wb") as out:
+                    shutil.copyfileobj(src, out)
+                original = None
+                if dest.exists():
+                    original = stage / ("%s.old" % i)
+                    shutil.copy2(dest, original)
+                plan.append((dest, incoming, original))
+            with open(stage / "paths.json", "w", encoding="utf-8") as out:
+                json.dump([str(dest) for dest, _, _ in plan], out)
+            for dest, incoming, original in plan:
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                os.replace(incoming, dest)
+                written.append((dest, original))
+        except Exception as failure:
+            unrestored = []
+            for dest, original in reversed(written):
+                try:
+                    if original is None:
+                        dest.unlink()
+                    else:
+                        os.replace(original, dest)
+                except OSError:
+                    unrestored.append(str(dest))
+            if unrestored:
+                retain = True
+                raise RuntimeError("Update failed and rollback is incomplete. Stop Spider. "
+                                   "Recovery copies in %s. Check %s" % (stage, unrestored)) from failure
+            raise
+        finally:
+            if not retain:
+                shutil.rmtree(stage, ignore_errors=True)
     olds = sorted((root / "backup").iterdir()) if (root / "backup").is_dir() else []
     if backups > 0:
         for d in olds[:-backups]:                                 # keep the newest ones (Settings, Updates)

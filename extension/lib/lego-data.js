@@ -49,7 +49,7 @@ export const LAYERS = [
  {
   "id": "look",
   "name": "The look (5.0)",
-  "about": "One look on every page: the colours and type, the light theme and calm mode, the Spider emblem that shows what it is doing, the step timeline, and the owner's bay with the map and key of every part. Since 6.2, Spider's web: the site Read site reads, drawn as it reads it. Since 6.3, what changed: Spider remembers each site it read (codes, never words) and rings what is new, changed or broken on the next read."
+  "about": "One look on every page: the colours and type, the light theme and calm mode, the Spider emblem that shows what it is doing, the step timeline, and the owner's bay with the map and key of every part. Since 6.2, Spider's web: the site Read site reads, drawn as it reads it. Since 6.3, what changed: Spider remembers each site it read (codes, never words) and rings what is new, changed or broken on the next read. Since 6.4, several readers at once, each with its own spider on the web, taking turns at the site."
  },
  {
   "id": "views",
@@ -63,7 +63,7 @@ export const FILES = [
   "path": "extension/lib/util.js",
   "name": "util.js",
   "layer": "foundation",
-  "lines": 179,
+  "lines": 215,
   "role": "Small shared helpers.",
   "snaps": [],
   "holds": [
@@ -79,11 +79,14 @@ export const FILES = [
    "extension/lib/engine.js",
    "extension/lib/live.js",
    "extension/lib/local-ai.js",
+   "extension/lib/records.js",
    "extension/lib/remote.js",
+   "extension/lib/schedule.js",
    "extension/lib/selftest.js",
    "extension/lib/silk.js",
    "extension/lib/skills.js",
    "extension/lib/tab.js",
+   "extension/lib/web-memory.js",
    "extension/panel.js",
    "extension/sphere.js",
    "extension/sw.js",
@@ -128,9 +131,11 @@ export const FILES = [
   "path": "extension/lib/records.js",
   "name": "records.js",
   "layer": "foundation",
-  "lines": 197,
+  "lines": 201,
   "role": "What Spider keeps on this PC besides silk: * tool records: tools and skills Spider found, how to run them, and the proof that they worked (Found -> Understood -> Available -> Tested -> Reusable) * evidence: which capabil",
-  "snaps": [],
+  "snaps": [
+   "extension/lib/util.js"
+  ],
   "holds": [
    "extension/debug.js",
    "extension/lib/bay.js",
@@ -321,7 +326,7 @@ export const FILES = [
   "path": "extension/lib/instinct.js",
   "name": "instinct.js",
   "layer": "brains",
-  "lines": 233,
+  "lines": 243,
   "role": "Spider's own brain: plain steps, done without any AI.",
   "snaps": [],
   "holds": [
@@ -355,7 +360,7 @@ export const FILES = [
   "path": "extension/lib/engine.js",
   "name": "engine.js",
   "layer": "engine",
-  "lines": 1355,
+  "lines": 1419,
   "role": "The Web: Spider's kernel, inside your browser.",
   "snaps": [
    "extension/lib/ai.js",
@@ -414,7 +419,7 @@ export const FILES = [
   "path": "extension/lib/engine-replay.js",
   "name": "engine-replay.js",
   "layer": "engine",
-  "lines": 244,
+  "lines": 264,
   "role": "A brick of the Engine: Replay and guessing: same task again replays saved steps, a similar one is guessed from them, a renamed control is matched, and every guess is scored.",
   "snaps": [
    "extension/lib/guess.js",
@@ -461,7 +466,7 @@ export const FILES = [
   "path": "extension/lib/engine-loop.js",
   "name": "engine-loop.js",
   "layer": "engine",
-  "lines": 206,
+  "lines": 226,
   "role": "A brick of the Engine: The Boba work loop: check in with Boba for the next task, run it with the chosen brain, report back, and keep going.",
   "snaps": [
    "extension/lib/ai.js",
@@ -482,7 +487,7 @@ export const FILES = [
   "path": "extension/lib/engine-research.js",
   "name": "engine-research.js",
   "layer": "engine",
-  "lines": 521,
+  "lines": 596,
   "role": "A brick of the Engine: Ask AIs, Research and Read a site: the same question to several AIs, web research with sources, reading one site politely (robots.txt), and checking which AIs are ready.",
   "snaps": [
    "extension/lib/brain.js",
@@ -499,6 +504,7 @@ export const FILES = [
   "bricks": [
    "AI-SITES",
    "AI-CROSSCHECK",
+   "AG-READERS",
    "SET-SITES",
    "UI-WEB",
    "UI-CHANGES"
@@ -529,7 +535,7 @@ export const FILES = [
   "path": "extension/lib/engine-swarm.js",
   "name": "engine-swarm.js",
   "layer": "engine",
-  "lines": 288,
+  "lines": 294,
   "role": "A brick of the Engine: the swarm (6.0), several tasks at once.",
   "snaps": [
    "extension/lib/debug.js",
@@ -609,9 +615,11 @@ export const FILES = [
   "path": "extension/lib/schedule.js",
   "name": "schedule.js",
   "layer": "own",
-  "lines": 89,
+  "lines": 123,
   "role": "Jobs that run on their own: a task, a Boba work loop, or a watch on a page (\"tell me when this changes\").",
-  "snaps": [],
+  "snaps": [
+   "extension/lib/util.js"
+  ],
   "holds": [
    "extension/lib/selftest.js",
    "extension/panel.js",
@@ -644,7 +652,7 @@ export const FILES = [
   "path": "extension/sw.js",
   "name": "sw.js",
   "layer": "own",
-  "lines": 127,
+  "lines": 121,
   "role": "Background. Tiny on purpose: the real work happens in the Spider panel, so nothing runs (or uses memory) when you are not using Spider.",
   "snaps": [
    "extension/lib/schedule.js",
@@ -716,7 +724,7 @@ export const FILES = [
   "path": "helper/spider_helper.py",
   "name": "spider_helper.py",
   "layer": "helper",
-  "lines": 1760,
+  "lines": 1802,
   "role": "Spider helper -- the part of Spider that runs on your PC.",
   "snaps": [
    "helper/selftest_fixtures.py",
@@ -821,7 +829,7 @@ export const FILES = [
   "path": "extension/lib/settings.js",
   "name": "settings.js",
   "layer": "controls",
-  "lines": 991,
+  "lines": 993,
   "role": "Every setting Spider has, in one place.",
   "snaps": [],
   "holds": [
@@ -962,7 +970,7 @@ export const FILES = [
   "path": "extension/debug.js",
   "name": "debug.js",
   "layer": "controls",
-  "lines": 591,
+  "lines": 594,
   "role": "Debug.js (the page) -- health checks, the live debug trail, what Spider is doing right now, quick modes, page tools, the ledger and storage.",
   "snaps": [
    "extension/lib/brain.js",
@@ -986,7 +994,7 @@ export const FILES = [
   "path": "extension/lib/selftest.js",
   "name": "selftest.js",
   "layer": "proof",
-  "lines": 1155,
+  "lines": 1192,
   "role": "\"Prove it on this PC\".",
   "snaps": [
    "extension/lib/ai.js",
@@ -1016,7 +1024,7 @@ export const FILES = [
   "path": "extension/lib/blocks.js",
   "name": "blocks.js",
   "layer": "proof",
-  "lines": 227,
+  "lines": 229,
   "role": "MILLENNIUM: Spider's capabilities as pieces you can inspect.",
   "snaps": [],
   "holds": [
@@ -1055,7 +1063,7 @@ export const FILES = [
   "path": "helper/selftest_fixtures.py",
   "name": "selftest_fixtures.py",
   "layer": "proof",
-  "lines": 986,
+  "lines": 1008,
   "role": "A tiny fake internet for testing Spider 2, served on 127.0.0.1 only: - websites: a shop with a newsletter form, a store with products, a members login page, a hostile page that tries to trick and auto-approve Spider, a l",
   "snaps": [],
   "holds": [
@@ -1131,7 +1139,7 @@ export const FILES = [
   "path": "extension/lib/bay.js",
   "name": "bay.js",
   "layer": "look",
-  "lines": 990,
+  "lines": 994,
   "role": "The owner's bay at the bottom of the Spider panel (5.0).",
   "snaps": [
    "extension/lib/brain.js",
@@ -1153,7 +1161,7 @@ export const FILES = [
   "path": "extension/lib/web.js",
   "name": "web.js",
   "layer": "look",
-  "lines": 309,
+  "lines": 324,
   "role": "Spider's web (6.2): the site \"Read site\" reads, drawn as an orb web that grows while Spider reads it.",
   "snaps": [
    "extension/lib/web-memory.js"
@@ -1164,6 +1172,7 @@ export const FILES = [
    "extension/sphere.js"
   ],
   "bricks": [
+   "AG-READERS",
    "UI-WEB",
    "UI-CHANGES"
   ]
@@ -1172,7 +1181,7 @@ export const FILES = [
   "path": "extension/lib/web-draw.js",
   "name": "web-draw.js",
   "layer": "look",
-  "lines": 427,
+  "lines": 447,
   "role": "Draws Spider's web (lib/web.js) on a canvas (6.2): rings like an orb web's spiral, each link a silk thread, each page a knot in the colour of how it went, and Spider's own spider (emblem.js drawSpider) walking the thread",
   "snaps": [
    "extension/lib/emblem.js",
@@ -1183,6 +1192,7 @@ export const FILES = [
    "extension/sphere.js"
   ],
   "bricks": [
+   "AG-READERS",
    "UI-WEB",
    "UI-CHANGES"
   ]
@@ -1191,9 +1201,11 @@ export const FILES = [
   "path": "extension/lib/web-memory.js",
   "name": "web-memory.js",
   "layer": "look",
-  "lines": 201,
+  "lines": 219,
   "role": "Spider remembers the web of each site it reads (6.3), so the next Read site of the same site shows what changed: pages that are new, pages whose words changed (and which lines are new), pages that now fail, and pages tha",
-  "snaps": [],
+  "snaps": [
+   "extension/lib/util.js"
+  ],
   "holds": [
    "extension/debug.js",
    "extension/lib/engine-research.js",
@@ -1221,7 +1233,7 @@ export const FILES = [
   "path": "extension/panel.js",
   "name": "panel.js",
   "layer": "views",
-  "lines": 2234,
+  "lines": 2233,
   "role": "The Spider panel: where you give jobs, say yes or no, and see everything Spider does.",
   "snaps": [
    "extension/lib/ai.js",
@@ -1495,7 +1507,7 @@ export const FILES = [
   "path": "extension/lib/lego-data.js",
   "name": "lego-data.js",
   "layer": "views",
-  "lines": 1701,
+  "lines": 1713,
   "role": "Made by tools/make_lego.py from the real code.",
   "snaps": [],
   "holds": [
