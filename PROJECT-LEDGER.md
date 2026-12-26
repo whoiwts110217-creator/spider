@@ -399,7 +399,8 @@ Linux lab only.
   errored the three tests after 98zc: fixed, see WORKLOG). Node 172/172 in 13 suites (the promise check among them);
   `node tests/test_stability.mjs`: 46 checks, 0 unmet; helper 36/36; `make_lego.py --check` ok. Lab evidence 6.5.1:
   112 records, 101 passed, none failed, 11 "not tested here" (9 Windows-only, plus DK-NOTE and DK-CONFIG); UI-MOVES
-  GREEN.
+  GREEN. The zip (Spider6.5.1.zip, from 41960e7) tested unpacked: same files, Node 172/172, LEGO ok, helper 36/36,
+  lab 01, 11, 47, 98zb and 98zc OK; demo video recorded from it.
 - 6.5.0 on `spider/6.5-moves`: `python -W default -m unittest tests.test_helper tests.test_spider2` = 145 run
   in 1125 s, OK, 3 skipped (no tkinter), on the final code. New: test 98zb (Spider at work: the gate while waiting, SPHERE mid-task,
   the moves after two Allows, a command from afar as a bead, a click on a station, the key, the Debug page, the

@@ -1012,3 +1012,16 @@ here" (9 Windows-only, plus DK-NOTE and DK-CONFIG); UI-MOVES GREEN ("the light: 
 timed; the film started on this read's 14 moves and handed back to live when stopped (the panel was not in front
 ...)"). Node 172/172 in 13 suites; `node tests/test_stability.mjs`: 46 checks, 0 unmet; helper 36/36;
 `make_lego.py --check` ok. Lab test 98zc alone: OK (33 s), and with 47, 62, 98zb, 99, 99z and 99zz: 7 OK (173 s).
+- Delivered (12-26): Spider6.5.1.zip (992,515 bytes, sha256 d9106f6e...6c5c8c, `git archive` of 41960e7), tested
+  unpacked: the same files as the commit, Node 172/172, LEGO check ok, helper 36/36, lab tests 01, 11, 47, 98zb and
+  98zc OK (163 s). Demo video Spider6.5.1-everywhere-demo.mp4 (86 s), recorded from the unpacked zip, the panel and
+  SPHERE side by side, the same light on both: a question to three sample AIs (a dot each at the AI station, "Done
+  in 11 s"); Do it on the sample sign-up page ("Waiting for you" with the seconds counting while nothing moves, two
+  Allows, "Done in 9.7 s"); Read site with three readers (#1 to #3 at the Page, a 404 in red, a robots.txt refusal
+  in grey, "Done in 6.5 s"); a task that would scroll forever, then STOP ("Stopped 0.2 s after STOP · ran 3.5 s",
+  the beads frozen where they were); the film of that task (move 1 to 12 of 12, "played again, not live", then
+  back to live); a second sign-up done by a guess from the learned skill (dotted, waiting at the card), and then
+  the panel closed: SPHERE said "Stopping · the panel closed" (the closing move says nobody pressed STOP) and then
+  "Unknown: no word from the panel" (5 s in the demo; 20 s as Spider ships). 57 moves; 57 beads ran and 57
+  arrived; SPHERE's newest moves before the panel closed were the panel's. Making it moved the captions to a band
+  of their own (the first cut sat them on the bottom of the pictures).
