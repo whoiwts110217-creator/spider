@@ -136,3 +136,53 @@ test('Ignore numbers when comparing: a date, a time or a counter is no change; w
   assert.equal(M.merge(null, 'https://site.test', {}, T0).cmp, '');
   assert.match(M.AFRESH, /Ignore numbers when comparing/);
 });
+
+// 6.5.2: the two caps are settings, and a change Spider cannot show as lines says why
+test('lines remembered per page: a cap from Settings, and a change past it is said in words', async () => {
+  const WM2 = await import('../extension/lib/web-memory.js');
+  const page = (lines, title = 'T') => ({ ok: true, title, text: lines.join('\n') });
+  const long = Array.from({ length: 30 }, (_, i) => `line number ${i + 1} of a long page`);
+  const m1 = WM2.memo(page(long), 1000, '', 10);
+  assert.equal(m1.k.length, 10);
+  assert.equal(m1.n, 30);
+  assert.ok(WM2.cutShort(m1));
+  // a change on line 25, past the 10 lines compared: changed, nothing to show, and the words say why
+  const changed = long.slice(); changed[24] = 'something new down here';
+  const m2 = WM2.memo(page(changed), 2000, '', 10);
+  const ch = WM2.pageChange(m1, m2, changed.join('\n'), 8, true, '');
+  assert.equal(ch.change, 'changed');
+  assert.equal(ch.addedN, 0);
+  assert.equal(ch.goneN, 0);
+  assert.equal(ch.quiet, 'past');
+  assert.equal(ch.range, 10);
+  assert.match(WM2.quietWords(ch), /past the first 10 lines Spider compares/);
+  // raised to 100 between two reads: the lines the old record never covered are not called new
+  const m3 = WM2.memo(page(changed), 3000, '', 100);
+  assert.ok(!WM2.cutShort(m3));
+  const ch2 = WM2.pageChange(m1, m3, changed.join('\n'), 8, true, '');
+  assert.equal(ch2.addedN, 0, 'nothing past the 10 lines the old record had counts as new');
+  assert.equal(ch2.quiet, 'past');
+  // the same lines in another order: said as that
+  const short = ['alpha line', 'beta line', 'gamma line'];
+  const a = WM2.memo(page(short), 1000), b = WM2.memo(page([short[2], short[0], short[1]]), 2000);
+  const ch3 = WM2.pageChange(a, b, [short[2], short[0], short[1]].join('\n'), 8, true, '');
+  assert.equal(ch3.quiet, 'order');
+  assert.match(WM2.quietWords(ch3), /different order/);
+  // and the report says it on the page's line
+  const rep = WM2.changeReport([{ url: 'https://x.test/a', title: 'A', change: 'changed', added: [], addedN: 0, goneN: 0, quiet: 'past', range: 10 }],
+    { changed: 1, same: 0 }, new Date(0).toISOString());
+  assert.match(rep, /0 new lines, 0 gone \(the change is past the first 10 lines/);
+  // a record from before 6.5.2 (no n) with 400 codes counts as cut short; with fewer, as whole
+  assert.ok(WM2.cutShort({ ok: true, k: Array.from({ length: 400 }, (_, i) => 'c' + i) }));
+  assert.ok(!WM2.cutShort({ ok: true, k: ['a', 'b'] }));
+});
+
+test('pages remembered per site: merge keeps the newest this-many', async () => {
+  const WM2 = await import('../extension/lib/web-memory.js');
+  const pages = {};
+  for (let i = 0; i < 250; i++) pages[`https://x.test/p${i}`] = { ok: true, t: 'p' + i, h: 'h', k: [], a: i };
+  const rec = WM2.merge(null, 'https://x.test', pages, 5000, '', 100);
+  assert.equal(Object.keys(rec.pages).length, 100);
+  assert.ok(rec.pages['https://x.test/p249'] && !rec.pages['https://x.test/p0'], 'the ones seen longest ago go first');
+  assert.equal(Object.keys(WM2.merge(null, 'https://x.test', pages, 5000, '').pages).length, 250, 'the shipped 3000 keeps all 250');
+});

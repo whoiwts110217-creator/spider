@@ -1937,9 +1937,14 @@ class Spider2(unittest.TestCase):
             stored = H.js("chrome.storage.local.get(['sphereLive', 'sphereShare'])")
             self.assertEqual(sorted(stored["sphereLive"].keys()), ["at", "route", "state", "step"])
             self.assertIs(stored["sphereShare"], True)
+            told = H.js("(window.spider.moves().log.told || {}).phone || null")
             H.js("window.spider.engine.signal({state: 'browser', step: 4}); true")    # nothing new: nothing is written
             time.sleep(0.6)
             self.assertEqual(stored["sphereLive"]["at"], H.js("chrome.storage.local.get('sphereLive').then((r) => r.sphereLive.at)"))
+            # 6.5.2: what the website is told is drawn: counted at Phone (no bead each time), and only when something is said
+            self.assertTrue(told and told["n"] >= 1 and "the SPHERE website was told" in told["what"], told)
+            self.assertEqual(H.js("(window.spider.moves().log.told || {}).phone.n"), told["n"], "nothing new said: nothing counted")
+            self.assertNotIn("hunter2", json.dumps(told))
             # 6.0: a second yes, "Also show the task and next step on the SPHERE website" (off as Spider ships):
             # then the task and the next step pass too, one short line each, card numbers and passwords hidden
             self.assertEqual("danger", H.js("import('./lib/settings.js').then((S) => S.riskOf('sphereSiteDetails', true))"), "a typed YES")
@@ -2922,6 +2927,16 @@ class Spider2(unittest.TestCase):
                 time.sleep(0.15)
             self.assertIs(H.stored().get("learn"), True)
             self.assertTrue(any("SETTING learn:" in l and "owner's bay" in l for l in H.silk_lines()[n0:]))
+            # 6.5.2: a change made elsewhere updates the switch where it is: the same switch, never swapped out from
+            # under your mouse (a click on a switch that was just replaced is lost)
+            H.js("window.__learnBox = document.querySelector('#bay_s_learn'); true")
+            H.settings(learn=False)
+            for _ in range(40):
+                if H.js("document.querySelector('#bay_s_learn').checked") is False:
+                    break
+                time.sleep(0.1)
+            self.assertIs(H.js("document.querySelector('#bay_s_learn').checked"), False, "the switch follows a change made elsewhere")
+            self.assertIs(H.js("document.querySelector('#bay_s_learn') === window.__learnBox"), True, "the same switch, brought up to date")
             # loosening a protection asks first: nothing changes until you type YES and click
             H.real_click(H.p, "#bay_s_realClicksOnly")
             self.assertTrue(H.js("!!document.querySelector('.bay-set[data-key=realClicksOnly] .bay-ask')"))
@@ -3081,6 +3096,8 @@ class Spider2(unittest.TestCase):
 
     def test_95_the_spider_on_the_page_walks_to_each_thing_before_spider_uses_it(self):
         auto = {"approve" + k: "auto" for k in ("Ordinary", "Send", "Money", "Agree")}
+        # (at the normal speed, so its walk and tap last long enough to be seen here; test_95b keeps pace)
+        auto["pageSpiderSpeed"] = "normal"
         H.reset_settings(learn=False, replay=False, logLevel="verbose", **auto)
 
         def top():
@@ -3113,7 +3130,8 @@ class Spider2(unittest.TestCase):
             self.assertTrue(page.js("window.lastTrusted"), "a real, trusted click reached the button")
             walks = trail(n, "walk")
             self.assertEqual([w["data"]["how"] for w in walks], ["type", "click"], walks)
-            self.assertTrue(all(w["data"]["walked"] and w["data"]["ms"] >= 100 for w in walks), walks)
+            # (6.5.2: a walk ahead happened while the page settled, so Spider may hardly wait for it)
+            self.assertTrue(all(w["data"]["walked"] and (w["data"]["ms"] >= 50 or w["data"].get("ahead")) for w in walks), walks)
             self.assertLessEqual(walks[-1]["at"], page.js("window.__clickAt"), "the spider was there before the click")
             self.assertTrue(any(hosts) and under and all(u == "sub" for u in under), (hosts, under))
             self.assertTrue({"walk", "tap"} <= modes, modes)
@@ -3184,6 +3202,47 @@ class Spider2(unittest.TestCase):
         finally:
             H.reset_settings(learn=False, replay=False)
 
+    def test_95b_the_page_spider_walks_ahead_so_spider_hardly_waits(self):
+        # 6.5.2: during a plan of several steps the spider walks to the next box while the page settles, so
+        # Spider's next step finds it there (or on its way); switched off, it sets off only when the step starts.
+        auto = {"approve" + k: "auto" for k in ("Ordinary", "Send", "Money", "Agree")}
+        task = "Fill in my delivery address: Ada Lovelace, 12 Lake Road, Port Huron, ZIP 48060, and save it"
+
+        def top():
+            return max([e.get("n", 0) for e in H.js("window.spider.debugTrail()")] or [0])
+
+        def trail(n, what):
+            return [e for e in H.js("window.spider.debugTrail()") if e.get("n", 0) > n and e.get("source") == "crawl" and e.get("what") == what]
+
+        def run():
+            page = self.work("/address")
+            n = top()
+            H.go("do", task)
+            st = H.wait(lambda s: s["result"] is not None, 90, "a result")
+            self.assertIn("Saved the delivery address", st["result"]["text"])
+            self.assertEqual(page.js("document.getElementById('msg').textContent"), "Address saved for Ada Lovelace: 12 Lake Road, Port Huron 48060.")
+            H.wait_idle()
+            return [w["data"] for w in trail(n, "walk")], trail(n, "ahead")
+
+        try:
+            for speed in ("normal", "pace"):
+                H.reset_settings(learn=False, replay=False, logLevel="verbose", pageSpiderSpeed=speed, **auto)
+                walks, ahead = run()
+                self.assertGreaterEqual(len(walks), 5, walks)                       # four boxes and the Save button
+                self.assertTrue(all(w["walked"] for w in walks), walks)
+                later = walks[1:]                                                   # (the first step's thing was not known before)
+                self.assertGreaterEqual(len(ahead), 4, (speed, ahead))
+                self.assertGreaterEqual(sum(1 for w in later if w["ahead"]), 3, (speed, walks))
+                if speed == "pace":                                                 # it keeps pace: Spider hardly ever waits
+                    self.assertLess(sum(w["ms"] for w in later) / len(later), 160, walks)
+            # switched off: no walk ahead, each walk starts with its step
+            H.reset_settings(learn=False, replay=False, logLevel="verbose", pageSpiderAhead=False, **auto)
+            walks, ahead = run()
+            self.assertEqual(ahead, [])
+            self.assertTrue(walks and not any(w["ahead"] for w in walks) and all(w["walked"] for w in walks), walks)
+        finally:
+            H.reset_settings(learn=False, replay=False)
+
     def test_97_spiders_own_brain_does_plain_steps_and_hands_the_rest_to_the_ai(self):
         """6.0: Spider's own brain (no AI) does a plain task by itself, through the same approvals;
         hands what it is not sure about to the AI and tells it what was already done; as the only
@@ -3206,6 +3265,10 @@ class Spider2(unittest.TestCase):
         self.assertEqual(page.js("location.pathname"), "/products")
         trail = [e for e in H.js("window.spider.debugTrail()") if e.get("n", 0) > top and e.get("source") == "brain"]
         self.assertEqual([e["data"]["action"] for e in trail if e.get("what") == "own-step"], ["goto", "click"])
+        # 6.5.2: you see it on "Spider at work": a move of Spider's own for each step its own brain chose
+        acts = H.js("window.spider.moves().log.acts")
+        self.assertEqual(sum(1 for a in acts if a == "spider:own"), 2, acts)
+        self.assertTrue(any("Spider's own brain:" in l for l in H.js("window.spider.moves().lines")), H.js("window.spider.moves().lines"))
         # 2. what it is not sure about goes to the AI, which is told what was already done
         H.settings(approveOrdinary="auto")
         page = self.work("/shop")

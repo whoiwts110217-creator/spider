@@ -308,7 +308,7 @@ export const SETTINGS = [
     label: 'Longest a Python run may take', help: 'The run is stopped after this. STOP always stops it at once.' },
   { key: 'pyOutputChars', group: 'python', kind: 'limit', type: 'number', min: 500, max: 500000, unit: 'letters', default: 8000,
     label: 'Python output shown to the AI', help: 'The end of the output is kept. The full output is always saved in the run folder.' },
-  { key: 'pyInstall', group: 'python', kind: 'choice', type: 'choice', default: 'task',
+  { key: 'pyInstall', group: 'python', kind: 'protection', type: 'choice', default: 'task',
     options: [{ value: 'task', label: 'Only when my task asks for it', risk: 'safe' }, { value: 'needed', label: 'Whenever its code needs one', risk: 'caution' }],
     label: 'Installing Python packages', help: 'Whether the AI may install packages (pip) for its code. Installing needs the internet. Running the code still follows "Running Python code".' },
 
@@ -395,7 +395,11 @@ export const SETTINGS = [
   { key: 'crawlRemember', group: 'research', kind: 'choice', type: 'toggle', default: true,
     label: 'Remember each site\'s web, to show what changed next time', help: 'After Read a site, Spider keeps a fingerprint of each page it read, on this PC only: its address, its title, a short code for its words and one for each line, never the words themselves. The next read of the same site then shows what changed since: new pages, pages whose words changed (with their new lines), pages that now fail and pages that work again, on the web, in the result and at the top of the file. Off: nothing new is kept and nothing is compared (what was kept stays until you forget it: Debug page, "Forget the sites\' webs").' },
   { key: 'crawlRememberSites', group: 'research', kind: 'limit', type: 'number', min: 1, max: 1000, step: 1, unit: 'sites', default: 50,
-    label: 'Sites remembered', help: 'Past this, the site read longest ago is forgotten first. Each site keeps at most 3000 pages.' },
+    label: 'Sites remembered', help: 'Past this, the site read longest ago is forgotten first. How many pages and lines each site keeps: the next two settings.' },
+  { key: 'crawlMemPages', group: 'research', kind: 'limit', type: 'number', min: 100, max: 100000, step: 100, unit: 'pages', default: 3000,
+    label: 'Pages remembered per site', help: 'Past this, the pages Spider saw longest ago are forgotten first. A site\'s record is read and saved whole, about 3 KB a page, so a much bigger number makes Read site a little slower to start and to finish. (Until 6.5.2 this was fixed at 3000.)' },
+  { key: 'crawlMemLines', group: 'research', kind: 'limit', type: 'number', min: 50, max: 20000, step: 50, unit: 'lines', default: 400,
+    label: 'Lines remembered per page', help: 'Spider compares the first this-many different lines of each page. A change further down still shows the page as changed, and "What changed" says it was past these lines. More lines: a bigger record for each page. (Until 6.5.2 this was fixed at 400.)' },
   { key: 'crawlChangeLines', group: 'research', kind: 'limit', type: 'number', min: 0, max: 200, step: 1, unit: 'lines', default: 8,
     label: 'New lines shown for each changed page', help: 'In "What changed", at the top of the file Read a site gives you: the first new lines of each page that changed (they come from the page as Spider reads it now). 0: only how many.' },
   { key: 'crawlChangeIgnoreNumbers', group: 'research', kind: 'choice', type: 'toggle', default: false,
@@ -565,10 +569,13 @@ export const SETTINGS = [
       'waits beside what Spider asks you about, and climbs away when the task ends. It only follows real steps and never wanders. It is only a picture: ' +
       'clicks pass straight through it, the page cannot see it, and it hides for the screenshots Spider sends to an AI. Each walk adds a moment before ' +
       'the step (see how fast it walks, below). Off: Spider works exactly as before, with no spider on the page.' },
-  { key: 'pageSpiderSpeed', group: 'look', kind: 'choice', type: 'choice', default: 'normal',
-    options: [{ value: 'quick', label: 'Quick (0.1 to 0.3 seconds a walk)', risk: 'safe' }, { value: 'normal', label: 'Normal (0.3 to 0.7 seconds)', risk: 'safe' },
+  { key: 'pageSpiderSpeed', group: 'look', kind: 'choice', type: 'choice', default: 'pace',
+    options: [{ value: 'pace', label: 'Keeps pace: it walks while Spider is busy anyway and darts when Spider is quick (about 0.03 seconds a step)', risk: 'safe' },
+      { value: 'quick', label: 'Quick (0.1 to 0.3 seconds a walk)', risk: 'safe' }, { value: 'normal', label: 'Normal (0.3 to 0.7 seconds)', risk: 'safe' },
       { value: 'show', label: 'Slow, easy to follow (0.5 to 1.5 seconds)', risk: 'safe' }],
-    label: 'How fast the page spider walks', help: 'Spider lets the spider arrive before it clicks or types, so a slower walk makes each of those steps a little slower. A long walk is quicker per inch than a short one.' },
+    label: 'How fast the page spider walks', help: 'Spider lets the spider arrive before it clicks or types. It sets off the moment Spider chooses a step it may do without asking, and while the page settles it walks on to the next step Spider already knows (a plan, or a learned task it replays). "Keeps pace" (as Spider ships since 6.5.2) hardly makes Spider wait for it: when Spider is ready it covers the rest at once and taps as Spider clicks. In the lab it added 0.05 to 0.21 seconds a task (about 0.03 seconds a step) against no page spider at all. Quick, Normal and Slow walk the whole way at their speed and Spider waits for the spider: Normal made the lab\'s address form 2.2 seconds slower (5.7 seconds instead of 3.5). A long walk is quicker per inch than a short one.' },
+  { key: 'pageSpiderAhead', group: 'look', kind: 'choice', type: 'toggle', default: true,
+    label: 'The page spider walks ahead to the next thing', help: 'When Spider already knows its next step (a plan of several steps, or a learned task it replays), the page spider walks to that link, button or box while the page settles after this step, so the next step hardly waits for it. Nothing is clicked or typed early: that still happens only at its own step, and the spider ties its silk there only then. Off: it sets off when the step starts.' },
   { key: 'pageSpiderSize', group: 'look', kind: 'choice', type: 'number', min: 50, max: 250, step: 10, unit: '%', default: 100,
     label: 'Size of the page spider', help: '100% is about a fingertip on the screen: a body of 22 pixels, legs reaching about three times that.' },
   { key: 'pageSpiderLook', group: 'look', kind: 'choice', type: 'choice', default: 'living',
@@ -732,14 +739,38 @@ const ALL_AUTO = {};
 for (const k of ['approveRead', 'approveOrdinary', 'approvePlans', 'approveSend', 'approveMoney', 'approveDelete', 'approveAgree', 'approveKeys',
   'approvePython', 'approveApps', 'approveDesktop', 'approveClickerLive', 'approveClickerDry']) ALL_AUTO[k] = 'auto';
 
+// What "Fully autonomous" leaves as it is (6.5.2). Each has its own switch, and the preset says so in these
+// words; tests/test_settings.mjs checks that every setting the preset could loosen further is named here
+// (keys ending in * name every setting that starts so), so a new protection can never be left on unsaid.
+// Two of them still make Spider ask you something (the AI guessing private details, and a Boba loop's
+// questions only a person can answer); the words say which.
+export const AUTONOMOUS_LEAVES = [
+  { say: 'whether web pages can give Spider orders', keys: ['pageInstructions'] },
+  { say: 'hiding secrets from the AI and the ledger', keys: ['secretsHideFromAI', 'secretsOutOfRecords'] },
+  { say: 'which secrets it types and where (the ones your task gives, on the site they are for)', keys: ['secretsWhere'] },
+  { say: 'letting the AI guess passwords, account numbers, personal details and money amounts (it asks you for those)', keys: ['guessSensitive'] },
+  { say: 'where a Boba loop\'s questions about logins, codes and "are you human" checks go (to you)', keys: ['loopHumanQuestions'] },
+  { say: 'installing Python packages your task did not ask for', keys: ['pyInstall'] },
+  { say: 'your site lists', keys: ['siteBlock', 'siteOnly'] },
+  { say: 'robots.txt', keys: ['crawlRobots'] },
+  { say: 'the Clicker\'s window checks and preset rules', keys: ['clickerWatchWindow', 'clickerSameProgram', 'clickerReplacePresets', 'clickerAnyKey'] },
+  { say: 'which other extensions may use the helper', keys: ['helperExtraIds'] },
+  { say: 'remote control from your phone or the SPHERE website', keys: ['remote*'] },
+  { say: 'task details in phone alerts', keys: ['phoneDetails'] },
+  { say: 'what the SPHERE website sees', keys: ['sphereSite*'] },
+  { say: 'a local AI on another computer', keys: ['localBrainRemote'] },
+  { say: 'sizes, waits and how many things at once (Limits, Sizes, Swarm, Research)', keys: [] },
+];
+// Does an entry of AUTONOMOUS_LEAVES name this setting?
+export function leavesNames(entry, key) { return entry.keys.some((k) => (k.endsWith('*') ? key.startsWith(k.slice(0, -1)) : k === key)); }
+
 export const PRESETS = [
   { id: 'autonomous', name: 'Fully autonomous', featured: true,
-    blurb: 'Spider never stops to ask you. Every "Asking you first" rule becomes "Just do it" and every Security check is switched off. ' +
+    blurb: 'Spider no longer stops to ask you before a step: every "Asking you first" rule becomes "Just do it" and every Security check is switched off. ' +
       'It types the secrets your task gives it, clicks agree notices on AI websites, sends unanswered messages again, keeps working if the ledger ' +
       'is broken, may work on its own pages, and runs up to 500 steps per task and 10,000 Boba tasks per loop. ' +
-      'Not changed (each has its own switch): whether web pages can give Spider orders, hiding secrets from the AI and the ledger, ' +
-      'your site lists, robots.txt, the Clicker\'s window checks, which other extensions may use the helper, remote control from your phone ' +
-      'or the SPHERE website, what the SPHERE website sees, and a local AI on another computer.',
+      'Not changed (each has its own switch): ' + AUTONOMOUS_LEAVES.map((l, i, all) => (i && i === all.length - 1 ? 'and ' : '') + l.say).join(', ') + '.',
+    leaves: AUTONOMOUS_LEAVES,
     values: Object.assign({}, ALL_AUTO, {
       secretsTyping: 'auto', agreeNotices: 'click', resendUnanswered: 'auto', tamperLock: 'off', ownPages: true, loopAskTask: false,
       stepMode: false, practiceMode: false, realClicksOnly: false, noteNeedsKey: false, noteOwnerOnly: false, scriptFingerprint: false,
@@ -747,7 +778,7 @@ export const PRESETS = [
     }) },
   { id: 'careful', name: 'Careful (recommended)', blurb: 'Every protection and security check on, the way Spider ships. Resets the asking-first rules, protections and security checks.',
     values: pick(['approveRead', 'approveOrdinary', 'approvePlans', 'approveSend', 'approveMoney', 'approveDelete', 'approveAgree', 'approveKeys',
-      'approvePython', 'approveApps', 'approveDesktop', 'approveClickerLive', 'approveClickerDry', 'autoSecs', 'secretsTyping', 'secretsWhere', 'secretsHideFromAI',
+      'approvePython', 'approveApps', 'approveDesktop', 'approveClickerLive', 'approveClickerDry', 'autoSecs', 'secretsTyping', 'secretsWhere', 'secretsHideFromAI', 'pyInstall',
       'secretsOutOfRecords', 'pageInstructions', 'ownPages', 'tamperLock', 'agreeNotices', 'resendUnanswered', 'realClicksOnly', 'helperExtraIds',
       'noteNeedsKey', 'noteOwnerOnly', 'scriptFingerprint', 'updatesInFolder', 'ledgerCheck', 'confirmLoosening', 'clickerWatchWindow',
       'clickerReplacePresets', 'clickerAnyKey', 'clickerSameProgram', 'guessSensitive', 'crawlRobots', 'crawlSameSite', 'phoneDetails',
@@ -1003,6 +1034,12 @@ export function migrate(stored, meta) {
   if ('autoAllow' in s) {
     if (s.autoAllow === true) { s.approveOrdinary = s.approveOrdinary || 'countdown'; s.approvePlans = s.approvePlans || 'countdown'; notes.push('Auto-allow was on: ordinary steps and plans now use the countdown.'); }
     delete s.autoAllow;
+  }
+  // 6.5.2: "Keeps pace" is how the page spider walks as Spider ships now. A PC that had Normal keeps it (your
+  // settings are never switched for you) and is told once how to have the quicker one.
+  if (!m.paceOffered) {
+    if (stored && s.pageSpiderSpeed === 'normal') notes.push('New in 6.5.2: the page spider can keep pace, so it no longer slows Spider down (about 0.03 s a step instead of up to half a second). Yours still walks at Normal; to switch: Settings, Look and feel, "How fast the page spider walks", Keeps pace.');
+    m.paceOffered = true;
   }
   if (m.schema !== SCHEMA) {
     if (stored && Object.keys(stored).length) notes.push('Your settings moved to the Spider 4 list (nothing you set was lost; see Settings).');

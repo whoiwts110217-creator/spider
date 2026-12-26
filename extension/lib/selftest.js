@@ -664,7 +664,7 @@ export class SelfTest {
       let gone = false;
       for (const end = Date.now() + 5000; !gone && Date.now() < end;) { gone = (await new Tab(r.tabId).crawl('where')) == null; if (!gone) await sleep(250); }
       this.rec('UI-CRAWL', 'approve', r.status === 'DONE' && walks.length >= 1 && went.length === walks.length && gone,
-        `before ${walks.length} click(s) the spider ${went.length === walks.length ? 'was' : 'was NOT always'} there first (${walks.map((w) => w.walked ? `walked ${w.ms} ms` : (w.calm ? 'appeared: less motion' : (w.hidden ? 'tab not on screen' : 'no answer'))).join(', ') || 'no clicks'}); ` +
+        `before ${walks.length} click(s) the spider ${went.length === walks.length ? 'was' : 'was NOT always'} there first (${walks.map((w) => w.ahead ? `walked ahead, Spider waited ${w.ms} ms` : w.walked ? `walked ${w.ms} ms` : (w.calm ? 'appeared: less motion' : (w.hidden ? 'tab not on screen' : 'no answer'))).join(', ') || 'no clicks'}); ` +
         (gone ? 'it left the page at the end' : 'it was still on the page 5 seconds after the end'));
     }
     const sk = await SK.getSkill('learned-' + SK.slug(this.approveTask));

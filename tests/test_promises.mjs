@@ -87,7 +87,10 @@ test('every new setting is said in changes.json and in the notes; a new limit or
     const s = now.settings[key], c = changes.added[key];
     assert.ok(said(c), `new setting "${key}": say it in changes.json (added.${key}: {why, kind})`);
     assert.equal(c.kind, s.kind, `changes.json's added.${key} says kind "${c.kind}", the code "${s.kind}"`);
-    if (s.kind === 'limit' || s.kind === 'protection') {
+    if ((s.kind === 'limit' || s.kind === 'protection') && 'wasFixed' in c) {
+      // a limit that was already fixed in the code, now a setting: its default must be the value it always had (6.5.2)
+      assert.ok(same(s.default, c.wasFixed), `"${key}" was fixed at ${JSON.stringify(c.wasFixed)} in the code: as a setting it must ship with that value, not ${JSON.stringify(s.default)}`);
+    } else if (s.kind === 'limit' || s.kind === 'protection') {
       assert.ok('offValue' in c, `new ${s.kind} "${key}": say in changes.json which value means off (added.${key}.offValue)`);
       assert.ok(same(s.default, c.offValue), `new ${s.kind} "${key}" must ship switched off (${JSON.stringify(c.offValue)}), not ${JSON.stringify(s.default)}: the owner decides`);
     }

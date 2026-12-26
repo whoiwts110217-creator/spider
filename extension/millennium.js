@@ -199,6 +199,7 @@ function linkPath(a, b) {
 // and a lighter preview of the piece under the pointer.
 function drawLinks() {
   const svg = $('#links');
+  svg.setAttribute('width', 0); svg.setAttribute('height', 0);       // (measure the page without this layer: 6.5.2)
   svg.setAttribute('width', document.documentElement.scrollWidth);
   svg.setAttribute('height', document.documentElement.scrollHeight);
   svg.replaceChildren();

@@ -1025,3 +1025,127 @@ timed; the film started on this read's 14 moves and handed back to live when sto
   "Unknown: no word from the panel" (5 s in the demo; 20 s as Spider ships). 57 moves; 57 beads ran and 57
   arrived; SPHERE's newest moves before the panel closed were the panel's. Making it moved the captions to a band
   of their own (the first cut sat them on the bottom of the pictures).
+
+# Spider 6.5.2 (2026-12-26): checked against everything the owner asked for
+
+- Why: the owner's order of 12-26, "Push and continue working on spider and make sure that it's fitting
+  everything that I asked for and desired take your time". 6.5.1 was pushed with that yes. The check had four
+  parts, and each one found something:
+  1. Every setting from 4.0 to 6.5.1 (14 releases, read from git): defaults, ranges, choices, each value's
+     risk, presets, pieces, self-tests and page controls. Nothing was ever silently narrowed. The one tighter
+     default, `noStartSecs` from 90 to 30 s in 4.3, was announced, kept saved values and kept its range. It found:
+     - "Fully autonomous" named 9 of the 15 things it leaves alone. It said "never stops to ask" while two of
+       the unnamed ones (guessing sensitive details, a Boba loop's human questions) still come to you.
+     - `pyInstall` has a riskier value but was kind `choice`. So `loosened()` did not count it and Careful did
+       not reset it: the only one of the 51 settings with riskier values that Careful missed.
+     - Site memory's two caps were fixed in code: 3000 pages a site, and 400 lines a page that nothing
+       explained. A change past line 400 read "0 new lines, 0 gone".
+  2. Speed against 4.3 (tests/bench_speed.py): 6.5.1's page spider made each task 1.2 to 2.4 s slower (the
+     address form took 6.06 s against 3.64 s). With the page spider off, 6.5.1 matched 4.3. The owner asked for
+     speed first in 4.2 and 4.3.
+  3. Every page at 420 and 683 px. A script measured overflow and cut-off text, then screenshots:
+     - The panel's mode tabs were cut short ("Resear…").
+     - Headers ran off the side on SPHERE and the other pages.
+     - LEGO's flow steps and the Python page were too wide.
+     - MILLENNIUM's lines kept a wide window's width: the svg measured its own old size.
+  4. Every engine event against "Spider at work": a picture or live message sent to the phone, what the
+     SPHERE website is told, and a step Spider's own brain chose had no move.
+- The page spider keeps pace (`lib/crawler.js`, `lib/engine-crawl.js`, `lib/engine.js`, `lib/dom.js`):
+  - Speed `pace`: 3000 px/s, a walk of 50 to 110 ms, a 20 ms turn, a 120 ms tap.
+  - Walking ahead (`crawlAhead`):
+    - When it starts: at decision time (Spider may do the step without asking; not off-page, not practice);
+      after a step's action, before the settle wait; and after typing without submit.
+    - Where it goes: `crawlNext` picks the plan's next step on the same page (`sameRoute`), or the learned
+      task's next step. `resolveControl` finds it in the current observation (ids last only until the next
+      observe).
+    - How it measures: the new dom op `box`, without scrolling, resetting the click token or adding a
+      listener.
+    - The page side: an ahead walk starts at once and answers at once. A real walk or calm mode turns it
+      down, and an ahead walk to the same target is not restarted. No silk is tied on an ahead arrival.
+  - When Spider's real `go` matches the ahead walk (same kind, within 6 px, under 20 s old):
+    - finished: the silk is tied and Spider waits 0 ms;
+    - mid-walk in pace: `hurry` re-times the rest to 25 ms, ties the silk and answers at once;
+    - other speeds: Spider waits for the walk.
+  - A fresh walk in pace waits at most 40 ms. A tap does not hold the click in pace, and tap, type and key
+    finish a walk first. `crawlBefore` skips its re-measure when the spider answered within 100 ms from
+    ahead or pace.
+- Settings (206):
+  - `pageSpiderSpeed`: new choice `pace`, the default for new installs. Saved settings keep theirs; `migrate`
+    leaves one start note when the saved value is Normal (`paceOffered`).
+  - New: `pageSpiderAhead` (Look and feel, on), `crawlMemPages` (100 to 100,000, 3000) and `crawlMemLines`
+    (50 to 20,000, 400).
+  - `pyInstall` is a protection, and it is in Careful's list.
+  - `AUTONOMOUS_LEAVES` (15 entries, `leavesNames`) writes the preset's "Not changed" words.
+  - The Settings page: rows have ids (`set-<key>`); under a preset, "What it leaves as it is (N), each with
+    its own switch" links to each setting, and the row jumped to is outlined for 1.8 s.
+- Site memory (`lib/web-memory.js`, `lib/engine-research.js`):
+  - `memo` keeps up to the setting's number of lines and records how many distinct lines there were (`n`).
+  - `pageChange` compares only the first lines both records cover when either was cut short (`cutShort`; an
+    older record with exactly 400 lines counts as cut).
+  - "What changed" says why a change shows no line: past the lines compared, or the same lines in another
+    order. `merge` takes the pages setting.
+- Moves (`lib/moves.js`, `lib/moves-draw.js`, panel, SPHERE):
+  - Two acts: `sent` (out to Phone: each picture and each live message, red when the topic did not take it)
+    and `own` (Spider's own brain chose this step). 28 acts.
+  - `MoveLog.pulse(station, what)` counts what the SPHERE website is told (`told`, per task) with no bead
+    or line; the board draws a thin ring, and `explain` says how many times and the last thing told. During
+    a film it is counted on the live log.
+  - The key has a line on what leaves this PC.
+- Narrow windows (CSS):
+  - `panel.css`: the mode tabs wrap whole words.
+  - `views.css`: `.top` and `.jump` wrap. `sphere.css`: the search box shrinks.
+  - `lego.css`: steps may shrink, and the number goes above the text at 520 px or less.
+  - `workbench.css`: one column at 760 px or less. `millennium.js`: the lines' svg is set to 0 before
+    measuring.
+- The promise check: the baseline is now 6.5.1 (203 settings, 122 pieces, 53 self-tests, 314 page controls).
+  changes.json gains `kinds` (pyInstall choice to protection) and `wasFixed`: a new limit that was fixed in
+  the code may ship at its old value. `tests/test_promises.mjs` accepts it.
+- Tests:
+  - Node: `test_settings.mjs` (+3), `test_webmem.mjs` (+2), `test_moves.mjs` (+1, 21 now).
+  - Lab: 95 pins Normal and accepts a walk that went ahead; 95b is new (ahead walks at Normal and Keeps pace,
+    later steps ahead, and in pace an average wait under 160 ms; none with the switch off); 97 checks the
+    own-brain moves; 65b checks the website count.
+  - `tests/bench_speed.py`: `BENCH_POLL` (0.05 checks every 0.05 s; 0.3 s, the default, rounds every time
+    up to 0.3 s steps).
+- Found while building it:
+  1. Walking ahead alone did not make Normal faster: the address form still took 6.06 s, because between
+     typed boxes there is no wait for a 260 to 700 ms walk to hide in. That led to Keeps pace.
+  2. Wait per typed box: spider off 55 to 59 ms; the first pace version 170 to 193 ms; with `hurry` 102 to
+     112 ms; with the 40 ms cap on a fresh walk and the rest of Keeps pace, 70 to 72 ms. Starting ahead at
+     decision time kept that (70 to 75 ms).
+  3. The bench's 0.3 s polling hid differences of a tenth of a second, so `BENCH_POLL` was added.
+  4. An ahead walk to the same target started again each time: now it answers `same`.
+  5. During a film, a website count went to the film's log: now it goes to the live log.
+  6. After the first full run, the map's status line and the Debug page still said "normal walks" for Keeps pace,
+     and the engine fell back to Normal for an unknown speed (now Keeps pace, as Spider ships).
+  7. Tests 47, 50, 62 and 94 run together failed 94: three runs, three different real clicks in the owner's bay
+     lost (the "learn" switch, then the YES confirm twice). Run alone, 94 got past the clicks; it then failed for
+     want of tasks, which earlier tests make. 6.5.1 passed the same five tests (47, 50, 62, 82, 94).
+     Diagnosis:
+     - The bay rebuilt every switch 50 ms after any settings change (`refreshRows` called `fillControl`).
+     - Prove it (test 47) leaves the bay open, so 94 clicked "learn" 65 ms after its own settings reset. That
+       is inside the rebuild: the press landed on a switch that was gone before the release.
+     - Timed with every click and storage write on one clock: reset written at 15 ms, the click at 80 ms.
+     Fix (`lib/bay.js`): `syncControl` brings each switch up to date where it is (only the AI lists are rebuilt,
+     since their choices change), leaves a box you are typing in alone, and `markRow` touches the risk word only
+     when it changes. After it, the same five tests passed three times out of three. Test 94 now also checks
+     that a switch changed elsewhere is the same switch, brought up to date.
+- Speed, final bench on the finished code (`BENCH_POLL=0.05`, 3 runs each, the lab's fake AI; seconds per task:
+  newsletter, address form, find a price, address form learned over 4 runs):
+  - no page spider: 2.52, 3.54, 3.25, 1.71;
+  - Keeps pace: 2.57, 3.75, 3.34, 1.87 (replays 1.24 against 1.07);
+  - Normal: 3.62, 5.73, 4.52, 3.87.
+  An earlier fine run, before the last fixes, gave Keeps pace 2.53, 3.67, 3.29, 1.81 against 2.49, 3.58, 3.24,
+  1.68: runs differ by about a tenth of a second.
+- Verification (Linux lab only; nothing has run on Windows):
+  - `python -W default -m unittest tests.test_helper tests.test_spider2` = 147 run in 1049 s, OK, 3 skipped (no
+    tkinter), on the final code. The first full run (147 run in 1069 s, OK) came before findings 6 and 7.
+  - Lab evidence 6.5.2: 112 records, 101 passed, none failed, 11 "not tested here" (9 Windows-only, plus DK-NOTE
+    and DK-CONFIG). UI-CRAWL: "the spider was there first (walked 47 ms, walked 46 ms)".
+  - Before it, 13 lab tests on the changed parts (01, 65b, 73, 75, 87, 88, 95, 95b, 96, 97, 98z, 98za, 98zb):
+    OK, 165 s.
+  - After it, besides findings 6 and 7, two edits changed only words: the map's page spider and "Spider at
+    work" entries, and the Python page's placeholder. It said "on the left", which is wrong once the lists
+    stack above it on a narrow window.
+  - Node 178/178 in 13 files; `node tests/test_stability.mjs`: 46 checks, 0 unmet; helper 36/36;
+    `make_lego.py --check` ok.

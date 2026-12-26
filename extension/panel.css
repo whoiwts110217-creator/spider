@@ -105,10 +105,10 @@ header .ver {
 /* ---------------------------------------------------------------- modes + composer */
 #modes { display: flex; gap: 2px; padding: .7rem .85rem 0; }
 #modes button {
-  flex: 1; padding: .45rem .15rem; font-size: .78rem; font-weight: 550; min-width: 0;
+  flex: 1 1 0; padding: .45rem .12rem; font-size: .78rem; font-weight: 550; min-width: 0;
   border-radius: var(--cf-radius-s) var(--cf-radius-s) 0 0; border-bottom: 0;
   background: color-mix(in srgb, var(--cf-surface-1) 55%, transparent); color: var(--cf-ink-2);
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  white-space: normal; line-height: 1.15; overflow-wrap: normal; word-break: keep-all; hyphens: manual;   /* (6.5.2: whole words, two lines when narrow) */
 }
 #modes button.on {
   background: var(--cf-surface-1); font-weight: 750; color: var(--cf-orange);

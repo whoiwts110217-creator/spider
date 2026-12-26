@@ -43,6 +43,14 @@ button.small { padding: 2px 8px; font-size: .85rem; }
 body.light .preset { background: #f7f9fd; }
 .preset b { font-size: 1rem; }
 .preset p { margin: 0; font-size: .86rem; color: var(--muted); flex: 1; }
+/* 6.5.2: what a preset leaves as it is, each with a link to its setting */
+.preset details.leaves { font-size: .8rem; color: var(--muted); }
+.preset details.leaves summary { cursor: pointer; color: var(--ink, inherit); }
+.preset details.leaves ul { margin: 6px 0 0; padding-left: 1.1rem; display: grid; gap: 4px; }
+.preset details.leaves .keys { display: flex; flex-wrap: wrap; gap: 2px 8px; margin-top: 1px; }
+.preset details.leaves .keys a { color: var(--cf-blue, #4dabf7); text-decoration: none; border-bottom: 1px dotted currentColor; }
+.preset details.leaves .keys a:hover { border-bottom-style: solid; }
+.set.flash, .set:target { outline: 2px solid var(--cf-orange, #ff8c42); outline-offset: 3px; border-radius: 8px; }
 .preset.mine { border-style: dashed; }
 .preset.featured { grid-column: 1 / -1; border: 2px solid #f76707; background: rgba(247, 103, 7, .08); }
 .preset.featured b { color: #ffa94d; font-size: 1.08rem; }

@@ -7,12 +7,12 @@ body.cf { background: var(--cf-backdrop); background-attachment: fixed; color: v
 .haze { position: fixed; inset: -20%; pointer-events: none; z-index: 0;
   background: radial-gradient(40% 30% at 30% 40%, rgba(151, 117, 250, .10), transparent 70%), radial-gradient(35% 25% at 75% 65%, rgba(77, 171, 247, .08), transparent 70%); }
 body.calm .haze { display: none; }
-.top { position: relative; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 18px; border-bottom: 1px solid var(--cf-line); background: color-mix(in srgb, var(--cf-bg-1) 72%, transparent); backdrop-filter: blur(8px); }
+.top { position: relative; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 18px; border-bottom: 1px solid var(--cf-line); background: color-mix(in srgb, var(--cf-bg-1) 72%, transparent); backdrop-filter: blur(8px); }
 .brand { font: 700 16px var(--cf-font-display); letter-spacing: .18em; display: flex; align-items: center; gap: 8px; }
 .brand canvas { flex: none; }
 .brand small { letter-spacing: .02em; font-weight: 400; color: var(--muted); margin-left: 10px; font-size: 12px; }
 .glyph { color: var(--gold); }
-.jump { display: flex; gap: 10px; align-items: center; }
+.jump { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
 .jump a { color: var(--blue); text-decoration: none; font-size: 13px; letter-spacing: .08em; }
 .jump a:hover { color: var(--cf-ink); }
 button { font: inherit; color: var(--cf-ink); background: var(--cf-surface-2); border: 1px solid var(--cf-line); border-radius: 8px; padding: 5px 10px; cursor: pointer; transition: border-color var(--cf-fast), background var(--cf-fast); }

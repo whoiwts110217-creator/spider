@@ -933,7 +933,7 @@ let mv = null, mvPick = null, mvAsked = 0, mvTotal = -1;
 // 6.5.1: when this page last heard from the panel, and how long without a word before the light says "Unknown"
 // (Settings, Look and feel: "Seconds without a word before SPHERE says Unknown"; the panel sends it).
 let mvHeardAt = null, mvQuiet = 20000, mvKnown = null;
-const FROM_PANEL = new Set(['move', 'moves', 'beat', 'state', 'web', 'record', 'waiting', 'ack', 'moves-known']);
+const FROM_PANEL = new Set(['move', 'moves', 'beat', 'state', 'web', 'record', 'waiting', 'ack', 'moves-known', 'pulse']);
 const MV_HELP = 'Click a station, or Spider in the middle, to see what it is and its last move.';
 function mvMake() {
   if (mv) return mv;
@@ -974,7 +974,8 @@ function mvSync() {
 }
 function mvHeard(m) {
   if (m.type === 'moves-known') { mvKnow(m.known); return; }
-  if (m.type === 'moves') { if (m.quiet) mvQuiet = Math.max(5, Number(m.quiet)) * 1000; mvKnow(m.known); mvMake().load(m.list || []); mvTotal = Number(m.total) || 0; mvShow(); return; }
+  if (m.type === 'moves') { if (m.quiet) mvQuiet = Math.max(5, Number(m.quiet)) * 1000; mvKnow(m.known); mvMake().load(m.list || []); if (m.told && typeof m.told === 'object') mvMake().log.told = m.told; mvTotal = Number(m.total) || 0; mvShow(); return; }
+  if (m.type === 'pulse') { mvMake().pulse(String(m.station || ''), m.what); mvShow(); return; }   // 6.5.2
   if (!m.m) return;
   if (mvTotal >= 0 && Number(m.total) === mvTotal + 1) { mvMake().add(m.m); mvTotal = Number(m.total); mvShow(); }
   else mvSync();                                       // joined late, or missed one: ask for the moves so far
@@ -989,7 +990,7 @@ R.listen((m) => {
   if (FROM_PANEL.has(m.type)) mvHeardAt = Date.now();                  // 6.5.1: the panel is there (the light's "Unknown" reads it)
   if (m.type === 'beat') { if (m.quiet) mvQuiet = Math.max(5, Number(m.quiet)) * 1000; if (mv && Number(m.total) !== mvTotal) mvSync(); return; }
   if (m.type === 'web') { webHeard(m); return; }
-  if (m.type === 'move' || m.type === 'moves' || m.type === 'moves-known') { mvHeard(m); return; }
+  if (m.type === 'move' || m.type === 'moves' || m.type === 'moves-known' || m.type === 'pulse') { mvHeard(m); return; }
   if (m.type === 'state' && m.live) {
     if (m.live.worker) { seeWorker(m.live, m.ran); dirty = true; return; }      // a swarm worker: its own line (6.1)
     const prev = live;

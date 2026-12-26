@@ -1,5 +1,5 @@
 {
- "version": "6.5.0",
+ "version": "6.5.1",
  "made": "tools/make_promises.mjs",
  "settings": {
   "approveRead": {
@@ -2370,6 +2370,21 @@
    },
    "label": "Moves listed under the picture"
   },
+  "movesQuietSec": {
+   "group": "look",
+   "kind": "choice",
+   "type": "number",
+   "default": 20,
+   "min": 5,
+   "max": 600,
+   "options": [],
+   "risks": {
+    "5": "safe",
+    "20": "safe",
+    "600": "safe"
+   },
+   "label": "Seconds without a word before SPHERE says \"Unknown\""
+  },
   "pageSpider": {
    "group": "look",
    "kind": "choice",
@@ -3386,8 +3401,10 @@
    "modes",
    "moves",
    "mv_canvas",
+   "mv_film",
    "mv_info",
    "mv_key",
+   "mv_light",
    "mv_list",
    "mv_sum",
    "pagesrow",
@@ -3535,8 +3552,10 @@
    "mission",
    "movescard",
    "mvs_canvas",
+   "mvs_film",
    "mvs_info",
    "mvs_key",
+   "mvs_light",
    "mvs_list",
    "mvs_sum",
    "rail",

@@ -414,7 +414,7 @@ export const Research = {
         const refused = !p.ok && /robots\.txt/i.test(p.error || '');
         let ch = null;
         if (remember && !refused) {                                         // (a refused page is never read, never remembered)
-          const m = WM.memo(p, Date.now(), cmp);
+          const m = WM.memo(p, Date.now(), cmp, Number(st.crawlMemLines) || WM.LINES_MOST);
           mem[url] = m;
           tried.add(url);
           if (before) {
@@ -422,7 +422,7 @@ export const Research = {
             ch = WM.pageChange(before.pages[url], m, p.text, lines, !!(pm && pm.ok && !pm.q), cmp);
             const was = before.pages[url];
             slot.row = { url, title: p.title || (was && was.t) || '', change: ch.change, added: ch.added, addedN: ch.addedN, goneN: ch.goneN,
-              titleWas: ch.title ? ch.title.was : undefined, why: ch.why };
+              titleWas: ch.title ? ch.title.was : undefined, why: ch.why, quiet: ch.quiet, range: ch.range };
           }
         }
         slot.ch = ch;
@@ -483,7 +483,7 @@ export const Research = {
       const sep = '\n\n' + '='.repeat(70) + '\n\n';
       const text = (changes ? WM.changeReport(rows, changes, before.at) + sep : '') + ok.map((p) => `URL: ${p.url}\nTITLE: ${p.title}\n\n${p.text}`).join(sep);
       const mark = (ch) => !ch ? '' : ({ new: ' (new)', back: ' (works again)',
-        changed: ` (changed: ${ch.addedN} new line${ch.addedN === 1 ? '' : 's'}, ${ch.goneN} gone)` }[ch.change] || '');
+        changed: ` (changed: ${ch.quiet ? WM.quietWords(ch) : `${ch.addedN} new line${ch.addedN === 1 ? '' : 's'}, ${ch.goneN} gone`})` }[ch.change] || '');
       const head = changes ? [WM.sayChanges(changes, before.at)] : (remember ? [WM.sayChanges(null, '') + (afresh ? WM.AFRESH : '')] : []);
       const list = head.concat(done.filter((x) => x.p.ok).map((x) => '• ' + (x.p.title || x.p.url) + mark(x.ch)),
         done.filter((x) => x.ch && x.ch.change === 'fails').map((x) => `✕ ${(before.pages[x.url] && before.pages[x.url].t) || x.url}: now fails (${x.ch.why || '?'})`));
@@ -505,7 +505,7 @@ export const Research = {
         if (resultCard) Object.assign(resultCard, { title: 'Site memory unavailable', text: note });
         this.ui.log('✗', note);
       } else if (remember) {                                                // even a read you stopped: what it read is true
-        try { await WM.saveMemory(chrome.storage.local, WM.merge(before, origin, mem, Date.now(), cmp), Number(st.crawlRememberSites) || 50); }
+        try { await WM.saveMemory(chrome.storage.local, WM.merge(before, origin, mem, Date.now(), cmp, Number(st.crawlMemPages) || WM.PAGES_MOST), Number(st.crawlRememberSites) || 50); }
         catch (e) {                                                         // (6.3.1, blended: a failed save says so)
           if (status === 'DONE') status = 'FAILED';
           note += ' — Site memory could not be saved. Check local storage.';

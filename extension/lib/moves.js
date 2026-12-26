@@ -29,7 +29,7 @@ export const STATIONS = {
   you: { word: 'You', color: 'waiting', deg: 180, means: 'approvals and questions for you: nothing goes past a gate without your answer' },
   windows: { word: 'Windows', color: 'desktop', deg: 225, means: 'apps and windows on your desktop, and the Auto Clicker, through the helper' },
   clock: { word: 'Clock', color: 'loop', deg: 270, means: 'schedules and watches: jobs Spider starts by itself at the time you set' },
-  phone: { word: 'Phone', color: '#94d82d', deg: 315, means: 'alerts to your phone, and commands that come from afar (phone, messages, the SPHERE website)' },
+  phone: { word: 'Phone', color: '#94d82d', deg: 315, means: 'what leaves this PC for afar (alerts, pictures and live messages to your phone; what the SPHERE website is told), and commands that come from afar (phone, messages, the SPHERE website)' },
 };
 export const STATION_IDS = Object.keys(STATIONS);
 
@@ -54,6 +54,8 @@ export const ACTS = {
   confirmed: { words: 'a guess that proved right', dir: 'in', color: 'done' },
   dropped: { words: 'a guess that proved wrong, dropped', dir: 'in', color: '#868e96' },
   alert: { words: 'an alert sent', dir: 'out', color: '' },
+  sent: { words: 'sent from this PC: a picture or a live message to your phone', dir: 'out', color: '' },   // 6.5.2
+  own: { words: 'Spider chose the step itself (its own brain: no AI asked)', dir: '', color: 'thinking' },   // 6.5.2
   accepted: { words: 'the alert arrived', dir: 'in', color: 'done' },
   refused: { words: 'the alert was refused', dir: 'in', color: 'error' },
   command: { words: 'a command from afar', dir: 'in', color: '' },
@@ -69,7 +71,7 @@ export const ROUTE_STATION = { browser: 'page', windows: 'windows', clicker: 'wi
 export function stationOfRoute(route) { return ROUTE_STATION[route] || 'page'; }
 
 // Moves that belong to the task that just ended (said after its end): an alert about it, what it taught.
-const AFTER = new Set(['alert', 'accepted', 'refused', 'learned', 'result', 'failed', 'confirmed', 'dropped']);
+const AFTER = new Set(['alert', 'accepted', 'refused', 'learned', 'result', 'failed', 'confirmed', 'dropped', 'sent']);
 // Out and back: an "in" move answers the latest open "out" move at its station (the stage clock, 6.5.1).
 const OUT_ACTS = new Set(['step', 'read', 'ask', 'wait', 'alert', 'guess']);
 const IN_ACTS = new Set(['result', 'failed', 'skipped', 'answer', 'noanswer', 'yes', 'no', 'accepted', 'refused', 'confirmed', 'dropped']);
@@ -137,6 +139,8 @@ export class MoveLog {
     this.open = new Map();          // station|who|worker -> out moves not answered yet (the stage clock)
     this.stages = new Map();        // station -> { n, total, last, most }: ms from a move out to its answer, this task
     this.took = new Map();          // an answering move's n -> the ms it answered after
+    // 6.5.2
+    this.told = {};                 // station -> { n, at, what }: what left this PC without a move of its own (pulse)
     this.lightKey = 'idle';         // the light's state (see lightNow)
     this.since = 0;                 // when that state began
     this.stopAt = 0;                // when STOP was pressed in this task
@@ -155,6 +159,7 @@ export class MoveLog {
     this.per = new Map(); this.whos = new Map(); this.open = new Map(); this.stages = new Map();
     this.now = ''; this.nowMove = null; this.gate = false; this.gates = new Set(); this.paused = false; this.ended = null; this.stopping = false; this.lead = [];
     this.stopAt = 0; this.stopBy = ''; this.stopTook = null; this.guesses = { open: 0, right: 0, wrong: 0 }; this.reused = 0;
+    this.told = {};
     this.active = true;
     for (const x of lead) { this.tally(x); this.clock(x); }
   }
@@ -320,6 +325,15 @@ export class MoveLog {
     return parts.length ? parts.join(' · ') : 'nothing answered yet this task';
   }
 
+  // 6.5.2: something left this PC that would bury the steps as a bead of its own each time (what the SPHERE
+  // website is told, at every change of state): counted at its station, never listed; the board rings it once.
+  pulse(station, what) {
+    if (!STATIONS[station]) return null;
+    const t = this.told[station] || (this.told[station] = { n: 0, at: 0, what: '' });
+    t.n++; t.at = Date.now(); t.what = String(what || '').slice(0, 140);
+    return t;
+  }
+
   // "What am I looking at": a station (or Spider, '') in words.
   explain(station) {
     if (!station) {
@@ -336,10 +350,12 @@ export class MoveLog {
       ? ` ${this.reused ? `${this.reused} learned step${this.reused === 1 ? '' : 's'} used again (no AI asked). ` : ''}` +
         `${this.guesses.right + this.guesses.wrong + this.guesses.open ? `Guesses: ${this.guesses.right} right, ${this.guesses.wrong} wrong, ${this.guesses.open} not settled.` : ''}`
       : '';
+    const told = this.told[station];
+    const toldWords = told && told.n ? ` Told ${told.n}× this task without a move of its own (the last: ${told.what}).` : '';
     const known = this.known.get(station);
     const has = known && known.length ? ` There ${known.length === 1 ? 'is' : 'are'} ${known.length}: ${known.join(', ')}.` : '';
     const lastWords = n ? `${n} move${n === 1 ? '' : 's'} this task; the last: ${last.text}${/[.!?)"]$/.test(last.text) ? '' : '.'}` : 'No move there this task.';
-    return `${S.word}: ${S.means}. ${lastWords}${time}${extra}${has}`.replace(/\s+$/, '');
+    return `${S.word}: ${S.means}. ${lastWords}${time}${extra}${toldWords}${has}`.replace(/\s+$/, '');
   }
 
   snapshot(n = 80) { return this.list.slice(-n); }
@@ -355,7 +371,7 @@ export class MoveLog {
       ended: this.ended ? { act: this.ended.act, status: this.ended.status, color: this.ended.color } : null, state: this.doing, per,
       acts: this.list.slice(-40).map((m) => (m.station || 'spider') + ':' + m.act), summary: this.summary(),
       light: this.light(), stages, stopTook: this.stopTook, guesses: Object.assign({}, this.guesses), reused: this.reused, whos,
-      known: Object.fromEntries(this.known) };
+      known: Object.fromEntries(this.known), told: JSON.parse(JSON.stringify(this.told)) };
   }
 }
 

@@ -166,11 +166,38 @@ function renderSummary() {
   }
 }
 
+// A preset's "Not changed" list (settings.js AUTONOMOUS_LEAVES), with a link to each setting it names, so you can
+// see how each one is set now and change it yourself.
+function leavesList(p) {
+  const d = el('details', 'leaves');
+  d.append(el('summary', '', `What it leaves as it is (${p.leaves.length}), each with its own switch`));
+  const ul = el('ul');
+  for (const l of p.leaves) {
+    const li = el('li');
+    li.append(el('span', '', l.say.charAt(0).toUpperCase() + l.say.slice(1)));
+    const keys = SET.SETTINGS.filter((s) => SET.leavesNames(l, s.key));
+    if (keys.length) {
+      const links = el('span', 'keys');
+      for (const s of keys) {
+        const a = el('a', '', s.label);
+        a.href = '#set-' + s.key;
+        a.onclick = (e) => { e.preventDefault(); jump('set-' + s.key); };
+        links.append(a);
+      }
+      li.append(links);
+    }
+    ul.append(li);
+  }
+  d.append(ul);
+  return d;
+}
+
 function renderPresets() {
   const list = $('#presetlist');
   list.replaceChildren(...SET.PRESETS.map((p) => {
     const c = el('div', 'preset' + (p.featured ? ' featured' : ''));
     c.append(el('b', '', p.name), el('p', '', p.blurb));
+    if (p.leaves) c.append(leavesList(p));             // 6.5.2: what it leaves as it is, each one a link to its setting
     const b = el('button', 'small', 'See what it changes');
     b.dataset.preset = p.id;
     b.onclick = () => applyPreset(p.name, p.values, 'preset ' + p.name);
@@ -255,6 +282,7 @@ function renderNav() {
 function jump(id) {
   const t = document.getElementById('g-' + id) || document.getElementById(id);
   if (t) t.scrollIntoView({ block: 'start', behavior: cur && cur.reduceMotion ? 'auto' : 'smooth' });
+  if (t && t.classList.contains('set')) { t.classList.add('flash'); setTimeout(() => t.classList.remove('flash'), 1800); }   // (6.5.2: which one)
   history.replaceState(null, '', '#' + id);
 }
 
@@ -278,6 +306,7 @@ function row(d) {
   const changed = !SET.same(v, d.default);
   const r = el('div', 'set' + (changed ? ' changed' : ''));
   r.dataset.key = d.key;
+  r.id = 'set-' + d.key;                           // (a link to one setting: settings.html#set-<key>, 6.5.2)
   r.dataset.text = `${d.label} ${d.help} ${d.key} ${d.offMeans || ''}`.toLowerCase();
   const words = el('div');
   words.append(el('div', 'lbl', d.label));

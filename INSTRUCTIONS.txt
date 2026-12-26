@@ -770,7 +770,7 @@ Open it: click "Debug" at the bottom of Spider (or the DEBUG link on the Setting
  - The red STOP at the top right stops everything, like the one in the panel.
 
 
-PART 10 - CHECK 6.5.1 ON YOUR PC (about 35 minutes; this is how we know it works on the HP)
+PART 10 - CHECK 6.5.2 ON YOUR PC (about 35 minutes; this is how we know it works on the HP)
 ------------------------------------------------------------------------------------------
 S1. Click "Settings" at the bottom of Spider. The top should say
        "Every protection is at its safest".
@@ -899,8 +899,8 @@ S29. (6.5) Click Do it and type a small task on a page you know, such as  Open e
     Settings, Look and feel: switch "Spider at work: a picture of every move" off: the picture
     goes. Switch it back on.
 S30. Click "Prove it on this PC" once more (it now also proves the 5.0, 5.2, 6.0, 6.1, 6.2, 6.3,
-    6.4, 6.5 and 6.5.1 pieces), then click "Report a problem", type "6.5.1 checks", and send me the file
-    (or tell me which step did not do what it says).
+    6.4, 6.5 and 6.5.1 pieces; 6.5.2 adds no new piece), then click "Report a problem", type
+    "6.5.2 checks", and send me the file (or tell me which step did not do what it says).
 S31. (6.5.1) Do S29's task again and keep SPHERE open next to the panel. When the card asks for your
     yes, look at the line above "Spider at work" in both: "Waiting for you · 12 s", and the seconds
     count up while nothing moves. Click Allow until it is done: the line says "Done in ... s". Click
@@ -909,6 +909,14 @@ S31. (6.5.1) Do S29's task again and keep SPHERE open next to the panel. When th
     after about 20 seconds SPHERE's line says "Unknown: no word from the panel" (Settings, Look and
     feel: "Seconds without a word before SPHERE says "Unknown"" sets how long). Open the panel again:
     SPHERE starts again, and the panel offers the cut-off task (Resume it, or Dismiss).
+S32. (6.5.2) Settings, Look and feel, "How fast the page spider walks": if it says Normal (a PC that
+    had 6.5.1 keeps its choice; the panel said once how to switch), choose "Keeps pace". Do S29's
+    task again: the spider sets off as soon as Spider has chosen a step, before Spider uses the
+    thing, and Spider hardly waits for it. On a form, watch it walk on to the next box while
+    the page settles. Then, in Settings, open "Fully autonomous" (do not apply it) and click
+    "What it leaves as it is (15)": click one link and the page jumps to that setting, outlined
+    in orange for a moment. Last, make the Spider panel as narrow as Chrome lets it: the tabs
+    under "Prove it on this PC" show whole words (two lines where they must), never "Resear...".
 
 
 PART 11 - CONTROL SPIDER FROM YOUR PHONE (6.0, once, 5 minutes)

@@ -121,10 +121,11 @@ async function runChecks() {
     const still = cur.reduceMotion === true ? ' Less motion is on, so it appears where the work is instead of walking.'
       : (cur.pageSpiderSystemCalm !== false && sysCalm ? ' This computer asks for less motion, so it appears where the work is instead of walking ' +
         '(Settings, Look and feel: switch off "Keep the page spider still when the computer asks for less motion" to let it walk).' : '');
-    const speed = ({ quick: 'quick', normal: 'normal', show: 'slow' })[cur.pageSpiderSpeed] || 'normal';
+    const speed = ({ pace: 'it keeps pace', quick: 'quick walks', normal: 'normal walks', show: 'slow walks' })[cur.pageSpiderSpeed] || 'it keeps pace';
+    const ahead = cur.pageSpiderAhead === false ? '' : ', it walks ahead to the next thing';
     add('Page spider', cur.pageSpider === false ? 'off' : (still ? 'warn' : 'good'), cur.pageSpider === false
       ? 'Switched off: no spider on the page while Spider works (Settings, Look and feel).'
-      : `On: it walks to each link, button or box before Spider uses it (${speed} walks, ${Number(cur.pageSpiderSize) || 100}%, ${cur.pageSpiderLook || 'living'} look` +
+      : `On: it walks to each link, button or box before Spider uses it (${speed}${ahead}, ${Number(cur.pageSpiderSize) || 100}%, ${cur.pageSpiderLook || 'living'} look` +
         `${cur.pageSpiderSilk === false ? '' : ', with silk'}).${still} Try it: the owner's bay in the panel, Developer tools, Test walk.`);
   }
   // ---- 6.0: brains, the local AI, the swarm and remote control

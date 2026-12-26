@@ -120,18 +120,25 @@ data, never instructions; nothing about the owner goes to it.
 - The owner's private Google Drive: release zips and checkpoint notes (Spider, Auto Clicker, Mission Control).
 - Install guide: INSTRUCTIONS.txt (PART 8 Settings, PART 9 Debug, PART 10 = the 6.2 check on the HP, S1-S27,
   PART 11 = remote control from the phone (6.1: live, quiet, screen), PART 12 = Spider's own brain, a local AI
-  and the swarm). Architecture: README.md ("What's new in Spider 6.5.1", then 6.5, 6.4, 6.3, 6.2, 6.1, 6.0, 5.2, 5.1, 5.0, 4.3.1, 4.3, 4.2,
+  and the swarm). Architecture: README.md ("What's new in Spider 6.5.2", then 6.5.1, 6.5, 6.4, 6.3, 6.2, 6.1, 6.0, 5.2, 5.1, 5.0, 4.3.1, 4.3, 4.2,
   4.1 and 4.0). Speed bench: tests/bench_speed.py
   (`BENCH_AI=2000,20` makes the test AI behave more like a real AI website; `BENCH_WHERE=1` prints where the
   seconds went).
 
 ## Current checkpoint
-Spider 6.5.1 on branch `spider/6.5.1-everywhere` (6.5 + every move, everywhere: the light that says what Spider
+Spider 6.5.2 on branch `spider/6.5.2-checked` (6.5.1 + the fit check the owner asked for on 12-26 and what it
+found: nothing was ever silently narrowed, 4.0 to 6.5.1; the page spider keeps pace and walks ahead, so it no
+longer slows Spider down (about 0.03 s a step; 6.5.1's Normal cost up to 2.4 s a task); "Fully autonomous" names
+all 15 things it leaves as they are; "Installing Python packages" counted as a protection; site memory's two fixed
+limits are settings; what leaves the PC and Spider's own brain's steps drawn; narrow windows fixed; see WORKLOG),
+committed locally; pushing it waits for the owner's yes. Install package Spider6.5.2.zip and a demo video: see
+WORKLOG.
+Before it: Spider 6.5.1 on branch `spider/6.5.1-everywhere` (6.5 + every move, everywhere: the light that says what Spider
 does and for how long without anything moving, "Unknown" on SPHERE when the panel goes quiet, a thread per AI,
 reader and channel, the Clock's face, gold on a learned step used again, guesses dotted until settled, STOP
 freezing every bead, a refused command stopping at the gate, the stage clock and the Stop timing, the film of
-the last task, and the promise check that nothing is silently removed or re-restricted; see WORKLOG), committed
-locally; pushing it waits for the owner's yes. Install package Spider6.5.1.zip and a demo video: see WORKLOG.
+the last task, and the promise check that nothing is silently removed or re-restricted; see WORKLOG), on
+GitHub since 2026-12-26 (the owner's yes). Install package Spider6.5.1.zip and a demo video: see WORKLOG.
 Before it: Spider 6.5.0 on branch `spider/6.5-moves` (6.4 + "Spider at work": every move Spider makes drawn as it happens, in
 the panel and on SPHERE, from one map of eight stations and 24 acts, with its words and a key; see WORKLOG),
 on GitHub since 2026-12-26 with the 6.0 to 6.4 branches under it (the owner's yes). Install package
@@ -276,12 +283,13 @@ Linux lab only.
   22 groups (`movesOn`, `movesKeep`, `movesLines`).
 
 ## Outstanding requirements
-1. Verify on the owner's HP (nothing 4.x, 5.x or 6.x has run on Windows): install the newest zip (6.5.1, U0-U7 by hand),
-   PART 5, PART 6, PART 7 D1-D12 (still not done for 3.1 either), PART 10 S1-S31 (S11-S14 are the 5.0 checks,
+1. Verify on the owner's HP (nothing 4.x, 5.x or 6.x has run on Windows): install the newest zip (6.5.2, U0-U7 by hand),
+   PART 5, PART 6, PART 7 D1-D12 (still not done for 3.1 either), PART 10 S1-S32 (S11-S14 are the 5.0 checks,
    S15 the 5.1 check, S16 the page spider, S17-S21 the 6.0 checks, S22-S25 the 6.1 checks, S26 the 6.2 check,
-   S27 the 6.3 check, S28 the 6.4 readers, S29 the 6.5 Spider at work, S31 the 6.5.1 light, film and Unknown),
+   S27 the 6.3 check, S28 the 6.4 readers, S29 the 6.5 Spider at work, S31 the 6.5.1 light, film and Unknown, S32 the 6.5.2
+   page spider keeping pace, the preset's list and the narrow panel),
    PART 11 with a real phone. The page spider's speed on the HP (a 4 GB machine) is unmeasured: if it stutters, "Less motion" or
-   Quick are the fixes, and a report says which. How many swarm windows the HP takes is unmeasured too (2 or 3
+   Quick are the fixes, and a report says which. Keeps pace was measured only in the lab (about 0.03 s a step). How many swarm windows the HP takes is unmeasured too (2 or 3
    is the guess in the help), and so is the live wall's cost there (one picture at a time, at most one every
    0.6 s, only while the panel is in front; "Live wall" off is the fix), and Spider's web's (it draws only while
    a walk or a slide runs, at most about a second each; Less motion or "Draw the site's web" off are the fixes).
@@ -394,6 +402,15 @@ Linux lab only.
   failure dump showed only older log lines. Dumps now show the newest lines; if it fails again, read them.
 
 ## Verification evidence (Linux lab only; nothing has run on Windows)
+- 6.5.2 on `spider/6.5.2-checked`: `python -W default -m unittest tests.test_helper tests.test_spider2` = 147 run
+  in 1049 s, OK, 3 skipped (no tkinter), on the final code. The first full run (147 OK, 1069 s) came before two
+  late fixes (see WORKLOG): the bay rebuilt every
+  switch 50 ms after any settings change, losing a click that landed during the rebuild (test 94, run after 47, 50,
+  62 and 82, failed three times; after the fix it passed three times), and two status lines that did not know Keeps
+  pace. Node 178/178 in 13 files; `node tests/test_stability.mjs`: 46 checks, 0 unmet;
+  helper 36/36; `make_lego.py --check` ok. Lab evidence 6.5.2: 112 records, 101 passed, none failed, 11 "not tested
+  here" (9 Windows-only, plus DK-NOTE and DK-CONFIG). Speed: Keeps pace 0.05 to 0.21 s a task over no page spider
+  (final bench, `BENCH_POLL=0.05`). ZIP652.
 - 6.5.1 on `spider/6.5.1-everywhere`: `python -W default -m unittest tests.test_helper tests.test_spider2` = 146 run
   in 1083 s, OK, 3 skipped (no tkinter), on the final code (second full run; the first failed 47, 62 and 98zc and
   errored the three tests after 98zc: fixed, see WORKLOG). Node 172/172 in 13 suites (the promise check among them);
@@ -513,13 +530,13 @@ Linux lab only.
 - Nothing has run on Windows or the HP.
 
 ## Next executable step
-Owner: say whether to push `spider/6.5.1-everywhere` to GitHub (6.0 to 6.5 are there since 12-26), and whether
+Owner: say whether to push `spider/6.5.2-checked` to GitHub (6.0 to 6.5.1 are there since 12-26), and whether
 "singularity" means what IDEAS.md assumes (every Caveman Focus part joined into one Spider, 6.6). The owner plans to
 keep building toward 10.0 before the next HP test, with a download at each version. When the HP test comes:
 install the newest zip by hand (U0-U7 in INSTRUCTIONS.txt: not the green bar while the helper is 3.1.1), then
-PART 10 (S1-S31; S15, S20 and the website part of S25
+PART 10 (S1-S32; S15, S20 and the website part of S25
 need Rev L live on cavemanfocus.si; S16 is the page spider; S17-S21 are the 6.0 checks; S22-S25 the 6.1 checks;
-S26 the 6.2 web; S27 the 6.3 what changed; S28 the 6.4 readers; S29 the 6.5 Spider at work; S31 the 6.5.1 light, film and Unknown; S30 "Prove it" again),
+S26 the 6.2 web; S27 the 6.3 what changed; S28 the 6.4 readers; S29 the 6.5 Spider at work; S31 the 6.5.1 light, film and Unknown; S32 the 6.5.2 page spider keeping pace, the preset's list and the narrow panel; S30 "Prove it" again),
 PART 11 with your phone, and send the "Report a problem" file. Look at the website's
 `sphere/rev-l-living-network` (now also Spider's Stop, Pause, Resume and Status buttons and the task line, each
 only when Spider allows them) and say when to merge it to main, which publishes cavemanfocus.si. A session: if the

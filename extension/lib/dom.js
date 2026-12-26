@@ -340,6 +340,14 @@ export function spiderDom(op, a) {
       return { ok: true, x, y, w: r.width, h: r.height, covered, token: S.token };
     }
 
+    case 'box': {                       // where it is now, and nothing else: no scrolling, no click watch (6.5.2, the page spider's walk ahead)
+      const el = S.els[a.id - 1];
+      if (!el || !el.isConnected) return { ok: false };
+      const r = el.getBoundingClientRect();
+      const seen = r.width >= 1 && r.height >= 1 && r.bottom > 0 && r.right > 0 && r.top < innerHeight && r.left < innerWidth;
+      return { ok: seen, x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width, h: r.height };
+    }
+
     case 'clicked':
       return { clicked: !!S.clicked, token: S.token };
 

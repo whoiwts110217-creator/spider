@@ -13,6 +13,7 @@ key=value pairs are Spider settings for the run (numbers and true/false are unde
 BENCH_AI=2000,20 makes the test AI behave more like a real AI website: it starts writing after 2 s
 and writes a word every 20 ms (the lab default is at once, a word every 40 ms).
 BENCH_WHERE=1 also prints where the seconds went (from Spider's Debug page timings).
+BENCH_POLL=0.05 looks for the result every 0.05 s instead of every 0.3 s (finer times; compare only runs made the same way).
 Results are printed and saved to tests/bench_results.json (one entry per label).
 """
 import json
@@ -24,6 +25,9 @@ import urllib.request
 from tests import test_spider2 as T
 
 RUNS = int(os.environ.get("BENCH_RUNS", "3"))
+# How often it looks for the result, in seconds (the lab's own wait looks every 0.3 s, so times come in 0.3 s steps;
+# BENCH_POLL=0.05 measures closer; compare only runs made with the same value).
+POLL = float(os.environ.get("BENCH_POLL", "0.3"))
 
 TASKS = [
     # name, start page, task, how to check on the page that it really worked
@@ -75,7 +79,15 @@ def run_one(h, path, task, check, learn):
         e0 = max([e.get("n", 0) for e in (h.js("window.spider.debugTrail()") or [])] or [0])
         t0 = time.time()
         h.go("do", task)
-        st = h.wait(lambda s: s["result"] is not None or bool(s["waiting"]), 180, "a result")
+        if POLL >= 0.3:
+            st = h.wait(lambda s: s["result"] is not None or bool(s["waiting"]), 180, "a result")
+        else:                                       # BENCH_POLL (6.5.2): look for the result more often than every 0.3 s
+            end = time.time() + 180
+            while True:
+                st = h.state()
+                if st["result"] is not None or st["waiting"] or time.time() > end:
+                    break
+                time.sleep(POLL)
         secs = time.time() - t0
         if st["waiting"]:
             raise AssertionError("Spider asked something during the bench: %s" % st["waiting"])

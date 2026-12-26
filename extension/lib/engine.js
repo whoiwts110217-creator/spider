@@ -193,6 +193,11 @@ export class Engine {
   // 6.5: one move, for the pictures of everything Spider does (lib/moves.js, lib/moves-draw.js): the panel's
   // "Spider at work" board, SPHERE's card and the Debug page draw it. A swarm worker's moves carry its number.
   // A picture never breaks a task: anything wrong here is dropped.
+  // 6.5.2: something left this PC that is counted, not drawn as a bead (MovesLog.pulse): what the SPHERE website is told.
+  pulse(station, what) {
+    try { if (this.ui && this.ui.pulse && !(this.settings && this.settings.movesOn === false)) this.ui.pulse(station, what); } catch (e) { /* the picture is only a picture */ }
+  }
+
   move(station, act, text, o = {}) {
     try {
       if (!this.ui || !this.ui.move || (this.settings && this.settings.movesOn === false)) return null;
@@ -229,6 +234,7 @@ export class Engine {
     if (said === this.sphereSaid && !again) return;        // nothing new to say
     this.sphereSaid = said;
     try { chrome.storage.local.set({ sphereLive: rec }).catch(() => {}); } catch (e) { /* not in Spider's panel */ }
+    this.pulse('phone', `the SPHERE website was told: ${rec.state}${rec.step ? ', step ' + rec.step : ''}${rec.task ? ' (with the task)' : ''}`);   // 6.5.2
   }
 
   // What the brain should know about this PC: Python, the desktop, and the
@@ -643,7 +649,7 @@ export class Engine {
         // Spider's own brain: the task's plain steps, without the AI, until it is not sure.
         if (!action && ctx.own && !ctx.own.off && !ctx.recipeKey && !ctx.queue.length && ctx.aiTurns === 0) {   // (not after a saved skill ran)
           const n = I.next(ctx.own, obs, ctx.own.n ? result : '');
-          if (n.action) { action = n.action; replaying = true; ctx.own.n++; debug('brain', 'own-step', { step, action: n.action.action }); }
+          if (n.action) { action = n.action; replaying = true; from = 'own'; ctx.own.n++; debug('brain', 'own-step', { step, action: n.action.action }); }
           else if (n.done) { action = { action: 'done', summary: I.summary(ctx.history.slice(ctx.own.from)), why: 'every step the task named is done' }; replaying = true; }
           else await this.ownHandoff(ctx, n.handoff);
         }
@@ -757,6 +763,7 @@ export class Engine {
         this.signal({ next: desc, route: B.routeOf(action.action) });       // where it goes, before it runs
         if (from === 'ai') this.move('ai', 'answer', `${ctx.chat ? ctx.chat.label() : 'The AI'}: ${desc}`, { who: ctx.chat ? ctx.chat.label() : '' });
         else if (from === 'skill') this.move('tools', 'replay', `A learned step: ${desc}`);
+        else if (from === 'own') this.move('', 'own', `Spider's own brain: ${desc}`);   // 6.5.2: no AI asked, and you see it
         if (ctx.aiGuess && action.action !== 'done') {
           const g = await this.addGuess(ctx, 'ai-step', ctx.aiGuess.sure, ctx.aiGuess.what || desc);
           ctx.stepGuess = g.id;                    // (its move on "Spider at work": addGuess)
@@ -856,6 +863,7 @@ export class Engine {
           sigs.push(desc + '|blocked'); this.signal({ last: result.split('\n')[0].slice(0, 220) });
           continue;
         }
+        if (pol.mode === 'run' && !off && !this.settings.practiceMode) this.crawlAheadTo(this.work, action);   // 6.5.2: it sets off while Spider writes the step down
         if (pol.mode === 'run' && kind !== 'read') {
           await this.silk.append('AUTO', 'DECISION', `STEP ${sid} ALLOW without asking (${pol.setting}: ${clean(pol.why, 80)})`);
         }
@@ -1177,6 +1185,7 @@ export class Engine {
     so.from = Date.now();
     const after = async (verb) => {
       const tS = Date.now();
+      this.crawlAhead(tab, ctx, before);         // the spider walks to the next step's thing while the page settles (6.5.2)
       const how = await tab.settle(9000, () => this.check(), so);
       this.settledAt = Date.now();
       debug('engine', 'settle', { action: action.action, ms: Date.now() - tS, how });
@@ -1267,6 +1276,7 @@ export class Engine {
         const shown = secret && this.settings.secretsOutOfRecords !== false ? '••••••' : action.text.slice(0, 60);
         this.checkInput();
         if (action.submit) { await tab.key('Enter'); return after(`Typed "${shown}" into ${name} and pressed Enter`); }
+        this.crawlAhead(tab, ctx, before);         // (no settle after typing: it walks while Spider looks at the page again)
         return `Typed "${shown}" into ${name}.`;
       }
       case 'select': {

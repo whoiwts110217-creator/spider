@@ -1,6 +1,109 @@
-# Spider 6.5.1: the browser extension, the helper, Spider Desktop, skills, SPHERE, MILLENNIUM, LEGO, Settings and Debug
+# Spider 6.5.2: the browser extension, the helper, Spider Desktop, skills, SPHERE, MILLENNIUM, LEGO, Settings and Debug
 
 **To install it, read INSTRUCTIONS.txt.** This file is for anyone looking under the hood.
+
+## What's new in Spider 6.5.2: checked against everything the owner asked for
+
+The owner asked for a check that Spider fits everything they asked for and want. 6.5.2 is that check and the
+fixes it found. It compared every release from 4.0 to 6.5.1 (every setting, default, range, choice, risk,
+preset, piece, self-test and page control), timed the lab's tasks against 4.3, looked at every page 420 and
+683 pixels wide, and held every engine event up to the "Spider at work" picture.
+
+- **Nothing was ever silently narrowed, 4.0 to 6.5.1.** No setting, choice, preset, piece, self-test or page
+  control was taken away. The only tighter default was in 4.3: "Give up if the AI has not started answering
+  after" went from 90 to 30 seconds, for speed. The 4.3 notes said so, settings already saved kept their value,
+  and its range stayed 10 to 3600 seconds.
+- **The page spider hardly slows Spider down any more** (the owner asked for speed above all in 4.2 and 4.3). In
+  6.5.1 Spider waited for every walk, and the lab's address form took 6.1 s instead of 4.3's 3.6 s. Now:
+  - It sets off the moment Spider chooses a step it may do without asking. While the page settles, it walks
+    on to the next step Spider already knows (the rest of a plan, or a learned task it replays). This is
+    "The page spider walks ahead to the next thing" (Settings, Look and feel; new, on). Nothing is clicked
+    or typed early, and its silk is tied to a thing only when Spider uses it. It measures where the next
+    thing is without scrolling the page or watching for a click.
+  - "How fast the page spider walks" has a new choice, **Keeps pace**, now how Spider ships. When Spider is
+    ready, the spider covers the rest of its walk at once and taps as Spider clicks, so Spider hardly waits
+    for it.
+  - Measured in the lab on the final code (fake AI, 3 runs each, checked every 0.05 s with
+    `BENCH_POLL=0.05`), Keeps pace adds 0.05 to 0.21 seconds a task, about 0.03 seconds a step, against no
+    page spider at all. An earlier run of the same kind measured 0.04 to 0.14 s: runs differ by about a
+    tenth of a second.
+
+    | Task (final run) | No page spider | Keeps pace | Normal |
+    |---|---|---|---|
+    | Newsletter | 2.52 s | 2.57 s | 3.62 s |
+    | Address form | 3.54 s | 3.75 s | 5.73 s |
+    | Find a price | 3.25 s | 3.34 s | 4.52 s |
+    | Address form, learned (4 runs) | 1.71 s | 1.87 s | 3.87 s |
+
+    With a slower, more realistic test AI (`BENCH_AI=2000,20`, before the last fixes), Keeps pace was no
+    slower than 4.3: the address form took 4.85 s in both, and finding a price 9.4 s against 12.5 s.
+  - Quick, Normal and Slow still walk the whole way at their speed, and Spider waits for the spider.
+    Walking ahead hardly helps them: between typed boxes there is no waiting time for a walk to hide in.
+    Checked every 0.3 s, Normal took 6.06 s on the address form in 6.5.1 and again in 6.5.2 with walking
+    ahead.
+  - A PC that already has Normal keeps it: your settings are never switched for you. The panel says once how
+    to switch.
+- **"Fully autonomous" says everything it leaves as it is.** Its words named 9 of the 15 things it leaves
+  alone. They missed which secrets it types and where, the AI guessing passwords and personal details,
+  where a Boba loop's human questions go, installing Python packages, task details in phone alerts, and the
+  sizes and waits it keeps; of the Clicker's rules they named only the window checks, not the preset rules.
+  Two of those still make Spider ask you something, and its first words said it "never stops to ask". It now says "no longer stops to ask you before a step", names all 15, and says which
+  two still come to you. A test checks that every setting the preset could loosen further is named. On the
+  Settings page, "What it leaves as it is" opens under the preset, with a link to each setting.
+- **"Installing Python packages" counts as a protection.** It has a riskier choice, yet the safety summary
+  did not count it and "Put every protection back" (Careful) did not reset it. Both do now; the values and
+  the click are as before. A test checks that every setting with a riskier value is a protection and that
+  Careful resets each one.
+- **Site memory's two fixed limits are settings** (Research and reading sites), with the same values as
+  before:
+  - "Pages remembered per site": 3000, up to 100,000.
+  - "Lines remembered per page": 400, up to 20,000. This one was not mentioned anywhere.
+  - A page that changed with no line to show now says why in "What changed": "the change is past the first
+    400 lines Spider compares", or "the same lines, in a different order". It used to say "0 new lines, 0
+    gone". Raising the lines between two reads never calls the lines the old record did not cover new.
+- **What leaves this PC is drawn** ("Spider at work", in the panel and on SPHERE):
+  - A picture of the page sent to your phone, and each live message, is a bead out to Phone. It is red when
+    your topic did not take it.
+  - What the SPHERE website is told is counted at Phone, with a thin ring each time: a bead for every change
+    of state would bury the steps. A click on Phone says how many times and the last thing told.
+  - A step Spider's own brain chose (no AI asked) rings Spider itself: "Spider's own brain: …".
+  - The key says all three. 28 acts now.
+- **Narrow windows:**
+  - The mode tabs show whole words, on two lines when they must ("Boba / loop"), never "Resear…".
+  - The headers of SPHERE, LEGO, MILLENNIUM, the Python page and Debug wrap.
+  - LEGO's flow steps, the Settings page's jump links and the Python page fit (the Python page goes to one
+    column).
+  - MILLENNIUM's lines no longer keep a wide window's width after the window narrows.
+  - Every page was checked at 420 and 683 pixels: nothing runs off the side, and no tab is cut short.
+- **Found on the way:**
+  - The owner's bay rebuilt every switch 50 ms after any settings change, so a click that landed during the rebuild
+    was lost. Each switch is now brought up to date where it is, and a box you are typing in keeps what you
+    typed. Lab test 94 found it: it clicks within 0.1 s of a settings change when the bay is already open.
+  - The map's status line and the Debug page did not know the new speed: they said "normal walks" for Keeps pace.
+- **Nothing removed, no new limits:** the promise check now compares with 6.5.1. tests/promises/changes.json
+  says, with a why for each:
+  - three new settings: `pageSpiderAhead`, and `crawlMemPages` and `crawlMemLines`, two limits that were
+    fixed in the code and now ship at their old values (`wasFixed`);
+  - one default: `pageSpiderSpeed` from normal to pace;
+  - one kind: `pyInstall` from choice to protection.
+- Verification (Linux lab only; nothing has run on Windows):
+  - Lab: `python -W default -m unittest tests.test_helper tests.test_spider2` = 147 run in 1049 s, OK, 3
+    skipped (no tkinter), on the final code. New: test 95b (the page spider walks ahead, and in Keeps pace
+    Spider hardly waits). 95 now pins Normal, 97 also checks the own-brain moves, 65b the website count, and 94
+    that a switch in the bay is updated where it is.
+  - The first full run (147 run in 1069 s, OK) came before the last fixes. Tests 47, 50, 62, 82 and 94 run
+    together then failed 94 three times out of three; 6.5.1 passed the same run. After the bay fix they passed
+    three times out of three.
+  - Lab evidence 6.5.2: 112 records, 101 passed, none failed, 11 "not tested here" (9 Windows-only, plus DK-NOTE and
+    DK-CONFIG). UI-CRAWL GREEN: "the spider was there first (walked 47 ms, walked 46 ms)".
+  - Node: 178 of 178 in 13 files (new: 3 in test_settings.mjs, 2 in test_webmem.mjs, 1 in test_moves.mjs).
+    `node tests/test_stability.mjs`: 46 checks, 0 unmet. Helper: 36 of 36. `make_lego.py --check`: the LEGO map
+    matches the code.
+  - Speed: the final bench above (`tests/bench_speed.py`, labels `6.5.2-final-*` in tests/bench_results.json).
+  - Pages: every page at 420 and 683 px, checked by a script that measures overflow and cut-off text, and the
+    screenshots were looked at.
+  - Keeps pace has met only the lab's sample pages and fake AI.
+- Versions: Spider 6.5.2; the helper (3.1.2) and Spider Desktop (1.2.3) are as in 6.5.
 
 ## What's new in Spider 6.5.1: every move, everywhere
 

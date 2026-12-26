@@ -89,7 +89,10 @@ export function movesLegend(el) {
   const more = doc.createElement('span');
   more.className = 'mvmarks';
   more.textContent = 'Small dots on threads of their own: each AI, reader or channel (lit while it works) · dots around the Clock: your schedules, bright when one comes due · gold star: a learned step used again (it runs fast: no AI asked) · dotted Tools thread: a guess not settled yet · a bead stopped halfway from the Phone: a command your settings refused · frozen beads: where everything was when you pressed STOP · the light above says the state in words, with the seconds.';
-  el.append(marks, more);
+  const left = doc.createElement('span');                               // 6.5.2
+  left.className = 'mvmarks';
+  left.textContent = 'What leaves this PC: a bead out to Phone for each alert, picture or live message to your phone; a thin ring at Phone each time the SPHERE website is told something (counted there, not a bead) · a ring on Spider itself: a step its own brain chose (no AI asked).';
+  el.append(marks, more, left);
 }
 
 // 6.5.1: the light, in words and colour (L from MoveLog.light or MovesView.light): what Spider does now and for
@@ -244,6 +247,16 @@ export class MovesView {
     return r;
   }
 
+  // 6.5.2: counted at the station (MovesLog.pulse) and rung once, small: no bead, so the steps stay readable.
+  pulse(station, what) {
+    const t = (this.film ? this.film.live : this.log).pulse(station, what);   // (during a film: counted live, not rung on the film)
+    if (!t || this.film || this.calm() || hidden()) { if (t && !this.film) this.draw(); return t; }
+    this.rings.push({ station, color: '', t0: performance.now(), m: { station, color: '' }, told: true });
+    this.ringsRun++;
+    this.tick();
+    return t;
+  }
+
   load(list) {
     if (this.film) this.filmStop();
     this.log.load(list);
@@ -396,8 +409,8 @@ export class MovesView {
       const p = r.x != null ? { x: r.x, y: r.y } : r.station ? L.st[r.station] : { x: L.cx, y: L.cy };
       const base = r.station ? L.r : L.spider * (r.small ? 0.32 : 0.45);
       ctx.strokeStyle = hexA(moveColor(r.m || { color: r.color }, c), (1 - f) * 0.9);
-      ctx.lineWidth = big ? 2.5 : 1.8;
-      ctx.beginPath(); ctx.arc(p.x, p.y, base + (big ? 16 : 10) * ease(f), 0, TAU); ctx.stroke();
+      ctx.lineWidth = r.told ? (big ? 1.4 : 1) : big ? 2.5 : 1.8;                // (told: a thin ring, nothing travels)
+      ctx.beginPath(); ctx.arc(p.x, p.y, base + (r.told ? (big ? 9 : 6) : big ? 16 : 10) * ease(f), 0, TAU); ctx.stroke();
     }
     // Spider, facing where it works, in the colour of what it does
     const st = log.doing;

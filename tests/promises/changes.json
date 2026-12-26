@@ -1,18 +1,41 @@
 {
- "since": "6.5.0",
- "about": "Every change since the baseline that the promises check would otherwise call silent: say it here, with why. added: a new setting ({why, kind; a limit or protection also \"offValue\": the value that means off, which must be its default}). defaults / ranges / options / risks: a setting made stricter or changed ({from, to, why}). removed / pieces / tests / controls: something taken away ({replacedBy, why}): only for a tested better replacement.",
+ "since": "6.5.1",
+ "about": "Every change since the baseline that the promises check would otherwise call silent: say it here, with why. added: a new setting ({why, kind; a limit or protection also \"offValue\": the value that means off, which must be its default}). defaults / ranges / options / risks: a setting made stricter or changed ({from, to, why}). removed / pieces / tests / controls: something taken away ({replacedBy, why}): only for a tested better replacement. kinds: a setting counted differently ({from, to, why}). A limit that was already fixed in the code may become a setting with that value as its default: added.<key>.wasFixed (the old value) instead of offValue.",
  "added": {
-  "movesQuietSec": {
+  "crawlMemPages": {
+   "kind": "limit",
+   "wasFixed": 3000,
+   "why": "6.5.2: site memory kept at most 3000 pages per site, fixed in the code (web-memory.js) since 6.3. It is now a setting with that same value, so nothing changes until the owner raises it (up to 100,000). A loosening, not a new limit."
+  },
+  "crawlMemLines": {
+   "kind": "limit",
+   "wasFixed": 400,
+   "why": "6.5.2: site memory compared at most 400 lines per page, fixed in the code since 6.3 and not mentioned anywhere. It is now a setting with that same value (up to 20,000), and \"What changed\" says when a change is past it. A loosening, not a new limit."
+  },
+  "pageSpiderAhead": {
    "kind": "choice",
-   "why": "6.5.1: how long SPHERE waits without a word from the panel before its light says \"Unknown\" (a choice about words on SPHERE, not a limit on Spider)."
+   "why": "6.5.2: the page spider walks to the next step's thing while the page settles, so it no longer slows Spider down (the 6.5.1 fit check measured about 1 second more per two-step task). A switch for how it looks, on by default; nothing is clicked or typed early."
   }
  },
- "defaults": {},
+ "defaults": {
+  "pageSpiderSpeed": {
+   "from": "normal",
+   "to": "pace",
+   "why": "6.5.2: the 6.5.1 fit check measured the page spider making the lab's four tasks 1.2 to 2.4 s slower, 45 to 134% (Spider waited for every walk), against the owner's \"Preferably speed\". \"Keeps pace\" (new) adds about 0.03 s a step. A look-and-feel choice, not a limit: every speed stays, and a PC that already had Normal keeps it and is told once how to switch (settings.js migrate)."
+  }
+ },
  "ranges": {},
  "options": {},
  "risks": {},
  "removed": {},
  "pieces": {},
  "tests": {},
- "controls": {}
+ "controls": {},
+ "kinds": {
+  "pyInstall": {
+   "from": "choice",
+   "to": "protection",
+   "why": "6.5.2: \"Installing Python packages\" has a riskier choice (\"Whenever its code needs one\", one click), so it is a protection: the Settings page safety summary now counts it when loosened, and \"Put every protection back\" (Careful) resets it. Same values, same default, same click."
+  }
+ }
 }

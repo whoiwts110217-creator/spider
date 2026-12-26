@@ -254,7 +254,8 @@ export const Swarm = {
       },
       result: (r) => { row.result = { title: r.title, text: r.text || '' }; this.showSwarm(); },
       feed: (live, patch) => { if (main.feed) main.feed(live, patch); },       // each worker's steps in the live feed (6.1)
-      move: (m) => { if (main.move) main.move(m); },                            // each worker's moves on "Spider at work" (6.5: they carry its number)
+      move: (m) => { if (main.move) main.move(m); },
+      pulse: (s, w) => { if (main.pulse) main.pulse(s, w); },                    // (6.5.2)                            // each worker's moves on "Spider at work" (6.5: they carry its number)
     };
   },
 

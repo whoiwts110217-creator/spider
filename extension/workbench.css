@@ -6,6 +6,9 @@
 .nav button small { display: block; color: var(--muted); font-size: 11px; }
 .nav button.on { border-color: var(--cyan); }
 .view { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px; min-height: 60vh; }
+/* 6.5.2: one column on a narrow window (the list above, the script below), nothing runs off the side */
+.view { min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 760px) { .wb { grid-template-columns: minmax(0, 1fr); } }
 .view h3 { margin: 0 0 4px; }
 .view .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 8px 0; }
 .view input { background: var(--cf-bg-1); color: var(--cf-ink); border: 1px solid var(--line); border-radius: 8px; padding: 5px 8px; font: inherit; }

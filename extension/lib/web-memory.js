@@ -18,8 +18,8 @@ const write = fn => oneAtATime('spider-site-memory', fn);
 export const MEM_V = 1;
 export const KEY = 'webmem:';                    // + the site's origin
 export const INDEX = 'webmem:index';             // [{ origin, at, pages }], newest first
-export const PAGES_MOST = 3000;                  // pages kept per site at most (the oldest seen go first)
-export const LINES_MOST = 400;                   // line codes kept per page at most
+export const PAGES_MOST = 3000;                  // pages kept per site at most, as shipped (Settings: "Pages remembered per site", 6.5.2)
+export const LINES_MOST = 400;                   // line codes kept per page at most, as shipped (Settings: "Lines remembered per page", 6.5.2)
 
 // new: a page Spider never met, linked from a page it had read (so the link is new);
 // first: a page Spider never read before, but not new to the site (it was only linked, or linked
@@ -49,21 +49,27 @@ export function lineKey(l, cmp = '') {
 
 // What Spider keeps of one page it tried. ok: read; else it failed (why) - a page refused by
 // robots.txt or your lists is never read, so it is never remembered.
-export function memo(p, now = Date.now(), cmp = '') {
+// most: line codes kept (Settings: "Lines remembered per page"); n: how many different lines the page had,
+// so a later comparison knows whether this record covers the whole page (6.5.2).
+export function memo(p, now = Date.now(), cmp = '', most = LINES_MOST) {
   const a = Math.round(now / 1000);
   if (!p || !p.ok) return { ok: false, e: String((p && p.error) || '').slice(0, 80), a };
   const lines = linesOf(p.text);
   const k = [];
   const seen = new Set();
+  const cap = Math.max(1, Number(most) || LINES_MOST);
   for (const l of lines) {
     const c = fnv(lineKey(l, cmp));
     if (seen.has(c)) continue;
     seen.add(c);
-    k.push(c);
-    if (k.length >= LINES_MOST) break;
+    if (k.length < cap) k.push(c);
   }
-  return { ok: true, t: String(p.title || '').replace(/\s+/g, ' ').trim().slice(0, 120), h: fnv(lines.map((l) => lineKey(l, cmp)).join('\n')), k, c: lines.join('\n').length, a };
+  return { ok: true, t: String(p.title || '').replace(/\s+/g, ' ').trim().slice(0, 120), h: fnv(lines.map((l) => lineKey(l, cmp)).join('\n')), k, n: seen.size, c: lines.join('\n').length, a };
 }
+
+// Did this record keep fewer line codes than the page had? (Records from before 6.5.2 have no n: they were
+// cut at 400.)
+export function cutShort(m) { const k = (m && m.k) || []; return m && m.n != null ? m.n > k.length : k.length >= LINES_MOST; }
 
 // A link Spider found and did not read: only that Spider knows it.
 export function seen(now = Date.now()) { return { q: 1, a: Math.round(now / 1000) }; }
@@ -83,7 +89,12 @@ export function pageChange(before, now, text, most = 8, parentRead = true, cmp =
   if (lineKey(before.t || '', cmp) !== lineKey(now.t || '', cmp)) out.title = { was: before.t || '', now: now.t || '' };
   if (before.h === now.h && !out.title) return out;
   out.change = 'changed';
-  const had = new Set(before.k || []), has = new Set(now.k || []);
+  // Compare only the lines both records cover: the first R different lines when either was cut short
+  // (Settings: "Lines remembered per page"), else all of them (6.5.2).
+  const bk = before.k || [], nk = now.k || [];
+  const R = Math.min(cutShort(before) ? bk.length : Infinity, cutShort(now) ? nk.length : Infinity);
+  const had = new Set(Number.isFinite(R) ? bk.slice(0, R) : bk), has = new Set(Number.isFinite(R) ? nk.slice(0, R) : nk);
+  if (Number.isFinite(R)) out.range = R;
   const seen = new Set();
   for (const l of linesOf(text)) {
     const c = fnv(lineKey(l, cmp));
@@ -94,17 +105,27 @@ export function pageChange(before, now, text, most = 8, parentRead = true, cmp =
     if (out.added.length < most) out.added.push(l.length > 300 ? l.slice(0, 299) + '…' : l);
   }
   for (const c of had) if (!has.has(c)) out.goneN++;
+  // Changed, yet no line is new or gone and the title is the same: say why, rather than "0 new lines, 0 gone"
+  if (!out.addedN && !out.goneN && !out.title) out.quiet = Number.isFinite(R) ? 'past' : 'order';
   return out;
+}
+
+// The words for a changed page that shows no new or gone line (pageChange's quiet).
+export function quietWords(ch) {
+  if (!ch || !ch.quiet) return '';
+  return ch.quiet === 'past' ? `the change is past the first ${ch.range} lines Spider compares (Settings, Research and reading sites: "Lines remembered per page")`
+    : 'the same lines, in a different order (or a line repeated)';
 }
 
 // A site's record: what Spider knew before, with this read's pages laid over it (a page this read
 // did not reach keeps what Spider knew of it; it is "not checked this time", never "gone").
-export function merge(before, origin, pages, now = Date.now(), cmp = '') {
+export function merge(before, origin, pages, now = Date.now(), cmp = '', most = PAGES_MOST) {
   const rec = { v: MEM_V, origin, at: new Date(now).toISOString(), reads: ((before && before.reads) || 0) + 1, cmp: cmp || '', pages: {} };
   const all = Object.assign({}, (before && before.pages) || {});
   for (const [u, m] of Object.entries(pages || {})) if (!(m && m.q && all[u] && !all[u].q)) all[u] = m;    // a link seen never hides a page read
   let urls = Object.keys(all);
-  if (urls.length > PAGES_MOST) urls = urls.sort((x, y) => (all[y].a || 0) - (all[x].a || 0)).slice(0, PAGES_MOST);
+  const cap = Math.max(1, Number(most) || PAGES_MOST);              // (Settings: "Pages remembered per site", 6.5.2)
+  if (urls.length > cap) urls = urls.sort((x, y) => (all[y].a || 0) - (all[x].a || 0)).slice(0, cap);
   for (const u of urls) rec.pages[u] = all[u];
   return rec;
 }
@@ -154,7 +175,7 @@ export function changeReport(rows, c, since) {
   if (of('changed').length) {
     L.push('Changed pages:');
     for (const r of of('changed')) {
-      L.push('* ' + name(r) + `: ${r.addedN} new line${r.addedN === 1 ? '' : 's'}, ${r.goneN} gone`);
+      L.push('* ' + name(r) + `: ${r.addedN} new line${r.addedN === 1 ? '' : 's'}, ${r.goneN} gone` + (r.quiet ? ` (${quietWords(r)})` : ''));
       if (r.titleWas != null) L.push(`    title was: ${r.titleWas || '(none)'}`);
       for (const l of r.added || []) L.push('    + ' + l);
       if (r.addedN > (r.added || []).length) L.push(`    (and ${r.addedN - r.added.length} more new lines)`);

@@ -83,7 +83,8 @@ const TIPS = {
   do: ['Say what finished looks like ("...until the cart shows 2 items"), so Spider and its AI can check the work.',
     'Watch the page: the spider walks to each link or button before Spider uses it, and its glow says what Spider is doing. Settings, Look and feel: its speed, size, look and silk.',
     'Allow + trust this task (on a card) lets ordinary steps go ahead for the rest of this task. Steps set to "Always ask" still ask.',
-    'The route chip on a card says where the step goes before it runs: Browser, Windows, Clicker, Python or Tools.'],
+    'The route chip on a card says where the step goes before it runs: Browser, Windows, Clicker, Python or Tools.',
+    'The page spider keeps pace as Spider ships: it sets off the moment Spider chooses a step, walks on to the next one while the page settles, and darts the rest of the way when Spider is ready, so Spider hardly waits for it (about 0.03 seconds a step). Settings, Look and feel: Quick, Normal or Slow walk the whole way, and Spider waits.'],
   ask: ['Tick two or more AIs and choose who compares them: Spider cross-checks the answers for you.',
     'Spider shows you the plan first. Cancel costs nothing: nothing has been sent yet.'],
   research: ['Research searches, reads the best pages, then has your AIs answer from them with sources.',
@@ -115,7 +116,9 @@ const TIPS = {
     'Several AIs, readers or channels at once: each its own small dot on a thread of its own at its station, lit while it works, green when it answered, red when not, grey when a rule said no.',
     'The Clock on "Spider at work" is a clock face: one dot per schedule you have, bright when one comes due. A gold star is a learned step used again (it runs fast: no AI asked).',
     '▶ Film on "Spider at work" plays the last task\'s moves again on the picture. The light says "Film … (played again, not live)", and a live move ends the film at once.',
-    'Click a station on "Spider at work" for how long it took to answer: on average, the last time and the longest (the stage clock). The Debug page lists every station\'s times and the Stop timing.'],
+    'Click a station on "Spider at work" for how long it took to answer: on average, the last time and the longest (the stage clock). The Debug page lists every station\'s times and the Stop timing.',
+    'What leaves this PC is on "Spider at work": a bead out to Phone for each alert, picture or live message, and a thin ring at Phone each time the SPHERE website is told something (click Phone: how many times, and the last). A ring on Spider itself is a step its own brain chose, with no AI asked.',
+    'Settings, presets: "What it leaves as it is" under Fully autonomous lists each thing it does not change, with a link straight to that setting.'],
 };
 let tipIx = 0;
 function tipBox() {
@@ -163,7 +166,7 @@ const NODES = [
   { id: 'swarm', lane: 'spider', row: 8, word: 'Swarm', color: 'blue', file: 'lib/engine-swarm.js',
     what: 'Since 6.0: several tasks at once, one spider each, in its own window or tab. Each worker has its own colour, asks for your Allow on its own card and writes its own silk lines; STOP stops them all. Since 6.1: a live wall under the swarm board, a small picture of each worker\'s page, new every few seconds while you look at the panel (never kept), and on SPHERE each worker has a line of its own.', set: 'swarm' },
   { id: 'moves', lane: 'spider', row: 10, word: 'Spider at work', color: 'violet', file: 'lib/moves.js · lib/moves-draw.js',
-    what: 'Since 6.5: every move Spider makes, drawn as it happens, in the panel and bigger on SPHERE. Spider sits in the middle with a thread to each place a move can go (the page, the AI, its tools, Python, you, Windows, the clock, your phone); each move runs along its thread as a bead of light in its colour, Spider turns to face where it works, a gate stands on the You thread while it waits for you. The words under the picture say each move; click a station to see what it is and its last move. Only real moves move: nothing runs with Less motion or while the panel is hidden.', set: 'look' },
+    what: 'Since 6.5: every move Spider makes, drawn as it happens, in the panel and bigger on SPHERE. Spider sits in the middle with a thread to each place a move can go (the page, the AI, its tools, Python, you, Windows, the clock, your phone); each move runs along its thread as a bead of light in its colour, Spider turns to face where it works, a gate stands on the You thread while it waits for you. The words under the picture say each move; click a station to see what it is and its last move. Only real moves move: nothing runs with Less motion or while the panel is hidden. Since 6.5.2 it also shows what leaves this PC (a bead out to your phone for each alert, picture or live message, and a thin ring at the phone each time the SPHERE website is told something) and rings Spider itself for a step its own brain chose, with no AI asked.', set: 'look' },
   { id: 'tabs', lane: 'web', row: 0, word: 'Your tabs', color: 'blue', file: 'chrome.debugger (CDP)',
     what: 'Spider works in your own tabs with your own logins: it reads the page and sends real clicks and keys through Chrome\'s debugger. An orange outline shows what it points at.', set: 'abilities' },
   { id: 'ais', lane: 'web', row: 1, word: 'AI websites', color: 'violet', file: 'lib/ai.js · adapters.json',
@@ -177,7 +180,7 @@ const NODES = [
   { id: 'mc', lane: 'web', row: 5, word: 'Mission Control', color: 'amber', file: 'your local dashboard',
     what: 'Your always-on local dashboard. Spider only checks that it answers (Debug page) and opens it for you; it never drives it.', set: 'connections' },
   { id: 'crawler', lane: 'web', row: 6, word: 'Page spider', color: 'blue', file: 'lib/crawler.js · lib/engine-crawl.js',
-    what: 'Since 5.2: the spider you can watch on the page while Spider works. It walks to each link, button or box before Spider uses it, taps what Spider clicks, drums while it types, scans while it reads, waits beside what Spider asks you about, and climbs away at the end. Only a picture: clicks pass through it, the page cannot see it, and the AI\'s screenshots leave it out. It holds a line to this panel and leaves at once if the panel closes.', set: 'look' },
+    what: 'Since 5.2: the spider you can watch on the page while Spider works. It walks to each link, button or box before Spider uses it, taps what Spider clicks, drums while it types, scans while it reads, waits beside what Spider asks you about, and climbs away at the end. Only a picture: clicks pass through it, the page cannot see it, and the AI\'s screenshots leave it out. It holds a line to this panel and leaves at once if the panel closes. Since 6.5.2 it keeps pace (as Spider ships): it sets off as soon as Spider chooses a step, walks on to the next one Spider already knows while the page settles, and darts the rest of the way when Spider is ready, so Spider hardly waits for it.', set: 'look' },
   { id: 'phone', lane: 'web', row: 7, word: 'Your phone', color: 'pink', file: 'lib/remote.js · ntfy.sh',
     what: 'Since 6.0: remote control. Send status, stop, pause or resume to your command topic (allow, skip, answers and tasks each have their own switch and your PIN); Spider answers there. Off as Spider ships, it listens only while the panel is open, and every command, done or refused, is in the silk ledger as REMOTE. Since 6.1, each with its own switch: "live" sends each step there as it happens ("quiet" stops it), and "screen" sends a picture of the page Spider works on.', set: 'remote' },
   { id: 'siteweb', lane: 'web', row: 8, word: 'Spider\'s web', color: 'violet', file: 'lib/web.js · lib/web-draw.js',
@@ -334,7 +337,7 @@ async function refreshStatus() {
   const usesLocal = s.brain === 'local' || s.judge === 'local' || (s.ais || []).includes('local');
   set('localai', usesLocal ? 'good' : 'off', usesLocal ? `${s.localBrainKind === 'openai' ? 'OpenAI-style server' : 'Ollama'} · ${s.localBrainModel || '?'}` : 'Not chosen (Settings, Brain)');
   set('crawler', s.pageSpider === false ? 'off' : (busy === 'browser' ? 'work' : 'good'), s.pageSpider === false ? 'Switched off (Settings, Look and feel)'
-    : (busy === 'browser' ? 'Walking on the page with Spider' : `On · ${({ quick: 'quick', normal: 'normal', show: 'slow' })[s.pageSpiderSpeed] || 'normal'} walks${s.reduceMotion === true ? ' · Less motion: it does not walk' : ''}`));
+    : (busy === 'browser' ? 'Walking on the page with Spider' : `On · ${({ pace: 'keeps pace', quick: 'quick walks', normal: 'normal walks', show: 'slow walks' })[s.pageSpiderSpeed] || 'keeps pace'}${s.pageSpiderAhead === false ? '' : ' · walks ahead'}${s.reduceMotion === true ? ' · Less motion: it does not walk' : ''}`));
   const web = ((api.state && api.state()) || {}).web || null;
   set('siteweb', s.crawlWeb === false ? 'off' : (web && !web.status ? 'work' : 'good'), s.crawlWeb === false ? 'Switched off (Settings, Research and reading)'
     : (web ? `${web.host}: ${web.summary}${web.status ? '' : ' · reading now'}` : `On · at most ${s.crawlWebMost || 150} pages drawn · shows on Read site${Number(s.crawlReaders) > 1 ? ` · ${s.crawlReaders} readers at once` : ''}`));
@@ -591,7 +594,38 @@ function settingRow(def) {
   fillControl(row, def);
   return row;
 }
-function refreshRows() { for (const row of root.querySelectorAll('.bay-set')) fillControl(row, SET.def(row.dataset.key)); }
+// Settings changed somewhere else (a preset, the Settings page, your phone): each switch is brought up to date where
+// it is, so a switch is never swapped out from under your mouse (a click on a switch that was just replaced is lost).
+// A box you are typing in keeps what you typed. Rebuilt only for the AI lists, whose choices can change. (6.5.2)
+function refreshRows() { for (const row of root.querySelectorAll('.bay-set')) syncControl(row, SET.def(row.dataset.key)); }
+
+function syncControl(row, def) {
+  const c = row.querySelector('#bay_s_' + def.key);
+  if (!c || def.type === 'ai') { fillControl(row, def); return; }
+  const v = api.settings()[def.key];
+  const typing = document.activeElement === c && c.tagName === 'INPUT' && c.type !== 'checkbox';
+  if (!typing) {
+    switch (def.type) {
+      case 'toggle': c.checked = v === true; break;
+      case 'choice': c.value = v; break;
+      case 'number': c.value = v == null ? '' : v; break;
+      case 'list': case 'ais': c.value = Array.isArray(v) ? v.join(', ') : ''; break;
+      case 'json': c.value = v && Object.keys(v).length ? JSON.stringify(v) : ''; break;
+      default: c.value = v == null ? '' : v; if (def.secret) c.placeholder = v ? '(set, not shown)' : '';
+    }
+  }
+  markRow(row, def, v);
+}
+
+// The row's "changed" mark and its risk word ("Risky", "Take care"), from the value it has now.
+function markRow(row, def, v) {
+  const r = SET.riskOf(def.key, v);
+  row.classList.toggle('changed', !SET.same(v, def.default));
+  const old = row.querySelector('.bay-risk');
+  if (old && old.classList.contains(r)) return;
+  if (old) old.remove();
+  if (r !== 'safe') row.querySelector('.bay-settop').append(el('span', 'bay-risk ' + r, r === 'danger' ? 'Risky' : 'Take care'));
+}
 
 function fillControl(row, def) {
   const cur = api.settings();
@@ -636,11 +670,7 @@ function fillControl(row, def) {
   c.id = id;
   box.append(c);
   if (def.unit && def.type === 'number') box.append(el('span', 'bay-unit', def.unit));
-  const r = SET.riskOf(def.key, v);
-  row.classList.toggle('changed', !SET.same(v, def.default));
-  const old = row.querySelector('.bay-risk');
-  if (old) old.remove();
-  if (r !== 'safe') row.querySelector('.bay-settop').append(el('span', 'bay-risk ' + r, r === 'danger' ? 'Risky' : 'Take care'));
+  markRow(row, def, v);
 }
 
 async function change(row, def, raw) {
@@ -885,6 +915,7 @@ function fillDev(body) {
 
 // ================================================================ SERIAL AND FUN
 const HISTORY = [
+  ['6.5.2', 'Checked against everything the owner asked for: nothing was ever silently narrowed (4.0 to 6.5.1 compared); the page spider keeps pace and walks ahead, so it no longer slows Spider down (about 0.03 seconds a step; a PC already on Normal keeps it); "Fully autonomous" names all 15 things it leaves as they are, each linked to its setting; "Installing Python packages" counted as a protection; site memory\'s two fixed limits are settings; pictures and live messages to your phone, what the SPHERE website is told and the steps Spider\'s own brain chose are drawn on "Spider at work"; narrow windows fixed on every page.'],
   ['6.5.1', 'Every move, everywhere: a light that says what Spider does and for how long without anything moving (SPHERE says "Unknown" when the panel goes quiet), a thread per AI, reader and channel, the Clock as a clock face, a gold star on learned steps used again, STOP freezes every bead where it was, a refused command stops at the gate halfway, guesses dotted until settled, the stage clock (how long each answer took) and the Stop timing, a film of the last task, and a check on every change that nothing is silently removed or re-restricted.'],
   ['6.5', 'Spider at work: every move on screen. Each move Spider makes (a step and its result, each AI asked and its answer, your yes or no, a page read, a skill learned or replayed, a guess, a schedule coming due, a phone alert, a command from afar, Pause, STOP and the end) runs as a bead of light between Spider and the place it went, in the panel and bigger on SPHERE, with its words underneath and a key; nothing moves without a real move, and Less motion or a hidden panel draws it all at rest'],
   ['6.4', 'Several readers on one site: Read site reads up to 16 pages at once, each reader with its own spider, taking turns at the site so it is never asked sooner than the pause you set; Pause works in Read site; Spider learns before it says it is free; blended in every fix of the 6.3.1 stability candidate (true outcomes for tasks, loops and site reads, Stop and Pause during start-up and before each click or keystroke, schedules claimed once, a second panel never cuts off a live task, quoted searches kept whole, phone alerts only counted when accepted, helper 3.1.2 updates that roll back) with nothing removed and no new limits'],

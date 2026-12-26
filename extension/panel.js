@@ -344,6 +344,7 @@ const ui = {
   // Spider's web (6.2): what Read site does, drawn as it does it.
   web(ev) { webEvent(ev); },
   move(m) { onMove(m); },                    // 6.5: Spider at work
+  pulse(station, what) { onPulse(station, what); },   // 6.5.2: counted at a station, rung once (what the SPHERE website is told)
   // The swarm board (6.0): one row per task, in its worker's colour. Clicking a row shows its window.
   swarm(rows) {
     state.swarm = rows;
@@ -538,7 +539,7 @@ function movesTick() {
 }
 // The moves so far, to every SPHERE (it asked, or this panel has just opened and a cut-off task's moves are history).
 function movesSend() {
-  R.emit('moves', { list: movesLog.snapshot(80), total: movesLog.total, known: Object.fromEntries(movesLog.known), quiet: Number(settings.movesQuietSec) || 20 });
+  R.emit('moves', { list: movesLog.snapshot(80), total: movesLog.total, known: Object.fromEntries(movesLog.known), quiet: Number(settings.movesQuietSec) || 20, told: movesLog.told });
 }
 function movesBeat() {
   movesBeatAt = Date.now();
@@ -567,6 +568,13 @@ function movesState() {
     light: $('#mv_light') ? $('#mv_light').textContent : '', lightKey: $('#mv_light') ? $('#mv_light').dataset.key || '' : '',
     film: movesView ? movesView.filmState() : { on: false }, filmOk: !!(movesView && movesView.filmOk()), stagesLine: movesLog.stagesLine(),
     ticker: movesTimer === -1 ? 'worker' : movesTimer ? 'timer' : 'off' });   // 6.5.1: what keeps the light's seconds (a worker keeps time hidden)
+}
+function onPulse(station, what) {
+  if (!movesOn()) return;
+  const v = movesBoard();
+  if (v) v.pulse(station, what); else movesLog.pulse(station, what);
+  R.emit('pulse', { station, what });
+  debug('moves', 'pulse', { station }, 3);
 }
 function onMove(m) {
   if (!m || !movesOn()) return;
@@ -1962,6 +1970,9 @@ async function remoteScreen(arg, details) {
     if (!pic.ok) { not.push(`${who ? who + ': ' : ''}${pic.why}`); continue; }
     const words = [who, pic.tid, pic.step ? 'step ' + pic.step : ''].filter(Boolean).join(' · ') + (details && pic.title ? ` · ${siteWords(pic.title, 100)}` : '');
     const r = await remote.sendPicture(RM.pictureBytes(pic.b64), words, `spider-${pic.tid || 'page'}${who ? '-' + e.worker.n : ''}-step${pic.step || 0}.jpg`);
+    // 6.5.2: what leaves this PC is drawn: a move out to Phone, red when your topic did not take it
+    engine.move('phone', 'sent', r.ok ? `Picture of ${who ? 'worker ' + who + "'s page" : 'the page'} to your phone (${[pic.tid, pic.step ? 'step ' + pic.step : ''].filter(Boolean).join(', ') || 'now'})`
+      : `A picture your topic did not take${r.status ? ' (it answered ' + r.status + ')' : ''}`, { who: 'pictures', color: r.ok ? '' : 'error', worker: e.worker ? e.worker.n : 0 });
     if (r.ok) sent.push(who || pic.tid || 'the page');
     else not.push(`${who ? who + ': ' : ''}your topic did not take the picture${r.status ? ` (it answered ${r.status}${r.status === 413 ? ': too big for it' : ''})` : ''}`);
     debug('remote', 'picture', { worker: e.worker ? e.worker.n : 0, tid: pic.tid, kb: pic.kb, how: pic.how, ok: !!r.ok, status: r.status || 0 }, 1);
@@ -2026,7 +2037,12 @@ function startRemote() {
   // "Take commands from your phone" is on and "Live feed of each step to your phone" says so.
   liveFeed = new LiveFeed({
     settings: () => settings,
-    send: (text, o) => remote.sendLive(text, !!(o && o.urgent)),
+    send: (text, o) => remote.sendLive(text, !!(o && o.urgent)).then((ok) => {
+      // 6.5.2: each live message is a move out to Phone (the words are the step you see here anyway)
+      engine.move('phone', 'sent', ok ? `Live message to your phone: ${String(text || '').split('\n')[0].slice(0, 90)}` : 'A live message your topic did not take',
+        { who: 'live feed', color: ok ? '' : 'error' });
+      return ok;
+    }),
     canSend: () => remoteHolder && remote.on(),
     busy: () => !!(engine && (engine.busy || engine.looping)),
     // a card's phone alert goes to the same topic now (Settings, Notifications): it says the card, the feed need not

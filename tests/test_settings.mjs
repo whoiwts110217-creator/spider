@@ -448,3 +448,52 @@ test('4.3: the quick page check and the plan finish are settings, listed and cha
   assert.equal(r.settings.quickSettle, false);
   assert.equal(r.settings.planDone, false);
 });
+
+// 6.5.2: the presets say all they do (the owner's check of "Fully autonomous" and "Careful")
+const RISK = { safe: 0, caution: 1, danger: 2 };
+const valuesOf = (s) => {
+  const v = new Set([JSON.stringify(s.default)]);
+  if (s.type === 'toggle') { v.add('true'); v.add('false'); }
+  if (s.type === 'list') { v.add('[]'); v.add('["example.com"]'); }
+  for (const o of s.options || []) v.add(JSON.stringify(o.value));
+  return [...v].map((x) => JSON.parse(x));
+};
+const riskiest = (s) => Math.max(...valuesOf(s).map((v) => RISK[S.riskOf(s.key, v)] || 0));
+
+test('"Fully autonomous" names everything it leaves tighter than it could be', () => {
+  const p = S.PRESETS.find((x) => x.id === 'autonomous');
+  assert.ok(Array.isArray(p.leaves) && p.leaves === S.AUTONOMOUS_LEAVES);
+  const unsaid = [];
+  for (const s of S.SETTINGS) {
+    const v = s.key in p.values ? p.values[s.key] : s.default;
+    if ((RISK[S.riskOf(s.key, v)] || 0) < riskiest(s) && !p.leaves.some((l) => S.leavesNames(l, s.key))) unsaid.push(s.key);
+  }
+  assert.deepEqual(unsaid, [], 'add these to AUTONOMOUS_LEAVES (settings.js), in words, or let the preset loosen them');
+  for (const l of p.leaves) {
+    assert.ok(p.blurb.includes(l.say), `the preset's words leave out "${l.say}"`);
+    for (const k of l.keys) assert.ok(S.SETTINGS.some((s) => S.leavesNames({ keys: [k] }, s.key)), `AUTONOMOUS_LEAVES names "${k}", which no setting is`);
+  }
+  // the two that still ask you something say so
+  assert.ok(p.blurb.includes('(it asks you for those)') && p.blurb.includes('(to you)'));
+  assert.ok(!/never stops to ask/.test(p.blurb), 'it may still ask for the two things it leaves alone');
+});
+
+test('every setting with a riskier value is a protection, and Careful puts each one back', () => {
+  const careful = S.PRESETS.find((x) => x.id === 'careful').values;
+  for (const s of S.SETTINGS) {
+    if (!riskiest(s)) continue;
+    assert.equal(s.kind, 'protection', `"${s.key}" has a riskier value, so the safety summary must count it (kind: 'protection')`);
+    assert.ok(s.key in careful, `"Put every protection back" (Careful) must reset "${s.key}"`);
+    assert.deepEqual(careful[s.key], s.default, `Careful puts "${s.key}" back to how Spider ships`);
+  }
+  // so a loosened pyInstall shows in the safety summary and the button fixes it
+  const loose = S.applyPatch(S.defaults(), { pyInstall: 'needed' }).settings;
+  assert.ok(S.loosened(loose).some((x) => x.key === 'pyInstall'));
+  assert.equal(S.loosened(S.applyPatch(loose, careful).settings).filter((x) => x.risk !== 'info').length, 0);
+});
+
+test('site memory\'s caps are settings with the values they always had', () => {
+  assert.equal(S.def('crawlMemPages').default, 3000);
+  assert.equal(S.def('crawlMemLines').default, 400);
+  assert.ok(S.def('crawlMemPages').max >= 100000 && S.def('crawlMemLines').max >= 20000);
+});

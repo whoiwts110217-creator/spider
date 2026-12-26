@@ -414,3 +414,30 @@ test('6.5.1 times in words', () => {
   assert.deepEqual([say(179600), say(119600), say(7199000), say(7199600), say(10790000), say(9940)], ['3 min', '2 min', '119 min 59 s', '2 h', '3 h', '9.9 s']);
 });
 
+
+test('6.5.2 what leaves this PC is drawn: pictures and live messages are moves, what the website is told is counted', () => {
+  assert.equal(ACTS.sent.dir, 'out');
+  assert.equal(ACTS.own.dir, '');
+  assert.match(STATIONS.phone.means, /pictures and live messages to your phone; what the SPHERE website is told/);
+  const L = new MoveLog();
+  L.add(mv('', 'start', 'Task T-0007', { from: 'panel' }));
+  L.add(mv('', 'own', "Spider's own brain: open the store"));
+  L.add(mv('page', 'step', 'Open the store'));
+  L.add(mv('page', 'result', 'Opened'));
+  L.add(mv('phone', 'sent', 'Live message to your phone: T-0007 step 1', { who: 'live feed' }));
+  assert.equal(L.stageAt('phone'), null, 'a message sent opens no wait for an answer (nothing comes back)');
+  const before = { kept: L.list.length, total: L.total };
+  const t = L.pulse('phone', 'the SPHERE website was told: browser, step 1');
+  L.pulse('phone', 'the SPHERE website was told: browser, step 2');
+  assert.equal(t.n, 2);
+  assert.deepEqual({ kept: L.list.length, total: L.total }, before, 'counted, never a bead or a line of its own');
+  assert.equal(L.pulse('nowhere', 'x'), null);
+  assert.match(L.explain('phone'), /Told 2× this task without a move of its own \(the last: the SPHERE website was told: browser, step 2\)\./);
+  assert.equal(L.state().told.phone.n, 2);
+  L.add(mv('', 'end', 'Task T-0007 DONE', { status: 'DONE' }));
+  L.add(mv('phone', 'sent', 'Live message to your phone: T-0007 done', { who: 'live feed' }));
+  assert.equal(L.countAt('phone'), 2, 'a message about the task that just ended stays with it');
+  assert.ok(L.state().acts.includes('spider:own'));
+  L.add(mv('', 'start', 'Task T-0008', { from: 'panel' }));
+  assert.deepEqual(L.state().told, {}, 'a new task starts its count afresh');
+});

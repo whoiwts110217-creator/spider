@@ -26,10 +26,13 @@ import { spiderCrawler } from './crawler.js';
 import { Tab } from './tab.js';
 import { STATE_COLOR } from './emblem.js';
 import { prefersCalm } from './look.js';
-import { sleep, StopError } from './util.js';
+import { sleep, StopError, sameRoute } from './util.js';
 import { debug } from './debug.js';
+import { resolveControl } from './semantic-controls.js';
 
 const LIB = spiderCrawler('lib');
+// The steps the spider can walk ahead to, and how it stands at each (as act() sends it there).
+const AHEAD_HOW = { click: 'click', double_click: 'click', right_click: 'click', type: 'type', hover: 'hover', select: 'click' };
 
 export const Crawl = {
   // A task starts in this tab: from now on the spider follows its steps.
@@ -59,7 +62,7 @@ export const Crawl = {
       size: Math.max(0.5, Math.min(2.5, (Number(st.pageSpiderSize) || 100) / 100)),
       look: st.pageSpiderLook || 'living',
       silk: st.pageSpiderSilk !== false,
-      speed: LIB.SPEED[st.pageSpiderSpeed] ? st.pageSpiderSpeed : 'normal',
+      speed: LIB.SPEED[st.pageSpiderSpeed] ? st.pageSpiderSpeed : 'pace',          // (an unknown value: how Spider ships, 6.5.2)
       calm: this.crawlCalm(),
       state,
       color: STATE_COLOR[state] || STATE_COLOR.browser,
@@ -119,26 +122,76 @@ export const Crawl = {
     const t0 = Date.now();
     const res = await this.crawlTell('go', { x: r.x, y: r.y, how, box: r.w ? { w: r.w, h: r.h } : null, id: action.id },
       { wait: LIB.longestWalk(this.crawlOpts().speed) + 400 });
-    const said = { n: (this.crawlSeq = (this.crawlSeq || 0) + 1), how, ms: Date.now() - t0, walked: !!(res && res.ms), calm: !!(res && res.calm), hidden: !!(res && res.hidden), at: Date.now() };   // (6.4: n counts every walk, so a reader can find the ones since a moment even when the log of 20 is full)
+    const said = { n: (this.crawlSeq = (this.crawlSeq || 0) + 1), how, ms: Date.now() - t0, walked: !!(res && (res.ms || res.ahead || res.pace)), ahead: !!(res && res.ahead), pace: !!(res && res.pace), calm: !!(res && res.calm), hidden: !!(res && res.hidden), at: Date.now() };   // (6.4: n counts every walk, so a reader can find the ones since a moment even when the log of 20 is full)
     debug('crawl', 'walk', said);
     (this.crawlLog = (this.crawlLog || []).concat([said])).splice(0, Math.max(0, this.crawlLog.length - 20));   // the self-test reads it
-    if (!res || !res.ms) return r;                      // it did not walk: nothing moved meanwhile
+    if (!res || !res.ms) return r;                      // it did not walk now (or it walked ahead and is there): nothing moved meanwhile
+    if ((res.ahead || res.pace) && res.ms < 100) return r;   // (keeping pace or walking ahead, Spider hardly waited: nothing had time to move)
     if (so) so.from = Date.now();
     const r2 = await tab.dom('rect', { id: action.id }).catch(() => null);
     return r2 && r2.ok ? r2 : r;
+  },
+
+  // 6.5.2: what Spider will use next, when it knows already: the next step of a plan of several steps, or of a
+  // learned task it replays, matched on the page as it is now (the way that step itself will be). url: this page.
+  crawlNext(ctx, url) {
+    const items = (ctx && ctx.obs && ctx.obs.items) || [];
+    let next = null, target = null;
+    if (ctx && ctx.queue && ctx.queue.length) {
+      const q = ctx.queue[0];
+      if (q.bad || (q.url && url && !sameRoute(q.url, url))) return null;
+      next = q.action; target = q.target;
+    } else if (ctx && ctx.recipe) {
+      const cur = ctx.recipe.steps[ctx.recipe.i], st = ctx.recipe.steps[ctx.recipe.i + 1];
+      if (!cur || !st || st.url !== cur.url || (cur.urlAfter && cur.urlAfter !== cur.url)) return null;   // (only on this same page)
+      next = st.action; target = st.target;
+    }
+    const how = next && AHEAD_HOW[next.action];
+    if (!how || !target || !items.length) return null;
+    const pick = resolveControl(items, target);
+    return pick.ok ? { id: pick.id, how } : null;
+  },
+
+  // Walk ahead (6.5.2): while the page settles after this step, the spider already walks to what Spider uses
+  // next, so that step need not wait for it (Settings, Look and feel: "Walks ahead to the next thing"). Nobody
+  // waits for this walk, and nothing is clicked or typed early. The next step's own walk finds the spider
+  // there, or on its way (crawler.js, 'go'); if the page moved meanwhile, it walks on from where it is.
+  async crawlAhead(tab, ctx, url) {
+    if (!this.crawlOn() || this.stopped || !tab || tab !== this.work || (this.settings && this.settings.pageSpiderAhead === false)) return;
+    const n = this.crawlNext(ctx, url);
+    if (n) await this.crawlAheadId(tab, n.id, n.how, 'next');
+  },
+
+  // The step Spider just chose, when your settings let it go ahead without asking: the spider sets off now,
+  // while Spider writes the step down, so act() hardly waits (6.5.2; the same walk ahead, nothing done early).
+  async crawlAheadTo(tab, action) {
+    if (!this.crawlOn() || this.stopped || !tab || tab !== this.work || (this.settings && this.settings.pageSpiderAhead === false)) return;
+    const how = action && AHEAD_HOW[action.action];
+    if (how && action.id) await this.crawlAheadId(tab, action.id, how, 'chosen');
+  },
+
+  async crawlAheadId(tab, id, how, why) {
+    const b = await tab.dom('box', { id }).catch(() => null);
+    if (!b || !b.ok || this.stopped) return;            // (not on the screen: the step itself scrolls to it, and the spider walks then)
+    this.crawlTell('go', { x: b.x, y: b.y, how, box: { w: b.w, h: b.h }, id, ahead: true }, { tab });
+    this.crawlAheadN = (this.crawlAheadN || 0) + 1;
+    debug('crawl', 'ahead', { n: this.crawlAheadN, how, why });
   },
 
   // A tap on what Spider clicks: Spider clicks when the spider's leg strikes, so you see it.
   // kind: 'double' (both legs, twice) or 'right' (one leg, held down).
   async crawlTap(r, kind) {
     if (!r || !r.ok || !this.crawlOn()) return;
-    await this.crawlTell('tap', { x: r.x, y: r.y, kind: kind || 'click' }, { wait: LIB.strikeMs(this.crawlOpts().speed) + 150 });
+    const speed = this.crawlOpts().speed;
+    // Keeping pace (6.5.2), Spider does not hold the click for the strike: the tap starts as Spider clicks.
+    await this.crawlTell('tap', { x: r.x, y: r.y, kind: kind || 'click' }, speed === 'pace' ? {} : { wait: LIB.strikeMs(speed) + 150 });
   },
 
   // A key press: it stomps (and shows the key's name); Spider presses the key as its legs land.
   async crawlKey(key) {
     if (!this.crawlOn()) return;
-    await this.crawlTell('key', { key: String(key || '') }, { wait: LIB.strikeMs(this.crawlOpts().speed) + 150 });
+    const speed = this.crawlOpts().speed;
+    await this.crawlTell('key', { key: String(key || '') }, speed === 'pace' ? {} : { wait: LIB.strikeMs(speed) + 150 });
   },
 
   // Spider is about to open another page in this tab (goto, back): the spider climbs up its

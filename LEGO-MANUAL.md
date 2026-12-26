@@ -59,10 +59,10 @@ How Spider sees and touches a web page the way a person does: reading it, clicki
 - `extension/lib/tab.js` (363 lines): One browser tab, driven the way a person drives it.
   - snaps onto: `crawler.js`, `dom.js`, `util.js`
   - capabilities: BR-TAB, BR-CLICK, BR-COMBO, BR-TYPE, BR-KEY, BR-NAV, FAST-SETTLE
-- `extension/lib/dom.js` (630 lines): Spider's eyes and fingers inside a page, including open Shadow DOMs.
+- `extension/lib/dom.js` (638 lines): Spider's eyes and fingers inside a page, including open Shadow DOMs.
   - capabilities: BR-READ, BR-SHADOW, BR-FIND, BR-SCROLL, BR-CARD, POL-SECRET, VIS-LOOK, TL-SKILLMD, FAST-SETTLE, FAST-EXPECT, SEC-SWITCH, SEC-PAGECLICK
 - `extension/lib/semantic-controls.js` (40 lines): Semantic targeting: exact identity, no positional guessing.
-- `extension/lib/crawler.js` (1094 lines): The spider you can watch on the page while Spider works.
+- `extension/lib/crawler.js` (1156 lines): The spider you can watch on the page while Spider works.
   - capabilities: UI-CRAWL
 
 ### Brains
@@ -87,7 +87,7 @@ Talking to your web AIs in your own browser, and turning pages and answers into 
 
 The worker. It runs a task step by step: look, ask the AI, ask you, act, write it down, repeat.
 
-- `extension/lib/engine.js` (1456 lines): The Web: Spider's kernel, inside your browser.
+- `extension/lib/engine.js` (1466 lines): The Web: Spider's kernel, inside your browser.
   - snaps onto: `ai.js`, `brain.js`, `debug.js`, `engine-actions.js`, `engine-crawl.js`, `engine-loop.js`, `engine-replay.js`, `engine-research.js`, `engine-swarm.js`, `guess.js`, `instinct.js`, `local-ai.js`, `policy.js`, `records.js`, `semantic-controls.js`, `skills.js`, `tab.js`, `util.js`
   - capabilities: BR-CLICK, BR-COMBO, BR-TYPE, BR-NAV, BR-NEWTAB, BR-OPERATE, POL-APPROVE, POL-RISKY, POL-CODEGATE, VIS-LOOK, AI-FAILOVER, AI-OWN, AG-PLAN, AG-VERIFY, AG-MISSION, TL-REUSE, TL-GITHUB, SET-POLICY, SET-SITES, SET-PRACTICE, DBG-TRAIL, FAST-SETTLE, FAST-PLAN, FAST-EXPECT, SEC-PAGECLICK, UI-ROUTE, UI-WHY, UI-MOVES
 - `extension/lib/engine-replay.js` (270 lines): A brick of the Engine: Replay and guessing: same task again replays saved steps, a similar one is guessed from them, a renamed control is matched, and every guess is scored.
@@ -102,10 +102,10 @@ The worker. It runs a task step by step: look, ask the AI, ask you, act, write i
 - `extension/lib/engine-research.js` (610 lines): A brick of the Engine: Ask AIs, Research and Read a site: the same question to several AIs, web research with sources, reading one site politely (robots.txt), and checking which AIs are ready.
   - snaps onto: `brain.js`, `policy.js`, `records.js`, `settings.js`, `tab.js`, `util.js`, `web-memory.js`
   - capabilities: AI-SITES, AI-CROSSCHECK, AG-READERS, SET-SITES, UI-WEB, UI-CHANGES
-- `extension/lib/engine-crawl.js` (201 lines): A brick of the Engine: the spider you can watch on the page.
-  - snaps onto: `crawler.js`, `debug.js`, `emblem.js`, `look.js`, `tab.js`, `util.js`
+- `extension/lib/engine-crawl.js` (254 lines): A brick of the Engine: the spider you can watch on the page.
+  - snaps onto: `crawler.js`, `debug.js`, `emblem.js`, `look.js`, `semantic-controls.js`, `tab.js`, `util.js`
   - capabilities: UI-CRAWL
-- `extension/lib/engine-swarm.js` (297 lines): A brick of the Engine: the swarm (6.0), several tasks at once.
+- `extension/lib/engine-swarm.js` (298 lines): A brick of the Engine: the swarm (6.0), several tasks at once.
   - snaps onto: `debug.js`, `settings.js`, `util.js`
   - capabilities: AG-SWARM
 
@@ -165,7 +165,7 @@ A small Python program the browser starts: Python runs, files, and the Windows d
 
 Every setting, limit and security check in one list, each with a switch; the rules that decide what may happen by itself; and the pages where you see and change them.
 
-- `extension/lib/settings.js` (1013 lines): Every setting Spider has, in one place.
+- `extension/lib/settings.js` (1050 lines): Every setting Spider has, in one place.
   - capabilities: SET-CENTER, SET-CONFIRM, SET-PRESET, SEC-SWITCH, SET-AUTONOMOUS
 - `extension/lib/policy.js` (169 lines): What Spider may do by itself, decided only by YOUR settings.
   - snaps onto: `brain.js`
@@ -177,12 +177,12 @@ Every setting, limit and security check in one list, each with a switch; the rul
   - capabilities: DBG-TRAIL
 - `extension/settings.html` (96 lines): The page: Settings - Spider
   - snaps onto: `settings.js`
-- `extension/settings.js` (509 lines): Settings.js (the page) -- every Spider setting and limit, each with a switch.
+- `extension/settings.js` (538 lines): Settings.js (the page) -- every Spider setting and limit, each with a switch.
   - snaps onto: `ai.js`, `debug.js`, `settings-store.js`, `settings.js`
   - capabilities: SET-CENTER, SET-CONFIRM, SET-PRESET, SET-AUTONOMOUS
 - `extension/debug.html` (108 lines): The page: Debug - Spider
   - snaps onto: `debug.js`
-- `extension/debug.js` (607 lines): Debug.js (the page) -- health checks, the live debug trail, what Spider is doing right now, quick modes, page tools, the ledger and storage.
+- `extension/debug.js` (608 lines): Debug.js (the page) -- health checks, the live debug trail, what Spider is doing right now, quick modes, page tools, the ledger and storage.
   - snaps onto: `brain.js`, `debug.js`, `local-ai.js`, `records.js`, `remote.js`, `settings-store.js`, `settings.js`, `tab.js`, `web-memory.js`
   - capabilities: DBG-PAGE
 
@@ -209,7 +209,7 @@ One look on every page: the colours and type, the light theme and calm mode, the
   - capabilities: UI-LOOK
 - `extension/lib/steps.js` (46 lines): The mission card's timeline (5.0): one line per step, built from the engine's live signals (engine.signal).
   - capabilities: UI-STEPS
-- `extension/lib/bay.js` (1012 lines): The owner's bay at the bottom of the Spider panel (5.0).
+- `extension/lib/bay.js` (1043 lines): The owner's bay at the bottom of the Spider panel (5.0).
   - snaps onto: `brain.js`, `debug.js`, `emblem.js`, `look.js`, `records.js`, `settings.js`, `status.js`
   - capabilities: UI-BAY
 - `extension/lib/web.js` (324 lines): Spider's web (6.2): the site "Read site" reads, drawn as an orb web that grows while Spider reads it.
@@ -218,7 +218,7 @@ One look on every page: the colours and type, the light theme and calm mode, the
 - `extension/lib/web-draw.js` (447 lines): Draws Spider's web (lib/web.js) on a canvas (6.2): rings like an orb web's spiral, each link a silk thread, each page a knot in the colour of how it went, and Spider's own spider (emblem.js drawSpider) walking the thread
   - snaps onto: `emblem.js`, `web.js`
   - capabilities: AG-READERS, UI-WEB, UI-CHANGES
-- `extension/lib/web-memory.js` (219 lines): Spider remembers the web of each site it reads (6.3), so the next Read site of the same site shows what changed: pages that are new, pages whose words changed (and which lines are new), pages that now fail, and pages tha
+- `extension/lib/web-memory.js` (240 lines): Spider remembers the web of each site it reads (6.3), so the next Read site of the same site shows what changed: pages that are new, pages whose words changed (and which lines are new), pages that now fail, and pages tha
   - snaps onto: `util.js`
   - capabilities: UI-CHANGES
 
@@ -228,12 +228,12 @@ The panel you work in, and the map, the board, the Python workbench and this Leg
 
 - `extension/panel.html` (234 lines): The page: Spider
   - snaps onto: `panel.js`
-- `extension/panel.js` (2378 lines): The Spider panel: where you give jobs, say yes or no, and see everything Spider does.
+- `extension/panel.js` (2394 lines): The Spider panel: where you give jobs, say yes or no, and see everything Spider does.
   - snaps onto: `ai.js`, `bay.js`, `brain.js`, `debug.js`, `desktop.js`, `dom.js`, `emblem.js`, `engine-swarm.js`, `engine.js`, `guess.js`, `helper.js`, `live.js`, `look.js`, `notify.js`, `records.js`, `remote.js`, `schedule.js`, `selftest.js`, `settings.js`, `silk.js`, `skills.js`, `status.js`, `steps.js`, `util.js`, `web-draw.js`, `web-memory.js`, `web.js`
   - capabilities: BR-TAB, POL-APPROVE, AG-SWARM, AG-MISSION, AG-RECOVER, TL-GITHUB, SKL-REPO, SCH-RUN, SCH-WATCH, SCH-SITE, RC-REMOTE, RC-LIVE, UI-WALL, RC-SCREEN, REP-BUNDLE, UPD-APPLY, UI-SILK, SET-LEDGER, DBG-PAGE, SEC-LEDGERCHECK, UI-ROUTE, UI-STEPS, UI-WHY, UI-EVIDENCE, UI-DOHERE, UI-WEB, UI-MOVES
 - `extension/sphere.html` (99 lines): The page: SPHERE - Caveman Focus
   - snaps onto: `sphere.js`
-- `extension/sphere.js` (1087 lines): SPHERE: the navigable map of Caveman Focus, drawn only from Spider's real records.
+- `extension/sphere.js` (1088 lines): SPHERE: the navigable map of Caveman Focus, drawn only from Spider's real records.
   - snaps onto: `ai.js`, `blocks.js`, `brain.js`, `emblem.js`, `engine-swarm.js`, `graph.js`, `helper.js`, `live.js`, `look.js`, `records.js`, `schedule.js`, `settings.js`, `silk.js`, `skills.js`, `spin.js`, `status.js`, `util.js`, `web-draw.js`, `web.js`
   - capabilities: RC-REMOTE, UI-SPHERE, UI-TRAIL, UI-EVIDENCE, UI-DOHERE, UI-WEB, UI-MOVES
 - `extension/lib/graph.js` (222 lines): Builds SPHERE's map from Spider's real records: the silk ledger (tasks, loops, steps, sites, AIs, Python runs), the helper's scripts and runs, tool records, MILLENNIUM evidence and the live state.
@@ -246,7 +246,7 @@ The panel you work in, and the map, the board, the Python workbench and this Leg
 - `site/site.js` (216 lines): The SPHERE website: a sphere you can spin, and the same spin as Spider's SPHERE page.
 - `extension/millennium.html` (41 lines): The page: MILLENNIUM - Spider's capabilities
   - snaps onto: `millennium.js`
-- `extension/millennium.js` (403 lines): The capability board.
+- `extension/millennium.js` (404 lines): The capability board.
   - snaps onto: `blocks.js`, `emblem.js`, `look.js`, `records.js`, `status.js`
   - capabilities: UI-MILL, UI-CHAIN
 - `extension/workbench.html` (28 lines): The page: Python workbench - Spider
@@ -258,7 +258,7 @@ The panel you work in, and the map, the board, the Python workbench and this Leg
 - `extension/lego.js` (323 lines): LEGO: Spider, brick by brick.
   - snaps onto: `blocks.js`, `lego-data.js`, `look.js`, `skills.js`, `status.js`
   - capabilities: UI-LEGO
-- `extension/lib/lego-data.js` (1716 lines): Made by tools/make_lego.py from the real code.
+- `extension/lib/lego-data.js` (1718 lines): Made by tools/make_lego.py from the real code.
 - `extension/welcome.html` (69 lines): The page: Spider 5.0 is installed
   - snaps onto: `welcome.js`
 - `extension/welcome.js` (13 lines): The welcome page: opens Spider in its own window.

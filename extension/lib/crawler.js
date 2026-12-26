@@ -54,7 +54,10 @@ export function spiderCrawler(op, a) {
   // How fast it walks (Settings, Look and feel: "How fast the page spider walks").
   // pps: pixels a second; min/max: the shortest and longest walk (ms); turn: ms per radian of turning on the spot.
   // tap: how long a tap takes (ms); its front leg strikes about a quarter of the way in.
+  // pace (6.5.2, "Keeps pace"): when Spider waits for it, it darts; when it walks ahead (Spider is busy anyway)
+  // it walks at the normal speed, and the moment Spider is ready it covers the rest in HURRY_MS.
   const SPEED = {
+    pace: { pps: 3000, min: 50, max: 110, turn: 20, tap: 120 },
     quick: { pps: 2400, min: 110, max: 280, turn: 55, tap: 260 },
     normal: { pps: 900, min: 260, max: 700, turn: 80, tap: 420 },
     show: { pps: 520, min: 450, max: 1500, turn: 140, tap: 640 },
@@ -154,7 +157,11 @@ export function spiderCrawler(op, a) {
     for (const o of opts) { const sc = score(o); if (sc < best) { best = sc; pick = o; } }
     return { x: clamp(pick.x, legs, Math.max(legs, W - legs)), y: clamp(pick.y, legs, Math.max(legs, VH - legs)) };
   };
-  const lib = { SPEED, walkMs, longestWalk, strikeMs, standAt, turnMsOf, bez, bezDir, knee, LEGS, angDiff, easeInOut, clamp, leapsAt, leapMs, keyLabel };
+  // A walk ahead (6.5.2) counts as the walk Spider then asks for when it ends this close to the same thing.
+  const AHEAD_NEAR = 6;
+  const HURRY_MS = 25;
+  const PACE_WAIT = 40;                 // keeping pace, Spider waits at most this for a walk (the tap brings it the rest of the way)
+  const lib = { SPEED, AHEAD_NEAR, HURRY_MS, PACE_WAIT, walkMs, longestWalk, strikeMs, standAt, turnMsOf, bez, bezDir, knee, LEGS, angDiff, easeInOut, clamp, leapsAt, leapMs, keyLabel };
   if (op === 'lib') return lib;
   if (typeof document === 'undefined' || !document.documentElement) return null;
 
@@ -270,9 +277,10 @@ export function spiderCrawler(op, a) {
     }
 
     // ---------------- walking
-    function walkTo(tx, ty, how, box, el) {
+    function walkTo(tx, ty, how, box, el, ahead) {
       const s = S();
       settle({ ok: false, interrupted: true });
+      if (!ahead) K.ahead = null;                                           // (any other walk ends a walk ahead's claim)
       cancelLater();
       if (K.enter) { K.enter = null; plantFeet(); }                           // still dropping in: land now
       if (!inView(K.pos, 2 * s)) { K.pos = { x: clamp(K.pos.x, 10, K.w - 10), y: clamp(K.pos.y, 10, K.h - 10) }; plantFeet(); }
@@ -295,8 +303,9 @@ export function spiderCrawler(op, a) {
         return Promise.resolve({ ok: true, ms: 0, calm: !!K.o.calm, hidden: !!document.hidden });
       }
       const leap = !aside && K.o.leap !== false && d > leapsAt(s, { w: K.w, h: K.h });   // far away: it jumps
-      const ms = leap ? leapMs(d, K.o.speed) : walkMs(d, K.o.speed, turn);
-      const turnMs = leap ? 0 : turnMsOf(turn, K.o.speed);
+      const sp = ahead && K.o.speed === 'pace' ? 'normal' : K.o.speed;     // (keeping pace, it walks ahead at the normal speed)
+      const ms = leap ? leapMs(d, sp) : walkMs(d, sp, turn);
+      const turnMs = leap ? 0 : turnMsOf(turn, sp);
       const ux = (end.x - K.pos.x) / (d || 1), uy = (end.y - K.pos.y) / (d || 1);
       const bend = leap ? 0 : (Math.random() * 2 - 1) * Math.min(0.2 * d, 70);   // spiders don't walk on rails (but leap straight)
       const p0 = { x: K.pos.x, y: K.pos.y };
@@ -304,13 +313,28 @@ export function spiderCrawler(op, a) {
         { x: end.x - ux * d / 3 - uy * bend * 0.5, y: end.y - uy * d / 3 + ux * bend * 0.5 }, end];
       if (leap) K.leaps++;
       if (aside) K.asides++;
-      K.path = { pts, t0: performance.now(), turnMs, moveMs: Math.max(0, ms - turnMs), ang, startHeading: K.heading, d, how, leap };
+      K.path = { pts, t0: performance.now(), turnMs, moveMs: Math.max(0, ms - turnMs), ang, startHeading: K.heading, d, how, leap, ahead: !!ahead };
       setMode(leap ? 'leap' : 'walk');
       return new Promise((res) => {
         K.resolve = res;
         clearTimeout(K.timer);
         K.timer = setTimeout(() => { if (K.path && K.path.pts === pts) finishWalk(); }, ms + 15);   // on time even if no frame is drawn
       });
+    }
+    // 6.5.2: Spider is ready and waits for this walk (keeping pace): cover the rest within ms, from where it is now.
+    function hurry(ms) {
+      const P = K.path;
+      if (!P) return;
+      const now = performance.now(), el = now - P.t0;
+      const turning = !P.leap && el < P.turnMs;
+      const u = P.moveMs > 0 ? clamp((el - (P.leap ? 0 : P.turnMs)) / P.moveMs, 0, 1) : 1;
+      const rest = (turning ? P.turnMs - el : 0) + (1 - u) * P.moveMs;
+      if (rest <= ms) return;
+      const m2 = ms / Math.max(0.02, 1 - u);
+      if (!P.leap) P.turnMs = 0;                                          // (a turn still going finishes as it walks)
+      P.t0 = now - u * m2; P.moveMs = m2;
+      clearTimeout(K.timer);
+      K.timer = setTimeout(() => { if (K.path === P) finishWalk(); }, ms + 15);
     }
     function finishWalk() {
       if (!K.path) return;
@@ -319,13 +343,14 @@ export function spiderCrawler(op, a) {
       if (P.turnMs && P.d <= 3) K.heading = P.ang;
       K.path = null; K.vel = { x: 0, y: 0 }; K.air = 0; K.crouch = 0;
       if (P.leap) ripple(toPage(K.pos), 'land', 380);
-      arrive(P.how || (K.target ? K.target.how : ''));
+      arrive(P.how || (K.target ? K.target.how : ''), P.ahead);
       settle({ ok: true, ms: Math.round(performance.now() - P.t0), leap: !!P.leap });
     }
-    function arrive(how) {
+    function arrive(how, ahead) {
       const t = K.target, f = t ? (how === 'aside' ? toView(t.page) : t.face) : null;   // (stepped aside: the thing may have scrolled since)
       if (f) K.want = Math.atan2(f.y - K.pos.y, f.x - K.pos.x);
-      if (t && !['ask', 'hover', 'aside'].includes(how) && K.o.silk !== false) anchor(t.page);
+      // its silk is tied to what Spider uses; arriving ahead, it waits until Spider really does (the next go)
+      if (t && !ahead && !['ask', 'hover', 'aside'].includes(how) && K.o.silk !== false) anchor(t.page);
       setMode(how === 'ask' ? 'ask' : 'rest');
     }
     function anchor(p) {
@@ -426,12 +451,46 @@ export function spiderCrawler(op, a) {
             if (b) { tx = b.x; ty = b.y; box = b; }
           }
           if (!Number.isFinite(tx) || !Number.isFinite(ty)) return where();
-          return walkTo(tx, ty, x.how || 'click', box, elOf(x.id)).then((r) => Object.assign(where(), r));
+          const how = x.how || 'click';
+          // 6.5.2: Spider knows what it uses next (a plan, or a saved task), so the spider sets off now, while
+          // the page settles. Nobody waits for this walk. A walk Spider waits for is never cut short for it.
+          if (x.ahead) {
+            const was = K.ahead;
+            if (was && was.how === how && Math.hypot(was.x - tx, was.y - ty) <= AHEAD_NEAR && !(was.done && !was.done.ok)) return Object.assign(where(), { ahead: true, same: true });   // (already going there)
+            const mine = K.ahead && !K.ahead.done;                          // (its own earlier walk ahead may be replaced)
+            if ((K.resolve && !mine) || K.o.calm || document.hidden) return Object.assign(where(), { ahead: false });
+            const A = { x: tx, y: ty, how, t0: performance.now(), done: null };
+            K.ahead = A;
+            A.p = walkTo(tx, ty, how, box, elOf(x.id), true).then((r) => { A.done = r || { ok: false }; return A.done; });
+            return Object.assign(where(), { ahead: true });
+          }
+          // Spider now sends it to the thing it walked ahead to: it carries on, or it is there already
+          const A = K.ahead;
+          K.ahead = null;
+          if (A && A.how === how && Math.hypot(A.x - tx, A.y - ty) <= AHEAD_NEAR && performance.now() - A.t0 < 20000 && !(A.done && !A.done.ok)) {
+            const t0 = performance.now();
+            const tie = () => { if (!['ask', 'hover', 'aside'].includes(how) && K.o.silk !== false && K.target) anchor(K.target.page); };
+            if (A.done) { tie(); return Object.assign(where(), { ok: true, ms: 0, ahead: true, walkedMs: A.done.ms || 0 }); }
+            if (K.path && K.path.ahead) {
+              if (K.o.speed === 'pace') { hurry(HURRY_MS); tie(); return Object.assign(where(), { ok: true, ms: 0, ahead: true, pace: true }); }   // keeping pace: no wait
+              return A.p.then((r) => {
+                if (!r || !r.ok) return walkTo(tx, ty, how, box, elOf(x.id)).then((r2) => Object.assign(where(), r2));   // (cut short: walk now)
+                tie();
+                return Object.assign(where(), { ok: true, ms: Math.max(1, Math.round(performance.now() - t0)), ahead: true, walkedMs: r.ms || 0 });
+              });
+            }
+          }
+          const walk = walkTo(tx, ty, how, box, elOf(x.id)).then((r) => Object.assign(where(), r));
+          if (K.o.speed !== 'pace' || !K.path) return walk;
+          // keeping pace (6.5.2): Spider goes on after PACE_WAIT at most; the tap (or typing) that follows brings it there
+          const t0 = performance.now();
+          return Promise.race([walk, new Promise((res) => setTimeout(() => res(Object.assign(where(), { ok: true, ms: Math.round(performance.now() - t0), pace: true })), PACE_WAIT))]);
         }
         case 'tap': {                                                       // resolves when its leg strikes: Spider clicks then
           const b = x.x == null && x.id ? boxOf(x.id) : null;
           const p = b ? { x: b.x, y: b.y } : { x: Number(x.x) || 0, y: Number(x.y) || 0 };
           cancelLater();
+          if (K.path) finishWalk();                                         // (keeping pace, it may still be on its way: it is there now)
           K.target = { x: p.x, y: p.y, how: 'click', face: p, page: toPage(p) };
           K.tapKind = x.kind === 'double' || x.kind === 'right' ? x.kind : 'click';   // a double-click: both legs twice; a right-click: one leg, held
           if (K.o.calm || document.hidden) { setMode('tap', 0); return true; }
@@ -445,6 +504,7 @@ export function spiderCrawler(op, a) {
         }
         case 'key': {                                                       // a stomp, with the key's name: resolves when its legs land
           cancelLater();
+          if (K.path) finishWalk();
           const label = keyLabel(x.key);
           if (label) say(label, 1400);
           if (K.o.calm || document.hidden) { setMode('stomp', 0); return true; }
@@ -473,6 +533,7 @@ export function spiderCrawler(op, a) {
         }
         case 'type': {
           cancelLater();
+          if (K.path) finishWalk();
           if (x.x != null) { const p = { x: Number(x.x) || 0, y: Number(x.y) || 0 }; K.target = { x: p.x, y: p.y, how: 'type', face: p, page: toPage(p) }; }
           setMode('type', K.o.calm ? 0 : clamp(260 + (Number(x.n) || 4) * 28, 320, 1100));
           if (K.target) for (let k = 0; k < 4; k++) setTimeout(() => ripple(K.target.page, 'type', 240), 60 + k * 120);
@@ -547,6 +608,7 @@ export function spiderCrawler(op, a) {
     }
     function leave(quick, dur) {
       if (K.leaving) return;
+      K.ahead = null;
       settle({ ok: false, leaving: true });
       cancelLater();
       if (K.o.calm || quick || !K.w) { destroy(); return; }
