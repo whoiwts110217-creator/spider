@@ -215,7 +215,8 @@ export function pictureBytes(b64) {
 }
 
 // Listens to your command topic while the panel is open, and answers there.
-// hooks: { settings(): object, onCommand(text, channel, meta): Promise<string>, log(icon, text), debug(what, data, lvl), fetch, now }
+// hooks: { settings(): object, onCommand(text, channel, meta): Promise<string>, log(icon, text), debug(what, data, lvl), fetch, now,
+//          onReplied(text, ok) (6.5.3: the answer went back, or your topic did not take it) }
 export class RemoteLink {
   constructor(hooks = {}) {
     this.h = hooks;
@@ -305,7 +306,10 @@ export class RemoteLink {
       this.info.handled++;
       this.info.last = clean(m.text, 40);
       this.info.lastAt = new Date(this.now()).toISOString();
-      if (reply) await this.reply(reply);
+      if (reply) {
+        const ok = await this.reply(reply);
+        try { if (this.h.onReplied) this.h.onReplied(reply, ok); } catch (e) { /* (the picture of it is only a picture) */ }
+      }
     }
   }
 

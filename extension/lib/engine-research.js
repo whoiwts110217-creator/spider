@@ -9,6 +9,7 @@ import { sleep, norm, clean, StopError, isWebUrl, host } from './util.js';
 import * as P from './policy.js';
 import { def } from './settings.js';
 import * as WM from './web-memory.js';
+import { GREY } from './moves.js';
 
 export function sameOrigin(u, origin) {
   try { return new URL(u).origin === origin; } catch (e) { return false; }
@@ -75,12 +76,12 @@ function unwrap(href) {
 
 export const Research = {
   // ---------------------------------------------------------------- ASK AIs
-  async askOne(name, prompt) {
+  async askOne(name, prompt, note = '') {
     const chat = await this.openChat(name);
     if (!chat) return { ai: name, label: this.label(name), status: 'SKIPPED', text: '' };
     try {
       this.ui.status(`Asking ${chat.label()}`, 'work');
-      this.move?.('ai', 'ask', `Asked ${chat.label()}`, { who: chat.label() });
+      this.move?.('ai', 'ask', `Asked ${chat.label()}${note ? ' ' + note : ''}`, { who: chat.label() });
       let r = await chat.send(prompt);
       if (r.status === 'BLOCKED') {
         const pick = await this.ui.choice(`Ask ${chat.label()} again?`,
@@ -307,7 +308,10 @@ export const Research = {
     let status = 'DONE', note = '';
     try {
       this.ui.status('Searching', 'work');
+      // 6.5.3: Research on the board: the search, each site read (a dot of its own at Page), and the passages kept
+      this.move?.('page', 'read', `Searching the web for "${clean(question, 80)}"`, { who: 'search' });
       const results = await this.search(question);
+      this.move?.('page', results.length ? 'result' : 'failed', results.length ? `The search found ${results.length} result${results.length === 1 ? '' : 's'}` : 'The search found nothing', { who: 'search' });
       await this.silk.append('SPIDER', 'RESULT', `TASK ${this.tid} SEARCH ${results.length} results`);
       this.ui.log(results.length ? '✓' : '⚠', `Search found ${results.length} results`);
       if (!results.length) throw new Error('the search found nothing (the search site may be blocking requests). Try again in a minute, or use Do it.');
@@ -316,22 +320,33 @@ export const Research = {
         if (docs.length >= n) break;
         this.check();
         const where = P.siteAllowed(r.url, this.settings);
-        if (!where.ok) { this.ui.log('⛔', `Skipped ${host(r.url)}: ${where.why}`); continue; }
-        this.ui.status(`Reading ${host(r.url)}`, 'work');
+        const site = host(r.url);
+        if (!where.ok) { this.ui.log('⛔', `Skipped ${site}: ${where.why}`); this.move?.('page', 'skipped', `Not read ${site}: ${clean(where.why, 80)}`, { who: site }); continue; }
+        this.ui.status(`Reading ${site}`, 'work');
+        this.move?.('page', 'read', `Reading ${site}: ${clean(r.title || r.url, 80)}`, { who: site });
         const p = await this.fetchPage(r.url);
         const empty = this.settings.emptyChars == null ? 200 : Number(this.settings.emptyChars);
         this.ui.log(p.ok && p.text.length > empty ? '📄' : '–', `${p.ok ? p.title || r.url : r.url}${p.ok ? '' : ' (' + p.error + ')'}`);
-        if (p.ok && p.text.length > empty) docs.push(p);
+        if (p.ok && p.text.length > empty) {
+          docs.push(p);
+          this.move?.('page', 'result', `Read "${clean(p.title || site, 60)}" (${p.text.length} characters)`, { who: site });
+        } else if (p.ok) this.move?.('page', 'result', `Too little text on ${site} to use (${(p.text || '').length} characters)`, { who: site, color: GREY });
+        else if (/robots\.txt/.test(p.error || '')) this.move?.('page', 'skipped', `Not read ${site}: ${p.error}`, { who: site });
+        else this.move?.('page', 'failed', `Could not read ${site}: ${clean(p.error || 'no answer', 80)}`, { who: site });
       }
       await this.silk.append('SPIDER', 'RESULT', `TASK ${this.tid} READ ${docs.length} pages`);
       if (!docs.length) throw new Error('no readable pages in the results');
       const passages = B.bm25Top(question, docs, Number(this.settings.researchPassages) || 6);
+      const per = new Map();                                  // 6.5.3: each passage drawn back from its own page
+      for (const p of passages) { const s = host(p.url); per.set(s, (per.get(s) || 0) + 1); }
+      for (const [s, k] of per) this.move?.('page', 'kept', `Kept ${k} passage${k === 1 ? '' : 's'} from ${s} for the AIs`, { who: s, count: k });
       const src = passages.map((p, i) => `[${i + 1}] ${p.title || 'untitled'} (${p.url})\n${p.text}`).join('\n\n') || '(no sources were found)';
       const prompt = B.SYNTH(question, src);
       const rows = [], answers = {};
+      const with_ = `with ${passages.length} passage${passages.length === 1 ? '' : 's'} from ${per.size} page${per.size === 1 ? '' : 's'}`;
       for (const a of ais) {
         this.check();
-        const r = await this.askOne(a, prompt);
+        const r = await this.askOne(a, prompt, with_);
         rows.push(r);
         if (r.text) answers[r.label || a] = r.text;
       }

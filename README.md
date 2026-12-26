@@ -1,6 +1,76 @@
-# Spider 6.5.2: the browser extension, the helper, Spider Desktop, skills, SPHERE, MILLENNIUM, LEGO, Settings and Debug
+# Spider 6.5.3: the browser extension, the helper, Spider Desktop, skills, SPHERE, MILLENNIUM, LEGO, Settings and Debug
 
 **To install it, read INSTRUCTIONS.txt.** This file is for anyone looking under the hood.
+
+## What's new in Spider 6.5.3: every mode on the board
+
+The owner wants to see everything Spider does. The 6.5.2 fit check held every engine event up to "Spider at work"
+and found five kinds of work that showed only as one step, or not at all. 6.5.3 draws them, in the panel and
+bigger on SPHERE, from real events only: nothing is drawn that did not happen.
+
+- **Research, site by site.** The search is a move out to Page and back ("The search found 4 results"). Each
+  site gets a dot of its own at Page, lit while Spider reads it, then:
+  - green when it was read;
+  - grey when a rule said no (robots.txt, or your lists of sites), or the page had too little text to use;
+  - red when it could not be read (with why, such as "HTTP 404").
+
+  Then a green bead comes back from each page that gave passages: "Kept 2 passages from example.com for
+  the AIs". Each AI's ask says what it was sent: "Asked Claude with 6 passages from 3 pages". A click on Page
+  counts the passages and names their pages. As with Read site's readers, at most the newest 8 dots show at
+  Page, the search's own dot among them until newer sites push it out.
+- **Find tools, tool by tool.** Each tool Spider records is a dot of its own at Tools, in the Tools colour until it is
+  checked. check_tool turns it green when everything the tool needs is on this PC, or amber when it needs
+  something first (amber is new on the board: "needs something first"). A click on Tools lists them: "csv-count
+  (ready to run)".
+- **The Boba loop, run by run.** A ring around the AI station has one part for each run. It stays across the
+  runs, though each run is a task of its own with its own picture.
+  - A run is lit while Spider asks Boba and while its task runs. Then it turns green (done), red (did not
+    finish), amber (needs you) or grey (Boba had nothing to do).
+  - Where STOP stopped the loop, its part is red with a bar across it.
+  - The runs still to come are faint, up to the most the loop may do. A loop of more than 24 runs shows its
+    newest 24.
+  - Between runs, the light speaks for the loop, not "Done": "Boba loop: run 2 of 5 done; next check-in with
+    Boba · 4 s". At the end it says "Boba loop done · 2 runs, 2 done, then Boba had nothing to do", or "Boba
+    loop stopped at run 3 · 3 runs, 2 done". A run counts as the loop counts it: a task Boba gave.
+- **The AI's plan ahead.** When the AI plans several steps in one reply, the panel's step list shows the steps
+  still to come, dimmed and in italics, after the step Spider is on: four of them, then "and 2 more planned".
+  Each one done leaves the list.
+  - If Spider stops the rest of a plan (the page changed, a step did not work), those steps stay in the list,
+    struck through: "not done: plan stopped", with why when you point at one.
+  - If the task ends first, they show "not done: task ended".
+  - SPHERE has a box for it under "Recent steps": "The AI's plan ahead".
+  - A secret the AI would type is blanked there as everywhere else (Settings, Protections). Only Spider's own
+    pages show the plan. The phone's live feed and the SPHERE website are told what they were told before.
+- **Commands from afar: four moves told apart.**
+  1. Heard: the command comes in from Phone, as before. A refused one stops at the gate.
+  2. Written: a green ring at Spider, "Written in the ledger: do from your phone".
+  3. Started: the task's own start, "Task T-0012 (from your phone): …".
+  4. Answered: a bead back out to Phone, "Answered your phone: Starting the task…".
+
+  The answer says Spider started. It does not say the task is done: the task's end, and its phone alert if
+  you have them, say how it went. An answer your topic did not take is red. A command from Spider's own
+  SPHERE page gets no answer bead, because its answer stays on this PC.
+- **The key says all of it**, under the picture: Research, Find tools and the Boba loop have a line of their
+  own, and "What leaves this PC" now names the answers to commands from afar and the ledger's green ring. 30
+  acts now: `kept` (passages kept from a page) and `noted` (written in the ledger) are new.
+- **Not drawn yet, said openly** (IDEAS.md, "Next on the board"):
+  - Look's words: the desktop's text reading is Windows-only, and the lab cannot test it.
+  - The helper and Mission Control as their own blinking nodes.
+  - A pulse for the whole of a Python run: the helper sends no signal during a run, so there is nothing real
+    to draw (the light already counts its seconds).
+  - A ripple for a slow page.
+  - The SPHERE website and phone on the same map. The website deploys from its main branch, and that needs
+    the owner's yes.
+- **Nothing removed, no new limits:** no setting, choice, default or range changed (206 settings, as in 6.5.2).
+  `node tests/test_promises.mjs` passes unchanged: it compares with 6.5.1's record and 6.5.2's announced
+  changes.
+- **Checked (Linux lab only; nothing 6.x has run on Windows):** the full lab, `python -W default -m unittest
+  tests.test_helper tests.test_spider2`, 147 run in 1048 s, OK, 3 skipped (no tkinter). Lab evidence: 112 records,
+  101 passed, none failed, 11 not tested here (9 Windows-only, plus DK-NOTE and DK-CONFIG). Node 184/184 in 13 files;
+  `node tests/test_stability.mjs` 46 checks, 0 unmet; helper 36/36; `make_lego.py --check` ok. Lab tests 10, 32, 36,
+  43, 87 and 98t check the five pictures. Tests 93 and 98zb were updated to the new order: planned steps after the
+  step that waits; the ledger's ring after the command.
+- Versions: Spider 6.5.3; the helper (3.1.2) and Spider Desktop (1.2.3) are as in 6.5.
 
 ## What's new in Spider 6.5.2: checked against everything the owner asked for
 

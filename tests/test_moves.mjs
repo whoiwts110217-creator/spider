@@ -441,3 +441,125 @@ test('6.5.2 what leaves this PC is drawn: pictures and live messages are moves, 
   L.add(mv('', 'start', 'Task T-0008', { from: 'panel' }));
   assert.deepEqual(L.state().told, {}, 'a new task starts its count afresh');
 });
+
+test('6.5.3 Research on the board: the search and each site a dot of their own at Page, the passages kept tied to their page', async () => {
+  const { satellite } = await import('../extension/lib/moves-draw.js');
+  assert.equal(ACTS.kept.dir, 'in');
+  assert.equal(ACTS.kept.color, 'done');
+  const L = new MoveLog();
+  L.add(mv('', 'start', 'Research T-0009: best tea', { from: 'panel' }));
+  L.add(mv('page', 'read', 'Searching the web for "best tea"', { who: 'search' }));
+  L.add(mv('page', 'result', 'The search found 4 results', { who: 'search' }));
+  L.add(mv('page', 'skipped', 'Not read blocked.test: on your list of sites Spider must not use', { who: 'blocked.test' }));
+  L.add(mv('page', 'read', 'Reading a.test: Tea guide', { who: 'a.test' }));
+  L.add(mv('page', 'result', 'Read "Tea guide" (5200 characters)', { who: 'a.test' }));
+  L.add(mv('page', 'read', 'Reading thin.test: Thin', { who: 'thin.test' }));
+  L.add(mv('page', 'result', 'Too little text on thin.test to use (40 characters)', { who: 'thin.test', color: GREY }));
+  L.add(mv('page', 'read', 'Reading gone.test: Gone', { who: 'gone.test' }));
+  L.add(mv('page', 'failed', 'Could not read gone.test: HTTP 404', { who: 'gone.test' }));
+  L.add(mv('page', 'kept', 'Kept 2 passages from a.test for the AIs', { who: 'a.test', count: 2 }));
+  const w = L.whos.get('page');
+  assert.deepEqual([...w.keys()].sort(), ['a.test', 'blocked.test', 'gone.test', 'search', 'thin.test']);
+  assert.deepEqual(Object.fromEntries([...w].map(([k, m]) => [k, satellite(m)])),
+    { search: 'ok', 'blocked.test': 'grey', 'thin.test': 'grey', 'gone.test': 'bad', 'a.test': 'ok' }, 'how each site went, at a glance');
+  assert.equal(L.state().keptFrom['a.test'], 2);
+  assert.equal(L.state().kept, L.list.length, '(kept: the moves the log keeps, as before)');
+  assert.match(L.explain('page'), /Passages kept for the AIs: 2 from 1 page \(a\.test\)\./);
+  assert.equal(L.stageAt('page').n, 4, 'each read answered by its own site (the stage clock)');
+  L.add(mv('', 'start', 'Research T-0010', { from: 'panel' }));
+  assert.deepEqual(L.state().keptFrom, {}, 'a new task counts afresh');
+});
+
+test('6.5.3 Find tools on the board: each tool a dot at Tools, in the Tools colour until checked, then green or amber', async () => {
+  const { satellite } = await import('../extension/lib/moves-draw.js');
+  const L = new MoveLog();
+  L.add(mv('', 'start', 'Task T-0011: find a tool for PDFs', { from: 'panel' }));
+  L.add(mv('tools', 'step', 'Remember the tool pdfkit', { who: 'pdfkit' }));
+  L.add(mv('tools', 'result', 'Tool "pdfkit" saved (stage: noted).', { who: 'pdfkit' }));
+  L.add(mv('tools', 'step', 'Remember the tool camelot', { who: 'camelot' }));
+  L.add(mv('tools', 'result', 'Tool "camelot" saved (stage: noted).', { who: 'camelot' }));
+  const w = L.whos.get('tools');
+  assert.equal(satellite(w.get('pdfkit')), 'found', 'found, not checked yet: the Tools colour');
+  assert.match(L.explain('tools'), /Tools this task: pdfkit \(found, not checked yet\), camelot \(found, not checked yet\)\./);
+  L.add(mv('tools', 'step', 'Check the tool pdfkit', { who: 'pdfkit' }));
+  L.add(mv('tools', 'result', 'pdfkit: AVAILABLE (everything it lists is installed)', { who: 'pdfkit', color: 'done' }));
+  L.add(mv('tools', 'step', 'Check the tool camelot', { who: 'camelot' }));
+  L.add(mv('tools', 'result', 'camelot: MISSING ghostscript (program). Ask the user before installing anything.', { who: 'camelot', color: 'waiting' }));
+  assert.equal(satellite(w.get('pdfkit')), 'ok');
+  assert.equal(satellite(w.get('camelot')), 'needs');
+  assert.match(L.explain('tools'), /pdfkit \(ready to run\), camelot \(needs something first\)/);
+  assert.equal(satellite(mv('you', 'wait', 'Waiting for your yes')), 'lit', 'a wait for you is still a wait (out), not "needs"');
+  assert.equal(satellite(mv('tools', 'result', 'Replayed', {})), 'found', '(a Tools answer without a check)');
+});
+
+test('6.5.3 the Boba loop: each run a part of a ring that stays across the runs\' own tasks, the light between runs, where STOP stopped it', async () => {
+  const { RUN_WORD } = await import('../extension/lib/moves.js');
+  const L = new MoveLog();
+  const lr = (run) => ({ loop: 'L-0004', run, of: 5 });
+  let t = 1000;
+  const at = (o) => Object.assign({ at: (t += 1000) }, o);
+  L.add(mv('ai', 'ask', 'Run 1: asked Boba for the next task', at(Object.assign({ who: 'Boba' }, lr(1)))));
+  assert.equal(L.light(t).word, 'Boba loop: asking Boba for run 1 of 5 · 0 s', 'before any task: the light speaks for the loop');
+  L.add(mv('ai', 'answer', 'Boba: open the store', at(Object.assign({ who: 'Boba' }, lr(1)))));
+  L.add(mv('', 'start', 'Task T-0012 (from Boba): open the store', at(Object.assign({ from: 'Boba' }, lr(1)))));
+  assert.equal(L.countAt('ai'), 2, "Boba's ask and answer lead into the run's own picture (6.5.1)");
+  assert.deepEqual(L.state().loop.runs, ['1:working']);
+  L.add(mv('page', 'step', 'Open the store', at({})));
+  assert.match(L.light(t).word, /^Working at Page/, 'during a run, the run\'s own light');
+  L.add(mv('', 'end', 'Task T-0012 DONE', at(Object.assign({ status: 'DONE' }, lr(1)))));
+  assert.equal(L.light(t + 3000).word, 'Boba loop: run 1 of 5 done; next check-in with Boba · 3 s', 'between runs: not "Done", the loop goes on');
+  L.add(mv('ai', 'ask', 'Run 2: asked Boba for the next task', at(Object.assign({ who: 'Boba' }, lr(2)))));
+  L.add(mv('ai', 'answer', 'Boba: buy the widget', at(Object.assign({ who: 'Boba' }, lr(2)))));
+  L.add(mv('', 'start', 'Task T-0013 (from Boba): buy the widget', at(Object.assign({ from: 'Boba' }, lr(2)))));
+  assert.equal(L.task.tid, '', '(the moves carry no task id here)');
+  assert.deepEqual(L.state().loop.runs, ['1:done', '2:working'], 'the ring stays across the new run\'s task');
+  L.add(mv('', 'stop', 'STOP pressed', at({})));
+  L.add(mv('', 'end', 'Task T-0013 STOPPED', at(Object.assign({ status: 'STOPPED' }, lr(2)))));
+  L.add(mv('ai', 'result', 'Boba loop L-0004 STOPPED: 2 runs, 1 done (stopped by you)', at({ who: 'Boba', loop: 'L-0004', run: 0, status: 'STOPPED', color: 'done' })));
+  let s = L.state().loop;
+  assert.deepEqual(s.runs, ['1:done', '2:stopped']);
+  assert.equal(s.ended, 'STOPPED');
+  assert.equal(L.light(t).word, 'Boba loop stopped at run 2 · 2 runs, 1 done');
+  assert.equal(L.light(t).color, 'error');
+  assert.match(L.explain('ai'), /Boba loop L-0004: ended \(STOPPED\) after 2 runs; 1 done, 1 stopped\./);
+  L.add(mv('', 'start', 'Task T-0014', at({ from: 'panel' })));
+  assert.equal(L.state().loop, null, 'a task that is no run of the loop: the ring goes');
+  // Boba had nothing to do on the first check-in: no task at all, the loop ends
+  const N = new MoveLog();
+  N.add(mv('ai', 'ask', 'Run 1: asked Boba for the next task', { who: 'Boba', loop: 'L-0005', run: 1, of: 10 }));
+  N.add(mv('ai', 'answer', 'Boba: nothing to do right now', { who: 'Boba', loop: 'L-0005', run: 1, of: 10, status: 'NONE', color: GREY }));
+  N.add(mv('ai', 'result', 'Boba loop L-0005 DONE: 0 runs, 0 done', { who: 'Boba', loop: 'L-0005', run: 0, status: 'DONE', color: 'done' }));
+  assert.deepEqual(N.state().loop.runs, ['1:nothing']);
+  assert.equal(N.light().word, 'Boba loop ended: Boba had nothing to do');
+  // a run that never got its task (Boba gave none): did not finish; the loop's end closes nothing more
+  const F = new MoveLog();
+  F.add(mv('ai', 'ask', 'Run 1', { who: 'Boba', loop: 'L-0006', run: 1 }));
+  F.add(mv('ai', 'noanswer', 'Boba gave no task', { who: 'Boba', loop: 'L-0006', run: 1 }));
+  F.add(mv('ai', 'result', 'Boba loop L-0006 FAILED', { who: 'Boba', loop: 'L-0006', run: 0, status: 'FAILED', color: 'error' }));
+  assert.deepEqual(F.state().loop.runs, ['1:failed']);
+  assert.equal(F.light().word, 'Boba loop ended (FAILED) · 0 runs, 0 done', '(a run is a task Boba gave, as the loop counts them)');
+  const D = new MoveLog();
+  for (const [run, act, o] of [[1, 'ask', {}], [1, 'start', {}], [1, 'end', { status: 'DONE' }], [2, 'ask', {}], [2, 'answer', { status: 'NONE' }]]) D.add(mv(act === 'start' || act === 'end' ? '' : 'ai', act, 'x', Object.assign({ who: act === 'start' || act === 'end' ? '' : 'Boba', loop: 'L-0008', run }, o)));
+  D.add(mv('ai', 'result', 'Boba loop L-0008 DONE', { who: 'Boba', loop: 'L-0008', run: 0, status: 'DONE', color: 'done' }));
+  assert.equal(D.light().word, 'Boba loop done · 1 run, 1 done, then Boba had nothing to do');
+  assert.match(D.explain('ai'), /Boba loop L-0008: ended \(DONE\) after 1 run; 1 done, 1 nothing to do\./);
+  for (const k of ['asking', 'working', 'done', 'failed', 'stopped', 'nothing', 'needs']) assert.ok(RUN_WORD[k], k);
+});
+
+test('6.5.3 the ring is drawn: one part for each run, the runs to come faint, nothing moves', () => {
+  clock.frames.length = 0;
+  const arcs = [];
+  const cv = fakeCanvas();
+  const ctx = cv.getContext();
+  ctx.arc = (x, y, r, a0, a1) => arcs.push({ x: Math.round(x), y: Math.round(y), r, a0, a1, col: ctx.strokeStyle });
+  const v = new MovesView(cv, { calm: () => true });
+  v.add(mv('ai', 'ask', 'Run 1', { who: 'Boba', loop: 'L-0007', run: 1, of: 4 }));
+  v.add(mv('', 'start', 'Task T-0015', { from: 'Boba', loop: 'L-0007', run: 1 }));
+  arcs.length = 0;
+  v.draw();
+  const ai = v.state().stations.ai;
+  const ring = arcs.filter((a) => a.x === ai.x && a.y === ai.y && a.a1 - a.a0 < 6);
+  assert.equal(ring.length, 4, 'four parts: run 1 and three to come');
+  assert.equal(new Set(ring.map((a) => a.col)).size, 2, 'run 1 lit, the three to come faint');
+  assert.equal(pump(), 0, 'Less motion: nothing moves');
+});

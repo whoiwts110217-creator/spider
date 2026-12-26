@@ -283,3 +283,26 @@ test("a waiting card's phone alert says how to answer it, only when you can", ()
   assert.equal(replyHint('waiting', { ...base, remotePhone: false }), '');
   assert.equal(replyHint('waiting', { remotePhone: true, remoteAnswers: true }), '', 'no topic at all');
 });
+
+test('6.5.3 the answer going back is heard by the panel (a move of its own), and a broken hook never stops the link', async () => {
+  const f = fakeNtfy();
+  const settings = { remotePhone: true, remoteTopic: 'https://ntfy.test/cmds', remoteMaxAge: 120, remoteRate: 30 };
+  const replied = [];
+  const link = new RM.RemoteLink({ settings: () => settings, fetch: f, now: f.now, log: () => {},
+    onCommand: async (text) => (text === 'quiet' ? '' : `did ${text}`), onReplied: (text, ok) => replied.push([text, ok]) });
+  await link.poll();
+  f.tick(5000);
+  f.send('/cmds', 'status');
+  f.send('/cmds', 'quiet');                          // nothing to answer: nothing goes back, nothing is drawn
+  await link.poll();
+  assert.deepEqual(replied, [['did status', true]]);
+  const g = fakeNtfy();
+  const broken = new RM.RemoteLink({ settings: () => settings, fetch: g, now: g.now, log: () => {},
+    onCommand: async (text) => `did ${text}`, onReplied: () => { throw new Error('a picture that broke'); } });
+  await broken.poll();
+  g.tick(5000);
+  g.send('/cmds', 'pause');
+  await broken.poll();
+  assert.equal(broken.info.replies, 1, 'the answer still went');
+  assert.equal(broken.info.handled, 1);
+});

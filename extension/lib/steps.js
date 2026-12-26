@@ -3,8 +3,9 @@
 // state "waiting" means it waits for your click; a working state means it runs;
 // "last" says how it went. Pure, so Node tests load it.
 
-export const STEP_WORD = { proposed: 'next', waiting: 'waits for you', running: 'running', ok: 'done', bad: 'problem', skip: 'not done' };
-const CLOSED = ['ok', 'bad', 'skip'];
+export const STEP_WORD = { proposed: 'next', waiting: 'waits for you', running: 'running', ok: 'done', bad: 'problem', skip: 'not done',
+  planned: 'planned', cut: 'not done: plan stopped', left: 'not done: task ended' };      // 6.5.3: the AI's plan ahead
+const CLOSED = ['ok', 'bad', 'skip', 'cut', 'left'];
 const WORKING = ['browser', 'desktop', 'python', 'tools'];
 export const KEEP = 40;
 
@@ -16,12 +17,25 @@ export function outcomeOf(t) {
   return 'ok';
 }
 
-export function newTimeline() { return { tid: '', list: [], next: '', last: '' }; }
+export function newTimeline() { return { tid: '', list: [], next: '', last: '', ahead: [], planKey: '' }; }
 
 // Follow one live signal. Returns the same timeline object.
 export function track(tl, live) {
   if (!live || !live.tid) return tl;
-  if (live.tid !== tl.tid) { tl.tid = live.tid; tl.list = []; tl.next = ''; tl.last = live.last || ''; }
+  if (live.tid !== tl.tid) { tl.tid = live.tid; tl.list = []; tl.next = ''; tl.last = live.last || ''; tl.ahead = []; tl.planKey = ''; }
+  // 6.5.3: the AI's plan ahead: the steps it planned in one reply and Spider has not done yet. Each one done leaves
+  // it; the ones Spider stopped (the page changed, a step did not work) stay, marked not done, with why.
+  if (Array.isArray(live.plan)) {
+    const key = live.plan.join('\n') + '|' + (live.planStop || '');
+    if (key !== tl.planKey) {
+      tl.planKey = key;
+      if (live.planStop) {
+        const cut = Array.isArray(live.planCut) && live.planCut.length ? live.planCut : tl.ahead;
+        for (const text of cut) tl.list.push({ n: 0, text, route: '', st: 'cut', out: 'Spider stopped the AI\'s plan here: ' + live.planStop });
+      }
+      tl.ahead = live.plan.slice(0, KEEP);
+    }
+  }
   if (live.next && live.next !== tl.next) {
     tl.next = live.next;
     const prev = tl.list[tl.list.length - 1];
@@ -39,6 +53,10 @@ export function track(tl, live) {
     if (live.state === 'error' && !CLOSED.includes(now.st)) now.st = 'bad';
     if (live.state === 'done' && !CLOSED.includes(now.st)) now.st = 'ok';       // the finishing step itself
     if (live.state === 'idle' && !CLOSED.includes(now.st)) now.st = 'skip';     // stopped before it ran
+  }
+  if ((live.state === 'done' || live.state === 'error' || live.state === 'idle') && tl.ahead.length) {    // 6.5.3: the task ended with steps still planned
+    for (const text of tl.ahead) tl.list.push({ n: 0, text, route: '', st: 'left', out: 'The task ended before this planned step.' });
+    tl.ahead = [];
   }
   return trim(tl);
 }

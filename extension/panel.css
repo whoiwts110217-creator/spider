@@ -311,6 +311,12 @@ button.k-trust { background: color-mix(in srgb, var(--cf-green) 16%, transparent
 .timeline li.t-ok { --dc: var(--cf-green); }
 .timeline li.t-bad { --dc: var(--cf-red); }
 .timeline li.t-skip { --dc: var(--cf-gray); }
+/* 6.5.3: the AI's plan ahead: dimmed until Spider does it; a planned step stopped or left: struck through */
+.timeline li.t-planned { --dc: var(--cf-violet); color: var(--cf-ink-3); opacity: .75; }
+.timeline li.t-planned .tt { font-style: italic; }
+.timeline li.t-planned.more { font-size: .72rem; padding-left: 1.4rem; }
+.timeline li.t-cut, .timeline li.t-left { --dc: var(--cf-gray); color: var(--cf-ink-3); }
+.timeline li.t-cut .tt, .timeline li.t-left .tt { text-decoration: line-through; text-decoration-color: var(--cf-gray); }
 
 /* ---------------------------------------------------------------- the log */
 #logwrap { margin: .7rem .85rem; }

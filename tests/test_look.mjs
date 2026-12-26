@@ -292,3 +292,46 @@ test('every setting explains itself, and every protection says what off means', 
   const noOff = SET.SETTINGS.filter((d) => d.kind === 'protection' && d.type === 'toggle' && !d.offMeans).map((d) => d.key);
   assert.ok(noOff.length <= SET.SETTINGS.filter((d) => d.kind === 'protection').length, 'counted');
 });
+
+test('6.5.3 the AI\'s plan ahead: planned steps wait dimmed, each one done leaves, a stopped plan stays marked not done, with why', () => {
+  const start = { tid: 't9', state: 'thinking', step: 0, next: '', last: '', plan: [], planStop: '', planCut: [] };
+  let tl = run([
+    start,
+    { step: 1, state: 'thinking' },
+    { plan: ['Click [4] link "Products"', 'Click [9] button "Add to cart"'], planStop: '', planCut: [] },   // the AI planned 3 steps in one reply
+    { next: 'Type "blue" into [2] textbox "Search"', route: 'browser' },
+    { state: 'browser' },
+    { last: 'Typed "blue"' },
+    { step: 2, plan: ['Click [9] button "Add to cart"'] },                                               // planned step 2 taken
+    { next: 'Click [4] link "Products"', route: 'browser' },
+    { state: 'browser' },
+  ]);
+  assert.deepEqual(tl.ahead, ['Click [9] button "Add to cart"'], 'one left ahead');
+  assert.deepEqual(tl.list.map((x) => x.st), ['ok', 'running']);
+  assert.equal(TL.STEP_WORD.planned, 'planned');
+  tl = run([
+    start, { step: 1 },
+    { plan: ['Click [4] link "Products"', 'Click [9] button "Add to cart"'], planStop: '', planCut: [] },
+    { next: 'Type "blue" into [2]', route: 'browser' }, { state: 'browser' }, { last: 'Typed "blue"' },
+    { plan: [], planStop: 'the page changed (it is now http://shop.test/results)', planCut: ['Click [4] link "Products"', 'Click [9] button "Add to cart"'] },
+    { step: 2, state: 'thinking' },
+    { next: 'Click [7] link "Blue widget"', route: 'browser' },
+  ]);
+  assert.deepEqual(tl.ahead, []);
+  assert.deepEqual(tl.list.map((x) => x.st), ['ok', 'cut', 'cut', 'proposed'], 'the stopped steps stay, closed: the next step does not reopen them');
+  assert.match(tl.list[1].out, /Spider stopped the AI's plan here: the page changed/);
+  assert.equal(TL.STEP_WORD.cut, 'not done: plan stopped');
+  tl = run([
+    start, { step: 1 },
+    { plan: ['Click [9] button "Add to cart"'], planStop: '', planCut: [] },
+    { next: 'Click [4] link "Products"', route: 'browser' }, { state: 'waiting' },
+    { state: 'idle', next: '' },                                                                           // STOP pressed while it waited
+  ]);
+  assert.deepEqual(tl.list.map((x) => x.st), ['skip', 'left'], 'the task ended before the planned step');
+  assert.equal(TL.STEP_WORD.left, 'not done: task ended');
+  tl.list.length = 0;
+  TL.track(tl, { tid: 't9', state: 'idle', plan: ['Click [9] button "Add to cart"'], planStop: '' });
+  assert.deepEqual(tl.list, [], 'said once: the same plan heard again adds nothing');
+  TL.track(tl, { tid: 't10', state: 'thinking', plan: [] });
+  assert.deepEqual([tl.ahead, tl.list], [[], []], 'a new task starts afresh');
+});

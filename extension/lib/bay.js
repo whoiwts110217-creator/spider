@@ -88,7 +88,8 @@ const TIPS = {
   ask: ['Tick two or more AIs and choose who compares them: Spider cross-checks the answers for you.',
     'Spider shows you the plan first. Cancel costs nothing: nothing has been sent yet.'],
   research: ['Research searches, reads the best pages, then has your AIs answer from them with sources.',
-    'You see the plan before anything opens. Fewer pages is faster; more pages is better sourced.'],
+    'You see the plan before anything opens. Fewer pages is faster; more pages is better sourced.',
+    'On "Spider at work", each site Research reads is a dot at Page: green read, grey a rule said no or too little text, red could not read. A green bead back from a page is the passages kept from it for the AIs; click Page to count them.'],
   crawl: ['Read site stays on that one website and saves everything as one text file. No AI is involved.',
     'Pages to read is the most pages Spider opens. It starts small on purpose.',
     'While Spider reads, the panel draws the site as a web and the spider walks to each page. Gold knots were read, blue ones were opened in Spider\'s window, red could not be read, grey were refused. Click a knot to see its page; double-click opens it.',
@@ -98,9 +99,11 @@ const TIPS = {
     'A slow site? Settings, Research and reading: "Readers at once in Read a site" (up to 16). Each reader gets its own spider on the web, in its own colour, and they take turns at the site, so it never gets a page sooner than the pause you set.',
     'Pause works in Read site: the readers finish the pages they have and wait; Resume carries on.'],
   loop: ['Start a Boba loop with a small run limit (3 or so) and watch the first runs.',
-    'Boba writes the work; Spider does it and reports back. Every step still asks the way your settings say.'],
+    'Boba writes the work; Spider does it and reports back. Every step still asks the way your settings say.',
+    'On "Spider at work", a ring around AI has a part for each run: lit while it runs, green done, red did not finish, a bar across where STOP stopped the loop, faint for the runs still to come. Between runs the light says where the loop is.'],
   tools: ['Find tools reads READMEs and SKILL.md files and records what it learned. It never installs or runs anything.',
-    'A tool climbs Found, Understood, Available, Tested, Reusable as it proves itself.'],
+    'A tool climbs Found, Understood, Available, Tested, Reusable as it proves itself.',
+    'On "Spider at work", each tool found is a dot at Tools: green once everything it needs is on this PC, amber when it needs something first. Click Tools for the list.'],
   swarm: ['One task per line (or split them with ;). Each gets its own spider, colour and card; STOP stops them all.',
     'Keep this panel in front during a swarm: under the board, a small live picture of each worker\'s page changes every few seconds. Click one to bring its window up.',
     'Settings, Swarm: how many run at once (each one is a browser window, so a 4 GB PC likes 2 or 3) and how many one swarm may hold.'],
@@ -118,7 +121,9 @@ const TIPS = {
     '▶ Film on "Spider at work" plays the last task\'s moves again on the picture. The light says "Film … (played again, not live)", and a live move ends the film at once.',
     'Click a station on "Spider at work" for how long it took to answer: on average, the last time and the longest (the stage clock). The Debug page lists every station\'s times and the Stop timing.',
     'What leaves this PC is on "Spider at work": a bead out to Phone for each alert, picture or live message, and a thin ring at Phone each time the SPHERE website is told something (click Phone: how many times, and the last). A ring on Spider itself is a step its own brain chose, with no AI asked.',
-    'Settings, presets: "What it leaves as it is" under Fully autonomous lists each thing it does not change, with a link straight to that setting.'],
+    'Settings, presets: "What it leaves as it is" under Fully autonomous lists each thing it does not change, with a link straight to that setting.',
+    'When the AI plans several steps in one reply, the step list shows the ones still to come, dimmed. A planned step Spider stopped stays struck through; point at it for why. SPHERE shows them too.',
+    'A command from your phone is four moves on "Spider at work": heard (in from Phone), written in the ledger (a ring at Spider), the task started, and the answer going back out. The answer says Spider started; the task\'s end says how it went.'],
 };
 let tipIx = 0;
 function tipBox() {
@@ -166,7 +171,7 @@ const NODES = [
   { id: 'swarm', lane: 'spider', row: 8, word: 'Swarm', color: 'blue', file: 'lib/engine-swarm.js',
     what: 'Since 6.0: several tasks at once, one spider each, in its own window or tab. Each worker has its own colour, asks for your Allow on its own card and writes its own silk lines; STOP stops them all. Since 6.1: a live wall under the swarm board, a small picture of each worker\'s page, new every few seconds while you look at the panel (never kept), and on SPHERE each worker has a line of its own.', set: 'swarm' },
   { id: 'moves', lane: 'spider', row: 10, word: 'Spider at work', color: 'violet', file: 'lib/moves.js · lib/moves-draw.js',
-    what: 'Since 6.5: every move Spider makes, drawn as it happens, in the panel and bigger on SPHERE. Spider sits in the middle with a thread to each place a move can go (the page, the AI, its tools, Python, you, Windows, the clock, your phone); each move runs along its thread as a bead of light in its colour, Spider turns to face where it works, a gate stands on the You thread while it waits for you. The words under the picture say each move; click a station to see what it is and its last move. Only real moves move: nothing runs with Less motion or while the panel is hidden. Since 6.5.2 it also shows what leaves this PC (a bead out to your phone for each alert, picture or live message, and a thin ring at the phone each time the SPHERE website is told something) and rings Spider itself for a step its own brain chose, with no AI asked.', set: 'look' },
+    what: 'Since 6.5: every move Spider makes, drawn as it happens, in the panel and bigger on SPHERE. Spider sits in the middle with a thread to each place a move can go (the page, the AI, its tools, Python, you, Windows, the clock, your phone); each move runs along its thread as a bead of light in its colour, Spider turns to face where it works, a gate stands on the You thread while it waits for you. The words under the picture say each move; click a station to see what it is and its last move. Only real moves move: nothing runs with Less motion or while the panel is hidden. Since 6.5.2 it also shows what leaves this PC (a bead out to your phone for each alert, picture or live message, and a thin ring at the phone each time the SPHERE website is told something) and rings Spider itself for a step its own brain chose, with no AI asked. Since 6.5.3 every mode is on it: Research site by site (and the passages kept from each page), each tool Find tools records, a ring of the Boba loop\'s runs around AI, and a command from afar as four moves (heard, written in the ledger, started, answered). The step list and SPHERE show the AI\'s plan ahead.', set: 'look' },
   { id: 'tabs', lane: 'web', row: 0, word: 'Your tabs', color: 'blue', file: 'chrome.debugger (CDP)',
     what: 'Spider works in your own tabs with your own logins: it reads the page and sends real clicks and keys through Chrome\'s debugger. An orange outline shows what it points at.', set: 'abilities' },
   { id: 'ais', lane: 'web', row: 1, word: 'AI websites', color: 'violet', file: 'lib/ai.js · adapters.json',
@@ -915,6 +920,7 @@ function fillDev(body) {
 
 // ================================================================ SERIAL AND FUN
 const HISTORY = [
+  ['6.5.3', 'Every mode on the board: Research site by site (a dot per site, green read, grey a rule said no or too little text, red could not read, and the passages kept drawn back from their page); Find tools tool by tool (green ready to run, amber needs something first); the Boba loop run by run (a ring around AI that stays across the runs, a bar where STOP stopped it, and the light says where the loop is between runs); the AI\'s plan ahead in the step list and on SPHERE (a stopped step stays struck through, with why); a command from afar as four moves told apart (heard, written in the ledger, started, answered). No setting changed.'],
   ['6.5.2', 'Checked against everything the owner asked for: nothing was ever silently narrowed (4.0 to 6.5.1 compared); the page spider keeps pace and walks ahead, so it no longer slows Spider down (about 0.03 seconds a step; a PC already on Normal keeps it); "Fully autonomous" names all 15 things it leaves as they are, each linked to its setting; "Installing Python packages" counted as a protection; site memory\'s two fixed limits are settings; pictures and live messages to your phone, what the SPHERE website is told and the steps Spider\'s own brain chose are drawn on "Spider at work"; narrow windows fixed on every page.'],
   ['6.5.1', 'Every move, everywhere: a light that says what Spider does and for how long without anything moving (SPHERE says "Unknown" when the panel goes quiet), a thread per AI, reader and channel, the Clock as a clock face, a gold star on learned steps used again, STOP freezes every bead where it was, a refused command stops at the gate halfway, guesses dotted until settled, the stage clock (how long each answer took) and the Stop timing, a film of the last task, and a check on every change that nothing is silently removed or re-restricted.'],
   ['6.5', 'Spider at work: every move on screen. Each move Spider makes (a step and its result, each AI asked and its answer, your yes or no, a page read, a skill learned or replayed, a guess, a schedule coming due, a phone alert, a command from afar, Pause, STOP and the end) runs as a bead of light between Spider and the place it went, in the panel and bigger on SPHERE, with its words underneath and a key; nothing moves without a real move, and Less motion or a hidden panel draws it all at rest'],

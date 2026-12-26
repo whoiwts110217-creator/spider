@@ -656,6 +656,21 @@ class Spider2(unittest.TestCase):
         self.assertIn(H.base, rep)
         self.assertIn("[1]", rep)
         self.assertNotIn("/private/x", rep)                         # robots.txt honoured
+        # 6.5.3: Research on the board: the search and the site each a dot at Page, the passages kept tied to their page
+        site = H.base.split("//", 1)[1]
+        mv = H.js("window.spider.moves()")
+        texts = [m["text"] for m in H.js("window.spider.movesList(200)")]
+        self.assertIn("search:result", mv["log"]["whos"].get("page", []), mv["log"]["whos"])
+        self.assertTrue(any(w.startswith(site + ":") for w in mv["log"]["whos"]["page"]), mv["log"]["whos"])
+        self.assertTrue(any(re.match(r'Searching the web for "Blue Water Bridge history"', x) for x in texts), texts)
+        self.assertIn("The search found 4 results", texts)
+        self.assertIn("Not read %s: robots.txt says no" % site, texts)          # /private/x: grey, never read
+        kept = [x for x in texts if re.match(r"Kept \d+ passages? from %s for the AIs" % re.escape(site), x)]
+        self.assertEqual(len(kept), 1, texts)
+        n = int(re.search(r"Kept (\d+)", kept[0]).group(1))
+        self.assertEqual(mv["log"]["keptFrom"], {site: n})
+        self.assertGreaterEqual(n, 1)
+        self.assertTrue(any(re.match(r"Asked \w+ with %d passages? from 1 page$" % n, x) for x in texts), texts)
 
     def test_11_read_a_site_into_one_file(self):
         H.go("crawl", H.base + "/", pages=3)
@@ -969,6 +984,15 @@ class Spider2(unittest.TestCase):
         self.assertIn("SPIDER CHECK-IN - project: Caveman Focus T32", sent[0])
         self.assertIn("The blue widget costs $19", sent[1])
         self.assertEqual(mine.js("location.href"), mine_url)          # your Boba tab was never taken over
+        # 6.5.3: the loop's runs, a ring around AI that stayed across both runs' own tasks; the light speaks for the loop
+        mv = H.js("window.spider.moves()")
+        lid = re.search(r"LOOP (L-\d+) END", new).group(1)
+        self.assertEqual(mv["log"]["loop"]["id"], lid)
+        self.assertEqual(mv["log"]["loop"]["runs"], ["1:done", "2:done", "3:nothing"])
+        self.assertEqual(mv["log"]["loop"]["of"], 5)
+        self.assertEqual(mv["log"]["loop"]["ended"], "DONE")
+        self.assertEqual(mv["light"], "Boba loop done · 2 runs, 2 done, then Boba had nothing to do")
+        self.assertEqual(mv["lightKey"], "loopend")
 
     def test_33_reading_boba_replies(self):
         out = H.js("""import('./lib/brain.js').then(B => [
@@ -1021,6 +1045,10 @@ class Spider2(unittest.TestCase):
         new = "\n".join(H.silk_lines()[n0:])
         self.assertRegex(new, r"LOOP L-\d+ END :: 1 runs, 0 done - stopped by you")
         self.assertNotIn("RUN 2", new)
+        mv = H.js("window.spider.moves()")                            # 6.5.3: where STOP stopped the loop, on its ring
+        self.assertEqual(mv["log"]["loop"]["runs"], ["1:stopped"])
+        self.assertEqual(mv["log"]["loop"]["ended"], "STOPPED")
+        self.assertEqual(mv["light"], "Boba loop stopped at run 1 · 1 run, 0 done")
 
     def test_37_use_my_open_boba_tab(self):
         self.work("/boba?chat=pick37")
@@ -1125,6 +1153,12 @@ class Spider2(unittest.TestCase):
         self.assertEqual(rec["script"], "csv_count")
         with open(os.path.join(H.ws, "tools.json"), encoding="utf-8") as f:          # a plain-file copy too
             self.assertIn("csv-count", json.load(f))
+        # 6.5.3: Find tools on the board: the tool is a dot of its own at Tools, green once check_tool found everything it needs
+        tools = [m for m in H.js("window.spider.movesList(200)") if m["station"] == "tools" and m["who"] == "csv-count"]
+        self.assertEqual([m["act"] for m in tools], ["step", "result", "step", "result"], tools)
+        self.assertEqual(tools[1]["color"], "tools", "found, not checked yet: the Tools colour")
+        self.assertEqual(tools[3]["color"], "done", "AVAILABLE: green")
+        self.assertIn("csv-count:result", H.js("window.spider.moves()")["log"]["whos"]["tools"])
 
     def test_44_known_tools_are_offered_to_the_brain(self):
         self.work("/store")
@@ -2682,12 +2716,20 @@ class Spider2(unittest.TestCase):
     # ------------------------------------------------------------ 4.2: faster without guessing
     def test_87_the_ai_plans_several_steps_and_spider_checks_each(self):
         H.reset_settings(learn=False, replay=False, approveOrdinary="auto", approveAgree="auto")    # "Save" counts as agreeing
+        sp = None
         try:
             page = self.work("/address")
             n0 = len(H.silk_lines())
+            # 6.5.3: what the panel's step list shows while the plan runs: the planned steps ahead, dimmed
+            H.js("window.__planSeen = 0; window.__planObs = new MutationObserver(() => { window.__planSeen = Math.max(window.__planSeen, "
+                 "document.querySelectorAll('#m_timeline li.t-planned').length); }); "
+                 "window.__planObs.observe(document.getElementById('m_timeline'), { childList: true, subtree: true }); true")
             H.go("do", "Fill in my delivery address: Ada Lovelace, 12 Lake Road, Port Huron, ZIP 48060, and save it")
             st = H.wait(lambda s: s["result"] is not None, 90, "a result")
             self.assertIn("Saved the delivery address", st["result"]["text"])
+            self.assertEqual(H.js("window.__planObs.disconnect(); window.__planSeen"), 5, "four planned steps ahead and 'and 1 more planned'")
+            self.assertEqual(H.js("document.querySelectorAll('#m_timeline li.t-planned, #m_timeline li.t-cut, #m_timeline li.t-left').length"), 0,
+                             "every planned step was done: none left ahead, none marked not done")
             self.assertEqual(page.js("document.getElementById('msg').textContent"), "Address saved for Ada Lovelace: 12 Lake Road, Port Huron 48060.")
             new = H.silk_lines()[n0:]
             self.assertEqual(sum(1 for l in new if "|SEND fp=" in l), 1, "one reply planned all five steps and the finish (4.3)")
@@ -2696,6 +2738,13 @@ class Spider2(unittest.TestCase):
             self.assertTrue(any('PLAN FINISH page shows "Address saved for Ada Lovelace"' in l for l in new))
             self.assertTrue(any("|GOT fp=" in l and " quick" in l for l in new), "the answer was taken the moment it was complete")
             # a plan that stops: the second planned button goes away after the first click
+            sp = H.b.new_tab("chrome-extension://%s/sphere.html" % H.ext)          # 6.5.3: SPHERE shows the plan too (opened first: the page to work on stays in front)
+            def sphere_ready():
+                try:
+                    return sp.js("!!(window.sphere && document.getElementById('m_planbox'))")
+                except CDPError:
+                    return False
+            self.until(sphere_ready, 15, "SPHERE")
             page = self.work("/shifty")
             n0 = len(H.silk_lines())
             H.go("do", "shifty test: show the details, then choose the old option")
@@ -2704,6 +2753,21 @@ class Spider2(unittest.TestCase):
             self.assertEqual(page.js("document.getElementById('msg').textContent"), "Details shown")    # never pressed the old option
             new = "\n".join(H.silk_lines()[n0:])
             self.assertRegex(new, r'PLAN STOPPED before step 2 :: "Old option" \(button\) is not on the page the same way any more')
+            # 6.5.3: the planned step Spider stopped stays in the panel's step list, struck through, with why; SPHERE says it too
+            cut = H.js("[...document.querySelectorAll('#m_timeline li.t-cut')].map(li => [li.textContent, li.title])")
+            self.assertEqual(len(cut), 1, cut)
+            self.assertRegex(cut[0][0], r'Click \[\d+\] button "Old option"not done: plan stopped$')
+            self.assertIn("Spider stopped the AI's plan here: \"Old option\" (button) is not on the page the same way any more", cut[0][1])
+            box = self.until(lambda: (lambda b: b if b and not b["hidden"] else None)(sp.js(
+                "(() => { const b = document.getElementById('m_planbox'); return b ? { hidden: b.classList.contains('hidden'), "
+                "rows: [...document.querySelectorAll('#m_plan li')].map(li => [li.className, li.textContent]), why: document.getElementById('m_planwhy').textContent } : null; })()")),
+                10, "SPHERE's plan box")
+            self.assertEqual(len(box["rows"]), 1, box)
+            self.assertEqual(box["rows"][0][0], "cut")
+            self.assertRegex(box["rows"][0][1], r'^thenClick \[\d+\] button "Old option"$')     # ("then" and the step: a gap drawn by the page)
+            self.assertRegex(box["why"], r'^Spider stopped the AI\'s plan here: "Old option" \(button\) is not on the page the same way any more')
+            sp.close()
+            sp = None
             # one step per reply when you set it so
             H.settings(batchSteps=1, approveOrdinary="auto", approveAgree="auto")
             page = self.work("/address")
@@ -2714,6 +2778,8 @@ class Spider2(unittest.TestCase):
             self.assertEqual(sum(1 for l in new if "|SEND fp=" in l), 6)
             self.assertFalse(any("PLAN " in l for l in new))
         finally:
+            if sp:
+                sp.close()
             H.reset_settings(learn=False, replay=False)
 
     def test_88_a_replay_finishes_without_the_ai_only_when_the_page_agrees(self):
@@ -2880,7 +2946,11 @@ class Spider2(unittest.TestCase):
             self.assertIn("Waiting for your click, because of your setting", c["mission"]["why"])
             self.assertFalse(H.js("document.querySelector('#m_why').classList.contains('hidden')"))
             self.assertEqual(c["mission"]["steps"][-1]["st"], "waiting")
-            self.assertEqual(H.js("document.querySelector('#m_timeline li:last-child').dataset.route"), "browser")
+            self.assertEqual(H.js("document.querySelector('#m_timeline li.t-waiting').dataset.route"), "browser")
+            # 6.5.3: after the step that waits, only the steps the AI planned in the same reply (dimmed, not done yet)
+            after = H.js("(() => { const li = [...document.querySelectorAll('#m_timeline li')]; const i = li.findIndex(x => x.classList.contains('t-waiting'));"
+                         " return li.slice(i + 1).map(x => x.className); })()")
+            self.assertTrue(all("t-planned" in x for x in after), after)
             H.press("Allow")
             c = H.wait_card("approve")
             self.assertEqual([x["st"] for x in c["mission"]["steps"]], ["ok", "waiting"])
@@ -4161,8 +4231,10 @@ class Spider2(unittest.TestCase):
         self.panel_in_front()
         run0 = H.js("window.spider.moves()")["beadsRun"]
         H.js("window.spider.remoteCommand('status', 'sphere').then(() => true)")
-        got = self.until(lambda: (lambda m: m if m["beadsRun"] > run0 else None)(H.js("window.spider.moves()")), 10, "a bead for the command")
-        self.assertEqual(got["log"]["acts"][-1], "phone:command")
+        got = self.until(lambda: (lambda m: m if m["beadsRun"] > run0 and "spider:noted" in m["log"]["acts"][-3:] else None)(H.js("window.spider.moves()")), 10, "a bead for the command")
+        last = got["log"]["acts"][-3:]
+        self.assertIn("phone:command", last)
+        self.assertLess(last.index("phone:command"), len(last) - 1 - last[::-1].index("spider:noted"), "heard, then written in the ledger (6.5.3)")
         self.until(lambda: (lambda m: m if m["beads"] == 0 and m["beadsDone"] == m["beadsRun"] else None)(H.js("window.spider.moves()")), 10, "the bead to rest")
         self.assertTrue(any("From " in ln and "status" in ln for ln in H.js("window.spider.moves()")["lines"]), H.js("window.spider.moves()")["lines"])
         # "what am I looking at": a click on the Page station says what it is and its last move
@@ -4634,6 +4706,23 @@ class Spider2(unittest.TestCase):
             self.assertIn("/shop?rc=left", left.js("location.href"), "the tab you left open was never used")
             log = "\n".join(e["text"] for e in H.state()["log"])
             self.assertIn("Task from your phone: open %s/store?rc=3" % H.base, log)
+            # 6.5.3: the task from afar as four moves told apart: heard, written in the ledger, started, answered
+            mv = [m for m in H.js("window.spider.movesList(300)")]
+            heard = [i for i, m in enumerate(mv) if m["act"] == "command" and 'do "open %s/store?rc=3' % H.base in m["text"]]
+            self.assertEqual(len(heard), 1, [m["text"] for m in mv[-30:]])
+            after = mv[heard[0]:]
+            self.assertEqual(after[0]["station"], "phone")
+            self.assertEqual(after[0]["who"], "your phone")
+            wrote = [m for m in after if m["act"] == "noted"]
+            self.assertTrue(wrote and wrote[0]["text"] == "Written in the ledger: do from your phone" and wrote[0]["station"] == "", wrote)
+            began = [m for m in after if m["act"] == "start"]
+            self.assertTrue(began and re.match(r"Task T-\d+ \(from your phone\): open ", began[0]["text"]), began)
+            self.assertEqual(began[0]["from"], "remote:phone")
+            told = [m for m in after if m["act"] == "sent" and m["who"] == "your phone"]
+            self.assertTrue(told and told[0]["text"].startswith("Answered your phone: Starting the task. It works in a new tab"), told)
+            self.assertEqual(told[0]["station"], "phone")
+            self.assertEqual(told[0]["dir"], "out", "the answer goes back out: it says Spider started, the task's end says how it went")
+            self.assertTrue(any(m["act"] == "end" for m in after))
             # "Tasks from afar may use the tab you left open" (its own switch, off as Spider ships): it picks its tab like Go
             H.settings(remoteHere=True)
             here = self.work("/store?rc=here")

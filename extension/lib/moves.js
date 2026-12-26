@@ -18,6 +18,9 @@
 //   who      which AI, schedule or channel, when it matters (a dot of its own at the station)
 //   reuse    6.5.1: a step from a learned skill, used again without asking the AI (drawn with a gold star)
 //   from     6.5.1: on a start, where the task came from ('panel', 'Schedule S-0001', 'remote:phone', 'Boba', ...)
+//   count    6.5.3: how many, when the move is about several (the passages kept from one page)
+//   loop     6.5.3: the Boba loop this move belongs to (L-0003), with run (its number; 0: the loop itself) and
+//            of (the most runs the loop may do), so the loop's runs stay drawn across each run's own task
 
 // Each station: its words, its colour (a STATE_COLOR key or a colour), where it sits on the ring
 // (degrees, 0 = up, clockwise) and what it means, for the legend and for "what am I looking at".
@@ -54,8 +57,10 @@ export const ACTS = {
   confirmed: { words: 'a guess that proved right', dir: 'in', color: 'done' },
   dropped: { words: 'a guess that proved wrong, dropped', dir: 'in', color: '#868e96' },
   alert: { words: 'an alert sent', dir: 'out', color: '' },
-  sent: { words: 'sent from this PC: a picture or a live message to your phone', dir: 'out', color: '' },   // 6.5.2
+  sent: { words: 'sent from this PC: a picture, a live message or an answer to a command from afar', dir: 'out', color: '' },   // 6.5.2 (6.5.3: answers)
   own: { words: 'Spider chose the step itself (its own brain: no AI asked)', dir: '', color: 'thinking' },   // 6.5.2
+  kept: { words: 'passages kept from a page, for the AIs', dir: 'in', color: 'done' },                       // 6.5.3 (Research)
+  noted: { words: 'written in Spider\'s ledger: the evidence of a command from afar and what Spider did with it', dir: '', color: 'done' },   // 6.5.3
   accepted: { words: 'the alert arrived', dir: 'in', color: 'done' },
   refused: { words: 'the alert was refused', dir: 'in', color: 'error' },
   command: { words: 'a command from afar', dir: 'in', color: '' },
@@ -102,8 +107,17 @@ export function makeMove(station, act, text, o = {}) {
     status: o.status || '',
     reuse: o.reuse === true,
     from: o.from ? oneLine(o.from, 60) : '',
+    count: Math.max(0, Math.floor(Number(o.count) || 0)),
+    loop: o.loop ? oneLine(o.loop, 30) : '',
+    run: Math.max(0, Math.floor(Number(o.run) || 0)),
+    of: Math.max(0, Math.floor(Number(o.of) || 0)),
   };
 }
+
+// 6.5.3: a Boba loop's runs, each as it went (the ring around the AI station, the light between runs)
+export const RUN_WORD = { asking: 'asking Boba', working: 'working', done: 'done', failed: 'did not finish', stopped: 'stopped',
+  nothing: 'Boba had nothing to do', needs: 'needs you' };
+const RUN_OF_END = { DONE: 'done', FAILED: 'failed', STOPPED: 'stopped', LIMIT: 'needs', ASK: 'needs' };
 
 function oneLine(s, n) {
   const t = String(s == null ? '' : s).replace(/\s+/g, ' ').trim();
@@ -148,6 +162,8 @@ export class MoveLog {
     this.stopTook = null;           // ms from STOP to the task's end (the Stop timing, shown in words)
     this.guesses = { open: 0, right: 0, wrong: 0 };
     this.reused = 0;                // learned steps used again this task (no AI asked)
+    this.keptFrom = new Map();      // 6.5.3: page (who) -> passages kept from it for the AIs, this task (Research)
+    this.loop = null;               // 6.5.3: the Boba loop, kept across its runs' own tasks: { id, of, runs: [{ n, state, at }], ended, endAt }
   }
 
   // A new task: a fresh picture. A schedule that came due, a command from afar or Boba's answer just before it
@@ -159,7 +175,8 @@ export class MoveLog {
     this.per = new Map(); this.whos = new Map(); this.open = new Map(); this.stages = new Map();
     this.now = ''; this.nowMove = null; this.gate = false; this.gates = new Set(); this.paused = false; this.ended = null; this.stopping = false; this.lead = [];
     this.stopAt = 0; this.stopBy = ''; this.stopTook = null; this.guesses = { open: 0, right: 0, wrong: 0 }; this.reused = 0;
-    this.told = {};
+    this.told = {}; this.keptFrom = new Map();
+    if (!m.loop) this.loop = null;  // (a task that is not one of a loop's runs: the loop's picture goes)
     this.active = true;
     for (const x of lead) { this.tally(x); this.clock(x); }
   }
@@ -231,6 +248,8 @@ export class MoveLog {
     if (m.act === 'guess') this.guesses.open++;
     if ((m.act === 'confirmed' || m.act === 'dropped') && this.guesses.open > 0) { this.guesses.open--; this.guesses[m.act === 'confirmed' ? 'right' : 'wrong']++; }
     if (m.reuse) this.reused++;
+    if (m.act === 'kept') this.keptFrom.set(m.who || m.text, (this.keptFrom.get(m.who || m.text) || 0) + (m.count || 1));
+    if (m.loop && !m.worker) this.loopNote(m);
     this.doing = this.stateNow(m);
     const key = this.lightNow();
     if (key !== this.lightKey) {
@@ -238,6 +257,48 @@ export class MoveLog {
       this.since = key.startsWith('work:') && this.nowMove ? this.nowMove.at : (key === 'stopping' && this.stopAt ? this.stopAt : m.at);
     }
     return m;
+  }
+
+  // 6.5.3: a Boba loop's runs. Each run: asking Boba, then working on its task, then how that task ended (or
+  // nothing to do). The loop's own end (run 0) closes the one still open: stopped where STOP stopped it.
+  loopNote(m) {
+    if (!this.loop || this.loop.id !== m.loop) this.loop = { id: m.loop, of: 0, runs: [], ended: '', endAt: 0, at: m.at };
+    const lp = this.loop;
+    if (m.of) lp.of = m.of;
+    if (!m.run) {
+      if (!m.status) return;
+      lp.ended = m.status; lp.endAt = m.at;
+      const open = lp.runs.find((r) => r.state === 'asking' || r.state === 'working');
+      if (open) { open.state = m.status === 'STOPPED' ? 'stopped' : m.status === 'DONE' ? 'done' : 'failed'; open.at = m.at; }
+      return;
+    }
+    let r = lp.runs.find((x) => x.n === m.run);
+    if (!r) {
+      r = { n: m.run, state: 'asking', at: m.at };
+      lp.runs.push(r); lp.runs.sort((a, b) => a.n - b.n);
+      if (lp.runs.length > 500) lp.runs.shift();
+    }
+    if (m.act === 'ask') r.state = 'asking';
+    else if (m.act === 'answer' && m.status === 'NONE') r.state = 'nothing';
+    else if (m.act === 'noanswer') r.state = 'failed';
+    else if (m.act === 'start') { r.state = 'working'; r.task = true; }
+    else if (m.act === 'end') r.state = RUN_OF_END[m.status] || 'done';
+    else return;
+    r.at = m.at;
+  }
+
+  // The loop in words: where it is, and how its runs went so far.
+  loopLine() {
+    const lp = this.loop;
+    if (!lp) return '';
+    const n = (s) => lp.runs.filter((r) => r.state === s).length;
+    const parts = [['done', 'done'], ['failed', 'did not finish'], ['stopped', 'stopped'], ['needs', 'needed you'], ['nothing', 'nothing to do']]
+      .filter(([s]) => n(s)).map(([s, w]) => `${n(s)} ${w}`);
+    const last = lp.runs[lp.runs.length - 1], ran = lp.runs.filter((r) => r.task).length;   // (a run: a task Boba gave, as the loop counts them)
+    const of = lp.of ? ` of at most ${lp.of}` : '';
+    const where = lp.ended ? `ended (${lp.ended}) after ${ran} run${ran === 1 ? '' : 's'}`
+      : last ? `run ${last.n}${of}: ${RUN_WORD[last.state]}` : 'starting';
+    return `Boba loop ${lp.id}: ${where}${parts.length ? '; ' + parts.join(', ') : ''}.`;
   }
 
   stateNow(m) {
@@ -252,6 +313,12 @@ export class MoveLog {
 
   // The light's state, as a key: each one shows in words and colour without needing anything to move.
   lightNow() {
+    const lp = this.loop;                   // 6.5.3: between a Boba loop's runs, and at its end, the light speaks for the loop
+    if (lp && !this.active) {
+      const r = lp.runs[lp.runs.length - 1];
+      if (!lp.ended) return `loop:${lp.id}:${r ? r.n + ':' + r.state : 0}`;
+      if (lp.endAt >= (this.ended ? this.ended.at : 0)) return `loopend:${lp.id}`;
+    }
     if (this.ended) {
       if (this.ended.status === 'STOPPED' || this.stopTook != null) return 'stopped';
       return this.ended.color === 'error' ? 'failed' : this.ended.color === 'waiting' ? 'needs' : 'done';
@@ -275,6 +342,20 @@ export class MoveLog {
     const who = this.nowMove && this.nowMove.who ? ` (${this.nowMove.who})` : '';
     const out = (key, word, color) => ({ key, word, color, since });
     if (k === 'idle') return out('idle', 'Resting: no task', 'idle');
+    if (k.startsWith('loop:') && this.loop) {                              // 6.5.3
+      const lp = this.loop, r = lp.runs[lp.runs.length - 1], of = lp.of ? ` of ${lp.of}` : '';
+      if (!r) return out('loop', `Boba loop ${lp.id}: starting · ${d}`, 'thinking');
+      if (r.state === 'asking') return out('loop', `Boba loop: asking Boba for run ${r.n}${of} · ${d}`, 'thinking');
+      return out('loop', `Boba loop: run ${r.n}${of} ${RUN_WORD[r.state]}; next check-in with Boba · ${d}`, r.state === 'failed' || r.state === 'stopped' ? 'error' : 'thinking');
+    }
+    if (k.startsWith('loopend:') && this.loop) {
+      const lp = this.loop, done = lp.runs.filter((r) => r.state === 'done').length, at = lp.runs.find((r) => r.state === 'stopped');
+      const n = lp.runs.filter((r) => r.task).length, runs = `${n} run${n === 1 ? '' : 's'}, ${done} done`;
+      const last = lp.runs[lp.runs.length - 1], none = last && last.state === 'nothing';
+      if (lp.ended === 'STOPPED') return out('loopend', `Boba loop stopped${at ? ` at run ${at.n}` : ''} · ${runs}`, 'error');
+      if (!n && none) return out('loopend', 'Boba loop ended: Boba had nothing to do', 'idle');
+      return out('loopend', `Boba loop ${lp.ended === 'DONE' ? 'done' : 'ended (' + lp.ended + ')'} · ${runs}${none ? ', then Boba had nothing to do' : ''}`, lp.ended === 'DONE' ? 'done' : 'error');
+    }
     if (k === 'starting') return out('starting', `Starting · ${d}`, 'thinking');
     if (k.startsWith('work:') && st) return out('work', `Working at ${st.word}${who} · ${d}`, st.color);
     if (k === 'waiting') return out('waiting', `Waiting for you · ${d}`, 'waiting');
@@ -352,10 +433,24 @@ export class MoveLog {
       : '';
     const told = this.told[station];
     const toldWords = told && told.n ? ` Told ${told.n}× this task without a move of its own (the last: ${told.what}).` : '';
+    // 6.5.3: Research's sources, and the tools a task found (each a dot of its own at the station)
+    const keptN = [...this.keptFrom.values()].reduce((a, b) => a + b, 0);
+    const keptWords = station === 'page' && keptN ? ` Passages kept for the AIs: ${keptN} from ${this.keptFrom.size} page${this.keptFrom.size === 1 ? '' : 's'} (${[...this.keptFrom.keys()].slice(0, 6).join(', ')}).` : '';
+    const toolsWords = station === 'tools' ? this.toolsLine() : '';
+    const loopWords = station === 'ai' && this.loop ? ' ' + this.loopLine() : '';
     const known = this.known.get(station);
     const has = known && known.length ? ` There ${known.length === 1 ? 'is' : 'are'} ${known.length}: ${known.join(', ')}.` : '';
     const lastWords = n ? `${n} move${n === 1 ? '' : 's'} this task; the last: ${last.text}${/[.!?)"]$/.test(last.text) ? '' : '.'}` : 'No move there this task.';
-    return `${S.word}: ${S.means}. ${lastWords}${time}${extra}${toldWords}${has}`.replace(/\s+$/, '');
+    return `${S.word}: ${S.means}. ${lastWords}${time}${extra}${keptWords}${toolsWords}${loopWords}${toldWords}${has}`.replace(/\s+$/, '');
+  }
+
+  // 6.5.3: the tools this task found and checked (Find tools), each by its own last move: ready, needs something,
+  // or not checked yet.
+  toolsLine() {
+    const w = this.whos.get('tools');
+    if (!w || !w.size) return '';
+    const how = (m) => m.color === 'done' ? 'ready to run' : m.color === 'waiting' ? 'needs something first' : m.color === 'error' ? 'did not work' : 'found, not checked yet';
+    return ` Tools this task: ${[...w.entries()].map(([who, m]) => `${who} (${how(m)})`).join(', ')}.`;
   }
 
   snapshot(n = 80) { return this.list.slice(-n); }
@@ -371,7 +466,8 @@ export class MoveLog {
       ended: this.ended ? { act: this.ended.act, status: this.ended.status, color: this.ended.color } : null, state: this.doing, per,
       acts: this.list.slice(-40).map((m) => (m.station || 'spider') + ':' + m.act), summary: this.summary(),
       light: this.light(), stages, stopTook: this.stopTook, guesses: Object.assign({}, this.guesses), reused: this.reused, whos,
-      known: Object.fromEntries(this.known), told: JSON.parse(JSON.stringify(this.told)) };
+      known: Object.fromEntries(this.known), told: JSON.parse(JSON.stringify(this.told)), keptFrom: Object.fromEntries(this.keptFrom),
+      loop: this.loop ? { id: this.loop.id, of: this.loop.of, ended: this.loop.ended, runs: this.loop.runs.map((r) => `${r.n}:${r.state}`), line: this.loopLine() } : null };
   }
 }
 

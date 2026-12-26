@@ -7,6 +7,7 @@ import * as B from './brain.js';
 import * as R from './records.js';
 import { sleep, clean, StopError, isWebUrl, host, oneAtATime, retainJob } from './util.js';
 import { def } from './settings.js';
+import { GREY } from './moves.js';
 
 export const Loop = {
   // ---------------------------------------------------------------- WORK LOOP (Boba dispatches)
@@ -135,10 +136,11 @@ export const Loop = {
         this.ui.log('📮', n === 1 ? `Checking in with Boba about ${project}...` : `Reporting run ${n - 1} to Boba and asking what's next...`);
         const page = await chrome.tabs.get(workTabId).then((x) => ({ url: x.url, title: x.title })).catch(() => null);
         await this.holdIfPaused(); this.check();
-        this.move?.('ai', 'ask', `Run ${n}: asked Boba for the next task`, { who: 'Boba' });
+        const lr = { loop: lid, run: n, of: runs };            // 6.5.3: each run drawn as a part of the loop's ring
+        this.move?.('ai', 'ask', `Run ${n}: asked Boba for the next task`, Object.assign({ who: 'Boba' }, lr));
         const reply = await this.checkInWithBoba(boba, { project, note, prev: n === 1 ? prev : null, last, n, runs, page, rules: this.rulesForBoba() });
         this.move?.('ai', reply && (reply.task || reply.none) ? 'answer' : 'noanswer', reply && reply.none ? `Boba: nothing to do right now${reply.reason ? ' (' + B.oneLine(reply.reason, 80) + ')' : ''}`
-          : reply && reply.task ? `Boba: ${B.oneLine(reply.task, 160)}` : 'Boba gave no task', { who: 'Boba' });
+          : reply && reply.task ? `Boba: ${B.oneLine(reply.task, 160)}` : 'Boba gave no task', Object.assign({ who: 'Boba', status: reply && reply.none ? 'NONE' : '', color: reply && reply.none ? GREY : '' }, lr));
         await this.holdIfPaused(); this.check();
         if (reply.none) {
           endReason = 'Boba says there is nothing to do' + (reply.reason ? ': ' + reply.reason : '');
@@ -181,6 +183,9 @@ export const Loop = {
       try {
         await this.silk.append('SPIDER', 'RESULT', `LOOP ${lid} END :: ${results.length} runs, ${ok} done - ${clean(endReason || 'ended', 200)} [${status}]`);
       } catch (e) { /* silk broken */ }
+      // 6.5.3: the loop's own end, back from Boba's thread (run 0): the ring's open run closes, stopped where STOP stopped it
+      if (lid) this.move?.('ai', 'result', `Boba loop ${lid} ${status}: ${results.length} run${results.length === 1 ? '' : 's'}, ${ok} done${endReason ? ' (' + B.oneLine(endReason, 90) + ')' : ''}`,
+        { who: 'Boba', loop: lid, run: 0, status, color: status === 'DONE' ? 'done' : 'error' });
       await this.endBrain();
       // The loop is over before the panel hears it (as in 6.3): the status below re-enables Go only
       // when looping is false. (runLoop's finally lets the job marker go and says it again.)

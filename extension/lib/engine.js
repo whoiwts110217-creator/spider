@@ -32,6 +32,7 @@ import { resolveControl, targetFrom } from './semantic-controls.js';
 import * as P from './policy.js';
 import { debug } from './debug.js';
 import { makeMove, stationOfRoute } from './moves.js';
+import { CHANNELS as FROM_AFAR } from './remote.js';
 
 const MODE_WORD = { ask: 'Question', research: 'Research', crawl: 'Read site', do: 'Task' };   // (6.5: the start and end moves)
 
@@ -546,9 +547,10 @@ export class Engine {
         this.ui.log('⚠', 'Could not save the current step. Recovery may be incomplete.');
       }
     };
-    this.signal({ state: 'thinking', tid: this.tid, task, step: 0, cap: 'Starting', next: '', last: '', made: [], route: '', waitWhy: '', waitSetting: '', source: ctx.source, selftest: !!opts.selftest });
-    this.move('', 'start', `Task ${this.tid}${ctx.source && ctx.source !== 'panel' ? ' (from ' + ctx.source + ')' : ''}: ${task}`,
-      { from: ctx.source || (opts.from ? 'remote:' + opts.from : 'panel') });   // 6.5.1: only what started a task counts into its picture
+    this.signal({ state: 'thinking', tid: this.tid, task, step: 0, cap: 'Starting', next: '', last: '', made: [], route: '', waitWhy: '', waitSetting: '', plan: [], planStop: '', planCut: [], source: ctx.source, selftest: !!opts.selftest });
+    const fromWord = ctx.source && ctx.source !== 'panel' ? ctx.source : opts.from ? FROM_AFAR[opts.from] || opts.from : '';   // 6.5.3: a task from afar says so
+    this.move('', 'start', `Task ${this.tid}${fromWord ? ' (from ' + fromWord + ')' : ''}: ${task}`,
+      { from: ctx.source || (opts.from ? 'remote:' + opts.from : 'panel'), loop: opts.loop || '', run: opts.run || 0 });   // 6.5.1: only what started a task counts into its picture (6.5.3: a loop's run says which)
     try {
       await this.holdIfPaused(); this.check();
       this.ui.status('Starting', 'work');
@@ -660,9 +662,10 @@ export class Engine {
             const why = this.settings.planDone === false ? 'finishing in the same reply as a plan is switched off' : await this.plannedFinish(ctx, task, q.action);
             if (why) { delete q.action; q.why = why; }
           }
-          if (q.action) action = q.action;
+          if (q.action) { action = q.action; this.signal({ plan: ctx.queue.map((x) => x.desc), planStop: '', planCut: [] }); }   // 6.5.3: the plan ahead, one less
           else {
             ctx.planStop = q.why;
+            this.signal({ plan: [], planStop: q.why, planCut: [q.desc].concat(ctx.queue.map((x) => x.desc)) });   // 6.5.3: the steps it stopped, not done
             ctx.queue = [];
             this.ui.log('🧩', `Stopped the AI's plan before its step ${q.n}: ${q.why}. Asking it about the page as it is now.`);
             await this.silk.append('SPIDER', 'NOTE', `TASK ${this.tid} PLAN STOPPED before step ${q.n} :: ${clean(q.why, 150)}`);
@@ -710,6 +713,7 @@ export class Engine {
           if (plan.length > 1) {
             ctx.queue = plan.slice(1).map((a, i) => this.planItem(a, obs, info, i + 2));
             ctx.planFrom = ctx.history.length;
+            this.signal({ plan: ctx.queue.map((x) => x.desc), planStop: '', planCut: [] });   // 6.5.3: the plan ahead, in the panel and on SPHERE
             this.ui.log('🧩', `${ctx.chat.label()} planned ${plan.length} steps at once. Spider checks each one against the page before doing it.`);
             await this.silk.append('SPIDER', 'NOTE', `TASK ${this.tid} PLAN ${plan.length} steps from one reply`);
           }
@@ -898,7 +902,9 @@ export class Engine {
         this.ui.status('Working', 'work');
         this.signal({ state: B.capOf(action.action), cap: B.capLabel(action.action), waitWhy: '', waitSetting: '' });
         const station = action.action === 'done' ? '' : stationOfRoute(B.routeOf(action.action));
-        if (station) this.move(station, 'step', desc, { reuse: from === 'skill' });     // 6.5.1: a learned step used again carries a gold star
+        // 6.5.3: each tool found or checked is a dot of its own at Tools (Find tools)
+        const toolWho = (action.action === 'remember_tool' || action.action === 'check_tool') && action.name ? clean(String(action.name), 40) : '';
+        if (station) this.move(station, 'step', desc, { reuse: from === 'skill', who: toolWho });     // 6.5.1: a learned step used again carries a gold star
         this.spawned = [];
         if (!off && ((this.settings.learn !== false && !opts.noLearn) || ctx.queue.length || ctx.recipe)) ctx.bodyBefore = await this.work.dom('body').catch(() => '');   // to see what this step makes appear
         const tAct = Date.now();
@@ -942,7 +948,12 @@ export class Engine {
         ctx.history.push(`${step}. ${desc} -> ${result.split('\n')[0].slice(0, 120)}`);
         sigs.push(desc + '|' + result.slice(0, 60));
         this.signal({ last: result.split('\n')[0].slice(0, 220), made: ctx.made.slice(-6) });
-        if (station) this.move(station, /^FAILED|^BLOCKED|^ERROR/.test(result) ? 'failed' : 'result', result.split('\n')[0], { reuse: from === 'skill' });
+        if (station) {
+          const bad = /^FAILED|^BLOCKED|^ERROR/.test(result);
+          // 6.5.3: a checked tool is green when everything it needs is on this PC, amber when it needs something first
+          const checked = action.action === 'check_tool' && !bad ? (/: AVAILABLE\b/.test(result) ? 'done' : /: MISSING\b/.test(result) ? 'waiting' : '') : '';
+          this.move(station, bad ? 'failed' : 'result', result.split('\n')[0], { reuse: from === 'skill', who: toolWho, color: checked || undefined });
+        }
         await this.afterStep(ctx, action, el, obs, info, result, desc, replaying);
         await remember(info.url);
         const gap = Number(this.settings.stepDelayMs) || 0;
@@ -959,7 +970,7 @@ export class Engine {
       // The final state goes out BEFORE Spider says it is free, so nothing (SPHERE, the
       // panel, a test) ever sees "thinking" on a task that has already ended.
       this.signal({ state: status === 'DONE' ? 'done' : (status === 'FAILED' ? 'error' : 'idle'), cap: status, result: note.slice(0, 300), next: '', route: '', waitWhy: '', waitSetting: '' });
-      this.move('', 'end', `Task ${this.tid} ${status}${note ? ': ' + note : ''}`, { status });
+      this.move('', 'end', `Task ${this.tid} ${status}${note ? ': ' + note : ''}`, { status, loop: opts.loop || '', run: opts.run || 0 });
       this.crawlStop();                           // (the spider has its last word: done, a problem, or stopped, and leaves)
       // 6.4: guesses settled, what the task taught saved and the cut-off record cleared BEFORE Spider says it
       // is free, so a task started the moment this one ends finds the skill this one taught (before 6.4 they
@@ -1069,19 +1080,23 @@ export class Engine {
   batchMax() { return Math.max(1, Math.min(20, Math.round(Number(this.settings.batchSteps) || 1))); }
 
   // A planned step, with the control it means (found again by its role and words, never by number).
+  // 6.5.3: with its words as planned (a secret the AI would type is blanked, as everywhere: Settings, Protections).
   planItem(a, obs, info, n) {
     const it = { action: a, n, url: info.url, target: null, bad: '' };
+    let el = null;
     if (a.id != null && Number.isFinite(a.id) && !B.OFF_PAGE.has(a.action)) {
-      const el = (obs.items || []).find((e) => e.id === a.id);
+      el = (obs.items || []).find((e) => e.id === a.id) || null;
       if (el) it.target = targetFrom(el); else it.bad = `there was no [${a.id}] on the page`;
     }
+    const secret = P.categorize(a, el) === 'secret' && this.settings.secretsOutOfRecords !== false;
+    it.desc = clean(B.describe(secret ? Object.assign({}, a, { text: '••••••' }) : a, el), 160);
     return it;
   }
 
   // The next planned step, if it still fits the page as it is now; else why the plan stops here.
   nextPlanned(ctx, obs, info, result) {
     const q = ctx.queue.shift();
-    const stop = (why) => ({ why, n: q.n });
+    const stop = (why) => ({ why, n: q.n, desc: q.desc });
     if (/^(FAILED|NOT DONE|BLOCKED|SKIPPED)/.test(result)) return stop('the step before it did not work');
     if (/EXPECTED NOT SEEN/.test(result)) return stop('the page did not show what you expected');
     if (q.bad) return stop(q.bad);
@@ -1094,7 +1109,7 @@ export class Engine {
       a.id = pick.id;
     }
     a.why = `${a.why || 'part of the plan'} (planned step ${q.n})`;
-    return { action: a, n: q.n };
+    return { action: a, n: q.n, desc: q.desc };
   }
 
   // Does the page show this text (or a box hold it)? Looks for up to about 2 seconds.

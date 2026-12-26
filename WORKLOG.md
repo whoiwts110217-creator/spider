@@ -1174,3 +1174,121 @@ timed; the film started on this read's 14 moves and handed back to live when sto
   Making it found finding 8 (the outline nearly gone on arrival) and two things in the demo itself: the form filled
   a corner of a 1600-pixel recording, so the two runs are now cropped to the form and stacked; and Chrome refused a
   Settings window mostly off its screen.
+
+# Spider 6.5.3 (2026-12-26, branch spider/6.5.3-every-screen on top of spider/6.5.2-checked = 0ead7f4): every mode on the board
+
+- Why: the owner's "Yes and continue" (12-26), after 6.5.2 was pushed. The 6.5.2 fit check held every engine event
+  up to "Spider at work" and listed what still showed as one step or not at all: Research's sources and passages,
+  the tools Find tools records, the Boba loop's runs, the AI's plan ahead (the panel lit only the step it was on;
+  SPHERE showed nothing), and a command from afar (heard, then nothing until the task's own moves). The owner's
+  Christmas ask: "I want visuals of everything spider does". Rule kept: motion follows real events, never
+  decoration.
+- Research (`lib/engine-research.js`): the search is a read out to Page (who `search`) and its result ("The search
+  found 4 results", or failed). Each result's site (`host`) is a who-dot of its own:
+  - read when Spider fetches it;
+  - result (green) with its characters;
+  - result in grey (`GREY`) when the text is under "Least text a page needs to be used";
+  - skipped (grey) for your site lists (`P.siteAllowed`) or robots.txt;
+  - failed (red) with the error.
+
+  After `bm25Top`, a new act `kept` (in, done) per page: "Kept 2 passages from example.com for the AIs" with
+  `count`. `MoveLog.keptFrom` counts them; a click on Page says "Passages kept for the AIs: 3 from 2 pages
+  (a.test, b.test)". `askOne` takes a note: "Asked Claude with 6 passages from 3 pages".
+- Find tools (`lib/engine.js`): remember_tool and check_tool steps carry `who` = the tool's name, so each tool is
+  its own dot at Tools. A check_tool result is coloured by what it found: AVAILABLE → `done`, MISSING → `waiting`.
+  `satellite()` (lib/moves-draw.js) has two new answers:
+  - `needs` (amber: a `waiting` move coming back in; a wait for you goes out, so it stays lit);
+  - `found` (a Tools answer in the Tools colour, not checked yet).
+
+  `MoveLog.toolsLine()` lists them for a click on Tools: "csv-count (ready to run)".
+- The Boba loop (`lib/engine-loop.js`, `lib/moves.js`): moves carry `loop`, `run` and `of`:
+  - each run's ask and answer, and its task's start and end;
+  - Boba's "nothing to do" answer is `status: 'NONE'` in grey;
+  - the loop's own end is a new move: a result at AI from Boba, run 0, with its status.
+
+  `MoveLog.loopNote()` keeps `this.loop` = { id, of, runs: [{ n, state, task }], ended }. A run's state goes
+  asking → working → done, failed, stopped or needs, or nothing. The loop's end closes the run still open:
+  stopped when STOP stopped it. `newTask` keeps the record for the loop's own runs and drops it for any other
+  task. `lightNow()` has two new keys:
+  - `loop:…` between runs: "Boba loop: run 2 of 5 done; next check-in with Boba · 4 s";
+  - `loopend:…` at the end: "Boba loop done · 2 runs, 2 done, then Boba had nothing to do", or "Boba loop
+    stopped at run 1 · 1 run, 0 done".
+
+  A run counts as the loop counts it, a task Boba gave: `task` is set on the run's start. `drawLoop()` draws the
+  ring at the AI station's radius plus 4.5 px (7 px big):
+  - one part per run; parts for the runs still to come while the loop runs, faint, up to `of`, at most 24;
+  - lit (glow) while a run works, then green, red, amber or grey;
+  - a bar across where it stopped.
+
+  The panel's light ticker also runs between runs while `engine.looping`.
+- The plan ahead (`lib/engine.js`, `lib/steps.js`, `panel.js`, `sphere.js`): `planItem` words each planned step as
+  it was planned (`B.describe`, a secret blanked as in the step's own words when `secretsOutOfRecords` is on). The
+  live signal carries `plan` (the steps still ahead):
+  - when the AI plans several steps;
+  - after each planned step is taken;
+  - with `planStop` and `planCut` (the steps it stopped) when Spider stops the rest.
+
+  `track()` keeps `tl.ahead`, and adds the stopped steps to the list as `cut` ("not done: plan stopped", with why
+  in the title). Steps still ahead when the task ends become `left` ("not done: task ended"). Both are in CLOSED,
+  so the next step never reopens them. The panel shows four planned steps dimmed and italic, then "and N more
+  planned". SPHERE's new "The AI's plan ahead" box shows the steps (next, then…), or the stopped steps struck
+  through with "Spider stopped the AI's plan here: …".
+
+  The phone's live feed and the SPHERE website read named fields of the live state, so they are told nothing new
+  (checked in `lib/live.js` see() and `shareSphere`).
+- Commands from afar (`panel.js`, `lib/remote.js`, `lib/engine.js`):
+  - `silkRemote` now says whether the ledger line was written. If it was, `noteWritten` makes a new act `noted`
+    at Spider (a green ring): "Written in the ledger: do from your phone", or "a refused command".
+  - `RemoteLink` has a new hook `onReplied(text, ok)` after the answer is posted (a broken hook never stops the
+    link). The panel makes it a `sent` move out to Phone with who = the channel: "Answered your phone: Starting
+    the task…", red if the topic did not take it. The SPHERE website's answers come back the same way.
+  - Spider's own SPHERE page gets no answer move: its answer stays on this PC.
+  - The task's start names the channel (`CHANNELS` from lib/remote.js): "Task T-0012 (from your phone): …".
+- Key and words:
+  - the key has a fourth line (Research, Find tools, the Boba loop);
+  - "amber: needs something first" and "nothing there to use" are new on the first line;
+  - "What leaves this PC" adds answers and the ledger ring;
+  - `ACTS.sent` adds answers. 30 acts.
+- Also:
+  - the bay: the map's "Spider at work" entry, five tips (Research, Boba loop, Find tools, two in "any") and the
+    history;
+  - LEGO: UI-MOVES and AG-MISSION name the new functions (`make_lego.py --check` ok);
+  - INSTRUCTIONS.txt: PART 10 is now the 6.5.3 check, with S33 a-e;
+  - IDEAS.md: what 6.5.3 delivered is marked, and a new row, 6.5.5 "Every screen", holds what moved from 6.5.3:
+    the SPHERE website and phone (needs the owner's yes: the website deploys from main), Look's words
+    (Windows-only), the helper and Mission Control nodes, a pulse for a whole Python run (no signal during a run),
+    a ripple on a slow page, 3D moves, a phone companion page and the "reader saw nothing" alarm.
+- A look at the five pictures in the lab's Chrome (stills of the panel and SPHERE, before the full lab) found
+  three things, fixed:
+  1. SPHERE's plan box still said "It asks the AI about the page as it is now" after the task had ended. It now
+     says "The task has ended."
+  2. The key's "What leaves this PC" line did not name the new answer bead or the ledger's green ring.
+  3. The panel's light stopped counting seconds between a Boba loop's runs (its ticker ran only during a task).
+     It now runs while the loop runs.
+  The stills: Research's dots at Page and the kept beads; the tools' dots at Tools; the ring mid-loop (run 1
+  green, run 2 lit, run 3 faint), done (green, green, grey: "Boba loop done · 2 runs, 2 done, then Boba had
+  nothing to do") and stopped (red with a bar: "Boba loop stopped at run 1 · 1 run, 0 done"); SPHERE's box with
+  the stopped step struck through; and the four remote moves ("From your phone: status", "Written in the
+  ledger: status from your phone", "Answered your phone: Spider is idle…"). A screenshot of the panel timed out
+  once in that look; a second look showed the panel answering at once (0.0 s) after the command: the lab's
+  browser, not Spider.
+- The first full lab run found two older tests asserting the old picture, not a fault in Spider:
+  - test 93 took the step list's last row as the step that waits: now the AI's planned steps follow it;
+  - test 98zb took the command from afar as the newest move: now the ledger's ring follows it.
+
+  Both now check the row that waits (and that only planned steps follow it) and the order (heard, then
+  written). Re-run, both OK; then the full lab again, for the evidence file (only a full run writes it).
+- Found on the way: `MoveLog.state()` would have had two `kept` keys (the log's count, and passages per page); the
+  second would have replaced the first and broken the Debug page's and panel's "kept" counts. Renamed to
+  `keptFrom` before anything shipped. In lab test 87, opening SPHERE after the work page put SPHERE in front and the
+  task ran on it ("Nothing left to do on the shifty page"): the test now opens SPHERE first.
+- Verification (Linux lab only; nothing has run on Windows):
+  - `python -W default -m unittest tests.test_helper tests.test_spider2` = 147 run in 1048 s, OK, 3 skipped (no
+    tkinter), with tests 93 and 98zb updated. The first full run (147 run in 1048 s) failed only those two, as
+    above; it ran on the same extension code.
+  - Lab evidence 6.5.3: 112 records, 101 passed, none failed, 11 "not tested here" (9 Windows-only, plus DK-NOTE
+    and DK-CONFIG). UI-CRAWL: "the spider was there first (walked 45 ms, walked 44 ms)".
+  - Before it, lab tests on the changed parts: 10 and 43 (15.3 s), 32 and 36 (35.5 s), 87 (13.5 s after two
+    test fixes, above), 98t: OK.
+  - Node 184/184 in 13 files; `node tests/test_stability.mjs`: 46 checks, 0 unmet; helper 36/36;
+    `make_lego.py --check` ok.

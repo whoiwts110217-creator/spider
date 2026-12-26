@@ -770,7 +770,7 @@ Open it: click "Debug" at the bottom of Spider (or the DEBUG link on the Setting
  - The red STOP at the top right stops everything, like the one in the panel.
 
 
-PART 10 - CHECK 6.5.2 ON YOUR PC (about 35 minutes; this is how we know it works on the HP)
+PART 10 - CHECK 6.5.3 ON YOUR PC (about 40 minutes; this is how we know it works on the HP)
 ------------------------------------------------------------------------------------------
 S1. Click "Settings" at the bottom of Spider. The top should say
        "Every protection is at its safest".
@@ -899,8 +899,8 @@ S29. (6.5) Click Do it and type a small task on a page you know, such as  Open e
     Settings, Look and feel: switch "Spider at work: a picture of every move" off: the picture
     goes. Switch it back on.
 S30. Click "Prove it on this PC" once more (it now also proves the 5.0, 5.2, 6.0, 6.1, 6.2, 6.3,
-    6.4, 6.5 and 6.5.1 pieces; 6.5.2 adds no new piece), then click "Report a problem", type
-    "6.5.2 checks", and send me the file (or tell me which step did not do what it says).
+    6.4, 6.5 and 6.5.1 pieces; 6.5.2 and 6.5.3 add no new piece), then click "Report a problem", type
+    "6.5.3 checks", and send me the file (or tell me which step did not do what it says).
 S31. (6.5.1) Do S29's task again and keep SPHERE open next to the panel. When the card asks for your
     yes, look at the line above "Spider at work" in both: "Waiting for you · 12 s", and the seconds
     count up while nothing moves. Click Allow until it is done: the line says "Done in ... s". Click
@@ -917,6 +917,27 @@ S32. (6.5.2) Settings, Look and feel, "How fast the page spider walks": if it sa
     "What it leaves as it is (15)": click one link and the page goes to that setting, in the
     middle of the window, still outlined in orange when it gets there. Last, make the Spider panel as narrow as Chrome lets it: the tabs
     under "Prove it on this PC" show whole words (two lines where they must), never "Resear...".
+S33. (6.5.3) Every mode on "Spider at work". Keep SPHERE open next to the panel for each:
+    a. Research: ask something with 3 pages. At Page, one dot for the search and one for each site:
+       green when read, grey when a rule said no or the page had too little text, red when it could
+       not be read. Green beads come back from the pages it kept passages from ("Kept 2 passages
+       from ... for the AIs"). Click Page: the line counts the passages and names their pages.
+    b. Find tools: ask it to find a tool for something (for example "find a tool that counts the rows
+       of a CSV"). Each tool it records is a dot at Tools: green once it is checked and everything it
+       needs is on this PC, amber when something is missing. Click Tools for the list.
+    c. Boba loop (if you use Boba): start one with 3 runs. A ring around AI has 3 parts, lit while each
+       run works, green when done. Between runs, the line above the picture says "Boba loop: run 1 of
+       3 done; next check-in with Boba". Press STOP during a run: that part goes red with a bar
+       across it, and the line says "Boba loop stopped at run ...".
+    d. A plan: in Settings, AI brain, "Steps the AI may plan in one reply" is 6 as Spider ships. Give
+       a task with a form (S29's). While it runs, the step list shows the planned steps still to come,
+       dimmed; each one done leaves. SPHERE shows them under "The AI's plan ahead". A step Spider
+       stopped stays struck through; point at it for why.
+    e. From your phone (PART 11): send "status". On "Spider at work": a bead in from Phone (heard),
+       a green ring at Spider ("Written in the ledger: status from your phone") and a bead back out
+       to Phone ("Answered your phone: ..."). With "Start tasks from afar" on, "<your PIN> do ..."
+       also shows "Task T-... (from your phone)": the answer says it started, the task's end says
+       how it went.
 
 
 PART 11 - CONTROL SPIDER FROM YOUR PHONE (6.0, once, 5 minutes)

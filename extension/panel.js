@@ -251,17 +251,23 @@ function whyWaiting(live) {
 
 function trackSteps(live) { TL.track(steps, live); renderSteps(); }
 
+// 6.5.3: after the steps, the AI's plan ahead (the steps it planned in one reply, not done yet), dimmed; a planned
+// step Spider stopped, or one the task ended before, stays in the list marked not done.
+const AHEAD_SHOWN = 4;
 function renderSteps() {
   const ol = $('#m_timeline');
   if (!ol) return;
-  ol.replaceChildren(...steps.list.slice(-6).map((x) => {
+  const row = (x) => {
     const li = el('li', 't-' + x.st);
     li.dataset.route = x.route || '';
     const rt = B.ROUTES[x.route];
-    li.title = (rt ? rt.word + ': ' : '') + x.text + (x.out ? '\n' + x.out : '');
-    li.append(el('span', 'tn', '#' + x.n), el('span', 'tt', x.text), el('span', 'to', TL.STEP_WORD[x.st] || x.st));
+    li.title = (rt ? rt.word + ': ' : '') + x.text + (x.out ? '\n' + x.out : '') + (x.st === 'planned' ? "\nPlanned by the AI in the same reply: Spider checks it against the page before doing it." : '');
+    li.append(el('span', 'tn', x.n ? '#' + x.n : '·'), el('span', 'tt', x.text), el('span', 'to', TL.STEP_WORD[x.st] || x.st));
     return li;
-  }));
+  };
+  const ahead = steps.ahead.slice(0, AHEAD_SHOWN).map((text) => row({ n: 0, text, route: '', st: 'planned', out: '' }));
+  if (steps.ahead.length > AHEAD_SHOWN) ahead.push(el('li', 't-planned more', `and ${steps.ahead.length - AHEAD_SHOWN} more planned`));
+  ol.replaceChildren(...steps.list.slice(-6).map(row), ...ahead);
 }
 
 // The task's evidence: its lines in the silk ledger (every step, every yes and no, every result).
@@ -515,7 +521,7 @@ function movesWords() {
 // the picture is not redrawn), and while a task runs it tells SPHERE the panel is still here ("beat"), so SPHERE
 // can say "Unknown" instead of "working" when the panel goes quiet (closed, asleep). Stops when neither runs.
 let movesTimer = 0, movesBeatAt = 0, movesWorker = null;
-const movesNeed = () => movesOn() && (movesLog.active || !!(movesView && movesView.film));
+const movesNeed = () => movesOn() && (movesLog.active || !!(movesView && movesView.film) || !!(movesLog.loop && !movesLog.loop.ended && engine && engine.looping));   // (6.5.3: between a Boba loop's runs the light keeps counting)
 // The beat comes well within SPHERE's wait (Settings: "Seconds without a word ..."): a third of it, 1 to 5 s, on the
 // once-a-second tick (every 5 s as Spider ships, every 2 s at the 5 s minimum).
 const movesBeatEvery = () => Math.max(1000, Math.min(5000, (Number(settings.movesQuietSec) || 20) * 1000 / 3));
@@ -1829,7 +1835,21 @@ async function followRemoteLock(changes) {
 }
 
 async function silkRemote(summary) {
-  try { if (silk && silk.writable()) await silk.append('REMOTE', 'DECISION', summary); } catch (e) { /* the ledger is locked: the log still says it */ }
+  try { if (silk && silk.writable()) { await silk.append('REMOTE', 'DECISION', summary); return true; } } catch (e) { /* the ledger is locked: the log still says it */ }
+  return false;
+}
+
+// 6.5.3: a command from afar, as four moves told apart: heard (the command, in from Phone), written (the ledger
+// line, at Spider), started (the task's own start, "from your phone") and answered (the reply going back, out to
+// Phone: it says Spider started, not that the task is done; the task's end and its alert say how it went).
+function noteWritten(ok, what, where) {
+  if (ok) engine.move('', 'noted', `Written in the ledger: ${what} from ${where}`);
+}
+function noteAnswered(channel, text, ok) {
+  if (channel === 'page') return;                    // (Spider's own SPHERE page: the answer stays on this PC, nothing travels)
+  const where = RM.CHANNELS[channel] || channel;
+  engine.move('phone', 'sent', ok ? `Answered ${where}: ${clean(String(text || '').split('\n')[0], 120)}` : `An answer ${where} did not take`,
+    { who: where, color: ok ? '' : 'error' });
 }
 
 // What came in, said safely: an answer's words are never written down, only how long it was.
@@ -1852,14 +1872,14 @@ async function runRemote(text, channel) {
     const d = verdict.setting && SET.def(verdict.setting);
     log('📵', `From ${where}: ${said} - not done: ${verdict.why}.`);
     debug('remote', 'refused', { channel, cmd: c.cmd || c.word, why: verdict.why, setting: verdict.setting || '' }, 1);
-    await silkRemote(`REFUSED from ${channel}: ${said} :: ${verdict.why}`);
+    noteWritten(await silkRemote(`REFUSED from ${channel}: ${said} :: ${verdict.why}`), 'a refused command', where);
     return `Not done: ${verdict.why}.` + (d ? ` (Settings, Remote control: "${d.label}")` : '');
   }
   let out;
   try { out = await doRemote(c, channel); } catch (e) { out = 'Spider hit a problem with that: ' + String((e && e.message) || e); }
   log(CHANNEL_ICON[channel] || '📱', `From ${where}: ${said} - ${out}`);
   debug('remote', 'done', { channel, cmd: c.cmd, out: clean(out, 160) }, 1);
-  await silkRemote(`${c.cmd.toUpperCase()} from ${channel}${c.arg && c.cmd !== 'answer' ? ': ' + clean(c.arg, 160) : ''} :: ${clean(out, 200)}`);
+  noteWritten(await silkRemote(`${c.cmd.toUpperCase()} from ${channel}${c.arg && c.cmd !== 'answer' ? ': ' + clean(c.arg, 160) : ''} :: ${clean(out, 200)}`), c.cmd, where);
   return out;
 }
 
@@ -2032,6 +2052,7 @@ function sphereChannel(sender) {
 
 function startRemote() {
   remote = new RM.RemoteLink({ settings: () => settings, onCommand: (text, ch) => runRemote(text, ch), log,
+    onReplied: (text, ok) => noteAnswered('phone', text, ok),            // 6.5.3: the answer going back, a move of its own
     debug: (what, data, lvl) => debug('remote', what, data, lvl) });
   // The live feed (6.1): only from the panel that listens, only to your command topic, only while
   // "Take commands from your phone" is on and "Live feed of each step to your phone" says so.
@@ -2061,7 +2082,7 @@ function startRemote() {
     const ch = sphereChannel(sender);
     if (!ch) return undefined;
     runRemote(String(m.command || '').slice(0, 300), ch)
-      .then((text) => reply({ ok: true, text: text || '' }), (e) => reply({ ok: false, text: String((e && e.message) || e) }));
+      .then((text) => { reply({ ok: true, text: text || '' }); if (text) noteAnswered(ch, text, true); }, (e) => reply({ ok: false, text: String((e && e.message) || e) }));
     return true;                                   // the answer comes later
   });
 }

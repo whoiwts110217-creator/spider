@@ -775,6 +775,29 @@ function renderTrail() {
   }));
 }
 
+// 6.5.3: the AI's plan ahead: the steps it planned in one reply that Spider has not done yet (each one done leaves
+// the list; Spider checks each against the page first), and where Spider stopped the rest, with why. From the
+// engine's live state only: nothing here is guessed.
+function renderPlan(l) {
+  const box = $('#m_planbox');
+  if (!box) return;
+  const ahead = Array.isArray(l.plan) ? l.plan : [], cut = Array.isArray(l.planCut) ? l.planCut : [];
+  const ended = ENDED.has(l.state), stopped = !ahead.length && !!l.planStop && cut.length > 0;
+  box.classList.toggle('hidden', !ahead.length && !stopped);
+  if (!ahead.length && !stopped) return;
+  const list = ahead.length ? ahead : cut, off = ended || stopped;
+  $('#m_plan').replaceChildren(...list.slice(0, 8).map((t, i) => {
+    const li = el('li', off ? 'cut' : '');
+    li.append(el('b', '', i === 0 && !off ? 'next' : 'then'), document.createTextNode(clean(t, 160)));
+    li.title = String(t);
+    return li;
+  }), ...(list.length > 8 ? [el('li', off ? 'cut' : '', `and ${list.length - 8} more`)] : []));
+  const n = ahead.length;
+  $('#m_planwhy').textContent = stopped ? `Spider stopped the AI's plan here: ${clean(l.planStop, 160)}.${ended ? ' The task has ended.' : ' It asks the AI about the page as it is now.'}`
+    : ended ? `The task ended before ${n === 1 ? 'this planned step' : `these ${n} planned steps`}.`
+    : `${n} step${n === 1 ? '' : 's'} the AI planned in the same reply, not done yet. Spider checks each against the page before doing it.`;
+}
+
 function renderWorkers() {
   const box = $('#m_workers');
   if (!box) return;
@@ -999,6 +1022,7 @@ R.listen((m) => {
       workers.clear(); trail = []; asked.clear(); renderWorkers(); renderTrail();
     }
     if (m.ran) noteStep(live, 0);
+    renderPlan(live);
     renderMission();
     const tnode = live.tid ? 'task:' + live.tid : null;
     if (live.state === 'done' && prev.state !== 'done' && tnode) flash.set(tnode, { at: performance.now(), color: pal.green });

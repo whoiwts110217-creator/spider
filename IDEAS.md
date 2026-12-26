@@ -56,7 +56,8 @@ without silently removing or re-restricting**. After 10.0: the Hype Star tools (
 | 6.5 | Every move on screen | ✅ Delivered: one event-to-picture map for the panel and SPHERE ("Spider at work"): every move as a bead between Spider and the place it went, the gate while Spider waits for you, the pause mark, the end, the moves in words and a key (R) |
 | 6.5.1 | Every move, everywhere | ✅ Delivered: the light (what Spider does and for how long, never from motion; "Unknown" on SPHERE when the panel goes quiet), a thread per AI, reader and channel, the clock face, gold on a learned step used again, guesses dotted until settled, STOP freezes every bead, a refused command stops at the gate, the stage clock and the Stop timing, the film of the last task, and the promise check (nothing silently removed or re-restricted, in CI) (R, C) |
 | 6.5.2 | Checked against every ask | ✅ Delivered: the owner's fit check (every release 4.0 to 6.5.1 compared, nothing ever silently narrowed; speed against 4.3; every page at 420 and 683 px; every engine event against the picture) and its fixes: the page spider keeps pace and walks ahead (about 0.03 s a step, 6.5.1's Normal cost up to 2.4 s a task), "Fully autonomous" names all 15 things it leaves alone, "Installing Python packages" counted as a protection, site memory's two fixed limits as settings, what leaves the PC drawn (pictures, live messages, what the website is told) and Spider's own brain's steps, narrow windows fixed. The plan moved down one: what was 6.5.2 is 6.5.3, what was 6.5.3 is 6.5.4 (the fit check came first) |
-| 6.5.3 | Every move, on every screen | The SPHERE website and the phone on the same map (coarse, after your yes); the rest of the modes on the board (research passages, tools found, Look's words, the helper and Mission Control blinking on real messages, the plan's steps on SPHERE, a pulse for a whole Python run, a ring per Boba run, a ripple on a slow page); four events told apart (acknowledged, ledger receipt, start, result) (R, Y) |
+| 6.5.3 | Every mode on the board | ✅ Delivered: Research site by site (the search, a dot per site, green read, grey a rule said no or too little text, red could not read, the passages kept drawn back from their page), Find tools tool by tool (a dot per tool, green ready to run, amber needs something first), the Boba loop run by run (a ring around AI that stays across the runs, a bar where STOP stopped it, the light speaks for the loop between runs), the AI's plan ahead in the panel and on SPHERE (stopped steps struck through, with why), and a command from afar as four moves told apart (heard, written in the ledger, started, answered) (R, Q) |
+| 6.5.5 | Every screen | Moved here from 6.5.3, said openly: the SPHERE website and the phone on the same map (coarse; the website deploys from its main branch, which needs the owner's yes), Look's words (Windows-only, not testable in the lab), the helper and Mission Control blinking on real messages, a pulse for a whole Python run (the helper sends no signal during a run: nothing real to draw yet), a ripple on a slow page, the moves in SPHERE's 3D, a phone companion page, a "reader saw nothing" alarm (R, Y) |
 | 6.5.4 | The page spider, natural | Walk speed from the real step time, legs that plant and a body that turns before the click, disappearances across navigation and sleep found and fixed; find words across a whole site (R) |
 | 6.6 | One Spider | The Singularity board: every Caveman Focus part on one web with its real state and evidence; who owns input; "Who am I"; the owner checklist, proof pages and HP test sheets; MILLENNIUM filtered to what needs work, its pieces changing colour live; a cut-off task drawn grey with its Resume knot (K, D, S, T, O) |
 | 6.7 | The cockpit | Gears beside every control, the status bubble, the action rail and continuity strip, a changes log (G, C, AC) |
@@ -164,7 +165,7 @@ value and its effect instead, and never lowers it.
 75. One shortcut, one place to approve updates, one view of what is running. *SH, HPC* 🔜 6.6
 76. Keep the HP and browser parts identifiable under one launcher. *SH, OD* 🔜 6.6
 77. Route each request to exactly one worker. *SH* ✅ 6.0 (swarm lanes; desktop goes through the helper)
-78. Four different events shown apart: message acknowledged, ledger receipt, task start, observed result. *SH* 🔜 6.5.3
+78. Four different events shown apart: message acknowledged, ledger receipt, task start, observed result. *SH* ✅ 6.5.3 (heard, written in the ledger, started "from your phone", answered; the observed result is the task's end and its alert)
 79. Spider Unified 1.3.0 "Whole-PC Eyes + Hands" appears on the Singularity board with its own evidence. *WC* 🔜 6.6
 80. The 1.3.0 shortcut / 1.2.2 map mismatch shown as a version conflict, not hidden. *WC* 🔜 6.6
 81. Mission Control host 0.56.0 (register says 0.54.0) shown with both numbers. *WC, D22 P12* 🔜 6.6
@@ -360,7 +361,7 @@ value and its effect instead, and never lowers it.
 239. No unwanted account interactions during a long run. *D19 P15* ✅ (approvals; money and delete always ask)
 240. A safe failure: every failure ends with what was done, what was not, and what to try. *D19 P15* ✅ 5.x (result card)
 241. Time each stage separately: send confirmed, first response, completion detected, approval, helper run, verification. *FX, SH* 🟡 6.5.1 (the stage clock: each answer timed, out to a station and back, per station on average, the last and the longest; send, first response and completion apart 🔜)
-242. Check whether a response was visible in the browser while the reader reported nothing (the 240-second zero-character case). *FX, SH, OD* 🔜 6.5.3 (a "reader saw nothing" alarm with a picture)
+242. Check whether a response was visible in the browser while the reader reported nothing (the 240-second zero-character case). *FX, SH, OD* 🔜 6.5.5 (a "reader saw nothing" alarm with a picture)
 243. Trace the four-minute Windows Storage delay to its stage. *OD, SH* 🖥 HP (the stage clock above makes it visible)
 244. A reliability page: last 50 jobs, pass rate, slowest stage, most common failure. *D19 P15, P16* 🔜 9.5
 
@@ -427,11 +428,11 @@ The rule since 5.0 stays: **motion follows real events, never decoration**. One 
 picture will drive the panel, SPHERE, the SPHERE website and the phone, so each move looks the same
 everywhere.
 
-293. One event-to-picture map (engine event → what moves, where, in what colour), shared by every view. *SSM §5* ✅ 6.5 (panel and SPHERE: Spider at work) / 🔜 6.5.3 (the SPHERE website and the phone)
-294. Idle: a soft blue presence; the page spider rests in its corner. *SSM §5* ✅ 5.2 (page spider idle) / 🔜 6.5.3 (panel and SPHERE)
-295. Researching: violet scanning across the sources being read. *SSM §5* 🔜 6.5.3
+293. One event-to-picture map (engine event → what moves, where, in what colour), shared by every view. *SSM §5* ✅ 6.5 (panel and SPHERE: Spider at work; 6.5.3 every mode) / 🔜 6.5.5 (the SPHERE website and the phone)
+294. Idle: a soft blue presence; the page spider rests in its corner. *SSM §5* ✅ 5.2 (page spider idle) / 🟡 6.5.1 (the light says "Resting: no task"; a soft presence 🔜 6.5.5)
+295. Researching: violet scanning across the sources being read. *SSM §5* 🟡 6.5.3 (each source a dot at Page, lit while it is read, then coloured by how it went; no scanning sweep: motion follows real events)
 296. Python running: a cyan pulse along the Python thread, with the script's name. *SSM §5* ✅ 6.5 (a cyan bead along the Python thread for each Python step, with its words)
-297. A tool or skill found: a new node appears where it was found. *SSM §5* 🔜 6.5.3
+297. A tool or skill found: a new node appears where it was found. *SSM §5* ✅ 6.5.3 (a dot of its own at Tools for each tool found; SPHERE's web has had a node per tool since 2.3)
 298. A skill chosen: its thread lights. *SSM §5* ✅ 6.5 (a replayed skill lights the Tools thread)
 299. A program error: the failing step and its block turn red where they are. *SSM §5* ✅ 6.5 (live: a step that did not work comes back red at its station, in the panel and on SPHERE; red in MILLENNIUM since 5.0)
 300. A capability proved: its MILLENNIUM block takes its recorded colour. *SSM §5* ✅ 5.0
@@ -439,15 +440,15 @@ everywhere.
 302. Task completed: a short completion effect, then the result is ready. *SSM §5* ✅ 5.2 (climb-away) / ✅ 6.5 (Spider rests in the colour of the end, in the panel and on SPHERE)
 303. Do it (a page task): the page spider walks to each element before the click. *DM (5.0 complaint)* ✅ 5.2
 304. Ask AIs: a thread from Spider to each AI page, lit while it waits, green when it answers. *DM* 🟡 6.5 (each AI asked is a bead out to the AI station and its answer a bead back, a dot per AI) / ✅ 6.5.1 (a thread and a dot per AI, lit while it waits, green when it answers)
-305. Research: passages drawn as they are collected, each tied to its page. *DM* 🔜 6.5.3
+305. Research: passages drawn as they are collected, each tied to its page. *DM* ✅ 6.5.3 (a green bead back from each page: "Kept 2 passages from example.com for the AIs")
 306. Read site: the web drawn as it is read, a spider per reader. *DM* ✅ 6.2 / 6.4
-307. Boba loop: each run a ring around the dispatcher; Stop shows where it stopped. *DM* 🟡 6.5 (each run asks Boba and its answer comes back as beads; a ring per run 🔜 6.5.3)
-308. Find tools: candidate tools appear and sort by readiness. *DM, SSM §7* 🔜 6.5.3
+307. Boba loop: each run a ring around the dispatcher; Stop shows where it stopped. *DM* ✅ 6.5.3 (a ring around AI, one part per run, kept across the runs; a bar across where STOP stopped it)
+308. Find tools: candidate tools appear and sort by readiness. *DM, SSM §7* ✅ 6.5.3 (each a dot at Tools, coloured by readiness: found, ready to run, needs something first; each keeps its place rather than moving)
 309. Swarm: one spider per lane on the live wall, each with its own colour. *6.1* ✅ 6.1
 310. Schedules: a clock face where each schedule is a dot that brightens when due. *DM* 🟡 6.5 (a schedule coming due runs a bead in from the Clock, a dot per schedule) / ✅ 6.5.1 (the clock face: a dot per schedule, bright when due)
 311. Learn and replay: a learned step glows gold the next time it is used. *DM* 🟡 6.5 (a skill learned or replayed is a bead at Tools; ) / ✅ 6.5.1 (a learned step used again: a gold star, and it runs fast)
 312. Guess: a guess shows as a dotted thread until it is confirmed or dropped. *DM* 🟡 6.5 (a guess is a bead at Tools; ) / ✅ 6.5.1 (dotted until settled: "That guess was right" or "wrong, dropped")
-313. Look (OCR and marks): the read words light on the picture as they are found. *DM* 🔜 6.5.3
+313. Look (OCR and marks): the read words light on the picture as they are found. *DM* 🔜 6.5.5 (desktop OCR is Windows-only: not testable in the lab)
 314. Desktop work: the desktop note's spider walks to the window being used. *DM, D19 P01* 🔜 6.6 🖥 HP
 315. Auto Clicker: each click drawn as a silk dot on a small map of the target window. *DM* 🔜 6.6 🖥 HP
 316. Phone alert sent: a drop leaves the web toward a phone icon; it turns green only when accepted. *C631, DM* ✅ 6.5 (an alert is a bead out to the Phone; it comes back green only when the phone service took it, red when refused)
@@ -458,15 +459,15 @@ everywhere.
 321. A cut-off task offered after reopening: its web is drawn grey with a Resume knot. *DM* 🔜 6.6 (6.5.1: SPHERE starts again from the reopened panel and the panel offers the task, as before)
 322. Site memory: a page that changed since last read glows, new pages sprout, gone pages fade. *6.3* ✅ 6.3
 323. A dead site: its node stays dark with "could not be read", never the "unchanged" look. *C631* ✅ 6.4
-324. The helper: a small node that blinks on each real message. *DM* 🔜 6.5.3
-325. Mission Control: a node that blinks on each real check. *DM* 🔜 6.5.3
+324. The helper: a small node that blinks on each real message. *DM* 🔜 6.5.5
+325. Mission Control: a node that blinks on each real check. *DM* 🔜 6.5.5
 326. A step waiting on a slow page: a slow ripple at the page's node, with the seconds. *DM* 🟡 6.5.1 (the light: "Working at Page · 12 s"; the ripple 🔜)
-327. A wait that ended early because the page settled: the ripple snaps shut (proof of quick settle). *D19 P02* 🔜 6.5.3
+327. A wait that ended early because the page settled: the ripple snaps shut (proof of quick settle). *D19 P02* 🔜 6.5.5
 328. Brains: each brain a small star; the one answering glows; a failed one dims with its error. *DM* 🔜 6.8
 329. Readers taking turns at one site: the turn passes visibly from spider to spider. *6.4* ✅ 6.5.1 (each reader a dot and thread of its own at the Page, lit while it reads)
 330. Robots rules: a refused page shows a small shut gate. *6.2* ✅ 6.2
 331. A replayed skill drawn as a known path the spider runs along quickly. *DM* 🟡 6.5 (a replayed skill is a bead in from Tools; ) / ✅ 6.5.1 (it runs fast, with a gold star)
-332. The plan card's steps light one by one as they are done, in the panel and on SPHERE. *DM* 🟡 (panel; SPHERE 🔜 6.5.3)
+332. The plan card's steps light one by one as they are done, in the panel and on SPHERE. *DM* ✅ 6.5.3 (the AI's plan ahead in the panel's step list and SPHERE's "The AI's plan ahead"; a step Spider stopped stays, struck through, with why)
 333. Every picture has a text twin for reduced motion and screen readers. *SSM §10* ✅ 5.0 (log line for every event) / ✅ 6.5 (the moves in words under the Spider at work picture)
 334. A "film" of the last task: replay its pictures from the ledger, step by step. *DM* 🟡 6.5.1 (▶ Film plays the last task's moves again on the picture; older tasks from the ledger 🔜)
 335. Export a picture of the web or the run as an image for the receipt. *D22 P16* 🔜 9.5
@@ -478,8 +479,8 @@ everywhere.
 341. Find and fix unexplained disappearances across navigation, tab change and sleep. *D19 P01, D22 P01* 🔜 6.5.4
 342. Tell apart animation, idle, hidden and a real rendering failure. *D19 P01* 🔜 6.5.4
 343. Speed, size and reduced motion checked without hiding job status. *D22 P01* ✅ 5.2 (status stays in the panel)
-344. SPHERE draws all of the above in 3D, with the same colours. *SSM §3* 🟡 (web, swarm, blocks and, since 6.5, every move; 3D for the moves 🔜 6.5.3)
-345. The SPHERE website shows the same pictures in coarse form, opt-in. *Rev L* 🟡 (state; pictures 🔜 6.5.3)
+344. SPHERE draws all of the above in 3D, with the same colours. *SSM §3* 🟡 (web, swarm, blocks and, since 6.5, every move; 3D for the moves 🔜 6.5.5)
+345. The SPHERE website shows the same pictures in coarse form, opt-in. *Rev L* 🟡 (state; pictures 🔜 6.5.5, after the owner's yes: the website deploys from main)
 346. The phone feed carries a tiny picture of the current move on request. *6.1* ✅ 6.1 (live picture)
 
 
@@ -557,7 +558,7 @@ everywhere.
 410. Per-action approval for AI-written Python, as a switch. *RH (SP-CODE-GATE)* ✅ 4.x (approvePython)
 411. A subprocess is not a sandbox: say so plainly in the key. *RH* 🔜 6.7
 412. Workbench view: scripts, code, output, errors, tests, environment, related tasks, saved scripts. *SSM visual §6* 🟡 (the Workbench page shows the environment, scripts, runs and output ✅ 4.x; tests and related tasks 🔜 7.5)
-413. A cyan pulse along the Python thread while a script runs. *SSM visual §6* 🟡 6.5 (a cyan bead at each Python step; a pulse for the whole run 🔜 6.5.3)
+413. A cyan pulse along the Python thread while a script runs. *SSM visual §6* 🟡 6.5 (a cyan bead at each Python step; a pulse for the whole run 🔜 6.5.5: the helper sends nothing during a run yet)
 414. A result file appears as a new connected node. *SSM visual §6* 🔜 7.5
 415. No fake code or moving numbers in the workbench. *SSM visual §6* ✅ (rule)
 416. "Compare these two files and show me what changed": a correct difference report. *SSM workflow B* 🔜 7.5
@@ -730,12 +731,12 @@ Each idea here is a check or a display. **None lowers a value the owner chose.**
 
 554. The Rev L "living network" site merged to main when the owner says so. *Rev L* 👤
 555. The website's constellation fed by real opt-in state. *Rev L* ✅ Rev L
-556. The website's key and map include the new 6.x parts (readers, schedules, site memory). *DM* 🔜 6.5.3
+556. The website's key and map include the new 6.x parts (readers, schedules, site memory). *DM* 🔜 6.5.5
 557. A website page per Caveman Focus part, mirroring the Singularity board (no private details). *D19 P12, OD (public view apart)* 🔜 6.6
-558. The website shows the version the owner has installed, read from Spider (opt-in). *Rev L* 🟡 (version in state; badge 🔜 6.5.3)
+558. The website shows the version the owner has installed, read from Spider (opt-in). *Rev L* 🟡 (version in state; badge 🔜 6.5.5)
 559. Keep private project folders off the website map. *DM (rule)* ✅ Rev L
 560. Demo pages are labelled demos with sample data. *DM (rule)* ✅ Rev L
-561. The website's pictures follow the shared event-to-picture map. *DM* 🔜 6.5.3
+561. The website's pictures follow the shared event-to-picture map. *DM* 🔜 6.5.5
 
 ## AE. The phone and remote control
 
@@ -748,7 +749,7 @@ Each idea here is a check or a display. **None lowers a value the owner chose.**
 568. Revoke a phone and see it refused. *D22 §4* 🔜 6.9
 569. Phone offline: commands queue with an expiry, never run late by surprise. *D22 §4* ✅ 6.0 (remoteMaxAge)
 570. A computer-first engine; the phone monitors and controls the same host. *D19 additional* ✅ 6.0
-571. A phone companion page that draws the swarm and readers in miniature. *DM (visuals)* 🔜 6.5.3
+571. A phone companion page that draws the swarm and readers in miniature. *DM (visuals)* 🔜 6.5.5
 
 ## AF. Later: Spider as a product
 

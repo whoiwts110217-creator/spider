@@ -34,6 +34,13 @@ body.cf { overflow: hidden; display: flex; flex-direction: column; height: 100vh
 #m_trail li { color: var(--cf-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #m_trail li b { color: var(--cf-ink-2); margin-right: 4px; font-family: var(--cf-font-mono); }
 #m_trail li.bad { color: var(--cf-red); }
+/* 6.5.3: the AI's plan ahead (dimmed until done) and the steps Spider stopped or the task ended before (struck through) */
+#m_plan { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; font-size: 12px; }
+#m_plan li { color: var(--cf-ink-2); font-style: italic; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#m_plan li b { color: var(--cf-violet); margin-right: 4px; font-style: normal; font-family: var(--cf-font-mono); }
+#m_plan li.cut { color: var(--cf-ink-3); text-decoration: line-through; }
+#m_plan li.cut b { color: var(--cf-gray); }
+.planwhy { margin: 4px 0 0; font-size: 11px; color: var(--cf-ink-3); }
 .why { margin-top: 6px; padding: 5px 8px; border-radius: 8px; font-size: 12px; background: var(--wait-bg); border: 1px solid color-mix(in srgb, var(--cf-gold) 45%, transparent); border-left: 3px solid var(--cf-gold); }
 #crumbs { margin: 0; padding-left: 18px; font-size: 12px; }
 #crumbs li { cursor: pointer; color: var(--cf-blue); margin: 2px 0; }

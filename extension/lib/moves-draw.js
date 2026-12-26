@@ -85,14 +85,17 @@ export function movesLegend(el) {
   }
   const marks = doc.createElement('span');
   marks.className = 'mvmarks';
-  marks.textContent = 'Bead: a move (out to a station, or back to Spider) · ring: it arrived · bright thread: working there now · gate: waiting for you · two bars: paused · red: did not work, green: went well, grey: a rule said no (robots.txt, your lists).';
+  marks.textContent = 'Bead: a move (out to a station, or back to Spider) · ring: it arrived · bright thread: working there now · gate: waiting for you · two bars: paused · red: did not work, green: went well, amber: needs something first, grey: a rule said no (robots.txt, your lists) or nothing there to use.';
   const more = doc.createElement('span');
   more.className = 'mvmarks';
   more.textContent = 'Small dots on threads of their own: each AI, reader or channel (lit while it works) · dots around the Clock: your schedules, bright when one comes due · gold star: a learned step used again (it runs fast: no AI asked) · dotted Tools thread: a guess not settled yet · a bead stopped halfway from the Phone: a command your settings refused · frozen beads: where everything was when you pressed STOP · the light above says the state in words, with the seconds.';
   const left = doc.createElement('span');                               // 6.5.2
   left.className = 'mvmarks';
-  left.textContent = 'What leaves this PC: a bead out to Phone for each alert, picture or live message to your phone; a thin ring at Phone each time the SPHERE website is told something (counted there, not a bead) · a ring on Spider itself: a step its own brain chose (no AI asked).';
-  el.append(marks, more, left);
+  left.textContent = 'What leaves this PC: a bead out to Phone for each alert, picture or live message to your phone, and each answer to a command from afar; a thin ring at Phone each time the SPHERE website is told something (counted there, not a bead) · a ring on Spider itself: a step its own brain chose (no AI asked), or a command from afar written in the ledger (green).';
+  const modes = doc.createElement('span');                              // 6.5.3
+  modes.className = 'mvmarks';
+  modes.textContent = 'Research: a dot at Page for the search and for each site it reads; a green bead back from Page: passages kept from that page for the AIs · Find tools: a dot at Tools for each tool found (in the Tools colour until it is checked), green when everything it needs is on this PC, amber when it needs something first · Boba loop: a ring around AI, one part for each run (lit while it runs, green done, red did not finish, a bar across where STOP stopped it, grey Boba had nothing to do, faint still to come).';
+  el.append(marks, more, left, modes);
 }
 
 // 6.5.1: the light, in words and colour (L from MoveLog.light or MovesView.light): what Spider does now and for
@@ -400,6 +403,8 @@ export class MovesView {
     for (const id of STATION_IDS) this.drawSatellites(ctx, id, L, ink);
     // stations
     for (const id of STATION_IDS) this.drawStation(ctx, id, L, now, ink, dim);
+    // 6.5.3: a Boba loop's runs, a ring around the AI station that stays across each run's own task
+    if (log.loop) this.drawLoop(ctx, L, dim);
     // beads frozen by STOP, then the beads on their way
     for (const fz of this.frozen) this.drawFrozen(ctx, fz, L);
     for (const b of this.beads) this.drawBead(ctx, b, L, now);
@@ -527,6 +532,41 @@ export class MovesView {
   // Each AI, reader or channel its own dot on a thread of its own, fanned out away from Spider: lit while it
   // works, green when it answered, red when it did not, grey when a rule said no. The Clock is a clock face:
   // a dot per schedule (the ones Spider has, and any that came due), bright when one came due this task.
+  // One part of the ring for each run: lit while it runs (asking Boba, or working on its task), green done, red
+  // did not finish, amber needs you, grey Boba had nothing to do; a stopped run is red with a bar across it (where
+  // STOP stopped the loop); the runs still to come, faint. At most 24 parts: a longer loop shows its newest 24.
+  drawLoop(ctx, L, dim) {
+    const lp = this.log.loop, c = this.canvas, p = L.st.ai, big = this.big;
+    const runs = lp.runs.slice(-24);
+    const first = runs.length ? runs[0].n : 1;
+    const parts = Math.max(runs.length, Math.min(24, lp.ended ? runs.length : (lp.of || runs.length + 1) - first + 1));
+    if (!parts) return;
+    const rad = L.r + (big ? 7 : 4.5), gap = parts > 1 ? Math.min(0.12, TAU / parts / 4) : 0, w = big ? 3.2 : 2.2;
+    ctx.save();
+    ctx.lineCap = 'butt';
+    for (let i = 0; i < parts; i++) {
+      const r = runs[i];
+      const a0 = -Math.PI / 2 + i * TAU / parts + gap / 2, a1 = a0 + TAU / parts - gap;
+      const lit = r && (r.state === 'asking' || r.state === 'working') && !lp.ended;
+      const col = !r ? hexA(dim, 0.25) : lit ? stationColor('ai', c) : r.state === 'done' ? stateColor('done', c)
+        : r.state === 'failed' || r.state === 'stopped' ? stateColor('error', c) : r.state === 'needs' ? stateColor('waiting', c) : GREY;
+      ctx.strokeStyle = col;
+      ctx.lineWidth = lit ? w * 1.35 : w;
+      if (lit) { ctx.shadowColor = col; ctx.shadowBlur = big ? 10 : 6; }
+      ctx.beginPath(); ctx.arc(p.x, p.y, rad, a0, a1); ctx.stroke();
+      ctx.shadowBlur = 0;
+      if (r && r.state === 'stopped') {                     // where STOP stopped it: a bar across the ring
+        const a = a1, s = big ? 6 : 4;
+        ctx.lineWidth = big ? 2.2 : 1.6;
+        ctx.beginPath();
+        ctx.moveTo(p.x + Math.cos(a) * (rad - s), p.y + Math.sin(a) * (rad - s));
+        ctx.lineTo(p.x + Math.cos(a) * (rad + s), p.y + Math.sin(a) * (rad + s));
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+
   drawSatellites(ctx, id, L, ink) {
     const log = this.log, c = this.canvas, p = L.st[id], r = L.r, col = stationColor(id, c), big = this.big;
     const whos = log.whos.get(id) || new Map();
@@ -547,7 +587,8 @@ export class MovesView {
       const m = whos.get(who);
       let how = !m ? 'idle' : face ? 'lit' : satellite(m);
       if (how === 'lit' && log.ended && !face) how = 'idle';          // the task ended: nothing works there now
-      const dot = how === 'idle' ? hexA(col, 0.35) : how === 'lit' ? col : how === 'ok' ? stateColor('done', c) : how === 'bad' ? stateColor('error', c) : GREY;
+      const dot = how === 'idle' ? hexA(col, 0.35) : how === 'lit' ? col : how === 'ok' ? stateColor('done', c) : how === 'bad' ? stateColor('error', c)
+        : how === 'needs' ? stateColor('waiting', c) : how === 'found' ? col : GREY;
       if (!face) {                                          // its own thread
         ctx.strokeStyle = hexA(dot, how === 'lit' ? 0.9 : 0.45);
         ctx.lineWidth = how === 'lit' ? (big ? 2 : 1.4) : 1;
@@ -586,11 +627,14 @@ function css(el, name, dflt) {
   try { const v = getComputedStyle(el).getPropertyValue(name).trim(); return v || dflt; } catch (e) { return dflt; }
 }
 
-// How a satellite's last move went: lit (working there), ok, bad or grey (a rule said no).
+// How a satellite's last move went: lit (working there), ok, bad, needs (6.5.3: a tool that needs something
+// first) or grey (a rule said no, or nothing there to use).
 export function satellite(m) {
   if (!m) return 'idle';
   if (m.color === 'error') return 'bad';
   if (m.color === GREY) return 'grey';
+  if (m.color === 'waiting' && m.dir === 'in') return 'needs';
+  if (m.station === 'tools' && m.dir === 'in' && m.color === 'tools') return 'found';     // 6.5.3: a tool found, not checked yet
   if (m.dir === 'out' || m.act === 'due') return 'lit';
   return 'ok';
 }
