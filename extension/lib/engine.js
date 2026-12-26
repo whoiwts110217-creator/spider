@@ -167,8 +167,11 @@ export class Engine {
     this.signal({ state: was.state && was.state !== 'paused' ? was.state : 'thinking', cap: was.cap });
   }
 
-  stop() {
-    if (!this.worker && (this.busy || this.looping) && !this.stopped) this.move('', 'stop', 'STOP pressed: everything stops');
+  // by: 'closing' when the panel itself is closing (nobody pressed STOP: the picture says so, 6.5.1)
+  stop(by = '') {
+    if (!this.worker && (this.busy || this.looping) && !this.stopped) {
+      this.move('', 'stop', by === 'closing' ? 'The panel closed: everything stops (nobody pressed STOP)' : 'STOP pressed: everything stops', by ? { from: by } : {});
+    }
     this.paused = false;
     this.stopped = true;
     for (const w of this.workers || []) w.stop();   // a swarm: STOP stops every worker
@@ -309,7 +312,7 @@ export class Engine {
     return 'T-' + String(n + 1).padStart(4, '0');
   }
 
-  async begin(mode, text, extra) {
+  async begin(mode, text, extra, from = '') {
     if (this.busy) throw new Error('Spider is already working on something');
     if (!this.silk.writable()) throw new Error(this.silk.broken + ' - Spider will not act until this is looked at (Settings, Protections).');
     if (!this.looping && !this.worker) { this.stopped = false; this.paused = false; }
@@ -327,7 +330,7 @@ export class Engine {
       });
     } catch (e) { this.releaseTask?.(); this.releaseTask = null; this.busy = false; throw e; }
     this.taskMode = mode;
-    if (mode !== 'do') this.move('', 'start', `${MODE_WORD[mode] || mode} ${this.tid}: ${clean(text, 160)}`);   // (Do it says its own, with where the task came from)
+    if (mode !== 'do') this.move('', 'start', `${MODE_WORD[mode] || mode} ${this.tid}: ${clean(text, 160)}`, { from: from || 'panel' });   // (Do it says its own, with where the task came from)
     return this.tid;
   }
 
@@ -538,7 +541,8 @@ export class Engine {
       }
     };
     this.signal({ state: 'thinking', tid: this.tid, task, step: 0, cap: 'Starting', next: '', last: '', made: [], route: '', waitWhy: '', waitSetting: '', source: ctx.source, selftest: !!opts.selftest });
-    this.move('', 'start', `Task ${this.tid}${ctx.source && ctx.source !== 'panel' ? ' (from ' + ctx.source + ')' : ''}: ${task}`);
+    this.move('', 'start', `Task ${this.tid}${ctx.source && ctx.source !== 'panel' ? ' (from ' + ctx.source + ')' : ''}: ${task}`,
+      { from: ctx.source || (opts.from ? 'remote:' + opts.from : 'panel') });   // 6.5.1: only what started a task counts into its picture
     try {
       await this.holdIfPaused(); this.check();
       this.ui.status('Starting', 'work');
@@ -755,8 +759,7 @@ export class Engine {
         else if (from === 'skill') this.move('tools', 'replay', `A learned step: ${desc}`);
         if (ctx.aiGuess && action.action !== 'done') {
           const g = await this.addGuess(ctx, 'ai-step', ctx.aiGuess.sure, ctx.aiGuess.what || desc);
-          ctx.stepGuess = g.id;
-          this.move('tools', 'guess', `A guess${g.sure != null ? ` (${g.sure}% sure)` : ''}: ${ctx.aiGuess.what || desc}`);
+          ctx.stepGuess = g.id;                    // (its move on "Spider at work": addGuess)
           this.ui.log('🤔', `${ctx.chat ? ctx.chat.label() : 'The AI'} is guessing${g.sure != null ? ` (${g.sure}% sure)` : ''}: ${ctx.aiGuess.what || desc}`);
         }
 
@@ -887,7 +890,7 @@ export class Engine {
         this.ui.status('Working', 'work');
         this.signal({ state: B.capOf(action.action), cap: B.capLabel(action.action), waitWhy: '', waitSetting: '' });
         const station = action.action === 'done' ? '' : stationOfRoute(B.routeOf(action.action));
-        if (station) this.move(station, 'step', desc);
+        if (station) this.move(station, 'step', desc, { reuse: from === 'skill' });     // 6.5.1: a learned step used again carries a gold star
         this.spawned = [];
         if (!off && ((this.settings.learn !== false && !opts.noLearn) || ctx.queue.length || ctx.recipe)) ctx.bodyBefore = await this.work.dom('body').catch(() => '');   // to see what this step makes appear
         const tAct = Date.now();
@@ -931,7 +934,7 @@ export class Engine {
         ctx.history.push(`${step}. ${desc} -> ${result.split('\n')[0].slice(0, 120)}`);
         sigs.push(desc + '|' + result.slice(0, 60));
         this.signal({ last: result.split('\n')[0].slice(0, 220), made: ctx.made.slice(-6) });
-        if (station) this.move(station, /^FAILED|^BLOCKED|^ERROR/.test(result) ? 'failed' : 'result', result.split('\n')[0]);
+        if (station) this.move(station, /^FAILED|^BLOCKED|^ERROR/.test(result) ? 'failed' : 'result', result.split('\n')[0], { reuse: from === 'skill' });
         await this.afterStep(ctx, action, el, obs, info, result, desc, replaying);
         await remember(info.url);
         const gap = Number(this.settings.stepDelayMs) || 0;

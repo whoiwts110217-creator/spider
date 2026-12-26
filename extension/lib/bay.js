@@ -109,7 +109,13 @@ const TIPS = {
     'Practice mode (Debug page) lets you rehearse: Spider asks as usual but does nothing for real.',
     'Settings, Look and feel: theme, text size and Reduce motion reach every Spider page, SPHERE and MILLENNIUM included.',
     'Spider at work (above the swarm board) draws every move as it happens: a bead runs from Spider to the page, an AI, you, Python, Windows, the clock or your phone and back. A gate on the You thread means Spider waits for you. Click a station to see what it is and its last move.',
-    'The words under "Spider at work" are the picture in words: the newest moves, newest last. Settings, Look and feel: how many lines, how many moves are kept, or switch the picture off.'],
+    'The words under "Spider at work" are the picture in words: the newest moves, newest last. Settings, Look and feel: how many lines, how many moves are kept, or switch the picture off.',
+    'The light above "Spider at work" says what Spider is doing and for how long, even when nothing moves: "Waiting for you · 42 s", "Working at Page · 12 s" (a slow page shows how slow), "Stopped 0.4 s after STOP".',
+    'On SPHERE the light says "Unknown: no word from the panel" when the panel has been quiet too long (closed, asleep): never "working" on a guess. Settings, Look and feel: how many seconds.',
+    'Several AIs, readers or channels at once: each its own small dot on a thread of its own at its station, lit while it works, green when it answered, red when not, grey when a rule said no.',
+    'The Clock on "Spider at work" is a clock face: one dot per schedule you have, bright when one comes due. A gold star is a learned step used again (it runs fast: no AI asked).',
+    '▶ Film on "Spider at work" plays the last task\'s moves again on the picture. The light says "Film … (played again, not live)", and a live move ends the film at once.',
+    'Click a station on "Spider at work" for how long it took to answer: on average, the last time and the longest (the stage clock). The Debug page lists every station\'s times and the Stop timing.'],
 };
 let tipIx = 0;
 function tipBox() {
@@ -336,7 +342,7 @@ async function refreshStatus() {
     : (web && web.changeLine ? web.changeLine : `On · up to ${s.crawlRememberSites || 50} sites · codes, never words${s.crawlChangeIgnoreNumbers ? ' · numbers ignored' : ''}`));
   const mv = ((api.state && api.state()) || {}).moves || null;                 // Spider at work (6.5)
   set('moves', s.movesOn === false ? 'off' : (busy ? 'work' : 'good'), s.movesOn === false ? 'Switched off (Settings, Look and feel)'
-    : (mv && mv.total ? `${mv.summary}${s.reduceMotion === true ? ' · Less motion: drawn at rest' : ''}`
+    : (mv && mv.total ? `${mv.light ? mv.light + ' · ' : ''}${mv.summary}${s.reduceMotion === true ? ' · Less motion: drawn at rest' : ''}`
       : `On · draws every move · keeps ${Number(s.movesKeep) || 200} · ${Number(s.movesLines) || 6} lines under it${s.reduceMotion === true ? ' · Less motion: drawn at rest' : ''}`));
   set('mc', s.missionControlCheck === false || !s.missionControlUrl ? 'off' : 'good', s.missionControlCheck === false || !s.missionControlUrl ? 'Not checked (Settings, Connected apps)' : 'Checked on the Debug page');
   const ready = !!(h && h.ready);
@@ -879,6 +885,7 @@ function fillDev(body) {
 
 // ================================================================ SERIAL AND FUN
 const HISTORY = [
+  ['6.5.1', 'Every move, everywhere: a light that says what Spider does and for how long without anything moving (SPHERE says "Unknown" when the panel goes quiet), a thread per AI, reader and channel, the Clock as a clock face, a gold star on learned steps used again, STOP freezes every bead where it was, a refused command stops at the gate halfway, guesses dotted until settled, the stage clock (how long each answer took) and the Stop timing, a film of the last task, and a check on every change that nothing is silently removed or re-restricted.'],
   ['6.5', 'Spider at work: every move on screen. Each move Spider makes (a step and its result, each AI asked and its answer, your yes or no, a page read, a skill learned or replayed, a guess, a schedule coming due, a phone alert, a command from afar, Pause, STOP and the end) runs as a bead of light between Spider and the place it went, in the panel and bigger on SPHERE, with its words underneath and a key; nothing moves without a real move, and Less motion or a hidden panel draws it all at rest'],
   ['6.4', 'Several readers on one site: Read site reads up to 16 pages at once, each reader with its own spider, taking turns at the site so it is never asked sooner than the pause you set; Pause works in Read site; Spider learns before it says it is free; blended in every fix of the 6.3.1 stability candidate (true outcomes for tasks, loops and site reads, Stop and Pause during start-up and before each click or keystroke, schedules claimed once, a second panel never cuts off a live task, quoted searches kept whole, phone alerts only counted when accepted, helper 3.1.2 updates that roll back) with nothing removed and no new limits'],
   ['6.3', 'What changed: Spider remembers each site it reads (codes, never words), and the next read shows the new, changed and broken pages on the web and at the top of the file; a schedule can read a site again and tell you when it changes'],

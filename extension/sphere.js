@@ -22,7 +22,7 @@ import { stepKind } from './lib/live.js';
 import { SWARM_COLORS } from './lib/engine-swarm.js';
 import { WebView, showChanges } from './lib/web-draw.js';
 import { knotWords } from './lib/web.js';
-import { MovesView, showMoves, movesLegend } from './lib/moves-draw.js';
+import { MovesView, showMoves, movesLegend, showLight } from './lib/moves-draw.js';
 
 const $ = (s) => document.querySelector(s);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -930,17 +930,38 @@ function webHeard(m) {
 // 6.5: Spider at work, bigger. The panel sends each move; opened in the middle of a task (or after one),
 // this card asks the panel for the moves so far. Only real moves are drawn (lib/moves-draw.js).
 let mv = null, mvPick = null, mvAsked = 0, mvTotal = -1;
+// 6.5.1: when this page last heard from the panel, and how long without a word before the light says "Unknown"
+// (Settings, Look and feel: "Seconds without a word before SPHERE says Unknown"; the panel sends it).
+let mvHeardAt = null, mvQuiet = 20000, mvKnown = null;
+const FROM_PANEL = new Set(['move', 'moves', 'beat', 'state', 'web', 'record', 'waiting', 'ack', 'moves-known']);
 const MV_HELP = 'Click a station, or Spider in the middle, to see what it is and its last move.';
 function mvMake() {
   if (mv) return mv;
   mv = new MovesView($('#mvs_canvas'), { big: true, calm: () => calm, onPick: (s) => { mvPick = s; mvInfo(); } });
+  mv.onFilm = () => mvShow();
+  if (mvKnown) for (const [k, v] of Object.entries(mvKnown)) mv.log.know(k, v);
   movesLegend($('#mvs_key'));
   return mv;
+}
+function mvKnow(known) {
+  if (!known || typeof known !== 'object') return;
+  mvKnown = known;
+  if (mv) { for (const [k, v] of Object.entries(known)) mv.log.know(k, v); if (!mv.film) mv.draw(); }
+}
+function mvLight() {
+  if (!mv) return;
+  showLight($('#mvs_light'), mv.light(Date.now(), mvHeardAt, mvQuiet));
+  const b = $('#mvs_film');
+  const on = !!mv.film;
+  b.disabled = !(on || mv.filmOk());
+  b.textContent = on ? '■ Stop the film' : '▶ Film';
+  b.classList.toggle('on', on);
 }
 function mvInfo() { $('#mvs_info').textContent = mvPick === null || mvPick === undefined || !mv ? MV_HELP : mv.log.explain(mvPick); }
 function mvShow() {
   const on = !!(mv && mv.log.list.length);
   $('#movescard').classList.toggle('hidden', !on);
+  mvLight();                                          // its words stay true even while the card waits for a first move
   if (!on) return;
   $('#mvs_sum').textContent = mv.log.summary();
   showMoves($('#mvs_list'), mv.log, 8);
@@ -952,7 +973,8 @@ function mvSync() {
   R.emit('cmd', { cmd: 'moves-sync' });
 }
 function mvHeard(m) {
-  if (m.type === 'moves') { mvMake().load(m.list || []); mvTotal = Number(m.total) || 0; mvShow(); return; }
+  if (m.type === 'moves-known') { mvKnow(m.known); return; }
+  if (m.type === 'moves') { if (m.quiet) mvQuiet = Math.max(5, Number(m.quiet)) * 1000; mvKnow(m.known); mvMake().load(m.list || []); mvTotal = Number(m.total) || 0; mvShow(); return; }
   if (!m.m) return;
   if (mvTotal >= 0 && Number(m.total) === mvTotal + 1) { mvMake().add(m.m); mvTotal = Number(m.total); mvShow(); }
   else mvSync();                                       // joined late, or missed one: ask for the moves so far
@@ -964,8 +986,10 @@ const soon = (ms = 700) => { clearTimeout(rebuildTimer); rebuildTimer = setTimeo
 
 R.listen((m) => {
   if (!m) return;
+  if (FROM_PANEL.has(m.type)) mvHeardAt = Date.now();                  // 6.5.1: the panel is there (the light's "Unknown" reads it)
+  if (m.type === 'beat') { if (m.quiet) mvQuiet = Math.max(5, Number(m.quiet)) * 1000; if (mv && Number(m.total) !== mvTotal) mvSync(); return; }
   if (m.type === 'web') { webHeard(m); return; }
-  if (m.type === 'move' || m.type === 'moves') { mvHeard(m); return; }
+  if (m.type === 'move' || m.type === 'moves' || m.type === 'moves-known') { mvHeard(m); return; }
   if (m.type === 'state' && m.live) {
     if (m.live.worker) { seeWorker(m.live, m.ran); dirty = true; return; }      // a swarm worker: its own line (6.1)
     const prev = live;
@@ -1023,7 +1047,8 @@ window.sphere = {
   state: () => ({ nodes: G.nodes.length, edges: G.edges.length, selected, info: $('#info').innerText, live, actions: (G.actions || []).slice(), ids: G.nodes.map((n) => n.id),
     workers: [...workers.entries()].sort((a, b) => a[0] - b[0]).map(([n, w]) => ({ n, tid: w.tid || '', state: w.state || '', step: w.step || 0 })),
     trail: trail.map((t) => Object.assign({}, t)), web: web ? web.state() : null,
-    moves: mv ? Object.assign(mv.state(), { shown: !$('#movescard').classList.contains('hidden'), lines: [...document.querySelectorAll('#mvs_list li')].map((li) => li.textContent) }) : null }),
+    moves: mv ? Object.assign(mv.state(), { shown: !$('#movescard').classList.contains('hidden'), lines: [...document.querySelectorAll('#mvs_list li')].map((li) => li.textContent),
+      light: $('#mvs_light').textContent, lightKey: $('#mvs_light').dataset.key || '', heardAgo: mvHeardAt == null ? null : Date.now() - mvHeardAt, quietMs: mvQuiet }) : null }),
   select, rebuild,
   doCoverage,
   find: (q) => G.nodes.filter((n) => n.label.toLowerCase().includes(String(q).toLowerCase())).map((n) => n.id),
@@ -1035,6 +1060,7 @@ window.sphere = {
 
 (async () => {
   try { settings = (await chrome.storage.local.get('settings')).settings || {}; } catch (e) { settings = {}; }
+  if (Number(settings.movesQuietSec) >= 5) mvQuiet = Number(settings.movesQuietSec) * 1000;   // 6.5.1 (the panel's beat says it too)
   try { adapters = await loadAdapters(settings.adapterOverrides || {}); } catch (e) { adapters = {}; }
   try { applySpin((await chrome.storage.local.get(SP.SPIN_KEY))[SP.SPIN_KEY]); } catch (e) { renderSpin(true); }
   await LOOK.start();
@@ -1052,5 +1078,9 @@ window.sphere = {
   requestAnimationFrame(frame);
   webSync();                                           // a read going on (or just done): its web
   mvSync();                                            // 6.5: Spider at work, the moves so far
+  // 6.5.1: the light says the seconds once a second (words only), and "Unknown" when the panel has gone quiet;
+  // the film button plays the last task again on this card.
+  setInterval(mvLight, 1000);
+  $('#mvs_film').onclick = () => { if (!mv) return; if (mv.film) mv.filmStop(); else mv.filmPlay(); mvShow(); };
   if (PROBE) R.emit('probe-ready', { nonce: PROBE });
 })().catch((e) => { document.body.prepend(Object.assign(document.createElement('pre'), { textContent: 'SPHERE could not start: ' + (e.stack || e) })); });

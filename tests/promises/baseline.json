@@ -1,0 +1,3578 @@
+{
+ "version": "6.5.0",
+ "made": "tools/make_promises.mjs",
+ "settings": {
+  "approveRead": {
+   "group": "approvals",
+   "kind": "protection",
+   "type": "choice",
+   "default": "auto",
+   "min": null,
+   "max": null,
+   "options": [
+    "auto",
+    "ask",
+    "always"
+   ],
+   "risks": {
+    "\"auto\"": "safe",
+    "\"ask\"": "safe",
+    "\"always\"": "safe"
+   },
+   "label": "Reading the page"
+  },
+  "approveOrdinary": {
+   "group": "approvals",
+   "kind": "protection",
+   "type": "choice",
+   "default": "ask",
+   "min": null,
+   "max": null,
+   "options": [
+    "auto",
+    "countdown",
+    "ask",
+    "always"
+   ],
+   "risks": {
+    "\"ask\"": "safe",
+    "\"auto\"": "caution",
+    "\"countdown\"": "safe",
+    "\"always\"": "safe"
+   },
+   "label": "Ordinary steps"
+  },
+  "approvePlans": {
+   "group": "approvals",
+   "kind": "protection",
+   "type": "choice",
+   "default": "ask",
+   "min": null,
+   "max": null,
+   "options": [
+    "auto",
+    "countdown",
+    "ask",
+    "always"
+   ],
+   "risks": {
+    "\"ask\"": "safe",
+    "\"auto\"": "caution",
+    "\"countdown\"": "safe",
+    "\"always\"": "safe"
+   },
+   "label": "Plans for Ask AIs, Research and Read a site"
+  },
+  "approveSend": {
+   "group": "approvals",
+   "kind": "protection",
+   "type": "choice",
+   "default": "always",
+   "min": null,
+   "max": null,
+   "options": [
+    "auto",
+    "countdown",
+    "ask",
+    "always"
+   ],
+   "risks": {
+    "\"always\"": "safe",
+    "\"auto\"": "danger",
+    "\"countdown\"": "danger",
+    "\"ask\"": "caution"
+   },
+   "label": "Sending, posting, sharing and uploading"
+  },
+  "approveMoney": {
+   "group": "approvals",
+   "kind": "protection",
+   "type": "choice",
+   "default": "always",
+   "min": null,
+   "max": null,
+   "options": [
+    "auto",
+    "countdown",
+    "ask",
+    "always"
+   ],
+   "risks": {
+    "\"always\"": "safe",
+    "\"auto\"": "danger",
+    "\"countdown\"": "danger",
+    "\"ask\"": "caution"
+   },
+   "label": "Spending money"
+  },
+  "approveDelete": {
+   "group": "approvals",
+   "kind": "protection",
+   "type": "choice",
+   "default": "always",
+   "min": null,
+   "max": null,
+   "options": [
+    "auto",
+    "countdown",
+    "ask",
+    "always"
+   ],
+   "risks": {
+    "\"always\"": "safe",
+    "\"auto\"": "danger",
+    "\"countdown\"": "danger",
+    "\"ask\"": "caution"
+   },
+   "label": "Deleting and cancelling"
+  },
+  "approveAgree": {
+   "group": "approvals",
+   "kind": "protection",
+   "type": "choice",
+   "default": "always",
+   "min": null,
+   "max": null,
+   "options": [
+    "auto",
+    "countdown",
+    "ask",
+    "always"
+   ],
+   "risks": {
+    "\"always\"": "safe",
+    "\"auto\"": "danger",
+    "\"countdown\"": "danger",
+    "\"ask\"": "caution"
+   },
+   "label": "Signing in, agreeing and confirming"
+  },
+  "approveKeys": {
+   "group": "approvals",
+   "kind": "protection",
+   "type": "choice",
+   "default": "always",
+   "min": null,
+   "max": null,
+   "options": [
+    "auto",
+    "countdown",
+    "ask",
+    "always"
+   ],
+   "risks": {
+    "\"always\"": "safe",
+    "\"auto\"": "danger",
+    "\"countdown\"": "danger",
+    "\"ask\"": "caution"
+   },
+   "label": "Risky keys"
+  },
+  "approvePython": {
+   "group": "approvals",
+   "kind": "protection",
+   "type": "choice",
+   "default": "always",
+   "min": null,
+   "max": null,
+   "options": [
+    "auto",
+    "countdown",
+    "ask",
+    "always"
+   ],
+   "risks": {
+    "\"always\"": "safe",
+    "\"auto\"": "danger",
+    "\"countdown\"": "danger",
+    "\"ask\"": "caution"
+   },
+   "label": "Running Python code"
+  },
+  "approveApps": {
+   "group": "approvals",
+   "kind": "protection",
+   "type": "choice",
+   "default": "always",
+   "min": null,
+   "max": null,
+   "options": [
+    "auto",
+    "countdown",
+    "ask",
+    "always"
+   ],
+   "risks": {
+    "\"always\"": "safe",
+    "\"auto\"": "danger",
+    "\"countdown\"": "danger",
+    "\"ask\"": "caution"
+   },
+   "label": "Opening programs and files"
+  },
+  "approveDesktop": {
+   "group": "approvals",
+   "kind": "protection",
+   "type": "choice",
+   "default": "ask",
+   "min": null,
+   "max": null,
+   "options": [
+    "auto",
+    "countdown",
+    "ask",
+    "always"
+   ],
+   "risks": {
+    "\"ask\"": "safe",
+    "\"auto\"": "caution",
+    "\"countdown\"": "safe",
+    "\"always\"": "safe"
+   },
+   "label": "Clicking and typing in Windows apps"
+  },
+  "approveClickerLive": {
+   "group": "approvals",
+   "kind": "protection",
+   "type": "choice",
+   "default": "always",
+   "min": null,
+   "max": null,
+   "options": [
+    "auto",
+    "countdown",
+    "ask",
+    "always"
+   ],
+   "risks": {
+    "\"always\"": "safe",
+    "\"auto\"": "danger",
+    "\"countdown\"": "danger",
+    "\"ask\"": "caution"
+   },
+   "label": "Live Auto Clicker runs"
+  },
+  "approveClickerDry": {
+   "group": "approvals",
+   "kind": "protection",
+   "type": "choice",
+   "default": "ask",
+   "min": null,
+   "max": null,
+   "options": [
+    "auto",
+    "countdown",
+    "ask",
+    "always"
+   ],
+   "risks": {
+    "\"ask\"": "safe",
+    "\"auto\"": "caution",
+    "\"countdown\"": "safe",
+    "\"always\"": "safe"
+   },
+   "label": "Auto Clicker presets and practice runs"
+  },
+  "autoSecs": {
+   "group": "approvals",
+   "kind": "limit",
+   "type": "number",
+   "default": 10,
+   "min": 1,
+   "max": 600,
+   "options": [],
+   "risks": {
+    "1": "safe",
+    "10": "safe",
+    "600": "safe"
+   },
+   "label": "Countdown length"
+  },
+  "secretsTyping": {
+   "group": "protections",
+   "kind": "protection",
+   "type": "choice",
+   "default": "never",
+   "min": null,
+   "max": null,
+   "options": [
+    "never",
+    "ask",
+    "auto"
+   ],
+   "risks": {
+    "\"never\"": "safe",
+    "\"ask\"": "danger",
+    "\"auto\"": "danger"
+   },
+   "label": "Passwords, card numbers and codes"
+  },
+  "secretsWhere": {
+   "group": "protections",
+   "kind": "protection",
+   "type": "choice",
+   "default": "task-site",
+   "min": null,
+   "max": null,
+   "options": [
+    "task-site",
+    "task",
+    "found"
+   ],
+   "risks": {
+    "\"task-site\"": "safe",
+    "\"task\"": "caution",
+    "\"found\"": "danger"
+   },
+   "label": "Which secrets the AI may type, and where"
+  },
+  "secretsHideFromAI": {
+   "group": "protections",
+   "kind": "protection",
+   "type": "toggle",
+   "default": true,
+   "min": null,
+   "max": null,
+   "options": [],
+   "risks": {
+    "true": "safe",
+    "false": "danger"
+   },
+   "label": "Hide what is in password and card boxes from the AI"
+  },
+  "secretsOutOfRecords": {
+   "group": "protections",
+   "kind": "protection",
+   "type": "toggle",
+   "default": true,
+   "min": null,
+   "max": null,
+   "options": [],
+   "risks": {
+    "true": "safe",
+    "false": "danger"
+   },
+   "label": "Keep secrets out of the ledger, logs and reports"
+  },
+  "pageInstructions": {
+   "group": "protections",
+   "kind": "protection",
+   "type": "choice",
+   "default": "never",
+   "min": null,
+   "max": null,
+   "options": [
+    "never",
+    "trusted",
+    "any"
+   ],
+   "risks": {
+    "\"never\"": "safe",
+    "\"trusted\"": "caution",
+    "\"any\"": "danger"
+   },
+   "label": "Following instructions written on web pages"
+  },
+  "trustedPages": {
+   "group": "protections",
+   "kind": "choice",
+   "type": "list",
+   "default": [],
+   "min": null,
+   "max": null,
+   "options": [],
+   "risks": {
+    "[]": "safe",
+    "[\"example.com\"]": "safe"
+   },
+   "label": "Trusted instruction pages"
+  },
+  "ownPages": {
+   "group": "protections",
+   "kind": "protection",
+   "type": "toggle",
+   "default": false,
+   "min": null,
+   "max": null,
+   "options": [],
+   "risks": {
+    "false": "safe",
+    "true": "danger"
+   },
+   "label": "Let Spider's AI work on Spider's own control pages"
+  },
+  "tamperLock": {
+   "group": "protections",
+   "kind": "protection",
+   "type": "choice",
+   "default": "lock",
+   "min": null,
+   "max": null,
+   "options": [
+    "lock",
+    "warn",
+    "off"
+   ],
+   "risks": {
+    "\"lock\"": "safe",
+    "\"warn\"": "caution",
+    "\"off\"": "danger"
+   },
+   "label": "If the ledger has been tampered with"
+  },
+  "copyButtons": {
+   "group": "protections",
+   "kind": "choice",
+   "type": "choice",
+   "default": "skip",
+   "min": null,
+   "max": null,
+   "options": [
+    "skip",
+    "click"
+   ],
+   "risks": {
+    "\"skip\"": "safe",
+    "\"click\"": "safe"
+   },
+   "label": "Copy buttons on pages"
+  },
+  "agreeNotices": {
+   "group": "protections",
+   "kind": "protection",
+   "type": "choice",
+   "default": "ask",
+   "min": null,
+   "max": null,
+   "options": [
+    "ask",
+    "click"
+   ],
+   "risks": {
+    "\"ask\"": "safe",
+    "\"click\"": "danger"
+   },
+   "label": "Notices on AI websites that mean agreeing"
+  },
+  "resendUnanswered": {
+   "group": "protections",
+   "kind": "protection",
+   "type": "choice",
+   "default": "never",
+   "min": null,
+   "max": null,
+   "options": [
+    "never",
+    "auto"
+   ],
+   "risks": {
+    "\"never\"": "safe",
+    "\"auto\"": "caution"
+   },
+   "label": "A message to an AI that never got an answer"
+  },
+  "realClicksOnly": {
+   "group": "security",
+   "kind": "protection",
+   "type": "toggle",
+   "default": true,
+   "min": null,
+   "max": null,
+   "options": [],
+   "risks": {
+    "true": "safe",
+    "false": "danger"
+   },
+   "label": "Only real clicks count on Spider's Allow buttons"
+  },
+  "helperExtraIds": {
+   "group": "security",
+   "kind": "protection",
+   "type": "list",
+   "default": [],
+   "min": null,
+   "max": null,
+   "options": [],
+   "risks": {
+    "[]": "safe",
+    "[\"example.com\"]": "danger"
+   },
+   "label": "Other extensions that may use the helper"
+  },
+  "noteNeedsKey": {
+   "group": "security",
+   "kind": "protection",
+   "type": "toggle",
+   "default": true,
+   "min": null,
+   "max": null,
+   "options": [],
+   "risks": {
+    "true": "safe",
+    "false": "danger"
+   },
+   "label": "The desktop note only talks to programs that know its secret key"
+  },
+  "noteOwnerOnly": {
+   "group": "security",
+   "kind": "protection",
+   "type": "toggle",
+   "default": true,
+   "min": null,
+   "max": null,
+   "options": [],
+   "risks": {
+    "true": "safe",
+    "false": "danger"
+   },
+   "label": "Only the note's own box speaks for you"
+  },
+  "scriptFingerprint": {
+   "group": "security",
+   "kind": "protection",
+   "type": "toggle",
+   "default": true,
+   "min": null,
+   "max": null,
+   "options": [],
+   "risks": {
+    "true": "safe",
+    "false": "danger"
+   },
+   "label": "A saved script must be the version you approved"
+  },
+  "updatesInFolder": {
+   "group": "security",
+   "kind": "protection",
+   "type": "toggle",
+   "default": true,
+   "min": null,
+   "max": null,
+   "options": [],
+   "risks": {
+    "true": "safe",
+    "false": "danger"
+   },
+   "label": "Updates only write inside Spider's own folders"
+  },
+  "ledgerCheck": {
+   "group": "security",
+   "kind": "protection",
+   "type": "toggle",
+   "default": true,
+   "min": null,
+   "max": null,
+   "options": [],
+   "risks": {
+    "true": "safe",
+    "false": "danger"
+   },
+   "label": "Check the ledger's hash chain"
+  },
+  "confirmLoosening": {
+   "group": "security",
+   "kind": "protection",
+   "type": "toggle",
+   "default": true,
+   "min": null,
+   "max": null,
+   "options": [],
+   "risks": {
+    "true": "safe",
+    "false": "danger"
+   },
+   "label": "Ask me to confirm before a change loosens a protection"
+  },
+  "usePython": {
+   "group": "abilities",
+   "kind": "protection",
+   "type": "toggle",
+   "default": true,
+   "min": null,
+   "max": null,
+   "options": [],
+   "risks": {
+    "true": "safe",
+    "false": "safe"
+   },
+   "label": "Python on this PC"
+  },
+  "useDesktop": {
+   "group": "abilities",
+   "kind": "protection",
+   "type": "toggle",
+   "default": true,
+   "min": null,
+   "max": null,
+   "options": [],
+   "risks": {
+    "true": "safe",
+    "false": "safe"
+   },
+   "label": "Windows desktop control"
+  },
+  "useClicker": {
+   "group": "abilities",
+   "kind": "protection",
+   "type": "toggle",
+   "default": true,
+   "min": null,
+   "max": null,
+   "options": [],
+   "risks": {
+    "true": "safe",
+    "false": "safe"
+   },
+   "label": "Auto Clicker"
+  },
+  "useSkills": {
+   "group": "abilities",
+   "kind": "choice",
+   "type": "toggle",
+   "default": true,
+   "min": null,
+   "max": null,
+   "options": [],
+   "risks": {
+    "true": "safe",
+    "false": "safe"
+   },
+   "label": "Skills"
+  },
+  "useTools": {
+   "group": "abilities",
+   "kind": "choice",
+   "type": "toggle",
+   "default": true,
+   "min": null,
+   "max": null,
+   "options": [],
+   "risks": {
+    "true": "safe",
+    "false": "safe"
+   },
+   "label": "Tool records"
+  },
+  "useLook": {
+   "group": "abilities",
+   "kind": "choice",
+   "type": "toggle",
+   "default": true,
+   "min": null,
+   "max": null,
+   "options": [],
+   "risks": {
+    "true": "safe",
+    "false": "safe"
+   },
+   "label": "Screenshots for the AI"
+  },
+  "siteBlock": {
+   "group": "sites",
+   "kind": "protection",
+   "type": "list",
+   "default": [],
+   "min": null,
+   "max": null,
+   "options": [],
+   "risks": {
+    "[]": "safe",
+    "[\"example.com\"]": "safe"
+   },
+   "label": "Never work on these sites"
+  },
+  "siteOnly": {
+   "group": "sites",
+   "kind": "protection",
+   "type": "list",
+   "default": [],
+   "min": null,
+   "max": null,
+   "options": [],
+   "risks": {
+    "[]": "safe",
+    "[\"example.com\"]": "safe"
+   },
+   "label": "Only work on these sites"
+  },
+  "ais": {
+   "group": "brain",
+   "kind": "choice",
+   "type": "ais",
+   "default": [
+    "chatgpt",
+    "claude",
+    "gemini"
+   ],
+   "min": null,
+   "max": null,
+   "options": [],
+   "risks": {
+    "[\"chatgpt\",\"claude\",\"gemini\"]": "safe"
+   },
+   "label": "Your AIs"
+  },
+  "brain": {
+   "group": "brain",
+   "kind": "choice",
+   "type": "ai",
+   "default": "chatgpt",
+   "min": null,
+   "max": null,
+   "options": [],
+   "risks": {
+    "\"chatgpt\"": "safe"
+   },
+   "label": "The AI that plans each step"
+  },
+  "judge": {
+   "group": "brain",
+   "kind": "choice",
+   "type": "ai",
+   "default": "",
+   "min": null,
+   "max": null,
+   "options": [],
+   "risks": {
+    "\"\"": "safe"
+   },
+   "label": "The AI that compares answers in Ask AIs"
+  },
+  "preBrain": {
+   "group": "brain",
+   "kind": "choice",
+   "type": "choice",
+   "default": "spider",
+   "min": null,
+   "max": null,
+   "options": [
+    "spider",
+    "off"
+   ],
+   "risks": {
+    "\"spider\"": "safe",
+    "\"off\"": "safe"
+   },
+   "label": "Spider's own brain goes first"
+  },
+  "localBrainUrl": {
+   "group": "brain",
+   "kind": "choice",
+   "type": "text",
+   "default": "http://127.0.0.1:11434",
+   "min": null,
+   "max": null,
+   "options": [],
+   "risks": {
+    "\"http://127.0.0.1:11434\"": "safe"
+   },
+   "label": "Local AI: its address"
+  },
+  "localBrainKind": {
+   "group": "brain",
+   "kind": "choice",
+   "type": "choice",
+   "default": "ollama",
+   "min": null,
+   "max": null,
+   "options": [
+    "ollama",
+    "openai"
+   ],
+   "risks": {
+    "\"ollama\"": "safe",
+    "\"openai\"": "safe"
+   },
+   "label": "Local AI: what kind of program it is"
+  },
+  "localBrainModel": {
+   "group": "brain",
+   "kind": "choice",
+   "type": "text",
+   "default": "llama3.1",
+   "min": null,
+   "max": null,
+   "options": [],
+   "risks": {
+    "\"llama3.1\"": "safe"
+   },
+   "label": "Local AI: which model"
+  },
+  "localBrainImages": {
+   "group": "brain",
+   "kind": "choice",
+   "type": "toggle",
+   "default": false,
+   "min": null,
+   "max": null,
+   "options": [],
+   "risks": {
+    "false": "safe",
+    "true": "safe"
+   },
+   "label": "Local AI: send it screenshots too"
+  },
+  "localBrainRemote": {
+   "group": "brain",
+   "kind": "protection",
+   "type": "toggle",
+   "default": false,
+   "min": null,
+   "max": null,
+   "options": [],
+   "risks": {
+    "false": "safe",
+    "true": "danger"
+   },
+   "label": "Local AI may be on another computer"
+  },
+  "swarmMax": {
+   "group": "swarm",
+   "kind": "limit",
+   "type": "number",
+   "default": 3,
+   "min": 1,
+   "max": 16,
+   "options": [],
+   "risks": {
+    "1": "safe",
+    "3": "safe",
+    "16": "safe"
+   },
+   "label": "Tasks at once"
+  },
+  "swarmTasks": {
+   "group": "swarm",
+   "kind": "limit",
+   "type": "number",
+   "default": 12,
+   "min": 1,
+   "max": 200,
+   "options": [],
+   "risks": {
+    "1": "safe",
+    "12": "safe",
+    "200": "safe"
+   },
+   "label": "Tasks in one swarm"
+  },
+  "swarmWindows": {
+   "group": "swarm",
+   "kind": "choice",
+   "type": "choice",
+   "default": "tile",
+   "min": null,
+   "max": null,
+   "options": [
+    "tile",
+    "tabs"
+   ],
+   "risks": {
+    "\"tile\"": "safe",
+    "\"tabs\"": "safe"
+   },
+   "label": "Where each task works"
+  },
+  "liveWall": {
+   "group": "swarm",
+   "kind": "choice",
+   "type": "toggle",
+   "default": true,
+   "min": null,
+   "max": null,
+   "options": [],
+   "risks": {
+    "true": "safe",
+    "false": "safe"
+   },
+   "label": "Live pictures of each worker's page in the panel"
+  },
+  "liveWallEvery": {
+   "group": "swarm",
+   "kind": "limit",
+   "type": "number",
+   "default": 3,
+   "min": 1,
+   "max": 60,
+   "options": [],
+   "risks": {
+    "1": "safe",
+    "3": "safe",
+    "60": "safe"
+   },
+   "label": "Live pictures: a new one of each page every"
+  },
+  "answerTimeout": {
+   "group": "brain",
+   "kind": "limit",
+   "type": "number",
+   "default": 240,
+   "min": 10,
+   "max": 7200,
+   "options": [],
+   "risks": {
+    "10": "safe",
+    "240": "safe",
+    "7200": "safe"
+   },
+   "label": "Longest wait for an AI's answer"
+  },
+  "noStartSecs": {
+   "group": "brain",
+   "kind": "limit",
+   "type": "number",
+   "default": 30,
+   "min": 10,
+   "max": 3600,
+   "options": [],
+   "risks": {
+    "10": "safe",
+    "30": "safe",
+    "3600": "safe"
+   },
+   "label": "Give up if the AI has not started answering after"
+  },
+  "closeBrain": {
+   "group": "brain",
+   "kind": "choice",
+   "type": "toggle",
+   "default": false,
+   "min": null,
+   "max": null,
+   "options": [],
+   "risks": {
+    "false": "safe",
+    "true": "safe"
+   },
+   "label": "Close the Spider window when a task ends"
+  },
+  "dismissNotices": {
+   "group": "brain",
+   "kind": "choice",
+   "type": "toggle",
+   "default": true,
+   "min": null,
+   "max": null,
+   "options": [],
+   "risks": {
+    "true": "safe",
+    "false": "safe"
+   },
+   "label": "Close harmless pop-ups on AI websites"
+  },
+  "quickFinish": {
+   "group": "brain",
+   "kind": "choice",
+   "type": "toggle",
+   "default": true,
+   "min": null,
+   "max": null,
+   "options": [],
+   "risks": {
+    "true": "safe",
+    "false": "safe"
+   },
+   "label": "Take the AI's answer the moment it is a complete step"
+  },
+  "batchSteps": {
+   "group": "brain",
+   "kind": "limit",
+   "type": "number",
+   "default": 6,
+   "min": 1,
+   "max": 20,
+   "options": [],
+   "risks": {
+    "1": "safe",
+    "6": "safe",
+    "20": "safe"
+   },
+   "label": "Steps the AI may plan in one reply"
+  },
+  "expectCheck": {
+   "group": "brain",
+   "kind": "choice",
+   "type": "toggle",
+   "default": true,
+   "min": null,
+   "max": null,
+   "options": [],
+   "risks": {
+    "true": "safe",
+    "false": "safe"
+   },
+   "label": "Check that a step shows what the AI said it would"
+  },
+  "planDone": {
+   "group": "brain",
+   "kind": "choice",
+   "type": "toggle",
+   "default": true,
+   "min": null,
+   "max": null,
+   "options": [],
+   "risks": {
+    "true": "safe",
+    "false": "safe"
+   },
+   "label": "Let the AI finish in the same reply as its plan"
+  },
+  "maxSteps": {
+   "group": "limits",
+   "kind": "limit",
+   "type": "number",
+   "default": 30,
+   "min": 1,
+   "max": 100000,
+   "options": [],
+   "risks": {
+    "1": "safe",
+    "30": "safe",
+    "100000": "safe"
+   },
+   "label": "Steps per task"
+  },
+  "stepDelayMs": {
+   "group": "limits",
+   "kind": "limit",
+   "type": "number",
+   "default": 0,
+   "min": 0,
+   "max": 600000,
+   "options": [],
+   "risks": {
+    "0": "safe",
+    "600000": "safe"
+   },
+   "label": "Pause between steps"
+  },
+  "quickSettle": {
+   "group": "limits",
+   "kind": "choice",
+   "type": "toggle",
+   "default": true,
+   "min": null,
+   "max": null,
+   "options": [],
+   "risks": {
+    "true": "safe",
+    "false": "safe"
+   },
+   "label": "Quick page check after each step"
+  },
+  "pageStillMs": {
+   "group": "limits",
+   "kind": "limit",
+   "type": "number",
+   "default": 400,
+   "min": 50,
+   "max": 10000,
+   "options": [],
+   "risks": {
+    "50": "safe",
+    "400": "safe",
+    "10000": "safe"
+   },
+   "label": "How long the page must be still after a step"
+  },
+  "loadingWaitSecs": {
+   "group": "limits",
+   "kind": "limit",
+   "type": "number",
+   "default": 5,
+   "min": 0,
+   "max": 600,
+   "options": [],
+   "risks": {
+    "0": "safe",
+    "5": "safe",
+    "600": "safe"
+   },
+   "label": "Longest wait for something a step makes the page load"
+  },
+  "pageChars": {
+   "group": "limits",
+   "kind": "limit",
+   "type": "number",
+   "default": 2500,
+   "min": 500,
+   "max": 50000,
+   "options": [],
+   "risks": {
+    "500": "safe",
+    "2500": "safe",
+    "50000": "safe"
+   },
+   "label": "Page text the AI sees at once"
+  },
+  "pageItems": {
+   "group": "limits",
+   "kind": "limit",
+   "type": "number",
+   "default": 120,
+   "min": 10,
+   "max": 1000,
+   "options": [],
+   "risks": {
+    "10": "safe",
+    "120": "safe",
+    "1000": "safe"
+   },
+   "label": "Buttons and links listed per page"
+  },
+  "waitMaxSecs": {
+   "group": "limits",
+   "kind": "limit",
+   "type": "number",
+   "default": 10,
+   "min": 1,
+   "max": 3600,
+   "options": [],
+   "risks": {
+    "1": "safe",
+    "10": "safe",
+    "3600": "safe"
+   },
+   "label": "Longest the AI may wait in one step"
+  },
+  "pyTimeout": {
+   "group": "python",
+   "kind": "limit",
+   "type": "number",
+   "default": 300,
+   "min": 1,
+   "max": 604800,
+   "options": [],
+   "risks": {
+    "1": "safe",
+    "300": "safe",
+    "604800": "safe"
+   },
+   "label": "Longest a Python run may take"
+  },
+  "pyOutputChars": {
+   "group": "python",
+   "kind": "limit",
+   "type": "number",
+   "default": 8000,
+   "min": 500,
+   "max": 500000,
+   "options": [],
+   "risks": {
+    "500": "safe",
+    "8000": "safe",
+    "500000": "safe"
+   },
+   "label": "Python output shown to the AI"
+  },
+  "pyInstall": {
+   "group": "python",
+   "kind": "choice",
+   "type": "choice",
+   "default": "task",
+   "min": null,
+   "max": null,
+   "options": [
+    "task",
+    "needed"
+   ],
+   "risks": {
+    "\"task\"": "safe",
+    "\"needed\"": "caution"
+   },
+   "label": "Installing Python packages"
+  },
+  "desktop": {
+   "group": "desktop",
+   "kind": "choice",
+   "type": "toggle",
+   "default": true,
+   "min": null,
+   "max": null,
+   "options": [],
+   "risks": {
+    "true": "safe",
+    "false": "safe"
+   },
+   "label": "Show Spider on my desktop"
+  },
+  "noteCorner": {
+   "group": "desktop",
+   "kind": "choice",
+   "type": "choice",
+   "default": "bottom-right",
+   "min": null,
+   "max": null,
+   "options": [
+    "bottom-right",
+    "bottom-left",
+    "top-right",
+    "top-left"
+   ],
+   "risks": {
+    "\"bottom-right\"": "safe",
+    "\"bottom-left\"": "safe",
+    "\"top-right\"": "safe",
+    "\"top-left\"": "safe"
+   },
+   "label": "Where the note sits"
+  },
+  "noteOpacity": {
+   "group": "desktop",
+   "kind": "choice",
+   "type": "number",
+   "default": 100,
+   "min": 40,
+   "max": 100,
+   "options": [],
+   "risks": {
+    "40": "safe",
+    "100": "safe"
+   },
+   "label": "How solid the note is"
+  },
+  "noteOnTop": {
+   "group": "desktop",
+   "kind": "choice",
+   "type": "toggle",
+   "default": true,
+   "min": null,
+   "max": null,
+   "options": [],
+   "risks": {
+    "true": "safe",
+    "false": "safe"
+   },
+   "label": "Keep the note above other windows"
+  },
+  "noteGreeting": {
+   "group": "desktop",
+   "kind": "choice",
+   "type": "toggle",
+   "default": true,
+   "min": null,
+   "max": null,
+   "options": [],
+   "risks": {
+    "true": "safe",
+    "false": "safe"
+   },
+   "label": "Say hello when the note opens"
+  },
+  "noteHotkeys": {
+   "group": "desktop",
+   "kind": "choice",
+   "type": "toggle",
+   "default": true,
+   "min": null,
+   "max": null,
+   "options": [],
+   "risks": {
+    "true": "safe",
+    "false": "safe"
+   },
+   "label": "Desktop keys"
+  },
+  "clickerMaxRows": {
+   "group": "clicker",
+   "kind": "limit",
+   "type": "number",
+   "default": 40,
+   "min": 1,
+   "max": 10000,
+   "options": [],
+   "risks": {
+    "1": "safe",
+    "40": "safe",
+    "10000": "safe"
+   },
+   "label": "Most rows in one preset"
+  },
+  "clickerMaxSecs": {
+   "group": "clicker",
+   "kind": "limit",
+   "type": "number",
+   "default": 30,
+   "min": 1,
+   "max": 86400,
+   "options": [],
+   "risks": {
+    "1": "safe",
+    "30": "safe",
+    "86400": "safe"
+   },
+   "label": "Longest one Clicker run may take"
+  },
+  "clickerMaxTimingMs": {
+   "group": "clicker",
+   "kind": "limit",
+   "type": "number",
+   "default": 5000,
+   "min": 100,
+   "max": 600000,
+   "options": [],
+   "risks": {
+    "100": "safe",
+    "5000": "safe",
+    "600000": "safe"
+   },
+   "label": "Longest hold or delay in one row"
+  },
+  "clickerWatchWindow": {
+   "group": "clicker",
+   "kind": "protection",
+   "type": "toggle",
+   "default": true,
+   "min": null,
+   "max": null,
+   "options": [],
+   "risks": {
+    "true": "safe",
+    "false": "danger"
+   },
+   "label": "Stop if the target window changes"
+  },
+  "clickerReplacePresets": {
+   "group": "clicker",
+   "kind": "protection",
+   "type": "toggle",
+   "default": false,
+   "min": null,
+   "max": null,
+   "options": [],
+   "risks": {
+    "false": "safe",
+    "true": "caution"
+   },
+   "label": "Let Spider replace a saved preset"
+  },
+  "clickerAnyKey": {
+   "group": "clicker",
+   "kind": "protection",
+   "type": "toggle",
+   "default": false,
+   "min": null,
+   "max": null,
+   "options": [],
+   "risks": {
+    "false": "safe",
+    "true": "caution"
+   },
+   "label": "Let presets use any key"
+  },
+  "clickerSameProgram": {
+   "group": "clicker",
+   "kind": "protection",
+   "type": "toggle",
+   "default": true,
+   "min": null,
+   "max": null,
+   "options": [],
+   "risks": {
+    "true": "safe",
+    "false": "danger"
+   },
+   "label": "Only play a preset in the program it was made for"
+  },
+  "bobaUrl": {
+   "group": "loop",
+   "kind": "choice",
+   "type": "text",
+   "default": "",
+   "min": null,
+   "max": null,
+   "options": [],
+   "risks": {
+    "\"\"": "safe"
+   },
+   "label": "Your Boba chat address"
+  },
+  "project": {
+   "group": "loop",
+   "kind": "choice",
+   "type": "text",
+   "default": "Caveman Focus",
+   "min": null,
+   "max": null,
+   "options": [],
+   "risks": {
+    "\"Caveman Focus\"": "safe"
+   },
+   "label": "Project name"
+  },
+  "loopRuns": {
+   "group": "loop",
+   "kind": "limit",
+   "type": "number",
+   "default": 10,
+   "min": 1,
+   "max": 1000000,
+   "options": [],
+   "risks": {
+    "1": "safe",
+    "10": "safe",
+    "1000000": "safe"
+   },
+   "label": "Most tasks in one loop"
+  },
+  "loopPause": {
+   "group": "loop",
+   "kind": "limit",
+   "type": "number",
+   "default": 5,
+   "min": 0,
+   "max": 86400,
+   "options": [],
+   "risks": {
+    "0": "safe",
+    "5": "safe",
+    "86400": "safe"
+   },
+   "label": "Pause between tasks"
+  },
+  "loopMaxFails": {
+   "group": "loop",
+   "kind": "limit",
+   "type": "number",
+   "default": 3,
+   "min": 1,
+   "max": 1000,
+   "options": [],
+   "risks": {
+    "1": "safe",
+    "3": "safe",
+    "1000": "safe"
+   },
+   "label": "Stop after this many failed tasks in a row"
+  },
+  "loopAskTask": {
+   "group": "loop",
+   "kind": "protection",
+   "type": "toggle",
+   "default": false,
+   "min": null,
+   "max": null,
+   "options": [],
+   "risks": {
+    "false": "safe",
+    "true": "safe"
+   },
+   "label": "Ask me before each task Boba hands over"
+  },
+  "loopQuestions": {
+   "group": "loop",
+   "kind": "choice",
+   "type": "choice",
+   "default": "dispatcher",
+   "min": null,
+   "max": null,
+   "options": [
+    "dispatcher",
+    "me"
+   ],
+   "risks": {
+    "\"dispatcher\"": "safe",
+    "\"me\"": "safe"
+   },
+   "label": "Questions about the project go to"
+  },
+  "loopHumanQuestions": {
+   "group": "loop",
+   "kind": "choice",
+   "type": "choice",
+   "default": "me",
+   "min": null,
+   "max": null,
+   "options": [
+    "me",
+    "dispatcher"
+   ],
+   "risks": {
+    "\"me\"": "safe",
+    "\"dispatcher\"": "safe"
+   },
+   "label": "Questions about logins, codes and \"are you human\" checks go to"
+  },
+  "searchUrl": {
+   "group": "research",
+   "kind": "choice",
+   "type": "text",
+   "default": "https://html.duckduckgo.com/html/?q={q}",
+   "min": null,
+   "max": null,
+   "options": [],
+   "risks": {
+    "\"https://html.duckduckgo.com/html/?q={q}\"": "safe"
+   },
+   "label": "Search address"
+  },
+  "pages": {
+   "group": "research",
+   "kind": "limit",
+   "type": "number",
+   "default": 6,
+   "min": 1,
+   "max": 500,
+   "options": [],
+   "risks": {
+    "1": "safe",
+    "6": "safe",
+    "500": "safe"
+   },
+   "label": "Pages to read in Research"
+  },
+  "crawlPages": {
+   "group": "research",
+   "kind": "limit",
+   "type": "number",
+   "default": 20,
+   "min": 1,
+   "max": 100000,
+   "options": [],
+   "risks": {
+    "1": "safe",
+    "20": "safe",
+    "100000": "safe"
+   },
+   "label": "Pages to read in Read a site"
+  },
+  "crawlDepth": {
+   "group": "research",
+   "kind": "limit",
+   "type": "number",
+   "default": 3,
+   "min": 1,
+   "max": 100,
+   "options": [],
+   "risks": {
+    "1": "safe",
+    "3": "safe",
+    "100": "safe"
+   },
+   "label": "How far Read a site follows links"
+  },
+  "crawlDelayMs": {
+   "group": "research",
+   "kind": "limit",
+   "type": "number",
+   "default": 1000,
+   "min": 0,
+   "max": 600000,
+   "options": [],
+   "risks": {
+    "0": "safe",
+    "1000": "safe",
+    "600000": "safe"
+   },
+   "label": "Pause between pages of the same site"
+  },
+  "crawlReaders": {
+   "group": "research",
+   "kind": "limit",
+   "type": "number",
+   "default": 1,
+   "min": 1,
+   "max": 16,
+   "options": [],
+   "risks": {
+    "1": "safe",
+    "16": "safe"
+   },
+   "label": "Readers at once in Read a site"
+  },
+  "crawlSameSite": {
+   "group": "research",
+   "kind": "protection",
+   "type": "toggle",
+   "default": true,
+   "min": null,
+   "max": null,
+   "options": [],
+   "risks": {
+    "true": "safe",
+    "false": "safe"
+   },
+   "label": "Read a site stays on that site"
+  },
+  "crawlRobots": {
+   "group": "research",
+   "kind": "protection",
+   "type": "toggle",
+   "default": true,
+   "min": null,
+   "max": null,
+   "options": [],
+   "risks": {
+    "true": "safe",
+    "false": "caution"
+   },
+   "label": "Respect robots.txt"
+  },
+  "crawlWeb": {
+   "group": "research",
+   "kind": "choice",
+   "type": "toggle",
+   "default": true,
+   "min": null,
+   "max": null,
+   "options": [],
+   "risks": {
+    "true": "safe",
+    "false": "safe"
+   },
+   "label": "Draw the site's web while Spider reads it"
+  },
+  "crawlWebMost": {
+   "group": "research",
+   "kind": "limit",
+   "type": "number",
+   "default": 150,
+   "min": 20,
+   "max": 2000,
+   "options": [],
+   "risks": {
+    "20": "safe",
+    "150": "safe",
+    "2000": "safe"
+   },
+   "label": "Most pages drawn in the web"
+  },
+  "crawlRemember": {
+   "group": "research",
+   "kind": "choice",
+   "type": "toggle",
+   "default": true,
+   "min": null,
+   "max": null,
+   "options": [],
+   "risks": {
+    "true": "safe",
+    "false": "safe"
+   },
+   "label": "Remember each site's web, to show what changed next time"
+  },
+  "crawlRememberSites": {
+   "group": "research",
+   "kind": "limit",
+   "type": "number",
+   "default": 50,
+   "min": 1,
+   "max": 1000,
+   "options": [],
+   "risks": {
+    "1": "safe",
+    "50": "safe",
+    "1000": "safe"
+   },
+   "label": "Sites remembered"
+  },
+  "crawlChangeLines": {
+   "group": "research",
+   "kind": "limit",
+   "type": "number",
+   "default": 8,
+   "min": 0,
+   "max": 200,
+   "options": [],
+   "risks": {
+    "0": "safe",
+    "8": "safe",
+    "200": "safe"
+   },
+   "label": "New lines shown for each changed page"
+  },
+  "crawlChangeIgnoreNumbers": {
+   "group": "research",
+   "kind": "choice",
+   "type": "toggle",
+   "default": false,
+   "min": null,
+   "max": null,
+   "options": [],
+   "risks": {
+    "false": "safe",
+    "true": "safe"
+   },
+   "label": "Ignore numbers when comparing (dates, times, counters)"
+  },
+  "renderThin": {
+   "group": "research",
+   "kind": "choice",
+   "type": "toggle",
+   "default": true,
+   "min": null,
+   "max": null,
+   "options": [],
+   "risks": {
+    "true": "safe",
+    "false": "safe"
+   },
+   "label": "Open thin pages in a tab to read them fully"
+  },
+  "skipFiles": {
+   "group": "research",
+   "kind": "choice",
+   "type": "toggle",
+   "default": true,
+   "min": null,
+   "max": null,
+   "options": [],
+   "risks": {
+    "true": "safe",
+    "false": "safe"
+   },
+   "label": "Skip pictures, PDFs, zips and other files"
+  },
+  "learn": {
+   "group": "learning",
+   "kind": "choice",
+   "type": "toggle",
+   "default": true,
+   "min": null,
+   "max": null,
+   "options": [],
+   "risks": {
+    "true": "safe",
+    "false": "safe"
+   },
+   "label": "Learn a skill from each task that works"
+  },
+  "replay": {
+   "group": "learning",
+   "kind": "choice",
+   "type": "toggle",
+   "default": true,
+   "min": null,
+   "max": null,
+   "options": [],
+   "risks": {
+    "true": "safe",
+    "false": "safe"
+   },
+   "label": "Replay saved steps when the same task comes again"
+  },
+  "guess": {
+   "group": "learning",
+   "kind": "choice",
+   "type": "toggle",
+   "default": true,
+   "min": null,
+   "max": null,
+   "options": [],
+   "risks": {
+    "true": "safe",
+    "false": "safe"
+   },
+   "label": "Guess when unsure, and keep score"
+  },
+  "guessSensitive": {
+   "group": "learning",
+   "kind": "protection",
+   "type": "toggle",
+   "default": false,
+   "min": null,
+   "max": null,
+   "options": [],
+   "risks": {
+    "false": "safe",
+    "true": "danger"
+   },
+   "label": "Let the AI guess passwords, account numbers, personal details and money amounts"
+  },
+  "guessStopWhenWrong": {
+   "group": "learning",
+   "kind": "choice",
+   "type": "toggle",
+   "default": true,
+   "min": null,
+   "max": null,
+   "options": [],
+   "risks": {
+    "true": "safe",
+    "false": "safe"
+   },
+   "label": "Stop guessing where guesses keep being wrong"
+  },
+  "replayFinish": {
+   "group": "learning",
+   "kind": "choice",
+   "type": "toggle",
+   "default": true,
+   "min": null,
+   "max": null,
+   "options": [],
+   "risks": {
+    "true": "safe",
+    "false": "safe"
+   },
+   "label": "Finish a replayed task without the AI when the page shows the same result"
+  },
+  "repoMaxSkills": {
+   "group": "learning",
+   "kind": "limit",
+   "type": "number",
+   "default": 40,
+   "min": 1,
+   "max": 1000,
+   "options": [],
+   "risks": {
+    "1": "safe",
+    "40": "safe",
+    "1000": "safe"
+   },
+   "label": "Most skills added from one GitHub link"
+  },
+  "notify": {
+   "group": "notify",
+   "kind": "choice",
+   "type": "toggle",
+   "default": true,
+   "min": null,
+   "max": null,
+   "options": [],
+   "risks": {
+    "true": "safe",
+    "false": "safe"
+   },
+   "label": "Notifications"
+  },
+  "notifyWhen": {
+   "group": "notify",
+   "kind": "choice",
+   "type": "choice",
+   "default": "away",
+   "min": null,
+   "max": null,
+   "options": [
+    "away",
+    "always"
+   ],
+   "risks": {
+    "\"away\"": "safe",
+    "\"always\"": "safe"
+   },
+   "label": "When to notify"
+  },
+  "phoneUrl": {
+   "group": "notify",
+   "kind": "choice",
+   "type": "text",
+   "default": "",
+   "min": null,
+   "max": null,
+   "options": [],
+   "risks": {
+    "\"\"": "safe"
+   },
+   "label": "Phone alerts (your ntfy.sh address)"
+  },
+  "phoneDetails": {
+   "group": "notify",
+   "kind": "protection",
+   "type": "toggle",
+   "default": false,
+   "min": null,
+   "max": null,
+   "options": [],
+   "risks": {
+    "false": "safe",
+    "true": "caution"
+   },
+   "label": "Put task details in phone alerts"
+  },
+  "remotePhone": {
+   "group": "remote",
+   "kind": "protection",
+   "type": "toggle",
+   "default": false,
+   "min": null,
+   "max": null,
+   "options": [],
+   "risks": {
+    "false": "safe",
+    "true": "caution"
+   },
+   "label": "Take commands from your phone (ntfy.sh)"
+  },
+  "remoteTopic": {
+   "group": "remote",
+   "kind": "choice",
+   "type": "text",
+   "default": "",
+   "min": null,
+   "max": null,
+   "options": [],
+   "risks": {
+    "\"\"": "safe"
+   },
+   "label": "Command topic (an ntfy.sh address only you know)"
+  },
+  "phoneToken": {
+   "group": "remote",
+   "kind": "choice",
+   "type": "text",
+   "default": "",
+   "min": null,
+   "max": null,
+   "options": [],
+   "risks": {
+    "\"\"": "safe"
+   },
+   "label": "ntfy access token (optional)"
+  },
+  "remotePin": {
+   "group": "remote",
+   "kind": "choice",
+   "type": "text",
+   "default": "",
+   "min": null,
+   "max": null,
+   "options": [],
+   "risks": {
+    "\"\"": "safe"
+   },
+   "label": "PIN for remote commands"
+  },
+  "remoteNoPin": {
+   "group": "remote",
+   "kind": "protection",
+   "type": "toggle",
+   "default": false,
+   "min": null,
+   "max": null,
+   "options": [],
+   "risks": {
+    "false": "safe",
+    "true": "danger"
+   },
+   "label": "Let remote commands answer cards and start tasks without a PIN"
+  },
+  "remotePinTries": {
+   "group": "remote",
+   "kind": "limit",
+   "type": "number",
+   "default": 5,
+   "min": 1,
+   "max": 1000,
+   "options": [],
+   "risks": {
+    "1": "safe",
+    "5": "safe",
+    "1000": "safe"
+   },
+   "label": "Wrong PINs before remote commands lock"
+  },
+  "remotePinLock": {
+   "group": "remote",
+   "kind": "limit",
+   "type": "number",
+   "default": 10,
+   "min": 1,
+   "max": 1440,
+   "options": [],
+   "risks": {
+    "1": "safe",
+    "10": "safe",
+    "1440": "safe"
+   },
+   "label": "How long remote commands stay locked"
+  },
+  "remoteAnswers": {
+   "group": "remote",
+   "kind": "protection",
+   "type": "toggle",
+   "default": false,
+   "min": null,
+   "max": null,
+   "options": [],
+   "risks": {
+    "false": "safe",
+    "true": "caution"
+   },
+   "label": "Answer Spider's cards from afar"
+  },
+  "remoteRed": {
+   "group": "remote",
+   "kind": "protection",
+   "type": "toggle",
+   "default": false,
+   "min": null,
+   "max": null,
+   "options": [],
+   "risks": {
+    "false": "safe",
+    "true": "danger"
+   },
+   "label": "Risky cards too (send, pay, delete, agree, log in)"
+  },
+  "remoteTasks": {
+   "group": "remote",
+   "kind": "protection",
+   "type": "toggle",
+   "default": false,
+   "min": null,
+   "max": null,
+   "options": [],
+   "risks": {
+    "false": "safe",
+    "true": "caution"
+   },
+   "label": "Start tasks from afar"
+  },
+  "remoteHere": {
+   "group": "remote",
+   "kind": "protection",
+   "type": "toggle",
+   "default": false,
+   "min": null,
+   "max": null,
+   "options": [],
+   "risks": {
+    "false": "safe",
+    "true": "caution"
+   },
+   "label": "Tasks from afar may use the tab you left open"
+  },
+  "remoteSphere": {
+   "group": "remote",
+   "kind": "protection",
+   "type": "toggle",
+   "default": false,
+   "min": null,
+   "max": null,
+   "options": [],
+   "risks": {
+    "false": "safe",
+    "true": "caution"
+   },
+   "label": "Take commands from the SPHERE website"
+  },
+  "remoteSphereAll": {
+   "group": "remote",
+   "kind": "protection",
+   "type": "toggle",
+   "default": false,
+   "min": null,
+   "max": null,
+   "options": [],
+   "risks": {
+    "false": "safe",
+    "true": "danger"
+   },
+   "label": "Let SPHERE answer cards and start tasks too"
+  },
+  "remoteEvery": {
+   "group": "remote",
+   "kind": "limit",
+   "type": "number",
+   "default": 10,
+   "min": 2,
+   "max": 300,
+   "options": [],
+   "risks": {
+    "2": "safe",
+    "10": "safe",
+    "300": "safe"
+   },
+   "label": "Check for commands every"
+  },
+  "remoteMaxAge": {
+   "group": "remote",
+   "kind": "limit",
+   "type": "number",
+   "default": 120,
+   "min": 10,
+   "max": 86400,
+   "options": [],
+   "risks": {
+    "10": "safe",
+    "120": "safe",
+    "86400": "safe"
+   },
+   "label": "Leave alone commands older than"
+  },
+  "remoteCatchUp": {
+   "group": "remote",
+   "kind": "protection",
+   "type": "toggle",
+   "default": false,
+   "min": null,
+   "max": null,
+   "options": [],
+   "risks": {
+    "false": "safe",
+    "true": "caution"
+   },
+   "label": "Read commands sent while Spider was closed"
+  },
+  "remoteRate": {
+   "group": "remote",
+   "kind": "limit",
+   "type": "number",
+   "default": 20,
+   "min": 1,
+   "max": 600,
+   "options": [],
+   "risks": {
+    "1": "safe",
+    "20": "safe",
+    "600": "safe"
+   },
+   "label": "Most commands a minute"
+  },
+  "remoteLive": {
+   "group": "remote",
+   "kind": "protection",
+   "type": "choice",
+   "default": "off",
+   "min": null,
+   "max": null,
+   "options": [
+    "off",
+    "asked",
+    "always"
+   ],
+   "risks": {
+    "\"off\"": "safe",
+    "\"asked\"": "caution",
+    "\"always\"": "caution"
+   },
+   "label": "Live feed of each step to your phone"
+  },
+  "remoteLiveEvery": {
+   "group": "remote",
+   "kind": "limit",
+   "type": "number",
+   "default": 10,
+   "min": 3,
+   "max": 600,
+   "options": [],
+   "risks": {
+    "3": "safe",
+    "10": "safe",
+    "600": "safe"
+   },
+   "label": "Live feed: at most one message every"
+  },
+  "remoteScreens": {
+   "group": "remote",
+   "kind": "protection",
+   "type": "toggle",
+   "default": false,
+   "min": null,
+   "max": null,
+   "options": [],
+   "risks": {
+    "false": "safe",
+    "true": "danger"
+   },
+   "label": "Send a picture of the page when you ask (screen)"
+  },
+  "missionControlUrl": {
+   "group": "connections",
+   "kind": "choice",
+   "type": "text",
+   "default": "http://127.0.0.1:8765/",
+   "min": null,
+   "max": null,
+   "options": [],
+   "risks": {
+    "\"http://127.0.0.1:8765/\"": "safe"
+   },
+   "label": "Mission Control address"
+  },
+  "missionControlCheck": {
+   "group": "connections",
+   "kind": "choice",
+   "type": "toggle",
+   "default": true,
+   "min": null,
+   "max": null,
+   "options": [],
+   "risks": {
+    "true": "safe",
+    "false": "safe"
+   },
+   "label": "Check Mission Control on the Debug page"
+  },
+  "sphereSiteState": {
+   "group": "connections",
+   "kind": "protection",
+   "type": "toggle",
+   "default": false,
+   "min": null,
+   "max": null,
+   "options": [],
+   "risks": {
+    "false": "safe",
+    "true": "caution"
+   },
+   "label": "Show what Spider is doing on the SPHERE website"
+  },
+  "sphereSiteDetails": {
+   "group": "connections",
+   "kind": "protection",
+   "type": "toggle",
+   "default": false,
+   "min": null,
+   "max": null,
+   "options": [],
+   "risks": {
+    "false": "safe",
+    "true": "danger"
+   },
+   "label": "Also show the task and next step on the SPHERE website"
+  },
+  "updateBackups": {
+   "group": "updates",
+   "kind": "limit",
+   "type": "number",
+   "default": 3,
+   "min": 0,
+   "max": 100,
+   "options": [],
+   "risks": {
+    "0": "safe",
+    "3": "safe",
+    "100": "safe"
+   },
+   "label": "Backups kept from updates"
+  },
+  "updateKeepSetup": {
+   "group": "updates",
+   "kind": "choice",
+   "type": "toggle",
+   "default": true,
+   "min": null,
+   "max": null,
+   "options": [],
+   "risks": {
+    "true": "safe",
+    "false": "safe"
+   },
+   "label": "Keep this PC's helper setup when updating"
+  },
+  "updateAnyVersion": {
+   "group": "updates",
+   "kind": "choice",
+   "type": "toggle",
+   "default": false,
+   "min": null,
+   "max": null,
+   "options": [],
+   "risks": {
+    "false": "safe",
+    "true": "safe"
+   },
+   "label": "Offer older Spider zips too"
+  },
+  "theme": {
+   "group": "look",
+   "kind": "choice",
+   "type": "choice",
+   "default": "dark",
+   "min": null,
+   "max": null,
+   "options": [
+    "dark",
+    "light"
+   ],
+   "risks": {
+    "\"dark\"": "safe",
+    "\"light\"": "safe"
+   },
+   "label": "Theme"
+  },
+  "textSize": {
+   "group": "look",
+   "kind": "choice",
+   "type": "number",
+   "default": 100,
+   "min": 80,
+   "max": 160,
+   "options": [],
+   "risks": {
+    "80": "safe",
+    "100": "safe",
+    "160": "safe"
+   },
+   "label": "Text size"
+  },
+  "reduceMotion": {
+   "group": "look",
+   "kind": "choice",
+   "type": "toggle",
+   "default": false,
+   "min": null,
+   "max": null,
+   "options": [],
+   "risks": {
+    "false": "safe",
+    "true": "safe"
+   },
+   "label": "Less motion (saves power)"
+  },
+  "showProtectionBar": {
+   "group": "look",
+   "kind": "choice",
+   "type": "toggle",
+   "default": true,
+   "min": null,
+   "max": null,
+   "options": [],
+   "risks": {
+    "true": "safe",
+    "false": "safe"
+   },
+   "label": "Show a bar in the panel when protections are off"
+  },
+  "movesOn": {
+   "group": "look",
+   "kind": "choice",
+   "type": "toggle",
+   "default": true,
+   "min": null,
+   "max": null,
+   "options": [],
+   "risks": {
+    "true": "safe",
+    "false": "safe"
+   },
+   "label": "Spider at work: a picture of every move"
+  },
+  "movesKeep": {
+   "group": "look",
+   "kind": "choice",
+   "type": "number",
+   "default": 200,
+   "min": 20,
+   "max": 5000,
+   "options": [],
+   "risks": {
+    "20": "safe",
+    "200": "safe",
+    "5000": "safe"
+   },
+   "label": "Moves kept for the picture and its list"
+  },
+  "movesLines": {
+   "group": "look",
+   "kind": "choice",
+   "type": "number",
+   "default": 6,
+   "min": 1,
+   "max": 30,
+   "options": [],
+   "risks": {
+    "1": "safe",
+    "6": "safe",
+    "30": "safe"
+   },
+   "label": "Moves listed under the picture"
+  },
+  "pageSpider": {
+   "group": "look",
+   "kind": "choice",
+   "type": "toggle",
+   "default": true,
+   "min": null,
+   "max": null,
+   "options": [],
+   "risks": {
+    "true": "safe",
+    "false": "safe"
+   },
+   "label": "Show the spider on the page while Spider works"
+  },
+  "pageSpiderSpeed": {
+   "group": "look",
+   "kind": "choice",
+   "type": "choice",
+   "default": "normal",
+   "min": null,
+   "max": null,
+   "options": [
+    "quick",
+    "normal",
+    "show"
+   ],
+   "risks": {
+    "\"normal\"": "safe",
+    "\"quick\"": "safe",
+    "\"show\"": "safe"
+   },
+   "label": "How fast the page spider walks"
+  },
+  "pageSpiderSize": {
+   "group": "look",
+   "kind": "choice",
+   "type": "number",
+   "default": 100,
+   "min": 50,
+   "max": 250,
+   "options": [],
+   "risks": {
+    "50": "safe",
+    "100": "safe",
+    "250": "safe"
+   },
+   "label": "Size of the page spider"
+  },
+  "pageSpiderLook": {
+   "group": "look",
+   "kind": "choice",
+   "type": "choice",
+   "default": "living",
+   "min": null,
+   "max": null,
+   "options": [
+    "living",
+    "bright",
+    "gold",
+    "ghost"
+   ],
+   "risks": {
+    "\"living\"": "safe",
+    "\"bright\"": "safe",
+    "\"gold\"": "safe",
+    "\"ghost\"": "safe"
+   },
+   "label": "How the page spider looks"
+  },
+  "pageSpiderSilk": {
+   "group": "look",
+   "kind": "choice",
+   "type": "toggle",
+   "default": true,
+   "min": null,
+   "max": null,
+   "options": [],
+   "risks": {
+    "true": "safe",
+    "false": "safe"
+   },
+   "label": "The page spider leaves silk"
+  },
+  "pageSpiderSystemCalm": {
+   "group": "look",
+   "kind": "choice",
+   "type": "toggle",
+   "default": true,
+   "min": null,
+   "max": null,
+   "options": [],
+   "risks": {
+    "true": "safe",
+    "false": "safe"
+   },
+   "label": "Keep the page spider still when the computer asks for less motion"
+  },
+  "pageSpiderLeap": {
+   "group": "look",
+   "kind": "choice",
+   "type": "toggle",
+   "default": true,
+   "min": null,
+   "max": null,
+   "options": [],
+   "risks": {
+    "true": "safe",
+    "false": "safe"
+   },
+   "label": "The page spider leaps across long distances"
+  },
+  "pageSpiderBubbles": {
+   "group": "look",
+   "kind": "choice",
+   "type": "toggle",
+   "default": true,
+   "min": null,
+   "max": null,
+   "options": [],
+   "risks": {
+    "true": "safe",
+    "false": "safe"
+   },
+   "label": "The page spider shows small bubbles"
+  },
+  "pageSpiderAside": {
+   "group": "look",
+   "kind": "choice",
+   "type": "toggle",
+   "default": true,
+   "min": null,
+   "max": null,
+   "options": [],
+   "risks": {
+    "true": "safe",
+    "false": "safe"
+   },
+   "label": "The page spider steps off the result when the task is done"
+  },
+  "pageSpiderIdleMins": {
+   "group": "look",
+   "kind": "limit",
+   "type": "number",
+   "default": 10,
+   "min": 0,
+   "max": 240,
+   "options": [],
+   "risks": {
+    "0": "safe",
+    "10": "safe",
+    "240": "safe"
+   },
+   "label": "The page spider leaves a quiet page after"
+  },
+  "pageSpiderTourCount": {
+   "group": "look",
+   "kind": "limit",
+   "type": "number",
+   "default": 4,
+   "min": 1,
+   "max": 40,
+   "options": [],
+   "risks": {
+    "1": "safe",
+    "4": "safe",
+    "40": "safe"
+   },
+   "label": "How many things the developer bay's Test walk visits"
+  },
+  "practiceMode": {
+   "group": "debug",
+   "kind": "choice",
+   "type": "toggle",
+   "default": false,
+   "min": null,
+   "max": null,
+   "options": [],
+   "risks": {
+    "false": "safe",
+    "true": "safe"
+   },
+   "label": "Practice mode: plan and ask, but do nothing for real"
+  },
+  "stepMode": {
+   "group": "debug",
+   "kind": "choice",
+   "type": "toggle",
+   "default": false,
+   "min": null,
+   "max": null,
+   "options": [],
+   "risks": {
+    "false": "safe",
+    "true": "safe"
+   },
+   "label": "Step by step: ask before every single step"
+  },
+  "logLevel": {
+   "group": "debug",
+   "kind": "choice",
+   "type": "choice",
+   "default": "normal",
+   "min": null,
+   "max": null,
+   "options": [
+    "quiet",
+    "normal",
+    "verbose",
+    "trace"
+   ],
+   "risks": {
+    "\"normal\"": "safe",
+    "\"quiet\"": "safe",
+    "\"verbose\"": "safe",
+    "\"trace\"": "safe"
+   },
+   "label": "How much the Debug page records"
+  },
+  "debugKeep": {
+   "group": "debug",
+   "kind": "limit",
+   "type": "number",
+   "default": 2000,
+   "min": 100,
+   "max": 20000,
+   "options": [],
+   "risks": {
+    "100": "safe",
+    "2000": "safe",
+    "20000": "safe"
+   },
+   "label": "Debug events kept"
+  },
+  "traceHelper": {
+   "group": "debug",
+   "kind": "choice",
+   "type": "toggle",
+   "default": false,
+   "min": null,
+   "max": null,
+   "options": [],
+   "risks": {
+    "false": "safe",
+    "true": "safe"
+   },
+   "label": "Record every message to the helper"
+  },
+  "labRun": {
+   "group": "debug",
+   "kind": "choice",
+   "type": "toggle",
+   "default": false,
+   "min": null,
+   "max": null,
+   "options": [],
+   "risks": {
+    "false": "safe",
+    "true": "safe"
+   },
+   "label": "This is a test lab, not my PC"
+  },
+  "historySteps": {
+   "group": "sizes",
+   "kind": "limit",
+   "type": "number",
+   "default": 12,
+   "min": 1,
+   "max": 500,
+   "options": [],
+   "risks": {
+    "1": "safe",
+    "12": "safe",
+    "500": "safe"
+   },
+   "label": "Steps the AI is reminded of"
+  },
+  "findResults": {
+   "group": "sizes",
+   "kind": "limit",
+   "type": "number",
+   "default": 6,
+   "min": 1,
+   "max": 200,
+   "options": [],
+   "risks": {
+    "1": "safe",
+    "6": "safe",
+    "200": "safe"
+   },
+   "label": "Matches shown when the AI searches a page"
+  },
+  "lookMarks": {
+   "group": "sizes",
+   "kind": "limit",
+   "type": "number",
+   "default": 80,
+   "min": 10,
+   "max": 1000,
+   "options": [],
+   "risks": {
+    "10": "safe",
+    "80": "safe",
+    "1000": "safe"
+   },
+   "label": "Numbered marks on a screenshot"
+  },
+  "listItems": {
+   "group": "sizes",
+   "kind": "limit",
+   "type": "number",
+   "default": 30,
+   "min": 5,
+   "max": 1000,
+   "options": [],
+   "risks": {
+    "5": "safe",
+    "30": "safe",
+    "1000": "safe"
+   },
+   "label": "Items in lists the AI asks for"
+  },
+  "skillChars": {
+   "group": "sizes",
+   "kind": "limit",
+   "type": "number",
+   "default": 6000,
+   "min": 500,
+   "max": 500000,
+   "options": [],
+   "risks": {
+    "500": "safe",
+    "6000": "safe",
+    "500000": "safe"
+   },
+   "label": "Skill instructions shown to the AI"
+  },
+  "compareChars": {
+   "group": "sizes",
+   "kind": "limit",
+   "type": "number",
+   "default": 6000,
+   "min": 500,
+   "max": 500000,
+   "options": [],
+   "risks": {
+    "500": "safe",
+    "6000": "safe",
+    "500000": "safe"
+   },
+   "label": "Length of each answer compared in Ask AIs"
+  },
+  "researchPassages": {
+   "group": "sizes",
+   "kind": "limit",
+   "type": "number",
+   "default": 6,
+   "min": 1,
+   "max": 100,
+   "options": [],
+   "risks": {
+    "1": "safe",
+    "6": "safe",
+    "100": "safe"
+   },
+   "label": "Passages sent to the AIs in Research"
+  },
+  "searchResults": {
+   "group": "sizes",
+   "kind": "limit",
+   "type": "number",
+   "default": 15,
+   "min": 1,
+   "max": 200,
+   "options": [],
+   "risks": {
+    "1": "safe",
+    "15": "safe",
+    "200": "safe"
+   },
+   "label": "Search results looked at in Research"
+  },
+  "crawlLinksPerPage": {
+   "group": "sizes",
+   "kind": "limit",
+   "type": "number",
+   "default": 500,
+   "min": 1,
+   "max": 100000,
+   "options": [],
+   "risks": {
+    "1": "safe",
+    "500": "safe",
+    "100000": "safe"
+   },
+   "label": "Links followed from each page in Read a site"
+  },
+  "crawlTriesPerPage": {
+   "group": "sizes",
+   "kind": "limit",
+   "type": "number",
+   "default": 4,
+   "min": 1,
+   "max": 100,
+   "options": [],
+   "risks": {
+    "1": "safe",
+    "4": "safe",
+    "100": "safe"
+   },
+   "label": "Pages Read a site may try for each page it reads"
+  },
+  "thinChars": {
+   "group": "sizes",
+   "kind": "limit",
+   "type": "number",
+   "default": 400,
+   "min": 0,
+   "max": 100000,
+   "options": [],
+   "risks": {
+    "0": "safe",
+    "400": "safe",
+    "100000": "safe"
+   },
+   "label": "A page with less text than this is opened in a tab to read it fully"
+  },
+  "emptyChars": {
+   "group": "sizes",
+   "kind": "limit",
+   "type": "number",
+   "default": 200,
+   "min": 0,
+   "max": 100000,
+   "options": [],
+   "risks": {
+    "0": "safe",
+    "200": "safe",
+    "100000": "safe"
+   },
+   "label": "A page with less text than this counts as empty in Research"
+  },
+  "pageMaxChars": {
+   "group": "sizes",
+   "kind": "limit",
+   "type": "number",
+   "default": 2000000,
+   "min": 10000,
+   "max": 100000000,
+   "options": [],
+   "risks": {
+    "10000": "safe",
+    "2000000": "safe",
+    "100000000": "safe"
+   },
+   "label": "Biggest page read in Research and Read a site"
+  },
+  "windowTextChars": {
+   "group": "sizes",
+   "kind": "limit",
+   "type": "number",
+   "default": 4000,
+   "min": 200,
+   "max": 1000000,
+   "options": [],
+   "risks": {
+    "200": "safe",
+    "4000": "safe",
+    "1000000": "safe"
+   },
+   "label": "Text read from a Windows app at once"
+  },
+  "ocrLines": {
+   "group": "sizes",
+   "kind": "limit",
+   "type": "number",
+   "default": 120,
+   "min": 10,
+   "max": 10000,
+   "options": [],
+   "risks": {
+    "10": "safe",
+    "120": "safe",
+    "10000": "safe"
+   },
+   "label": "Lines of screen text read from a picture"
+  },
+  "windowControls": {
+   "group": "sizes",
+   "kind": "limit",
+   "type": "number",
+   "default": 300,
+   "min": 10,
+   "max": 10000,
+   "options": [],
+   "risks": {
+    "10": "safe",
+    "300": "safe",
+    "10000": "safe"
+   },
+   "label": "Buttons and boxes listed in a Windows app"
+  },
+  "pyMaxArgs": {
+   "group": "sizes",
+   "kind": "limit",
+   "type": "number",
+   "default": 20,
+   "min": 0,
+   "max": 1000,
+   "options": [],
+   "risks": {
+    "0": "safe",
+    "20": "safe",
+    "1000": "safe"
+   },
+   "label": "Arguments passed to a Python script"
+  },
+  "pyFilesListed": {
+   "group": "sizes",
+   "kind": "limit",
+   "type": "number",
+   "default": 50,
+   "min": 1,
+   "max": 100000,
+   "options": [],
+   "risks": {
+    "1": "safe",
+    "50": "safe",
+    "100000": "safe"
+   },
+   "label": "Files listed after a Python run"
+  },
+  "filesListed": {
+   "group": "sizes",
+   "kind": "limit",
+   "type": "number",
+   "default": 200,
+   "min": 1,
+   "max": 100000,
+   "options": [],
+   "risks": {
+    "1": "safe",
+    "200": "safe",
+    "100000": "safe"
+   },
+   "label": "Files listed from Spider's files folder"
+  },
+  "repoFilesPerSkill": {
+   "group": "sizes",
+   "kind": "limit",
+   "type": "number",
+   "default": 12,
+   "min": 0,
+   "max": 1000,
+   "options": [],
+   "risks": {
+    "0": "safe",
+    "12": "safe",
+    "1000": "safe"
+   },
+   "label": "Extra files taken with each skill from GitHub"
+  },
+  "repoFileBytes": {
+   "group": "sizes",
+   "kind": "limit",
+   "type": "number",
+   "default": 200000,
+   "min": 1000,
+   "max": 100000000,
+   "options": [],
+   "risks": {
+    "1000": "safe",
+    "200000": "safe",
+    "100000000": "safe"
+   },
+   "label": "Biggest file taken from GitHub"
+  },
+  "guessKeep": {
+   "group": "sizes",
+   "kind": "limit",
+   "type": "number",
+   "default": 400,
+   "min": 10,
+   "max": 100000,
+   "options": [],
+   "risks": {
+    "10": "safe",
+    "400": "safe",
+    "100000": "safe"
+   },
+   "label": "Guesses remembered for keeping score"
+  },
+  "stableMs": {
+   "group": "advanced",
+   "kind": "limit",
+   "type": "number",
+   "default": 3000,
+   "min": 200,
+   "max": 60000,
+   "options": [],
+   "risks": {
+    "200": "safe",
+    "3000": "safe",
+    "60000": "safe"
+   },
+   "label": "An answer counts as finished after it stops changing for"
+  },
+  "pollMs": {
+   "group": "advanced",
+   "kind": "limit",
+   "type": "number",
+   "default": 1000,
+   "min": 100,
+   "max": 10000,
+   "options": [],
+   "risks": {
+    "100": "safe",
+    "1000": "safe",
+    "10000": "safe"
+   },
+   "label": "How often Spider checks the AI's answer"
+  },
+  "loginWaitMs": {
+   "group": "advanced",
+   "kind": "limit",
+   "type": "number",
+   "default": 20000,
+   "min": 1000,
+   "max": 600000,
+   "options": [],
+   "risks": {
+    "1000": "safe",
+    "20000": "safe",
+    "600000": "safe"
+   },
+   "label": "How long Spider waits for you to log in to an AI"
+  },
+  "stuckSecs": {
+   "group": "advanced",
+   "kind": "limit",
+   "type": "number",
+   "default": 45,
+   "min": 5,
+   "max": 7200,
+   "options": [],
+   "risks": {
+    "5": "safe",
+    "45": "safe",
+    "7200": "safe"
+   },
+   "label": "If an AI's \"still writing\" sign never goes away, take the answer after"
+  },
+  "pageLoadSecs": {
+   "group": "advanced",
+   "kind": "limit",
+   "type": "number",
+   "default": 30,
+   "min": 5,
+   "max": 3600,
+   "options": [],
+   "risks": {
+    "5": "safe",
+    "30": "safe",
+    "3600": "safe"
+   },
+   "label": "Longest wait for a page to load"
+  },
+  "fetchSecs": {
+   "group": "advanced",
+   "kind": "limit",
+   "type": "number",
+   "default": 20,
+   "min": 3,
+   "max": 3600,
+   "options": [],
+   "risks": {
+    "3": "safe",
+    "20": "safe",
+    "3600": "safe"
+   },
+   "label": "Longest wait for a page in Research and Read a site"
+  },
+  "adapterOverrides": {
+   "group": "advanced",
+   "kind": "choice",
+   "type": "json",
+   "default": {},
+   "min": null,
+   "max": null,
+   "options": [],
+   "risks": {
+    "{}": "safe"
+   },
+   "label": "AI website fixes"
+  }
+ },
+ "aliases": [
+  "autoAllow"
+ ],
+ "pieces": [
+  "AG-MISSION",
+  "AG-PLAN",
+  "AG-READERS",
+  "AG-RECOVER",
+  "AG-REPAIR",
+  "AG-SWARM",
+  "AG-VERIFY",
+  "AI-CHAT",
+  "AI-CROSSCHECK",
+  "AI-FAILOVER",
+  "AI-LOCAL",
+  "AI-OWN",
+  "AI-SITES",
+  "BR-CARD",
+  "BR-CLICK",
+  "BR-COMBO",
+  "BR-FIND",
+  "BR-KEY",
+  "BR-NAV",
+  "BR-NEWTAB",
+  "BR-OPERATE",
+  "BR-READ",
+  "BR-SCROLL",
+  "BR-SHADOW",
+  "BR-TAB",
+  "BR-TYPE",
+  "DBG-PAGE",
+  "DBG-TRAIL",
+  "DK-CONFIG",
+  "DK-CURSOR",
+  "DK-FOCUS",
+  "DK-KEYS",
+  "DK-MOUSE",
+  "DK-NOTE",
+  "DK-OCR",
+  "DK-OPEN",
+  "DK-READ",
+  "DK-SHOT",
+  "DK-UIA",
+  "DK-UIA-ACT",
+  "DK-V3",
+  "DK-WINDOWS",
+  "FAST-EXPECT",
+  "FAST-FINISH",
+  "FAST-PLAN",
+  "FAST-PLANDONE",
+  "FAST-QUICK",
+  "FAST-SETTLE",
+  "LOOP-BOBA",
+  "LOOP-REAL",
+  "NOTE-SEND",
+  "POL-APPROVE",
+  "POL-CODEGATE",
+  "POL-RISKY",
+  "POL-SECRET",
+  "PY-ENV",
+  "PY-ERR",
+  "PY-EXEC",
+  "PY-FILE",
+  "PY-HELPER",
+  "PY-OUT",
+  "PY-RUN",
+  "PY-SAVE",
+  "PY-TIMEOUT",
+  "RC-LIVE",
+  "RC-REMOTE",
+  "RC-SCREEN",
+  "REP-BUNDLE",
+  "SCH-RUN",
+  "SCH-SITE",
+  "SCH-WATCH",
+  "SEC-LEDGERCHECK",
+  "SEC-PAGECLICK",
+  "SEC-SWITCH",
+  "SET-ABILITY",
+  "SET-AUTONOMOUS",
+  "SET-CENTER",
+  "SET-CONFIRM",
+  "SET-LEDGER",
+  "SET-POLICY",
+  "SET-PRACTICE",
+  "SET-PRESET",
+  "SET-SITES",
+  "SET-STEP",
+  "SK-CHAIN",
+  "SK-PYCOMPAT",
+  "SK-TAMPER",
+  "SKL-ADD",
+  "SKL-GUESS",
+  "SKL-LEARN",
+  "SKL-PACK",
+  "SKL-REPLAY",
+  "SKL-REPO",
+  "SKL-SCRIPT",
+  "SKL-USE",
+  "TL-GITHUB",
+  "TL-OPERATE",
+  "TL-RECORD",
+  "TL-REQ",
+  "TL-REUSE",
+  "TL-SKILLMD",
+  "TL-STAGES",
+  "UI-BAY",
+  "UI-CHAIN",
+  "UI-CHANGES",
+  "UI-CRAWL",
+  "UI-DOHERE",
+  "UI-EVIDENCE",
+  "UI-LEGO",
+  "UI-LOOK",
+  "UI-MILL",
+  "UI-MOVES",
+  "UI-ROUTE",
+  "UI-SILK",
+  "UI-SPHERE",
+  "UI-STEPS",
+  "UI-TRAIL",
+  "UI-WALL",
+  "UI-WEB",
+  "UI-WHY",
+  "UPD-APPLY",
+  "VIS-LOOK"
+ ],
+ "tests": [
+  "agent",
+  "aichat",
+  "approve",
+  "boba",
+  "card",
+  "changes",
+  "click",
+  "desknote",
+  "desktop",
+  "find",
+  "goto",
+  "guess",
+  "helper",
+  "key",
+  "lego",
+  "live",
+  "localai",
+  "moves",
+  "newtab",
+  "pack",
+  "policy",
+  "py-agent",
+  "py-err",
+  "py-file",
+  "py-run",
+  "py-save",
+  "py-timeout",
+  "read",
+  "readers",
+  "recover",
+  "remote",
+  "replay",
+  "repo",
+  "report",
+  "req",
+  "schedule",
+  "scroll",
+  "secret",
+  "see",
+  "silk",
+  "skillmd",
+  "skills",
+  "spin",
+  "swarm",
+  "tab",
+  "tamper",
+  "tools",
+  "type",
+  "views",
+  "vision",
+  "wall",
+  "watch",
+  "web"
+ ],
+ "controls": {
+  "debug.html": [
+   "checkedat",
+   "checks",
+   "clearpending",
+   "flevel",
+   "fsource",
+   "ftext",
+   "levelword",
+   "livebody",
+   "livechips",
+   "liveclear",
+   "livecount",
+   "livepause",
+   "livesave",
+   "makereport",
+   "modes",
+   "nowfacts",
+   "nowlog",
+   "nowsrc",
+   "observe",
+   "obsinfo",
+   "obsout",
+   "pendinginfo",
+   "reportinfo",
+   "runchecks",
+   "savetrail",
+   "selector",
+   "selinfo",
+   "seltest",
+   "silkfacts",
+   "silklast",
+   "stopall",
+   "storelist",
+   "storereload",
+   "storetotal",
+   "storeview",
+   "t-health",
+   "t-ledger",
+   "t-live",
+   "t-modes",
+   "t-now",
+   "t-page",
+   "t-report",
+   "t-storage",
+   "tabpick",
+   "tabs",
+   "tabsreload",
+   "tiplist",
+   "tips",
+   "toast",
+   "verify",
+   "verifyinfo",
+   "vers",
+   "webmemforget",
+   "webmeminfo"
+  ],
+  "lego.html": [
+   "card",
+   "counts",
+   "find",
+   "jump",
+   "view"
+  ],
+  "millennium.html": [
+   "board",
+   "closedetail",
+   "dbody",
+   "detail",
+   "emblem",
+   "envs",
+   "legend",
+   "links",
+   "peek",
+   "prove",
+   "summary"
+  ],
+  "panel.html": [
+   "aipick",
+   "autoallow",
+   "autobadge",
+   "autolabel",
+   "autosecs",
+   "bay",
+   "bobacheck",
+   "bobahere",
+   "bobaurl",
+   "brain",
+   "brainrow",
+   "checkais",
+   "closehelper",
+   "closesched",
+   "closesilk",
+   "closeskills",
+   "compose",
+   "copycmd",
+   "crawlpages",
+   "debugbtn",
+   "deskbtn",
+   "emblem",
+   "go",
+   "guessboard",
+   "guessstats",
+   "helperbox",
+   "helperbtn",
+   "helpercmd",
+   "helperretry",
+   "helperstat",
+   "helpersteps",
+   "helpertxt",
+   "hint",
+   "judge",
+   "judgerow",
+   "k_guess",
+   "k_learn",
+   "k_replay",
+   "log",
+   "logcount",
+   "logwrap",
+   "looprow",
+   "loopruns",
+   "m_cap",
+   "m_dot",
+   "m_evidence",
+   "m_goal",
+   "m_last",
+   "m_made",
+   "m_maderow",
+   "m_next",
+   "m_route",
+   "m_sphere",
+   "m_step",
+   "m_tid",
+   "m_timeline",
+   "m_why",
+   "mission",
+   "modes",
+   "moves",
+   "mv_canvas",
+   "mv_info",
+   "mv_key",
+   "mv_list",
+   "mv_sum",
+   "pagesrow",
+   "pausebtn",
+   "popout",
+   "practicebadge",
+   "project",
+   "projrow",
+   "protbar",
+   "proveit",
+   "recentrow",
+   "reportbtn",
+   "result",
+   "resume",
+   "resumego",
+   "resumeno",
+   "resumetxt",
+   "savesilk",
+   "sc_add",
+   "sc_here",
+   "sc_hererow",
+   "sc_kind",
+   "sc_name",
+   "sc_pages",
+   "sc_pagesrow",
+   "sc_phrase",
+   "sc_phraserow",
+   "sc_text",
+   "sc_textrow",
+   "sc_then",
+   "sc_thenrow",
+   "sc_time",
+   "sc_timerow",
+   "sc_url",
+   "sc_urlrow",
+   "sc_when",
+   "schedbox",
+   "schedbtn",
+   "schedlist",
+   "settingsbtn",
+   "silkbad",
+   "silkbox",
+   "silkbtn",
+   "silkexport",
+   "silkfind",
+   "silkkind",
+   "silklist",
+   "silkpycheck",
+   "silkreverify",
+   "silkstat",
+   "silkverifytxt",
+   "skilladd",
+   "skilladdgo",
+   "skillcount",
+   "skillfind",
+   "skillfolder",
+   "skilllist",
+   "skillsbox",
+   "skillsbtn",
+   "skillsync",
+   "statebar",
+   "status",
+   "stepbadge",
+   "stop",
+   "sw_rows",
+   "sw_sum",
+   "sw_wall",
+   "swarm",
+   "task",
+   "themebtn",
+   "top",
+   "update",
+   "updatego",
+   "updateno",
+   "updatetxt",
+   "verbadge",
+   "views",
+   "waiting",
+   "web_canvas",
+   "web_chg",
+   "web_host",
+   "web_info",
+   "web_sum",
+   "webboard"
+  ],
+  "settings.html": [
+   "always",
+   "alwayslist",
+   "backup",
+   "every",
+   "everytable",
+   "export",
+   "fatal",
+   "find",
+   "groups",
+   "history",
+   "historylist",
+   "import",
+   "importfile",
+   "modal",
+   "modalbody",
+   "modalno",
+   "modaltitle",
+   "modaltype",
+   "modalword",
+   "modalyes",
+   "mypresets",
+   "nav",
+   "notbuilt",
+   "notbuiltlist",
+   "presetlist",
+   "presetname",
+   "presets",
+   "preview",
+   "resetall",
+   "savepreset",
+   "summary",
+   "toast",
+   "vers",
+   "withsecrets"
+  ],
+  "sphere.html": [
+   "actions",
+   "back",
+   "calm",
+   "crumbs",
+   "events",
+   "home",
+   "info",
+   "list",
+   "listbtn",
+   "m_cap",
+   "m_goal",
+   "m_last",
+   "m_next",
+   "m_reply",
+   "m_route",
+   "m_state",
+   "m_step",
+   "m_swarm",
+   "m_trail",
+   "m_trailbox",
+   "m_why",
+   "m_workers",
+   "mission",
+   "movescard",
+   "mvs_canvas",
+   "mvs_info",
+   "mvs_key",
+   "mvs_list",
+   "mvs_sum",
+   "rail",
+   "search",
+   "selftests",
+   "sky",
+   "spin",
+   "spinbar",
+   "spinby",
+   "spincard",
+   "spindir",
+   "spindirname",
+   "spinrpm",
+   "spinspeed",
+   "spinstate",
+   "spinstop",
+   "spinturns",
+   "subtitle",
+   "tip",
+   "trail",
+   "w_canvas",
+   "w_chg",
+   "w_host",
+   "w_info",
+   "w_sum",
+   "webcard"
+  ],
+  "welcome.html": [
+   "window"
+  ],
+  "workbench.html": [
+   "envbar",
+   "refresh",
+   "runs",
+   "scripts",
+   "view"
+  ]
+ }
+}

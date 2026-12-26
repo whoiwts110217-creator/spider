@@ -111,6 +111,8 @@ LAB_BLOCKS = {
     "test_98za_several_readers_read_one_site_each_with_its_own_spider": ["AG-READERS", "UI-WEB", "UI-SPHERE"],
     # 6.5: every move on screen
     "test_98zb_spider_at_work_draws_every_move": ["UI-MOVES", "UI-SPHERE", "AG-MISSION"],
+    # 6.5.1: every move, everywhere (the light, Unknown on SPHERE, the Stop timing, the film)
+    "test_98zc_the_light_says_what_spider_does_and_for_how_long": ["UI-MOVES", "UI-SPHERE", "AG-RECOVER"],
 }
 
 CHROME = shutil.which("google-chrome") or shutil.which("chromium") or find_browser()
@@ -4116,6 +4118,129 @@ class Spider2(unittest.TestCase):
         self.assertEqual(after["log"]["total"], total, "no moves while switched off")
         self.assertFalse(after["shown"])
         H.settings(movesOn=True)
+
+    def test_98zc_the_light_says_what_spider_does_and_for_how_long(self):
+        """6.5.1: the light above "Spider at work" says what Spider is doing and for how long, in words: its
+        seconds count up while nothing moves (Spider waits for your yes), STOP says how fast it stopped, and
+        the end says how long the task took. SPHERE has the same light, and when the panel goes quiet (here it
+        is closed in the middle of a task) SPHERE says "Unknown: no word from the panel" after the seconds you
+        chose, never "waiting" or "working"; a panel that opens again starts SPHERE from its own moves. The
+        film plays the last task again on the picture, the light says it is a film, and it hands back to
+        live with nothing lost. The Debug page says the light and how long each station took to answer."""
+        def secs(words):                                    # "Waiting for you · 4.2 s" (or "· 1 min 5 s") -> seconds
+            tail = words.rsplit("· ", 1)[-1]
+            got = re.fullmatch(r"(?:(\d+) h ?)?(?:(\d+) min ?)?(?:([\d.]+) s)?", tail)
+            self.assertTrue(got and any(got.groups()), "no time in %r" % words)
+            h, m, s = got.groups()
+            return int(h or 0) * 3600 + int(m or 0) * 60 + float(s or 0)
+        H.reset_settings(movesQuietSec=5)
+        self.work("/shop")
+        H.go("do", "Sign me up for the newsletter with bob@example.com")
+        H.wait_card("approve")
+        a = self.until(lambda: (lambda m: m if m["lightKey"] == "waiting" else None)(H.js("window.spider.moves()")), 10, "the light: waiting for you")
+        self.assertRegex(a["light"], r"^Waiting for you · ")
+        self.assertEqual(H.js("document.querySelector('#mv_light').dataset.key"), "waiting")
+        time.sleep(2.5)
+        b = H.js("window.spider.moves()")
+        self.assertEqual(b["log"]["total"], a["log"]["total"], "nothing moved")
+        self.assertEqual(b["ticker"], "worker", "the seconds come from the worker's timer, which keeps time while the panel is hidden")
+        self.assertGreater(secs(b["light"]), secs(a["light"]), "the seconds count up while nothing moves: %r then %r" % (a["light"], b["light"]))
+        self.assertIn(H.js("document.querySelector('#mv_light').textContent"), (b["light"], H.js("window.spider.moves()")["light"]))
+        # SPHERE: the same light
+        sp = self.sphere_tab(open_one=True)
+        got = self.until(lambda: (lambda m: m if m and m.get("lightKey") == "waiting" else None)(sp.js("window.sphere.state().moves")), 20, "SPHERE's light")
+        self.assertRegex(got["light"], r"^Waiting for you · ")
+        acts = got["log"]["acts"]
+        # the panel goes away in the middle of the task: SPHERE does not pretend Spider still waits
+        H.p.call("Page.navigate", {"url": "about:blank"})
+        try:
+            t0 = time.time()
+            gone = self.until(lambda: (lambda m: m if m and m.get("lightKey") == "unknown" else None)(sp.js("window.sphere.state().moves")), 20, "SPHERE to say Unknown")
+            self.assertRegex(gone["light"], r"^Unknown: no word from the panel for \d")
+            self.assertGreaterEqual(time.time() - t0, 3.5, "not before the quiet seconds (5) are up")
+            self.assertGreater(gone["heardAgo"], 5000)
+            g = gone["log"]["acts"]
+            closing = bool(g) and g[-1] == "spider:stop"         # the closing panel stopped its task and said so
+            before = g[:-1] if closing else g                    # (the moves kept are capped: compare the newest)
+            self.assertEqual(before[-8:], acts[-8:], "the moves stay as they were")
+            if closing:
+                self.assertTrue(any("The panel closed: everything stops (nobody pressed STOP)" in ln for ln in gone["lines"]), gone["lines"])
+                self.assertFalse(any("STOP pressed" in ln for ln in gone["lines"][-3:]), gone["lines"])
+            self.assertEqual(sp.js("document.querySelector('#mvs_light').dataset.key"), "unknown")
+        finally:
+            # the panel opens again (whatever happened above: the tests after this one need it)
+            H.p.call("Page.navigate", {"url": "chrome-extension://%s/panel.html" % H.ext})
+            for _ in range(80):
+                try:
+                    if H.js("!!(window.spider && window.spider.engine)"):
+                        break
+                except CDPError:
+                    pass
+                time.sleep(0.25)
+            H.settings()
+        # SPHERE starts from the new panel's moves (none), and the cut-off task is offered again
+        fresh = self.until(lambda: (lambda m: m if m and m["log"]["total"] == 0 else None)(sp.js("window.sphere.state().moves")), 15, "SPHERE to start again")
+        self.assertEqual(fresh["lightKey"], "idle")
+        self.assertEqual(fresh["light"], "Resting: no task")
+        self.assertFalse(fresh["shown"], "no moves yet: the card waits for the first move, as in 6.5")
+        if self.until(lambda: H.js("!!window.spider.state().resume") or None, 10, "the cut-off task offered again"):
+            H.js("document.querySelector('#resumeno').click(); true")
+            self.until(lambda: H.js("!window.spider.state().resume") or None, 10, "the offer dismissed")
+        # STOP: the light says how fast Spider stopped and how long it ran
+        self.work("/long")
+        H.go("do", "scroll forever please")
+        H.wait(lambda s: sum(1 for e in s["log"] if e["text"].startswith("Scrolled down")) >= 2, 60, "two scrolls")
+        H.js("window.spider.engine.stop(); true")
+        H.wait_idle(60)
+        st = self.until(lambda: (lambda m: m if m["lightKey"] == "stopped" else None)(H.js("window.spider.moves()")), 10, "the light: stopped")
+        self.assertRegex(st["light"], r"^Stopped [\d.]+ s after STOP · ran ")
+        self.assertLess(secs(st["light"].split(" after STOP")[0].replace("Stopped ", "· ")), 30, st["light"])
+        self.assertIsNotNone(st["log"]["stopTook"])
+        # a task to its end: "Done in ..."
+        page = self.work("/shop")
+        H.go("do", "Sign me up for the newsletter with bob@example.com")
+        self.press_until_idle(timeout=90)
+        self.assertIn("Thanks for subscribing", page.js("document.body.innerText"))
+        done = self.until(lambda: (lambda m: m if m["lightKey"] == "done" else None)(H.js("window.spider.moves()")), 10, "the light: done")
+        self.assertRegex(done["light"], r"^Done in [\d.]+ (s|min)")
+        self.assertIn("page", done["log"]["stages"], "each page answer was timed")
+        self.assertGreaterEqual(done["log"]["stages"]["page"]["n"], 2)
+        self.assertTrue(done["stagesLine"].startswith(("AI ", "Page ", "You ", "Tools ")), done["stagesLine"])
+        sp_done = self.until(lambda: (lambda m: m if m and m.get("lightKey") == "done" else None)(sp.js("window.sphere.state().moves")), 15, "SPHERE's light: done")
+        self.assertEqual(sp_done["log"]["acts"], done["log"]["acts"])
+        # the film: the last task again on the picture, said to be a film, then back to live with nothing lost
+        self.panel_in_front()
+        total = done["log"]["total"]
+        self.assertTrue(H.js("!document.querySelector('#mv_film').disabled"), "the film button is ready after a task")
+        H.js("document.querySelector('#mv_film').click(); true")
+        on = self.until(lambda: (lambda m: m if m["film"]["on"] else None)(H.js("window.spider.moves()")), 10, "the film")
+        self.assertRegex(on["light"], r"^Film of T-\d+: move \d+ of \d+ \(played again, not live\)$")
+        self.assertEqual(H.js("document.querySelector('#mv_film').textContent"), "■ Stop the film")
+        of = on["film"]["of"]
+        self.assertGreater(of, 3)
+        end = self.until(lambda: (lambda m: m if not m["film"]["on"] else None)(H.js("window.spider.moves()")), 45, "the film to end")
+        self.assertEqual(end["log"]["total"], total, "the film adds nothing to the live moves")
+        self.assertEqual(end["lightKey"], "done")
+        self.assertEqual(H.js("document.querySelector('#mv_film').textContent"), "▶ Film")
+        # SPHERE has its own film button; pressed again, the film stops at once
+        sp.js("document.querySelector('#mvs_film').click(); true")
+        self.until(lambda: (lambda m: m if m and m["film"]["on"] else None)(sp.js("window.sphere.state().moves")), 10, "SPHERE's film")
+        self.assertRegex(sp.js("document.querySelector('#mvs_light').textContent"), r"^Film of T-\d+")
+        sp.js("document.querySelector('#mvs_film').click(); true")
+        back = self.until(lambda: (lambda m: m if m and not m["film"]["on"] else None)(sp.js("window.sphere.state().moves")), 10, "SPHERE's film to stop")
+        self.assertEqual(back["lightKey"], "done")
+        self.assertEqual(back["log"]["total"], sp_done["log"]["total"])
+        # the Debug page says it too
+        dp = H.own_page("debug.html")
+        try:
+            dp.js("document.querySelector('[data-tab=now]').click(); true")
+            self.wait_page(dp, "/Spider at work: the light/.test(document.querySelector('#nowfacts').innerText)", "the panel's facts")
+            now = dp.js("document.querySelector('#nowfacts').innerText")
+            self.assertRegex(now, r"Spider at work: the light\s+Done in ")
+            self.assertIn('SPHERE says "Unknown" after 5 s without a word from the panel', now)   # the seconds this test chose
+            self.assertRegex(now, r"Spider at work: how long each answer took\s+(AI|Page|You|Tools) \d+× ")
+        finally:
+            dp.close()
 
     def test_98w_every_window_spider_opens_fits_the_screen(self):
         """6.0: the swarm's windows, Spider's AI window and the panel's own window are cut to the screen

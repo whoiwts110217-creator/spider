@@ -360,7 +360,7 @@ export const FILES = [
   "path": "extension/lib/engine.js",
   "name": "engine.js",
   "layer": "engine",
-  "lines": 1453,
+  "lines": 1456,
   "role": "The Web: Spider's kernel, inside your browser.",
   "snaps": [
    "extension/lib/ai.js",
@@ -420,7 +420,7 @@ export const FILES = [
   "path": "extension/lib/engine-replay.js",
   "name": "engine-replay.js",
   "layer": "engine",
-  "lines": 266,
+  "lines": 270,
   "role": "A brick of the Engine: Replay and guessing: same task again replays saved steps, a similar one is guessed from them, a renamed control is matched, and every guess is scored.",
   "snaps": [
    "extension/lib/guess.js",
@@ -830,7 +830,7 @@ export const FILES = [
   "path": "extension/lib/settings.js",
   "name": "settings.js",
   "layer": "controls",
-  "lines": 1007,
+  "lines": 1013,
   "role": "Every setting Spider has, in one place.",
   "snaps": [],
   "holds": [
@@ -971,7 +971,7 @@ export const FILES = [
   "path": "extension/debug.js",
   "name": "debug.js",
   "layer": "controls",
-  "lines": 599,
+  "lines": 607,
   "role": "Debug.js (the page) -- health checks, the live debug trail, what Spider is doing right now, quick modes, page tools, the ledger and storage.",
   "snaps": [
    "extension/lib/brain.js",
@@ -995,7 +995,7 @@ export const FILES = [
   "path": "extension/lib/selftest.js",
   "name": "selftest.js",
   "layer": "proof",
-  "lines": 1220,
+  "lines": 1246,
   "role": "\"Prove it on this PC\".",
   "snaps": [
    "extension/lib/ai.js",
@@ -1140,7 +1140,7 @@ export const FILES = [
   "path": "extension/lib/bay.js",
   "name": "bay.js",
   "layer": "look",
-  "lines": 1005,
+  "lines": 1012,
   "role": "The owner's bay at the bottom of the Spider panel (5.0).",
   "snaps": [
    "extension/lib/brain.js",
@@ -1222,7 +1222,7 @@ export const FILES = [
   "path": "extension/panel.html",
   "name": "panel.html",
   "layer": "views",
-  "lines": 232,
+  "lines": 234,
   "role": "The page: Spider",
   "snaps": [
    "extension/panel.js"
@@ -1234,7 +1234,7 @@ export const FILES = [
   "path": "extension/panel.js",
   "name": "panel.js",
   "layer": "views",
-  "lines": 2290,
+  "lines": 2378,
   "role": "The Spider panel: where you give jobs, say yes or no, and see everything Spider does.",
   "snaps": [
    "extension/lib/ai.js",
@@ -1302,7 +1302,7 @@ export const FILES = [
   "path": "extension/sphere.html",
   "name": "sphere.html",
   "layer": "views",
-  "lines": 98,
+  "lines": 99,
   "role": "The page: SPHERE - Caveman Focus",
   "snaps": [
    "extension/sphere.js"
@@ -1314,7 +1314,7 @@ export const FILES = [
   "path": "extension/sphere.js",
   "name": "sphere.js",
   "layer": "views",
-  "lines": 1057,
+  "lines": 1087,
   "role": "SPHERE: the navigable map of Caveman Focus, drawn only from Spider's real records.",
   "snaps": [
    "extension/lib/ai.js",

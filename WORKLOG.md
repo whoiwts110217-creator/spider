@@ -926,3 +926,89 @@ work has met only the lab's sample pages and fake AI.
   robots.txt kept Spider out of in grey) and a click on the Page station. 36 moves; 32 beads ran and 32 arrived;
   SPHERE showed the same moves as the panel. Recording it found the missing grey move (above: fixed before the
   zip).
+
+# Spider 6.5.1 (2026-12-26): every move, everywhere
+
+- Why: the rest of the owner's 12-25 order ("I want visuals of everything spider does", "perfect ui", and
+  "blending without silently removing or re-restricting"). 6.5 drew each move; what a bead cannot show (how
+  long, which AI or reader, what Spider already knew, what STOP caught, that the picture itself does not know)
+  was still words in the log or nowhere. IDEAS.md planned 6.5.1 as "Every move, everywhere". Branches 6.0 to
+  6.5 were pushed on 12-26 after the owner's yes ("Yes and resume").
+- `lib/moves.js`: two acts (`confirmed`, `dropped`: 26 now) that settle a guess after the end; a move can say
+  `reuse` (a learned step used again) and `from` (where a task came from, or `closing` on a STOP the closing
+  panel made). MoveLog: the light (`lightNow`, `light(now, heardAt, quietMs)`: resting, starting, working at a
+  station with who, waiting, paused, stopping, stopped with the Stop timing, did not finish, needs you, done,
+  and Unknown when the panel has been quiet too long while a task runs), the stage clock (`clock`: an out move
+  waits for the in move that answers it, per station, who and worker; `stagesLine`, and `explain` adds "Back in
+  ... on average"), guesses (open, right, wrong), learned steps used again, `know(station, ids)` (the Clock's
+  schedules), `say(ms)` (times in words, rounded once). What leads into a task is now by its own word: a
+  schedule only into the read that says it came from it ("Schedule S-0003"), a command only into a task it
+  started ("remote:..."), Boba's question only into Boba's loop. A command your settings refused is no work for
+  Spider: it does not become "now".
+- `lib/moves-draw.js`: satellites (a dot and thread for each AI, reader or channel when there are two or more,
+  the newest 8, lit, green, red or grey; fanned sideways at a station on the edge), the Clock's face (a dot per
+  schedule, up to 12, no labels: a click lists them), the gold star (Tools, and above a reuse bead, which runs
+  at 0.55 of the time), the dotted guess thread, STOP's freeze (beads stay where they were, hollow with a red
+  edge, counted as finished), a refused command's bead stopping at the gate halfway, and the film
+  (`filmPlay`/`filmStop`: the last task's moves from its start, in a log of its own, 0.18 to 0.7 s a move,
+  30 s at most; a live move ends it; the frozen beads and Spider's facing come back after it). `showLight`.
+- The engine: each start move says where the task came from (`begin(..., from)`; the panel, a schedule, the
+  desktop, `remote:...`), every guess is a move (`addGuess`) and settles as one (`settleGuess`), a replayed
+  step and its result say `reuse`. `stop(by)`: the panel's `beforeunload` passes `closing`, so the move says
+  "The panel closed: everything stops (nobody pressed STOP)" and the light "Stopping · the panel closed".
+- Panel: the light and "▶ Film" in the "Spider at work" header; the light's seconds once a second from
+  `lib/tick-worker.js` (new: a worker's timer, because Chrome slows a hidden page's own timers to once a minute
+  after five minutes, and the panel can be a popped-out window); a beat to SPHERE well within its wait
+  (`movesBeatEvery`: a third of the setting, 1 to 5 s, on the once-a-second tick: every 5 s as shipped, every 2 s
+  at the 5 s minimum); the Clock's schedules (`movesKnow`, on start
+  and when the schedules change); on start, the panel sends its moves (`movesSend`), so an open SPHERE starts
+  again from them after a panel was closed. Debug snapshot: light, stages, Stop timing, guesses, reuse, film,
+  frozen beads, the Unknown seconds.
+- SPHERE: the same light (with `mvHeardAt`: any message from the panel counts, and Unknown after the seconds
+  the panel's beat says or the setting), the Clock's schedules from the panel, its own film button, and the
+  light kept current even while the card waits for its first move.
+- Settings: `movesQuietSec` ("Seconds without a word before SPHERE says "Unknown"", Look and feel, 5 to 600,
+  20 as Spider ships; 203 settings). Debug page: "Spider at work: the light" and "Spider at work: how long each
+  answer took". The bay: six tips, the 6.5.1 history line, the light in its "Spider at work" part. MILLENNIUM:
+  UI-MOVES says 6.5.1 (122 pieces). The self-test UI-MOVES also checks "Done in", the timed page answers and
+  the film (played at 1 s through a hook, `movesFilm`).
+- The promise check (new): `tools/make_promises.mjs` writes tests/promises/baseline.json (6.5.0: 202 settings
+  with default, range, options and each value's risk; the alias names; 122 pieces; 53 self-tests; 310 page
+  controls) and `tests/test_promises.mjs` (9 tests, in CI) compares the code with it, through
+  tests/promises/changes.json, where every removal, default change, narrowed range, removed option, riskier
+  value or new setting must be declared with its reason; a new limit or protection must ship off; a new setting
+  must be in the README. Tried before use: a narrowed range (movesKeep 5000 to 4000) and a renamed setting
+  (movesLines) both fail it; settings.js was restored from a copy and `git diff` showed no change.
+- Found while building it: (1) the board check outside the suite (panel and SPHERE sizes, sample moves) showed
+  the readers' dots cut off at the Page station on the top edge (now fanned sideways where they fit), the
+  Clock's face labels crowding the Phone and Clock words at SPHERE size (labels dropped on the face), the light
+  claiming "Working at Phone" for a refused command (a refused command is no longer "now", and Spider does not
+  turn to it) and the film dropping STOP's frozen beads (now kept and drawn again); (2) lab test 98zc showed
+  that closing the panel made a "STOP pressed" move nobody pressed (now "The panel closed ..."), and that SPHERE
+  kept showing "Unknown" after a reopened panel's empty moves because its light was only redrawn when the card
+  was shown (now always); (3) `say()` could word 179.6 s as "2 min 60 s" (now rounded once); (4) the first full
+  lab run (146 tests, 1078 s) failed 47, 62 and 98zc, and errored 99, 99z, 99zz and the evidence write: the
+  self-test's film was only at move 7 of 14 after 9 s, because the lab's panel was not in front and the browser
+  slows a hidden page's timers (the self-test now checks, when the panel is hidden, that the film starts on
+  exactly the read's moves and hands back to live when stopped, and says so; in front it must still play to its
+  end); 98zc compared the moves as a prefix, but in a long run the moves kept were at their cap and the closing
+  STOP pushed the oldest out (it now compares the newest), and its failure left the panel on a blank page, which
+  broke every test after it (it now always brings the panel back); 62: panel.js changed after the LEGO map was
+  made (made again).
+- Tests: tests/test_moves.mjs 20 (new: the light, Unknown on SPHERE, the Stop timing, the stage clock, guesses
+  and learned steps and the clock's schedules, the panel closing is not "STOP pressed", times in words; the
+  explain and lead tests extended), tests/test_promises.mjs 9 (new). Lab test 98zc (new): the light while
+  waiting (its seconds count up with no move; the seconds come from the worker), SPHERE's same light, Unknown
+  only after the 5 s chosen once the panel is gone (the moves as they were, plus the closing panel's own STOP
+  move in words), the panel reopened (SPHERE: "Resting: no task", the card hidden; the cut-off task offered,
+  then dismissed), STOP ("Stopped ... s after STOP · ran ..."), a task to its end ("Done in", page answers
+  timed, SPHERE the same), the film in the panel (its words, its button, it ends by itself, the live moves as
+  they were), SPHERE's film stopped by its button, and the Debug page's two facts. 47 still expects UI-MOVES
+  (its self-test now also checks the light and the film; with the panel hidden, the film's start and hand-back).
+- Verification (Linux lab only; nothing has run on Windows): `python -W default -m unittest tests.test_helper
+tests.test_spider2` = 146 run in 1083 s, OK, 3 skipped (no tkinter), on the final code (the second full run; the
+first, 1078 s, is in finding 4 above). Lab evidence 6.5.1: 112 records, 101 passed, none failed, 11 "not tested
+here" (9 Windows-only, plus DK-NOTE and DK-CONFIG); UI-MOVES GREEN ("the light: Done in 2.6 s; 6 page answers
+timed; the film started on this read's 14 moves and handed back to live when stopped (the panel was not in front
+...)"). Node 172/172 in 13 suites; `node tests/test_stability.mjs`: 46 checks, 0 unmet; helper 36/36;
+`make_lego.py --check` ok. Lab test 98zc alone: OK (33 s), and with 47, 62, 98zb, 99, 99z and 99zz: 7 OK (173 s).

@@ -3,7 +3,7 @@
 //   node --test tests/test_moves.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeMove, MoveLog, STATIONS, STATION_IDS, ACTS, stationOfRoute } from '../extension/lib/moves.js';
+import { makeMove, MoveLog, STATIONS, STATION_IDS, ACTS, stationOfRoute, say, GREY } from '../extension/lib/moves.js';
 
 const mv = (station, act, text, o = {}) => makeMove(station, act, text, o);
 
@@ -73,7 +73,7 @@ test('the log: the station working now, the gate while Spider waits, and the end
   assert.equal(s.per.page.count, 2); assert.equal(s.per.you.ok, 1);
   assert.match(L.summary(), /^10 moves this task, finished/);
   assert.match(L.summary(), /Page 2/);
-  assert.match(L.explain('page'), /^Page: the web page Spider works on.*2 moves this task; the last: Typed$/);
+  assert.match(L.explain('page'), /^Page: the web page Spider works on.*2 moves this task; the last: Typed\. Back in [\d.]+ s on average \(1×; the last [\d.]+ s, the longest [\d.]+ s\)\.$/);
   assert.match(L.explain('clock'), /No move there this task\.$/);
   assert.match(L.explain(''), /^Spider itself: done\./);
   assert.equal(L.whos.get('ai').size, 1, 'each AI its own dot');
@@ -107,10 +107,25 @@ test('the log: a schedule that came due (or a command from afar) leads into its 
   L.add(mv('phone', 'accepted', 'taken'));
   assert.equal(L.countAt('phone'), 2, 'the alert belongs to the task that ended');
   L.add(mv('clock', 'due', 'Came due: "Price check"', { who: 'S-001' }));
-  L.add(mv('', 'start', 'T-0002 (from Schedule S-001)'));
+  L.add(mv('', 'start', 'T-0002 (from Schedule S-001)', { from: 'Schedule S-001' }));
   assert.equal(L.countAt('clock'), 1, 'the schedule is part of the new picture');
   assert.equal(L.countAt('phone'), 0);
   assert.equal(L.task.count, 2);
+  assert.equal(L.task.from, 'Schedule S-001');
+  // 6.5.1: only what started a task leads into it (6.5 counted anything in the minute before)
+  L.add(mv('', 'end', 'T-0002 DONE', { status: 'DONE' }));
+  L.add(mv('phone', 'command', 'From the SPHERE website: status', { who: 'the SPHERE website' }));
+  L.add(mv('', 'start', 'Read site T-0003', { from: 'panel' }));
+  assert.equal(L.countAt('phone'), 0, 'a status check before a task you started is not part of it');
+  assert.equal(L.task.count, 1);
+  L.add(mv('', 'end', 'T-0003 DONE', { status: 'DONE' }));
+  L.add(mv('phone', 'command', 'From your phone: do "check prices"', { who: 'your phone' }));
+  L.add(mv('', 'start', 'Task T-0004', { from: 'remote:phone' }));
+  assert.equal(L.countAt('phone'), 1, 'the command that started it is');
+  L.add(mv('', 'end', 'T-0004 DONE', { status: 'DONE' }));
+  L.add(mv('clock', 'due', 'Came due: "Other"', { who: 'S-009' }));
+  L.add(mv('', 'start', 'Task T-0005', { from: 'Schedule S-001' }));
+  assert.equal(L.countAt('clock'), 0, 'another schedule\'s time is not this one\'s');
 });
 
 test('the log keeps the newest moves only (Settings, "Moves kept")', () => {
@@ -285,3 +300,117 @@ test('Read site: each page Spider walks to is a bead out and one back: read, cou
   assert.equal(got[0].text, 'Reader 3 reads /tulips');
   assert.equal(got[0].who, 'reader 3', 'with several readers, each reader its own dot');
 });
+
+// ---------------------------------------------------------------- 6.5.1: the light, the stage clock, STOP timing
+const at = (t0) => (station, act, text, o = {}) => makeMove(station, act, text, Object.assign({ at: t0.now }, o));
+
+test('6.5.1 the light says what Spider does and for how long, in words and colour, without anything moving', () => {
+  const T = { now: 1_000_000 }, m = at(T), L = new MoveLog();
+  assert.deepEqual([L.light().key, L.light().word], ['idle', 'Resting: no task']);
+  L.add(m('', 'start', 'Task T-0001', { from: 'panel' }));
+  assert.equal(L.light(T.now + 1500).word, 'Starting · 1.5 s');
+  T.now += 2000; L.add(m('ai', 'ask', 'Asked ChatGPT for step 1', { who: 'ChatGPT' }));
+  assert.equal(L.light(T.now + 4000).word, 'Working at AI (ChatGPT) · 4 s');
+  assert.equal(L.light(T.now).color, 'thinking');
+  T.now += 3000; L.add(m('ai', 'answer', 'ChatGPT: Type "bob"', { who: 'ChatGPT' }));
+  T.now += 100; L.add(m('you', 'wait', 'Waiting for your yes'));
+  assert.equal(L.light(T.now + 42000).word, 'Waiting for you · 42 s', 'the seconds count from the gate, not from the last move');
+  T.now += 5000; L.add(m('you', 'yes', 'Allowed'));
+  T.now += 10; L.add(m('page', 'step', 'Type "bob"'));
+  assert.equal(L.light(T.now + 600).word, 'Working at Page · 0.6 s');
+  T.now += 400; L.add(m('page', 'result', 'Typed'));
+  T.now += 10; L.add(m('page', 'step', 'Click "Sign up"'));
+  assert.equal(L.light(T.now + 200).word, 'Working at Page · 0.2 s', 'each step counts its own seconds (a slow page shows how slow)');
+  T.now += 50; L.add(m('', 'pause', 'Pause pressed'));
+  assert.deepEqual([L.light(T.now + 125000).word, L.light(T.now).color], ['Paused · 2 min 5 s', 'paused']);
+  T.now += 1000; L.add(m('', 'resume', 'Resumed'));
+  T.now += 1000; L.add(m('page', 'result', 'Clicked'));
+  T.now += 1000; L.add(m('', 'end', 'Task T-0001 DONE', { status: 'DONE' }));
+  assert.deepEqual([L.light().key, L.light().word, L.light().color], ['done', 'Done in 14 s', 'done']);
+});
+
+test('6.5.1 the light on a page that hears the panel (SPHERE): no word for a while is "Unknown", never "working"', () => {
+  const T = { now: 5_000_000 }, m = at(T), L = new MoveLog();
+  L.add(m('', 'start', 'Read site T-0002', { from: 'panel' }));
+  L.add(m('page', 'read', 'Reading /garden'));
+  const heard = T.now;
+  assert.equal(L.light(T.now + 19000, heard, 20000).key, 'work', 'within the quiet time it still says what it last heard');
+  const u = L.light(T.now + 31000, heard, 20000);
+  assert.deepEqual([u.key, u.word, u.color], ['unknown', 'Unknown: no word from the panel for 31 s', GREY]);
+  L.add(m('', 'end', 'Read site T-0002 DONE', { status: 'DONE' }));
+  assert.equal(L.light(T.now + 99000, heard, 20000).key, 'done', 'a task that ended is known to have ended');
+});
+
+test('6.5.1 STOP: the light counts from the press, and says how long the stop took', () => {
+  const T = { now: 9_000_000 }, m = at(T), L = new MoveLog();
+  L.add(m('', 'start', 'Task T-0003', { from: 'panel' }));
+  L.add(m('page', 'step', 'Click "Next"'));
+  T.now += 1000; L.add(m('', 'stop', 'STOP pressed: everything stops'));
+  assert.deepEqual([L.light(T.now + 300).word, L.light(T.now).color], ['Stopping · STOP pressed 0.3 s ago', 'error']);
+  T.now += 420; L.add(m('', 'end', 'Task T-0003 STOPPED', { status: 'STOPPED' }));
+  assert.equal(L.stopTook, 420);
+  assert.equal(L.light().word, 'Stopped 0.4 s after STOP · ran 1.4 s');
+  assert.equal(L.state().stopTook, 420);
+});
+
+test('6.5.1 the stage clock: each answer timed against the move it answers (per AI, per reader), in the words and the state', () => {
+  const T = { now: 2_000_000 }, m = at(T), L = new MoveLog();
+  L.add(m('', 'start', 'Ask T-0004', { from: 'panel' }));
+  L.add(m('ai', 'ask', 'Asked ChatGPT', { who: 'ChatGPT' }));
+  L.add(m('ai', 'ask', 'Asked Claude', { who: 'Claude' }));
+  T.now += 1200; L.add(m('ai', 'answer', 'Claude: answered (300 characters)', { who: 'Claude' }));
+  T.now += 2800; L.add(m('ai', 'answer', 'ChatGPT: answered (420 characters)', { who: 'ChatGPT' }));
+  assert.deepEqual(L.stageAt('ai'), { n: 2, avg: 2600, last: 4000, most: 4000 });
+  assert.equal(L.tookOf(L.list[L.list.length - 1]), 4000, 'ChatGPT\'s answer is timed against ChatGPT\'s question, not Claude\'s');
+  L.add(m('you', 'wait', 'Waiting for your yes'));
+  T.now += 3100; L.add(m('you', 'yes', 'Allowed'));
+  assert.equal(L.stageAt('you').avg, 3100);
+  assert.match(L.explain('ai'), /Back in 2\.6 s on average \(2×; the last 4 s, the longest 4 s\)\.$/);
+  assert.equal(L.stagesLine(), 'AI 2× 2.6 s on average (longest 4 s) · You 1× 3.1 s on average (longest 3.1 s)');
+  assert.deepEqual(L.state().stages.you, { n: 1, avg: 3100, last: 3100, most: 3100 });
+  assert.deepEqual(L.state().whos.ai, ['Claude:answer', 'ChatGPT:answer'], 'each AI its own dot, newest last');
+});
+
+test('6.5.1 guesses settle (right or wrong), learned steps used again are counted, a station knows its ones', () => {
+  const L = new MoveLog();
+  L.add(mv('', 'start', 'Task T-0005', { from: 'panel' }));
+  L.add(mv('tools', 'guess', 'A guess (60% sure): the second "Next"'));
+  assert.equal(L.guessOpen(), true, 'dotted until it is settled');
+  L.add(mv('page', 'step', 'Click "Next"', { reuse: true }));
+  L.add(mv('page', 'result', 'Clicked', { reuse: true }));
+  L.add(mv('', 'end', 'Task T-0005 DONE', { status: 'DONE' }));
+  L.add(mv('tools', 'confirmed', 'That guess was right'));
+  assert.equal(L.guessOpen(), false);
+  assert.deepEqual(L.guesses, { open: 0, right: 1, wrong: 0 });
+  assert.equal(L.reused, 2);
+  assert.equal(L.countAt('tools'), 2, 'the verdict after the end stays with its task');
+  assert.match(L.explain('tools'), /2 learned steps used again \(no AI asked\)\. Guesses: 1 right, 0 wrong, 0 not settled\.$/);
+  assert.equal(ACTS.dropped.color, GREY);
+  L.know('clock', ['S-0001', 'S-0002']);
+  L.add(mv('', 'start', 'Task T-0006', { from: 'panel' }));
+  assert.deepEqual(L.state().known.clock, ['S-0001', 'S-0002'], 'kept across tasks');
+  assert.match(L.explain('clock'), /There are 2: S-0001, S-0002\.$/);
+});
+
+test('6.5.1 the panel closing is not "STOP pressed"', () => {
+  const log = new MoveLog();
+  const T = 1_000_000;
+  log.add(Object.assign(makeMove('', 'start', 'Task T-0001: x', { from: 'panel' }), { at: T }));
+  log.add(Object.assign(makeMove('you', 'wait', 'Waiting for your yes: y'), { at: T + 1000 }));
+  log.add(Object.assign(makeMove('', 'stop', 'The panel closed: everything stops (nobody pressed STOP)', { from: 'closing' }), { at: T + 4000 }));
+  assert.equal(log.light(T + 6000).word, 'Stopping · the panel closed 2 s ago');
+  assert.equal(log.light(T + 6000, T + 4000, 5000).word, 'Stopping · the panel closed 2 s ago');   // heard 2 s ago: not yet Unknown
+  assert.match(log.light(T + 10000, T + 4000, 5000).word, /^Unknown: no word from the panel for 6 s$/);
+  const pressed = new MoveLog();
+  pressed.add(Object.assign(makeMove('', 'start', 'Task T-0002: x', { from: 'panel' }), { at: T }));
+  pressed.add(Object.assign(makeMove('', 'stop', 'STOP pressed: everything stops'), { at: T + 1000 }));
+  assert.equal(pressed.light(T + 1300).word, 'Stopping · STOP pressed 0.3 s ago');
+});
+
+test('6.5.1 times in words', () => {
+  assert.deepEqual([say(0), say(420), say(9960), say(12400), say(125000), say(3600000), say(7500000)],
+    ['0 s', '0.4 s', '10 s', '12 s', '2 min 5 s', '60 min', '2 h 5 min']);
+  // rounded once, so a minute never reads "60 s" and an hour never "60 min"
+  assert.deepEqual([say(179600), say(119600), say(7199000), say(7199600), say(10790000), say(9940)], ['3 min', '2 min', '119 min 59 s', '2 h', '3 h', '9.9 s']);
+});
+

@@ -1,6 +1,90 @@
-# Spider 6.5: the browser extension, the helper, Spider Desktop, skills, SPHERE, MILLENNIUM, LEGO, Settings and Debug
+# Spider 6.5.1: the browser extension, the helper, Spider Desktop, skills, SPHERE, MILLENNIUM, LEGO, Settings and Debug
 
 **To install it, read INSTRUCTIONS.txt.** This file is for anyone looking under the hood.
+
+## What's new in Spider 6.5.1: every move, everywhere
+
+6.5 drew each move as it happens. 6.5.1 makes the picture say what a moving bead cannot: how long Spider has
+been at it, which AI or reader exactly, what it already knew, what STOP caught under way, and when the picture
+itself does not know. And it turns the owner's agreement ("blending without silently removing or
+re-restricting") into a check that runs on every change.
+
+- **The light** (above "Spider at work", in the panel and on SPHERE): what Spider is doing and for how long, in
+  words, even when nothing moves: "Waiting for you · 42 s", "Working at Page (reader 2) · 12 s" (a slow page
+  shows how slow), "Paused · 3 s", "Stopping · STOP pressed 0.3 s ago", "Stopped 0.4 s after STOP · ran 1 min
+  5 s", "Did not finish (FAILED) · ran 14 s", "Ended: it needs you (…)", "Done in 14 s", "Resting: no task".
+  The seconds count once a second from a small worker timer (`lib/tick-worker.js`), so a hidden or minimised
+  panel window keeps time (Chrome slows a hidden page's own timers to once a minute after five minutes).
+- **"Unknown" when the panel goes quiet** (SPHERE): while a task runs, the panel tells SPHERE it is there well
+  within SPHERE's wait (every 5 s as Spider ships, every 2 s at the shortest wait). If SPHERE hears nothing for the seconds
+  you chose (Settings, Look and feel: "Seconds without a word before SPHERE says "Unknown"", 5 to 600, 20 as
+  Spider ships; the setting is `movesQuietSec`), its light says "Unknown: no word from the panel for 31 s",
+  never "working" or "waiting" on a guess, and the moves stay as they were. A panel that opens again sends its
+  own moves, so SPHERE starts again from them (the panel offers the cut-off task again, as before).
+- **A thread for each one**: several AIs asked at once, Read site's readers, or several channels each get a
+  small dot on a thread of their own at their station (the newest 8): lit while it works, green when it
+  answered, red when not, grey when a rule said no. At a station on the picture's edge the dots fan sideways.
+- **The Clock is a clock face**: one dot for each schedule you have (up to 12, following your list), bright
+  when one comes due.
+- **A learned step used again** runs fast (a little over half the time: no AI is asked) with a gold star on its
+  bead, and Tools wears a gold star.
+- **Guesses settle**: a guess is a move to Tools, its thread dotted until it is settled; at the end it is "That
+  guess was right" (green) or "That guess was wrong, dropped" (grey). 26 acts now.
+- **STOP freezes every bead** where it was (hollow, red edge): you see what was under way when you pressed STOP.
+- **A command your settings refused stops at the gate**, halfway along the Phone thread, and never reaches
+  Spider: Spider does not turn to it and the light does not say Spider works on it.
+- **The stage clock**: Spider times each answer, out to a station and back. A click on a station says "Back in
+  2.6 s on average (2×; the last 2 s, the longest 3.1 s)". The Debug page lists every station's times and the
+  Stop timing.
+- **The film**: "▶ Film" plays the last task's moves again on the picture (30 s at most, 0.18 to 0.7 s a move);
+  the light says "Film of T-0012: move 5 of 14 (played again, not live)", "■ Stop the film" stops it, and a live
+  move ends it at once: live always wins. SPHERE has its own film button. The film adds nothing to the moves,
+  and what STOP froze is drawn again afterwards.
+- **What leads into a task** (a fix): each task's start now says where it came from (the panel, a schedule, the
+  desktop or a command from afar). A schedule coming due leads into the read it started only when that read
+  says it came from that schedule; a command from afar only into a task it started; Boba's question to the AI
+  only into Boba's loop. A task's moves never claim an unrelated schedule, command or question.
+- **Times in words**: "0.4 s", "12 s", "2 min 5 s", "2 h 5 min", rounded once (never "2 min 60 s").
+- **The promise check** (`tools/make_promises.mjs`, `tests/test_promises.mjs`, in CI): a baseline of 6.5.0
+  records every setting (its default, its range, its options and how risky each value is to choose), every
+  MILLENNIUM piece, every self-test and every control on the extension's pages (310 ids). Every later change
+  must keep them all, or say so in `tests/promises/changes.json` with the reason. That covers a setting removed
+  (only with what replaces it), a default changed, a range narrowed, an option removed, a value made riskier to
+  choose, and a piece, self-test or control removed. A new setting must be declared with its reason and kind. A
+  new limit or protection must ship switched off (its default is its off value), and every new setting must be
+  named in these notes. Tried: it fails on a narrowed range (Moves kept 5000 to 4000) and on a renamed setting.
+  6.5.1's own changes, as the check sees them: one setting added, nothing removed, no default changed, no range
+  narrowed.
+- **Settings** (203 settings now): Look and feel: "Seconds without a word before SPHERE says "Unknown"". It
+  only changes what SPHERE says. Nothing else changed and nothing was tightened.
+- **The Debug page**: What Spider is doing: "Spider at work: the light" (the light, a film playing, SPHERE's
+  wait) and "Spider at work: how long each answer took" (each station's times, the Stop timing, learned steps
+  used again, guesses right, wrong and not settled, beads frozen by STOP). The bay: six new tips, the 6.5.1
+  line in the history, the light in the "Spider at work" part. MILLENNIUM: piece UI-MOVES says 6.5.1 too.
+- **Proof**: "Prove it on this PC" (UI-MOVES) now also checks that after reading the garden the light says
+  "Done in …", that every page answer was timed, and that the film plays exactly that read's moves again and
+  hands back to live with nothing lost (to its end by itself when the panel is in front, as you see it; a panel
+  that is not in front gets its timers slowed by the browser, so there the film is started, checked and
+  stopped, and the words say so). Lab test 98zc: while Spider waits for your yes the light says "Waiting
+  for you" and its seconds count up with no move made; SPHERE says the same; the panel goes away mid-task and
+  SPHERE says "Unknown: no word from the panel" only after the 5 s chosen for the test, with the moves as they
+  were; the panel opens again and SPHERE starts from its moves ("Resting: no task") and the cut-off task is
+  offered again; STOP: "Stopped … s after STOP · ran …"; a task to its end: "Done in …", each page answer timed;
+  the film (the light says so, the button says "■ Stop the film", it ends by itself and the live moves are as
+  they were), SPHERE's own film stopped by its button, and the Debug page's two new facts. Node:
+  tests/test_moves.mjs (19 tests; new: the light, Unknown on SPHERE, the STOP timing, the stage clock, guesses,
+  learned steps and the clock face, times in words) and tests/test_promises.mjs (9 tests).
+- **Nothing removed, no new limits**: checked by the promise check itself (above).
+- Verification (Linux lab only; nothing has run on Windows): Lab: `python -W default -m unittest tests.test_helper tests.test_spider2` = 146 run in 1083 s, OK, 3 skipped (no
+  tkinter). New: test 98zc (the light, Unknown on SPHERE, the Stop timing, the film); 47's UI-MOVES self-test also checks the light, the
+  timed answers and the film. Lab evidence 6.5.1: 112 records, 101 passed, none failed, 11 "not tested here" (9 Windows-only, plus DK-NOTE
+  and DK-CONFIG); UI-MOVES GREEN. The first full run failed 47, 62 and 98zc, and the three tests after 98zc errored because it left the
+  panel blank (see WORKLOG: all fixed); the second full run, on the final code, was green. Node: 172 of 172 in 13 suites (new:
+  tests/test_promises.mjs, 9; tests/test_moves.mjs now 20); `node tests/test_stability.mjs`: 46 checks, 0 unmet. Helper: 36 of 36.
+  `make_lego.py --check`: the LEGO map matches the code. The board was also looked at outside the suite (sample moves at panel and
+  SPHERE size: three AIs, three readers with a 404 and a robots.txt refusal, the clock face, gold, the dotted guess, the refused
+  command at the gate, STOP's frozen beads, the film). The light, the film and Unknown have met only the lab's sample pages and fake AI.
+- Versions: Spider 6.5.1; the helper (3.1.2) and Spider Desktop (1.2.3) are as in 6.5.
 
 ## What's new in Spider 6.5: Spider at work, every move on screen
 
@@ -1196,7 +1280,7 @@ The tests use Python 3 plus Google Chrome or Chrome for Testing, and need nothin
 Chrome, which drives fake websites and fake AIs on 127.0.0.1. These include a planner AI that answers
 like ChatGPT (and writes Python), a page that tries to approve Spider's actions by itself, a login
 wall, a hung AI, a tampered ledger, a session cut off mid-task, a missing helper, and the full
-in-browser self-test, learning and replay, vision, schedules and updates, guessing, starter skills and repo installs, the swarm, remote control, the live feed and wall, Spider's web, what changed since the last read, several readers at once, and Spider at work (every move drawn). 145 tests in 6.5 (36 helper + 109 extension; 3 need tkinter and are skipped without it), about 19 minutes. A full run writes `extension/evidence/lab.json`. The Node tests (no browser) run with `node --test tests/*.mjs` (156 in 12 files in 6.5).
+in-browser self-test, learning and replay, vision, schedules and updates, guessing, starter skills and repo installs, the swarm, remote control, the live feed and wall, Spider's web, what changed since the last read, several readers at once, and Spider at work (every move drawn), and the light, Unknown on SPHERE, the Stop timing and the film. 146 tests in 6.5.1 (36 helper + 110 extension; 3 need tkinter and are skipped without it), about 19 minutes. A full run writes `extension/evidence/lab.json`. The Node tests (no browser) run with `node --test tests/*.mjs` (172 in 13 files in 6.5.1, the promise check among them).
 
 ## What is NOT proven yet (honest status)
 

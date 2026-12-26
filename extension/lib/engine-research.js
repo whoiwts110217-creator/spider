@@ -116,12 +116,12 @@ export const Research = {
     return r.text ? { ai: judge, label: r.label, text: r.text } : null;
   },
 
-  async askAll(question, ais, judge) {
+  async askAll(question, ais, judge, o = {}) {
     const plan = [`Send your question, word for word, to: ${ais.map((n) => this.label(n)).join(', ')}`,
       judge ? `Then ${this.label(judge)} compares the answers` : '', 'Cross-check the answers here, on this PC'].filter(Boolean);
     const go = await this.askPlan('Ask several AIs', plan);
     if (!go) return { status: 'CANCELLED' };
-    await this.begin('ask', question, 'ais=' + ais.join(',') + (go === 'auto' ? ' plan=auto-allowed' : ''));
+    await this.begin('ask', question, 'ais=' + ais.join(',') + (go === 'auto' ? ' plan=auto-allowed' : ''), o.from);
     let status = 'DONE', note = '';
     try {
       const rows = [], answers = {};
@@ -155,7 +155,7 @@ export const Research = {
   async askFromDesktop(text) {
     const order = this.order(this.settings.brain).slice(0, 3);
     if (!order.length) return { ok: false, status: 'FAILED', error: 'No AI is set up in Spider (Settings, AIs).' };
-    await this.begin('ask', text, 'from=desktop brain=' + order[0]);
+    await this.begin('ask', text, 'from=desktop brain=' + order[0], 'desktop');
     let status = 'DONE', note = '', got = null;
     const tried = [];
     this.signal({ state: 'thinking', tid: this.tid, task: 'Question from your desktop: ' + clean(text, 80), step: 0, cap: 'Asking ' + this.label(order[0]), next: '', last: '', made: [], route: 'ai', waitWhy: '', waitSetting: '', source: 'desktop' });
@@ -296,14 +296,14 @@ export const Research = {
       .slice(0, Number(this.settings.searchResults) || 15);                // Settings, Sizes and amounts
   },
 
-  async research(question, ais, judge) {
+  async research(question, ais, judge, o = {}) {
     const n = this.settings.pages || 6;
     const plan = [`Search the web for: "${question}"`, `Read up to ${n} public pages from the results (${this.settings.crawlRobots !== false ? 'robots.txt honoured' : 'robots.txt not checked: your setting'})`,
       `Send your question plus up to ${Number(this.settings.researchPassages) || 6} short excerpts to: ${ais.map((x) => this.label(x)).join(', ')}`,
       judge ? `Then ${this.label(judge)} compares the answers` : '', 'Cross-check the answers here, on this PC'].filter(Boolean);
     const go = await this.askPlan('Research', plan);
     if (!go) return { status: 'CANCELLED' };
-    await this.begin('research', question, 'ais=' + ais.join(',') + (go === 'auto' ? ' plan=auto-allowed' : ''));
+    await this.begin('research', question, 'ais=' + ais.join(',') + (go === 'auto' ? ' plan=auto-allowed' : ''), o.from);
     let status = 'DONE', note = '';
     try {
       this.ui.status('Searching', 'work');
@@ -362,7 +362,7 @@ export const Research = {
     return this.ui.plan(title, plan, { auto: rule.auto });
   },
 
-  async crawl(start, maxPages) {
+  async crawl(start, maxPages, o = {}) {
     let origin;
     try { origin = new URL(start).origin; } catch (e) { this.ui.result({ title: 'Not a web address', text: 'Type a full address like https://example.com' }); return { status: 'CANCELLED' }; }
     const st = this.settings;
@@ -381,7 +381,7 @@ export const Research = {
       'Nothing is sent to any AI', 'You get one text file with everything Spider read'];
     const go = await this.askPlan('Read a site', plan);
     if (!go) return { status: 'CANCELLED' };
-    await this.begin('crawl', start, `pages=${maxPages}` + (readers > 1 ? ` readers=${readers}` : '') + (go === 'auto' ? ' plan=auto-allowed' : ''));
+    await this.begin('crawl', start, `pages=${maxPages}` + (readers > 1 ? ` readers=${readers}` : '') + (go === 'auto' ? ' plan=auto-allowed' : ''), o.from);
     // 6.3: what Spider remembers of this site from the last read (lib/web-memory.js: codes, never words),
     // to show what changed. Settings, Research and reading: "Remember each site's web".
     const remember = st.crawlRemember !== false;

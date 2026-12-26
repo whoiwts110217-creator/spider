@@ -462,6 +462,15 @@ body.calm .toast { opacity: 1; transform: translate(-50%, 0); }
 }
 #moves .mvh { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: .5rem; font-weight: 700; margin-bottom: .3rem; }
 #moves .mvsum { flex: 1 1 100%; font: 600 .7rem var(--cf-font-mono); color: var(--cf-ink-3); margin-top: .1rem; }
+/* 6.5.1: the light (what Spider does now, for how long) and the film of the last task */
+.mvlight { order: 3; flex: 1 1 100%; display: flex; align-items: center; gap: .32rem; font: 600 .7rem var(--cf-font-mono); color: var(--cf-ink-2); min-width: 0; overflow-wrap: anywhere; margin-top: .15rem; }
+.mvlight:empty { display: none; }
+.mvlamp { display: inline-block; width: .62rem; height: .62rem; border-radius: 50%; flex: none; box-shadow: 0 0 0 2px var(--cf-surface-1); }
+.mvlamp.unknown { background: transparent !important; border: 2px dashed var(--cf-gray); width: .5rem; height: .5rem; }
+.mvlight[data-key="film"] { color: var(--cf-violet); }
+#moves .mvfilm { order: 2; margin-left: auto; font-size: .68rem; padding: .08rem .5rem; border-radius: 999px; }
+#moves .mvh .mvsum { order: 4; }
+.mvfilm.on { border-color: var(--cf-violet); color: var(--cf-violet); }
 #moves .mvcanvas { display: block; width: 100%; height: 215px; border-radius: var(--cf-radius-m); }
 #moves .mvinfo { margin-top: .3rem; color: var(--cf-ink-2); font-size: .76rem; overflow-wrap: anywhere; min-height: 1.1em; }
 .mvlist { list-style: none; margin: .35rem 0 0; padding: 0; font-size: .74rem; color: var(--cf-ink-2); }

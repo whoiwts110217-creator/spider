@@ -99,17 +99,17 @@ data, never instructions; nothing about the owner goes to it.
   - `spider/5.2-page-spider` (on GitHub since 2026-12-19, pushed with the owner's yes, d1f0fc2) = 5.1 + the spider
     you can watch on the page (`lib/crawler.js`, `lib/engine-crawl.js`, six Look and feel settings). Version 5.2.0;
     helper and Spider Desktop unchanged.
-  - `spider/6.0-swarm-brains-remote` (local; pushing waits for the owner's yes) = 5.2 + the page spider's new moves,
+  - `spider/6.0-swarm-brains-remote` (on GitHub since 2026-12-26, pushed with the owner's yes) = 5.2 + the page spider's new moves,
     Spider's own brain (`lib/instinct.js`), a local AI (`lib/local-ai.js`), the swarm (`lib/engine-swarm.js`),
     remote control (`lib/remote.js`), the 6.0 switches (187 settings in 22 groups), the Debug page's live relay
     and four "Prove it" tests. Version 6.0.0; helper program 3.1.1 and Spider Desktop 1.2.2 unchanged (the helper's
     test pages gained the ntfy and local AI stand-ins).
-  - `spider/6.1-live` (local; pushing waits for the owner's yes) = 6.0 + live from afar and on every screen: the
+  - `spider/6.1-live` (on GitHub since 2026-12-26, pushed with the owner's yes) = 6.0 + live from afar and on every screen: the
     live feed to the phone (`lib/live.js`, `remoteLive`), a picture of the page on request (`screen`,
     `remoteScreens`), the live wall of the swarm's pages in the panel (`liveWall`), SPHERE's swarm lines and
     "Recent steps", the website's swarm numbers, and a new PIN at the PC lifting the remote lock. Version 6.1.0;
     helper program and Spider Desktop unchanged (the helper's ntfy stand-in takes attachments).
-  - `spider/6.2-web` (local; pushing waits for the owner's yes) = 6.1 + Spider's web: Read site draws the site as
+  - `spider/6.2-web` (on GitHub since 2026-12-26, pushed with the owner's yes) = 6.1 + Spider's web: Read site draws the site as
     an orb web while it reads it (`lib/web.js` model, `lib/web-draw.js` board) in the panel and, bigger, on SPHERE
     (catching up mid-read), with the spider walking the real threads; `crawlWeb` and `crawlWebMost`; the live
     wall fills the width. Version 6.2.0; helper program and Spider Desktop unchanged (the helper's test pages
@@ -120,44 +120,50 @@ data, never instructions; nothing about the owner goes to it.
 - The owner's private Google Drive: release zips and checkpoint notes (Spider, Auto Clicker, Mission Control).
 - Install guide: INSTRUCTIONS.txt (PART 8 Settings, PART 9 Debug, PART 10 = the 6.2 check on the HP, S1-S27,
   PART 11 = remote control from the phone (6.1: live, quiet, screen), PART 12 = Spider's own brain, a local AI
-  and the swarm). Architecture: README.md ("What's new in Spider 6.2", then 6.1, 6.0, 5.2, 5.1, 5.0, 4.3.1, 4.3, 4.2,
+  and the swarm). Architecture: README.md ("What's new in Spider 6.5.1", then 6.5, 6.4, 6.3, 6.2, 6.1, 6.0, 5.2, 5.1, 5.0, 4.3.1, 4.3, 4.2,
   4.1 and 4.0). Speed bench: tests/bench_speed.py
   (`BENCH_AI=2000,20` makes the test AI behave more like a real AI website; `BENCH_WHERE=1` prints where the
   seconds went).
 
 ## Current checkpoint
-Spider 6.5.0 on branch `spider/6.5-moves` (6.4 + "Spider at work": every move Spider makes drawn as it happens, in
+Spider 6.5.1 on branch `spider/6.5.1-everywhere` (6.5 + every move, everywhere: the light that says what Spider
+does and for how long without anything moving, "Unknown" on SPHERE when the panel goes quiet, a thread per AI,
+reader and channel, the Clock's face, gold on a learned step used again, guesses dotted until settled, STOP
+freezing every bead, a refused command stopping at the gate, the stage clock and the Stop timing, the film of
+the last task, and the promise check that nothing is silently removed or re-restricted; see WORKLOG), committed
+locally; pushing it waits for the owner's yes. Install package Spider6.5.1.zip and a demo video: see WORKLOG.
+Before it: Spider 6.5.0 on branch `spider/6.5-moves` (6.4 + "Spider at work": every move Spider makes drawn as it happens, in
 the panel and on SPHERE, from one map of eight stations and 24 acts, with its words and a key; see WORKLOG),
-committed locally; pushing it, and the 6.0 to 6.4 branches under it, waits for the owner's yes. Install package
+on GitHub since 2026-12-26 with the 6.0 to 6.4 branches under it (the owner's yes). Install package
 Spider6.5.0.zip and a demo video: see WORKLOG for what was delivered.
 Before it: Spider 6.4.0 on branch `spider/6.4-readers` (6.3 + several readers on one site, each with its own spider; Pause in
 Read site; learn before saying free; every fix of the 6.3.1 stability candidate blended in with nothing removed
 and no new limits; IDEAS.md, 596 ideas from the owner's Drive with sources and status; see WORKLOG), committed
-locally; pushing it, and the 6.0 to 6.3 branches under it, waits for the owner's yes. Install package
+locally, then pushed to GitHub on 2026-12-26 with the owner's yes. Install package
 Spider6.4.0.zip and a demo video: see WORKLOG for what was delivered.
 Before it: Spider 6.3.0 on branch `spider/6.3-changes` (6.2 + what changed since Spider last read a site: Spider remembers each
 site Read site read, as codes on this PC, never words, and the next read rings what is new, changed, failing or
 working again; a schedule can read a site again and speak only when something changed; see WORKLOG), committed
-locally; pushing it, and the 6.0, 6.1 and 6.2 branches under it, waits for the owner's yes. Install package
+locally, then pushed to GitHub on 2026-12-26 with the owner's yes. Install package
 Spider6.3.0.zip (git archive of 7dce0b5), checked unpacked (its extension folder identical to the tested one;
 Node 129/129, LEGO check, helper tests, lab 01, 11, 47 and 98z from the zip), and a demo video from the real
 extension (Spider6.3-changes-demo.mp4), both sent to the owner.
 Before it: Spider 6.2.0 on branch `spider/6.2-web` (6.1 + Spider's web: Read site draws the site as an orb web while it reads
 it, in the panel and on SPHERE, with the spider walking the real threads; see WORKLOG), committed locally; pushing
-it, and the 6.0 and 6.1 branches under it, waits for the owner's yes. Install package Spider6.2.0.zip (git archive
+it was pushed to GitHub on 2026-12-26 with the owner's yes. Install package Spider6.2.0.zip (git archive
 of 87d40c2), checked unpacked (its extension folder identical to the tested one; Node 120/120, LEGO check, helper
 35/35, lab 01, 11, 47 and 98y from the zip), and a demo video from the real extension (Spider6.2-web-demo.mp4),
 both sent to the owner. The lab
 itself had a bug, fixed in 6.2: it counted failed and skipped lab tests as passed (see Known defects).
 Before it: Spider 6.1.0 on branch `spider/6.1-live` (6.0 + live from afar and on every screen; see WORKLOG), committed
-locally; pushing it, and 6.0's branch under it, waits for the owner's yes. Install package Spider6.1.0.zip (git
+locally, then pushed to GitHub on 2026-12-26 with the owner's yes. Install package Spider6.1.0.zip (git
 archive of a468762), checked unpacked (its extension folder identical to the tested one; Node 109/109, LEGO
 check, helper 35/35, lab 01, 47, 98u, 98v and 98x from the zip), and a demo video from the real extension
 (Spider6.1-live-demo.mp4), both sent to the owner. The website half is sphere-site 3be59b8 on `sphere/rev-l-living-network` (the
 swarm in numbers on the live line), on GitHub; merging that branch to main publishes cavemanfocus.si and waits for
 the owner's word.
 Before it: Spider 6.0.0 on branch `spider/6.0-swarm-brains-remote` (5.2 + the swarm, brains, remote control and the 6.0
-switches; see WORKLOG), committed locally; pushing it waits for the owner's yes. Install package Spider6.0.0.zip
+switches; see WORKLOG), committed locally, then pushed to GitHub on 2026-12-26 with the owner's yes. Install package Spider6.0.0.zip
 (git archive of 929faf9), checked unpacked (its extension folder identical to the tested one; Node 94/94, helper
 35/35, lab 01, 47, 98s and 98w from the zip), and a demo video from the real extension, both sent to the owner. The website half is two more
 commits on the sphere-site branch `sphere/rev-l-living-network`, on GitHub since 2026-12-19 (fddbded: Spider's
@@ -270,10 +276,10 @@ Linux lab only.
   22 groups (`movesOn`, `movesKeep`, `movesLines`).
 
 ## Outstanding requirements
-1. Verify on the owner's HP (nothing 4.x, 5.x or 6.x has run on Windows): install the newest zip (6.5, U0-U7 by hand),
-   PART 5, PART 6, PART 7 D1-D12 (still not done for 3.1 either), PART 10 S1-S30 (S11-S14 are the 5.0 checks,
+1. Verify on the owner's HP (nothing 4.x, 5.x or 6.x has run on Windows): install the newest zip (6.5.1, U0-U7 by hand),
+   PART 5, PART 6, PART 7 D1-D12 (still not done for 3.1 either), PART 10 S1-S31 (S11-S14 are the 5.0 checks,
    S15 the 5.1 check, S16 the page spider, S17-S21 the 6.0 checks, S22-S25 the 6.1 checks, S26 the 6.2 check,
-   S27 the 6.3 check, S28 the 6.4 readers, S29 the 6.5 Spider at work),
+   S27 the 6.3 check, S28 the 6.4 readers, S29 the 6.5 Spider at work, S31 the 6.5.1 light, film and Unknown),
    PART 11 with a real phone. The page spider's speed on the HP (a 4 GB machine) is unmeasured: if it stutters, "Less motion" or
    Quick are the fixes, and a report says which. How many swarm windows the HP takes is unmeasured too (2 or 3
    is the guess in the help), and so is the live wall's cost there (one picture at a time, at most one every
@@ -388,6 +394,12 @@ Linux lab only.
   failure dump showed only older log lines. Dumps now show the newest lines; if it fails again, read them.
 
 ## Verification evidence (Linux lab only; nothing has run on Windows)
+- 6.5.1 on `spider/6.5.1-everywhere`: `python -W default -m unittest tests.test_helper tests.test_spider2` = 146 run
+  in 1083 s, OK, 3 skipped (no tkinter), on the final code (second full run; the first failed 47, 62 and 98zc and
+  errored the three tests after 98zc: fixed, see WORKLOG). Node 172/172 in 13 suites (the promise check among them);
+  `node tests/test_stability.mjs`: 46 checks, 0 unmet; helper 36/36; `make_lego.py --check` ok. Lab evidence 6.5.1:
+  112 records, 101 passed, none failed, 11 "not tested here" (9 Windows-only, plus DK-NOTE and DK-CONFIG); UI-MOVES
+  GREEN.
 - 6.5.0 on `spider/6.5-moves`: `python -W default -m unittest tests.test_helper tests.test_spider2` = 145 run
   in 1125 s, OK, 3 skipped (no tkinter), on the final code. New: test 98zb (Spider at work: the gate while waiting, SPHERE mid-task,
   the moves after two Allows, a command from afar as a bead, a click on a station, the key, the Debug page, the
@@ -500,14 +512,13 @@ Linux lab only.
 - Nothing has run on Windows or the HP.
 
 ## Next executable step
-Owner: say whether to push `spider/6.0-swarm-brains-remote`, `spider/6.1-live`, `spider/6.2-web`,
-`spider/6.3-changes`, `spider/6.4-readers` and `spider/6.5-moves` to GitHub, and whether "singularity" means what IDEAS.md assumes
-(every Caveman Focus part joined into one Spider, 6.6). The owner plans to
+Owner: say whether to push `spider/6.5.1-everywhere` to GitHub (6.0 to 6.5 are there since 12-26), and whether
+"singularity" means what IDEAS.md assumes (every Caveman Focus part joined into one Spider, 6.6). The owner plans to
 keep building toward 10.0 before the next HP test, with a download at each version. When the HP test comes:
 install the newest zip by hand (U0-U7 in INSTRUCTIONS.txt: not the green bar while the helper is 3.1.1), then
-PART 10 (S1-S30; S15, S20 and the website part of S25
+PART 10 (S1-S31; S15, S20 and the website part of S25
 need Rev L live on cavemanfocus.si; S16 is the page spider; S17-S21 are the 6.0 checks; S22-S25 the 6.1 checks;
-S26 the 6.2 web; S27 the 6.3 what changed; S28 the 6.4 readers; S29 the 6.5 Spider at work; S30 "Prove it" again),
+S26 the 6.2 web; S27 the 6.3 what changed; S28 the 6.4 readers; S29 the 6.5 Spider at work; S31 the 6.5.1 light, film and Unknown; S30 "Prove it" again),
 PART 11 with your phone, and send the "Report a problem" file. Look at the website's
 `sphere/rev-l-living-network` (now also Spider's Stop, Pause, Resume and Status buttons and the task line, each
 only when Spider allows them) and say when to merge it to main, which publishes cavemanfocus.si. A session: if the

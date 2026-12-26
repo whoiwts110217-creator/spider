@@ -552,6 +552,12 @@ export const SETTINGS = [
   { key: 'movesLines', group: 'look', kind: 'choice', type: 'number', min: 1, max: 30, step: 1, unit: 'lines', default: 6,
     label: 'Moves listed under the picture',
     help: 'How many of the newest moves are written out under "Spider at work" (the picture\'s words, for screen readers and for a quick read).' },
+  // 6.5.1: the light on SPHERE says "Unknown" (never "working") when it has not heard from the panel for this long
+  { key: 'movesQuietSec', group: 'look', kind: 'choice', type: 'number', min: 5, max: 600, step: 5, unit: 'seconds', default: 20,
+    label: 'Seconds without a word before SPHERE says "Unknown"',
+    help: 'Above "Spider at work", a light says what Spider is doing and for how long, in words, even when nothing moves. While a task runs, ' +
+      'the panel tells SPHERE it is still there every 5 seconds. If SPHERE hears nothing for this long (the panel was closed, the PC slept), ' +
+      'its light says "Unknown: no word from the panel" instead of guessing that Spider is still working. Only changes what SPHERE says.' },
   // the spider you can watch on the page while Spider works (lib/crawler.js, lib/engine-crawl.js)
   { key: 'pageSpider', group: 'look', kind: 'choice', type: 'toggle', default: true,
     label: 'Show the spider on the page while Spider works',

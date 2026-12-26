@@ -73,7 +73,8 @@
   <aside class="right">
     <section class="card info" id="info"><div class="muted">Select anything on the sphere to see the real record behind it.</div></section>
     <section class="card movescard hidden" id="movescard" data-spider-self aria-label="Spider at work: every move Spider makes, drawn as it happens">
-      <h4>Spider at work</h4>
+      <h4>Spider at work <button id="mvs_film" class="mvfilm" type="button" disabled title="Play the last task's moves again (a film: the light says so, and a live move ends it at once)">▶ Film</button></h4>
+      <div id="mvs_light" class="mvlight" role="status" aria-label="What Spider is doing now, and for how long"></div>
       <canvas id="mvs_canvas" class="mvcanvas" role="img" aria-label="Spider in the middle of its web, a thread to each place a move can go; each move runs along its thread as a bead of light"></canvas>
       <div id="mvs_sum" class="wsum" role="status"></div>
       <div id="mvs_info" class="winfo"></div>

@@ -27,7 +27,7 @@ import { prefersCalm } from './lib/look.js';
 import * as TL from './lib/steps.js';
 import { WebView, showChanges } from './lib/web-draw.js';
 import { MoveLog } from './lib/moves.js';
-import { MovesView, showMoves, movesLegend } from './lib/moves-draw.js';
+import { MovesView, showMoves, movesLegend, showLight } from './lib/moves-draw.js';
 import { knotWords, hostOf } from './lib/web.js';
 import * as WM from './lib/web-memory.js';
 
@@ -482,26 +482,100 @@ function movesBoard() {
   const cv = $('#mv_canvas');
   if (!cv) return null;
   movesView = new MovesView(cv, { log: movesLog, calm: webCalm, onPick: (s) => { movesPick = s; movesInfo(); } });
+  movesView.onFilm = () => { movesWords(); movesTicker(); };       // 6.5.1: the film of the last task
   movesLegend($('#mv_key'));
   return movesView;
 }
+// The log the picture shows now: the live one, or the film's while a film plays (6.5.1).
+function movesShown() { return movesView ? movesView.log : movesLog; }
 function movesInfo() {
   const box = $('#mv_info');
-  if (box) box.textContent = movesPick === null || movesPick === undefined ? MOVES_HELP : movesLog.explain(movesPick);
+  if (box) box.textContent = movesPick === null || movesPick === undefined ? MOVES_HELP : movesShown().explain(movesPick);
+}
+// 6.5.1: the light (what Spider does now, for how long: never needs anything to move) and the film button.
+function movesLight() {
+  showLight($('#mv_light'), movesView ? movesView.light() : movesLog.light());
+  const b = $('#mv_film');
+  if (!b) return;
+  const on = !!(movesView && movesView.film);
+  b.disabled = !(on || (movesView && movesView.filmOk()));
+  b.textContent = on ? '■ Stop the film' : '▶ Film';
+  b.classList.toggle('on', on);
+}
+// The words under the picture, from the log it shows (the film's while one plays).
+function movesWords() {
+  const log = movesShown();
+  $('#mv_sum').textContent = log.summary();
+  showMoves($('#mv_list'), log, Math.max(1, Math.min(30, Number(settings.movesLines) || 6)));
+  movesInfo();
+  movesLight();
+}
+// A clock for the light while a task runs or a film plays: once a second it says the seconds again (words only:
+// the picture is not redrawn), and while a task runs it tells SPHERE the panel is still here ("beat"), so SPHERE
+// can say "Unknown" instead of "working" when the panel goes quiet (closed, asleep). Stops when neither runs.
+let movesTimer = 0, movesBeatAt = 0, movesWorker = null;
+const movesNeed = () => movesOn() && (movesLog.active || !!(movesView && movesView.film));
+// The beat comes well within SPHERE's wait (Settings: "Seconds without a word ..."): a third of it, 1 to 5 s, on the
+// once-a-second tick (every 5 s as Spider ships, every 2 s at the 5 s minimum).
+const movesBeatEvery = () => Math.max(1000, Math.min(5000, (Number(settings.movesQuietSec) || 20) * 1000 / 3));
+function movesTicker() {
+  if (!movesNeed() || movesTimer) return;
+  try {                                    // a worker's timer keeps time while this window is hidden (lib/tick-worker.js)
+    movesWorker = movesWorker || new Worker('lib/tick-worker.js');
+    movesWorker.onmessage = movesTick;
+    movesWorker.postMessage('start');
+    movesTimer = -1;
+  } catch (e) { movesTimer = setInterval(movesTick, 1000); }
+}
+function movesTick() {
+  movesLight();
+  if (movesLog.active && Date.now() - movesBeatAt >= movesBeatEvery()) movesBeat();
+  if (!movesNeed()) {
+    if (movesTimer === -1) movesWorker.postMessage('stop'); else clearInterval(movesTimer);
+    movesTimer = 0;
+    movesLight();
+  }
+}
+// The moves so far, to every SPHERE (it asked, or this panel has just opened and a cut-off task's moves are history).
+function movesSend() {
+  R.emit('moves', { list: movesLog.snapshot(80), total: movesLog.total, known: Object.fromEntries(movesLog.known), quiet: Number(settings.movesQuietSec) || 20 });
+}
+function movesBeat() {
+  movesBeatAt = Date.now();
+  R.emit('beat', { total: movesLog.total, active: movesLog.active, quiet: Number(settings.movesQuietSec) || 20 });
+}
+// The clock's face: the schedules Spider has, a dot each (bright when one comes due).
+async function movesKnow() {
+  try {
+    const ids = (await SC.loadSchedules()).filter((s) => s.enabled !== false).map((s) => s.id);
+    movesLog.know('clock', ids);
+    if (movesView && !movesView.film) movesView.draw();
+    R.emit('moves-known', { known: Object.fromEntries(movesLog.known) });
+  } catch (e) { /* no schedules yet */ }
+}
+// The film of the last task (the ▶ Film button; the self-test plays it fast).
+function movesFilm(o = {}) {
+  const v = movesBoard();
+  if (o.stop) { if (v) v.filmStop(); movesWords(); return true; }
+  const ok = v ? v.filmPlay(o) : false;
+  movesWords(); movesTicker();
+  return ok;
 }
 function movesState() {
   return Object.assign(movesView ? movesView.state() : { log: movesLog.state() }, { shown: !$('#moves').classList.contains('hidden'),
-    lines: [...document.querySelectorAll('#mv_list li')].map((li) => li.textContent), info: $('#mv_info').textContent });
+    lines: [...document.querySelectorAll('#mv_list li')].map((li) => li.textContent), info: $('#mv_info').textContent,
+    light: $('#mv_light') ? $('#mv_light').textContent : '', lightKey: $('#mv_light') ? $('#mv_light').dataset.key || '' : '',
+    film: movesView ? movesView.filmState() : { on: false }, filmOk: !!(movesView && movesView.filmOk()), stagesLine: movesLog.stagesLine(),
+    ticker: movesTimer === -1 ? 'worker' : movesTimer ? 'timer' : 'off' });   // 6.5.1: what keeps the light's seconds (a worker keeps time hidden)
 }
 function onMove(m) {
   if (!m || !movesOn()) return;
   const v = movesBoard();
   if (v) v.add(m); else movesLog.add(m);
   movesShow(true);
-  $('#mv_sum').textContent = movesLog.summary();
-  state.moves = { total: movesLog.total, summary: movesLog.summary(), now: movesLog.now, gate: movesLog.gate };   // (the owner's bay reads it)
-  showMoves($('#mv_list'), movesLog, Math.max(1, Math.min(30, Number(settings.movesLines) || 6)));
-  movesInfo();
+  state.moves = { total: movesLog.total, summary: movesLog.summary(), now: movesLog.now, gate: movesLog.gate, light: movesLog.light().word };   // (the owner's bay reads it)
+  movesWords();
+  movesTicker();
   R.emit('move', { m, total: movesLog.total });
   debug('moves', m.act, { station: m.station || 'spider', worker: m.worker || 0 }, 3);
 }
@@ -1005,7 +1079,8 @@ async function go(opts = {}) {
       if (!ais.length) { log('✎', 'Tick at least one AI.'); setStatus('Idle'); return; }
       const judge = $('#judge').value || '';
       log('▶', `${mode === 'ask' ? 'Question' : 'Research'}: ${text}`);
-      const r = mode === 'ask' ? await engine.askAll(text, ais, judge) : await engine.research(text, ais, judge);
+      const how = { from: from ? 'remote:' + from : 'panel' };                  // 6.5.1: where the task came from (its picture counts only what started it)
+      const r = mode === 'ask' ? await engine.askAll(text, ais, judge, how) : await engine.research(text, ais, judge, how);
       if (r.status === 'CANCELLED') { log('↷', 'Cancelled.'); setStatus('Idle'); }
     } else if (mode === 'loop') {
       const bobaUrl = $('#bobaurl').value.trim();
@@ -1032,7 +1107,7 @@ async function go(opts = {}) {
       let url = text;
       if (!isWebUrl(url)) url = 'https://' + url.replace(/^\/+/, '');
       log('▶', `Read the site: ${url}`);
-      const r = await engine.crawl(url, Math.max(1, Math.min(SET.def('crawlPages').max, +$('#crawlpages').value || 20)));
+      const r = await engine.crawl(url, Math.max(1, Math.min(SET.def('crawlPages').max, +$('#crawlpages').value || 20)), { from: from ? 'remote:' + from : 'panel' });
       if (r.status === 'CANCELLED') { log('↷', 'Cancelled.'); setStatus('Idle'); }
     }
   } catch (e) {
@@ -1108,7 +1183,7 @@ async function proveIt(opts = {}) {
   log('🧪', 'Self-test started.');
   try {
     const t = new SelfTest({ engine, helper, ui, settings, hooks: { runSchedule, makeReport, notes: () => state.notes || [], remote: (text, ch) => runRemote(text, ch),
-      wall: { force: (on) => { wall.force = !!on; if (on) wallSoon(100); }, state: wallState }, web: () => webView, lastFile: () => (lastFile ? lastFile.text : ''), moves: movesState, movesList: (n) => movesLog.snapshot(n) } });
+      wall: { force: (on) => { wall.force = !!on; if (on) wallSoon(100); }, state: wallState }, web: () => webView, lastFile: () => (lastFile ? lastFile.text : ''), moves: movesState, movesList: (n) => movesLog.snapshot(n), movesFilm } });
     const r = await t.run({ interactive: opts.interactive !== false, desktop: opts.desktop !== false, only: opts.only || null });
     const bad = r.records.filter((x) => x.pass === false);
     ui.result({ title: 'Self-test finished', text: `${r.env.label}\n${r.passed} passed, ${r.failed} failed, ${r.open} not run, in ${r.seconds}s.` +
@@ -1354,7 +1429,7 @@ async function watchOnce(s) {
 async function siteOnce(s) {
   if (!isWebUrl(s.url)) throw new Error('give the address of the site to read');
   if ((engine.settings || settings).crawlRemember === false) throw new Error('Remember each site\'s web is off (Settings, Research and reading), so Spider cannot tell what changed');
-  const r = await engine.crawl(s.url, Math.max(1, Number(s.pages) || 20));
+  const r = await engine.crawl(s.url, Math.max(1, Number(s.pages) || 20), { from: 'Schedule ' + s.id });
   if (r.status !== 'DONE') return { status: r.status, note: r.note || 'the read did not finish' };
   if (!r.since) return { status: 'DONE', note: `first read: Spider remembered ${hostOf(s.url)}, to tell you what changes` };
   const words = WM.sayChanges(r.changes, r.since);
@@ -1405,6 +1480,7 @@ async function runSchedule(id, automatic = false) {
 
 async function renderSchedules() {
   const list = await SC.loadSchedules();
+  movesKnow();                                               // 6.5.1: the clock's face on "Spider at work" follows your schedules
   const box = $('#schedlist');
   if (!list.length) { box.replaceChildren(el('p', 'small', 'No schedules yet.')); return; }
   box.replaceChildren(...list.map((s) => {
@@ -1587,7 +1663,9 @@ function snapshot() {
     pageSpiders: crawlPorts.size,
     moves: (() => { const v = movesState(); return { on: movesOn(), keep: Number(settings.movesKeep) || 200, lines: Number(settings.movesLines) || 6,   // Spider at work (6.5)
       total: v.log.total, kept: v.log.kept, task: v.log.task.count, now: v.log.now, gate: v.log.gate, paused: v.log.paused, summary: v.log.summary,
-      shown: v.shown, beadsRun: v.beadsRun || 0, beadsDone: v.beadsDone || 0, calm: !!v.calm, hidden: !!v.hidden }; })(),
+      shown: v.shown, beadsRun: v.beadsRun || 0, beadsDone: v.beadsDone || 0, calm: !!v.calm, hidden: !!v.hidden,
+      light: v.light, lightKey: v.lightKey, stages: v.stagesLine, stopTook: v.log.stopTook, guesses: v.log.guesses, reused: v.log.reused,   // 6.5.1
+      film: v.film, frozen: v.frozen || 0, quietSec: Number(settings.movesQuietSec) || 20 }; })(),
     loosened: SET.loosened(settings), notes: startNotes.slice(), log: state.log.slice(-40),
   };
 }
@@ -2023,6 +2101,8 @@ async function main() {
   silk.setCheckRule(settings.ledgerCheck !== false);
   silk.onChange(showSilk);
   await silk.init();
+  movesKnow();                                               // 6.5.1: the clock's face on "Spider at work" (your schedules)
+  movesSend();                                               // 6.5.1: a SPHERE already open starts again from this panel's moves (none yet)
   listenForDebugPage();
   engine = new Engine({ silk, ui, settings, adapters, helper });
   syncSphere();
@@ -2118,9 +2198,16 @@ async function main() {
     else if (m.cmd === 'open') { R.emit('ack', { cmd: 'open' }); openSheet(m.sheet, m.find); }
     else if (m.cmd === 'checkais') { R.emit('ack', { cmd: 'checkais' }); $('#checkais').click(); }
     else if (m.cmd === 'web-sync') R.emit('web', webSnapshot());          // SPHERE joined late: the web so far
-    else if (m.cmd === 'moves-sync') R.emit('moves', { list: movesLog.snapshot(80), total: movesLog.total });   // 6.5: the moves so far
+    else if (m.cmd === 'moves-sync') movesSend();            // 6.5: SPHERE joined late: the moves so far
   });
   $('#proveit').addEventListener('click', () => proveIt());
+  // 6.5.1: the film of the last task (Spider at work): play it again, or stop it
+  $('#mv_film').addEventListener('click', () => {
+    const v = movesBoard();
+    if (!v) return;
+    if (v.film) v.filmStop(); else v.filmPlay();
+    movesWords(); movesTicker();
+  });
   $('#resumego').addEventListener('click', resume);
   $('#resumeno').addEventListener('click', async () => { $('#resume').classList.add('hidden'); const id = state.resume?.tid; state.resume = null; if (id) await R.clearCurrent(id); });
   $('#helperbtn').addEventListener('click', () => { showHelper(); $('#helperbox').classList.remove('hidden'); });
@@ -2178,7 +2265,7 @@ async function main() {
     width: Math.min(440, screen.availWidth || 440), height: Math.min(860, screen.availHeight || 860) }));   // never taller than the screen
   $('#settingsbtn').addEventListener('click', () => openSettingsPage());
   $('#debugbtn').addEventListener('click', () => openOwnPage('debug.html'));
-  window.addEventListener('beforeunload', () => { if (engine.busy || engine.looping) engine.stop(); });
+  window.addEventListener('beforeunload', () => { if (engine.busy || engine.looping) engine.stop('closing'); });
   // ---- Boba loop fields
   $('#bobaurl').value = settings.bobaUrl || '';
   $('#project').value = settings.project || '';
@@ -2239,6 +2326,7 @@ window.spider = {
   pageSpiders: () => crawlPorts.size,
   web: () => (webView ? webView.state() : null),          // Spider's web (6.2)
   moves: () => movesState(),                               // Spider at work (6.5)
+  movesFilm: (o) => movesFilm(o),                          // 6.5.1: the film of the last task
   movesList: (n = 80) => movesLog.snapshot(n),
   webView: () => webView,
   webMemory: {                                              // 6.3: what Spider remembers of each site (codes, never words)

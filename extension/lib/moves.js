@@ -8,7 +8,7 @@
 // each move as it happens (engine.js move()): where (station), what (act), in words (text). Nothing
 // here is invented: no move, no picture. Motion follows real events, never decoration.
 //
-// A move: { n, at, station, act, dir, color, text, tid, worker, who }
+// A move: { n, at, station, act, dir, color, text, tid, worker, who, reuse, from }
 //   station  one of STATIONS' ids, or '' for Spider itself (a task starts, pauses, stops, ends)
 //   act      one of ACTS' keys: what happened
 //   dir      'out' (Spider to the station), 'in' (the station to Spider) or '' (Spider itself)
@@ -16,6 +16,8 @@
 //   text     the move in plain words, as the panel's log says it (the same privacy as the log)
 //   worker   a swarm worker's number (0: Spider itself)
 //   who      which AI, schedule or channel, when it matters (a dot of its own at the station)
+//   reuse    6.5.1: a step from a learned skill, used again without asking the AI (drawn with a gold star)
+//   from     6.5.1: on a start, where the task came from ('panel', 'Schedule S-0001', 'remote:phone', 'Boba', ...)
 
 // Each station: its words, its colour (a STATE_COLOR key or a colour), where it sits on the ring
 // (degrees, 0 = up, clockwise) and what it means, for the legend and for "what am I looking at".
@@ -49,6 +51,8 @@ export const ACTS = {
   replay: { words: 'a learned skill replayed', dir: 'in', color: 'tools' },
   learned: { words: 'a skill learned', dir: 'out', color: 'done' },
   guess: { words: 'a guess', dir: 'out', color: '' },
+  confirmed: { words: 'a guess that proved right', dir: 'in', color: 'done' },
+  dropped: { words: 'a guess that proved wrong, dropped', dir: 'in', color: '#868e96' },
   alert: { words: 'an alert sent', dir: 'out', color: '' },
   accepted: { words: 'the alert arrived', dir: 'in', color: 'done' },
   refused: { words: 'the alert was refused', dir: 'in', color: 'error' },
@@ -65,7 +69,11 @@ export const ROUTE_STATION = { browser: 'page', windows: 'windows', clicker: 'wi
 export function stationOfRoute(route) { return ROUTE_STATION[route] || 'page'; }
 
 // Moves that belong to the task that just ended (said after its end): an alert about it, what it taught.
-const AFTER = new Set(['alert', 'accepted', 'refused', 'learned', 'result', 'failed']);
+const AFTER = new Set(['alert', 'accepted', 'refused', 'learned', 'result', 'failed', 'confirmed', 'dropped']);
+// Out and back: an "in" move answers the latest open "out" move at its station (the stage clock, 6.5.1).
+const OUT_ACTS = new Set(['step', 'read', 'ask', 'wait', 'alert', 'guess']);
+const IN_ACTS = new Set(['result', 'failed', 'skipped', 'answer', 'noanswer', 'yes', 'no', 'accepted', 'refused', 'confirmed', 'dropped']);
+export const GREY = '#868e96';
 
 const END_COLOR = { DONE: 'done', FAILED: 'error', STOPPED: 'error', LIMIT: 'waiting', ASK: 'waiting' };
 let seq = 0;
@@ -90,6 +98,8 @@ export function makeMove(station, act, text, o = {}) {
     worker: Math.max(0, Math.floor(Number(o.worker) || 0)),
     who: o.who ? oneLine(o.who, 40) : '',
     status: o.status || '',
+    reuse: o.reuse === true,
+    from: o.from ? oneLine(o.from, 60) : '',
   };
 }
 
@@ -103,34 +113,50 @@ function oneLine(s, n) {
 export class MoveLog {
   constructor(o = {}) {
     this.keep = typeof o.keep === 'function' ? o.keep : () => (Number(o.keep) || 200);
+    this.known = new Map();         // station -> [who]: the ones there are, kept across tasks (the clock's schedules, 6.5.1)
     this.reset();
   }
 
   reset() {
     this.list = [];
-    this.task = { tid: '', start: 0, count: 0 };
+    this.task = { tid: '', start: 0, count: 0, from: '' };
     this.per = new Map();           // station -> { count, last }
     this.whos = new Map();          // station -> Map(who -> last move)   (each AI, schedule or channel its own dot)
     this.now = '';                  // the station of the latest step, ask or wait ('' when nothing works)
+    this.nowMove = null;            // the move that put Spider there (6.5.1: the light counts the seconds from it)
     this.gate = false;              // waiting for you (Spider, or any swarm worker)
     this.gates = new Set();         // who waits for you: 0 = Spider, n = swarm worker n
     this.paused = false;
     this.ended = null;              // the end move of the last task
     this.active = false;            // a task started and not ended
     this.stopping = false;          // STOP pressed, the task not yet ended
-    this.lead = [];                 // moves between tasks that lead into the next (a schedule due, a command from afar, Boba's next task)
+    this.lead = [];                 // moves between tasks that may lead into the next (a schedule due, a command from afar, Boba's next task)
     this.doing = 'idle';           // what Spider does now, as a state word (emblem.js STATE_COLOR)
     this.total = 0;
+    // 6.5.1
+    this.open = new Map();          // station|who|worker -> out moves not answered yet (the stage clock)
+    this.stages = new Map();        // station -> { n, total, last, most }: ms from a move out to its answer, this task
+    this.took = new Map();          // an answering move's n -> the ms it answered after
+    this.lightKey = 'idle';         // the light's state (see lightNow)
+    this.since = 0;                 // when that state began
+    this.stopAt = 0;                // when STOP was pressed in this task
+    this.stopBy = '';               // 'closing': the panel closed (nobody pressed STOP)
+    this.stopTook = null;           // ms from STOP to the task's end (the Stop timing, shown in words)
+    this.guesses = { open: 0, right: 0, wrong: 0 };
+    this.reused = 0;                // learned steps used again this task (no AI asked)
   }
 
-  // A new task: a fresh picture. A schedule that came due or a command from afar just before it belongs to it.
+  // A new task: a fresh picture. A schedule that came due, a command from afar or Boba's answer just before it
+  // belongs to it only when it started it (6.5.1; 6.5 counted anything in the minute before).
   newTask(m) {
-    const lead = this.lead.filter((x) => m.at - x.at < 60000);
-    this.task = { tid: m.tid || '', start: m.at, count: 0 };
-    this.per = new Map(); this.whos = new Map();
-    this.now = ''; this.gate = false; this.gates = new Set(); this.paused = false; this.ended = null; this.stopping = false; this.lead = [];
+    const from = String(m.from || '');
+    const lead = this.lead.filter((x) => m.at - x.at < 60000 && leadsInto(x, from));
+    this.task = { tid: m.tid || '', start: m.at, count: 0, from };
+    this.per = new Map(); this.whos = new Map(); this.open = new Map(); this.stages = new Map();
+    this.now = ''; this.nowMove = null; this.gate = false; this.gates = new Set(); this.paused = false; this.ended = null; this.stopping = false; this.lead = [];
+    this.stopAt = 0; this.stopBy = ''; this.stopTook = null; this.guesses = { open: 0, right: 0, wrong: 0 }; this.reused = 0;
     this.active = true;
-    for (const x of lead) this.tally(x);
+    for (const x of lead) { this.tally(x); this.clock(x); }
   }
 
   tally(m) {
@@ -142,10 +168,35 @@ export class MoveLog {
     this.per.set(m.station, p);
     if (m.who) {
       const w = this.whos.get(m.station) || new Map();
+      w.delete(m.who);              // (the newest last)
       w.set(m.who, m);
-      if (w.size > 8) w.delete(w.keys().next().value);
+      if (w.size > 12) w.delete(w.keys().next().value);
       this.whos.set(m.station, w);
     }
+  }
+
+  // The stage clock: a move back answers the oldest open move out at its station (the same AI, reader or
+  // worker when it has one), and how long that took is kept for the station's words and the Debug page.
+  clock(m) {
+    if (!m.station) return;
+    const key = (x) => `${x.station}|${x.who || ''}|${x.worker || 0}`;
+    if (OUT_ACTS.has(m.act)) {
+      const q = this.open.get(key(m)) || [];
+      q.push(m); if (q.length > 50) q.shift();
+      this.open.set(key(m), q);
+      return;
+    }
+    if (!IN_ACTS.has(m.act)) return;
+    let k = key(m);
+    if (!(this.open.get(k) || []).length) k = [...this.open.keys()].find((x) => x.startsWith(m.station + '|') && x.endsWith('|' + (m.worker || 0)) && this.open.get(x).length) || '';
+    const out = k ? this.open.get(k).shift() : null;
+    if (!out) return;
+    const ms = Math.max(0, m.at - out.at);
+    this.took.set(m.n, ms);
+    if (this.took.size > 6000) this.took.delete(this.took.keys().next().value);
+    const s = this.stages.get(m.station) || { n: 0, total: 0, last: 0, most: 0 };
+    s.n++; s.total += ms; s.last = ms; s.most = Math.max(s.most, ms);
+    this.stages.set(m.station, s);
   }
 
   add(m) {
@@ -157,17 +208,30 @@ export class MoveLog {
     if (this.list.length > keep) this.list.splice(0, this.list.length - keep);
     this.total++;
     this.tally(m);
+    this.clock(m);
     const A = ACTS[m.act];
-    if (m.station && !this.ended && ['step', 'read', 'ask', 'wait', 'guess', 'due', 'command'].includes(m.act)) this.now = m.station;
+    // (a command your settings refused never reaches Spider: Spider does not work on it, so it is not "now")
+    if (m.station && !this.ended && ['step', 'read', 'ask', 'wait', 'guess', 'due', 'command'].includes(m.act) && !(m.act === 'command' && m.color === 'error')) { this.now = m.station; this.nowMove = m; }
     if (A.gate === 'open' && !this.ended) this.gates.add(m.worker || 0);
     if (A.gate === 'shut') this.gates.delete(m.worker || 0);
     if (A.end && m.worker) this.gates.delete(m.worker);       // a worker that ended waits no more
     this.gate = this.gates.size > 0;
     if (m.act === 'pause') this.paused = true;
     if (m.act === 'resume') this.paused = false;
-    if (m.act === 'stop' && !m.worker) { this.stopping = true; this.paused = false; }
-    if (A.end && !m.worker) { this.ended = m; this.active = false; this.now = ''; this.gate = false; this.gates.clear(); this.paused = false; this.stopping = false; }
+    if (m.act === 'stop' && !m.worker) { this.stopping = true; this.paused = false; if (!this.stopAt) { this.stopAt = m.at; this.stopBy = m.from || ''; } }
+    if (A.end && !m.worker) {
+      if (this.stopAt) this.stopTook = Math.max(0, m.at - this.stopAt);
+      this.ended = m; this.active = false; this.now = ''; this.nowMove = null; this.gate = false; this.gates.clear(); this.paused = false; this.stopping = false;
+    }
+    if (m.act === 'guess') this.guesses.open++;
+    if ((m.act === 'confirmed' || m.act === 'dropped') && this.guesses.open > 0) { this.guesses.open--; this.guesses[m.act === 'confirmed' ? 'right' : 'wrong']++; }
+    if (m.reuse) this.reused++;
     this.doing = this.stateNow(m);
+    const key = this.lightNow();
+    if (key !== this.lightKey) {
+      this.lightKey = key;
+      this.since = key.startsWith('work:') && this.nowMove ? this.nowMove.at : (key === 'stopping' && this.stopAt ? this.stopAt : m.at);
+    }
     return m;
   }
 
@@ -181,6 +245,50 @@ export class MoveLog {
     return st && !st.color.startsWith('#') ? st.color : 'tools';
   }
 
+  // The light's state, as a key: each one shows in words and colour without needing anything to move.
+  lightNow() {
+    if (this.ended) {
+      if (this.ended.status === 'STOPPED' || this.stopTook != null) return 'stopped';
+      return this.ended.color === 'error' ? 'failed' : this.ended.color === 'waiting' ? 'needs' : 'done';
+    }
+    if (!this.active) return 'idle';
+    if (this.stopping) return 'stopping';
+    if (this.paused) return 'paused';
+    if (this.gate) return 'waiting';
+    if (this.now) return `work:${this.now}:${this.nowMove ? this.nowMove.n : 0}`;
+    return 'starting';
+  }
+
+  // 6.5.1: the light in words, with how long it has been so. heardAt: when the page drawing this last heard
+  // from the panel (SPHERE); with no word for quietMs while a task runs, it says "Unknown", never "working".
+  light(now = Date.now(), heardAt = null, quietMs = 20000) {
+    if (this.active && heardAt != null && now - heardAt > quietMs) {
+      return { key: 'unknown', word: `Unknown: no word from the panel for ${say(now - heardAt)}`, color: GREY, since: heardAt, quiet: true };
+    }
+    const k = this.lightKey, since = this.since || now, d = say(Math.max(0, now - since));
+    const st = this.now && STATIONS[this.now];
+    const who = this.nowMove && this.nowMove.who ? ` (${this.nowMove.who})` : '';
+    const out = (key, word, color) => ({ key, word, color, since });
+    if (k === 'idle') return out('idle', 'Resting: no task', 'idle');
+    if (k === 'starting') return out('starting', `Starting · ${d}`, 'thinking');
+    if (k.startsWith('work:') && st) return out('work', `Working at ${st.word}${who} · ${d}`, st.color);
+    if (k === 'waiting') return out('waiting', `Waiting for you · ${d}`, 'waiting');
+    if (k === 'paused') return out('paused', `Paused · ${d}`, 'paused');
+    if (k === 'stopping') return out('stopping', this.stopBy === 'closing' ? `Stopping · the panel closed ${d} ago` : `Stopping · STOP pressed ${d} ago`, 'error');
+    const took = this.ended && this.task.start ? say(Math.max(0, this.ended.at - this.task.start)) : '';
+    if (k === 'stopped') return out('stopped', `Stopped${this.stopTook != null ? ` ${say(this.stopTook)} after STOP` : ''}${took ? ` · ran ${took}` : ''}`, 'error');
+    if (k === 'failed') return out('failed', `Did not finish (${(this.ended && this.ended.status) || 'a problem'})${took ? ` · ran ${took}` : ''}`, 'error');
+    if (k === 'needs') return out('needs', `Ended: it needs you (${(this.ended && this.ended.status) || 'ask'})`, 'waiting');
+    if (k === 'done') return out('done', `Done${took ? ` in ${took}` : ''}`, 'done');
+    return out(k, k, 'idle');
+  }
+
+  // The ones a station has (each a dot of its own, 6.5.1): the clock's schedules, before they come due.
+  know(station, whos) {
+    if (!STATIONS[station]) return;
+    this.known.set(station, (Array.isArray(whos) ? whos : []).map((w) => oneLine(w, 40)).filter(Boolean).slice(0, 12));
+  }
+
   load(list) {
     this.reset();
     for (const m of Array.isArray(list) ? list : []) this.add(m);
@@ -190,6 +298,9 @@ export class MoveLog {
   recent(n = 6) { return this.list.slice(-n); }
   lastAt(station) { const p = this.per.get(station); return p ? p.last : null; }
   countAt(station) { const p = this.per.get(station); return p ? p.count : 0; }
+  stageAt(station) { const s = this.stages.get(station); return s ? { n: s.n, avg: Math.round(s.total / s.n), last: s.last, most: s.most } : null; }
+  tookOf(m) { return m && this.took.has(m.n) ? this.took.get(m.n) : null; }
+  guessOpen() { return this.guesses.open > 0; }
 
   // In words, for the line under the picture and for screen readers.
   summary() {
@@ -199,14 +310,36 @@ export class MoveLog {
     return `${this.task.count} move${this.task.count === 1 ? '' : 's'} this task, ${where}${used.length ? '. ' + used.join(', ') : ''}.`;
   }
 
+  // The stage clock in one line (Debug, the explain words): how long each station took to answer, this task.
+  stagesLine() {
+    const parts = [];
+    for (const id of STATION_IDS) {
+      const s = this.stageAt(id);
+      if (s) parts.push(`${STATIONS[id].word} ${s.n}× ${say(s.avg)} on average (longest ${say(s.most)})`);
+    }
+    return parts.length ? parts.join(' · ') : 'nothing answered yet this task';
+  }
+
   // "What am I looking at": a station (or Spider, '') in words.
   explain(station) {
-    if (!station) return `Spider itself: ${STATE_WORDS[this.doing] || this.doing}. ${this.summary()}`;
+    if (!station) {
+      const L = this.light();
+      return `Spider itself: ${STATE_WORDS[this.doing] || this.doing}. ${L.word}. ${this.summary()}`;
+    }
     const S = STATIONS[station];
     if (!S) return '';
     const last = this.lastAt(station);
     const n = this.countAt(station);
-    return `${S.word}: ${S.means}. ${n ? `${n} move${n === 1 ? '' : 's'} this task; the last: ${last.text}` : 'No move there this task.'}`;
+    const s = this.stageAt(station);
+    const time = s ? ` Back in ${say(s.avg)} on average (${s.n}×; the last ${say(s.last)}, the longest ${say(s.most)}).` : '';
+    const extra = station === 'tools' && (this.reused || this.guesses.open || this.guesses.right || this.guesses.wrong)
+      ? ` ${this.reused ? `${this.reused} learned step${this.reused === 1 ? '' : 's'} used again (no AI asked). ` : ''}` +
+        `${this.guesses.right + this.guesses.wrong + this.guesses.open ? `Guesses: ${this.guesses.right} right, ${this.guesses.wrong} wrong, ${this.guesses.open} not settled.` : ''}`
+      : '';
+    const known = this.known.get(station);
+    const has = known && known.length ? ` There ${known.length === 1 ? 'is' : 'are'} ${known.length}: ${known.join(', ')}.` : '';
+    const lastWords = n ? `${n} move${n === 1 ? '' : 's'} this task; the last: ${last.text}${/[.!?)"]$/.test(last.text) ? '' : '.'}` : 'No move there this task.';
+    return `${S.word}: ${S.means}. ${lastWords}${time}${extra}${has}`.replace(/\s+$/, '');
   }
 
   snapshot(n = 80) { return this.list.slice(-n); }
@@ -214,10 +347,36 @@ export class MoveLog {
   state() {
     const per = {};
     for (const [k, v] of this.per) per[k] = { count: v.count, ok: v.ok, bad: v.bad, last: v.last ? v.last.act : '' };
+    const stages = {};
+    for (const id of STATION_IDS) { const s = this.stageAt(id); if (s) stages[id] = s; }
+    const whos = {};
+    for (const [k, w] of this.whos) whos[k] = [...w.entries()].map(([who, m]) => `${who}:${m.act}`);
     return { total: this.total, kept: this.list.length, task: Object.assign({}, this.task), now: this.now, gate: this.gate, paused: this.paused, stopping: this.stopping,
       ended: this.ended ? { act: this.ended.act, status: this.ended.status, color: this.ended.color } : null, state: this.doing, per,
-      acts: this.list.slice(-40).map((m) => (m.station || 'spider') + ':' + m.act), summary: this.summary() };
+      acts: this.list.slice(-40).map((m) => (m.station || 'spider') + ':' + m.act), summary: this.summary(),
+      light: this.light(), stages, stopTook: this.stopTook, guesses: Object.assign({}, this.guesses), reused: this.reused, whos,
+      known: Object.fromEntries(this.known) };
   }
+}
+
+// 6.5.1: what may lead into a task (see newTask): only what started it.
+function leadsInto(x, from) {
+  const f = String(from || '');
+  if (x.act === 'due') return /^(Schedule|Watch) /.test(f) && (!x.who || f.includes(x.who));
+  if (x.act === 'command') return f.startsWith('remote:');
+  if (x.station === 'ai' && x.who === 'Boba') return f === 'Boba';
+  return false;
+}
+
+// A length of time in words: 0.4 s, 12 s, 3 min 20 s, 2 h 5 min.
+export function say(ms) {
+  const s = Math.max(0, Number(ms) || 0) / 1000;
+  if (s < 9.95) return `${Math.round(s * 10) / 10} s`;
+  const all = Math.round(s);                                   // rounded first, then worded: never "120 s" or "2 min 60 s"
+  if (all < 120) return `${all} s`;
+  if (all < 7200) { const m = Math.floor(all / 60), r = all - m * 60; return r ? `${m} min ${r} s` : `${m} min`; }
+  const mins = Math.round(s / 60), h = Math.floor(mins / 60), m = mins - h * 60;   // rounded once: never "2 min 60 s"
+  return m ? `${h} h ${m} min` : `${h} h`;
 }
 
 const STATE_WORDS = {

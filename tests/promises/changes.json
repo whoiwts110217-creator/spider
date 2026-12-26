@@ -1,0 +1,18 @@
+{
+ "since": "6.5.0",
+ "about": "Every change since the baseline that the promises check would otherwise call silent: say it here, with why. added: a new setting ({why, kind; a limit or protection also \"offValue\": the value that means off, which must be its default}). defaults / ranges / options / risks: a setting made stricter or changed ({from, to, why}). removed / pieces / tests / controls: something taken away ({replacedBy, why}): only for a tested better replacement.",
+ "added": {
+  "movesQuietSec": {
+   "kind": "choice",
+   "why": "6.5.1: how long SPHERE waits without a word from the panel before its light says \"Unknown\" (a choice about words on SPHERE, not a limit on Spider)."
+  }
+ },
+ "defaults": {},
+ "ranges": {},
+ "options": {},
+ "risks": {},
+ "removed": {},
+ "pieces": {},
+ "tests": {},
+ "controls": {}
+}

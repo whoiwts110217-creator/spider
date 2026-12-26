@@ -66,6 +66,9 @@ export const Replay = {
   async addGuess(ctx, kind, sure, what) {
     const g = await G.addGuess({ tid: this.tid, kind, site: ctx.site, sure, what, selftest: ctx.selftest });
     await this.silk.append('SPIDER', 'NOTE', `TASK ${this.tid} GUESS ${kind} id=${g.id}${g.sure != null ? ' sure=' + g.sure : ''} :: ${clean(what, 160)}`);
+    // every guess is a move (a dotted thread to Tools until it is settled: right or wrong, 6.5.1)
+    const how = g.sure != null ? ` (${g.sure}% ${kind === 'recipe' || kind === 'control' ? 'alike' : 'sure'})` : '';
+    this.move?.('tools', 'guess', `A guess${how}${kind === 'ai-answer' ? ' in the answer' : ''}: ${clean(what, 160)}`);
     return g;
   },
 
@@ -73,6 +76,7 @@ export const Replay = {
     const g = await G.settle(id, outcome, why);
     if (!g) return;
     await this.silk.append('SPIDER', 'NOTE', `TASK ${this.tid} GUESS ${outcome.toUpperCase()} id=${id} :: ${clean(why, 150)}`);
+    this.move?.('tools', outcome === 'right' ? 'confirmed' : 'dropped', outcome === 'right' ? `That guess was right: ${clean(why, 100)}` : `That guess was wrong, dropped: ${clean(why, 100)}`);
     if (outcome === 'wrong') this.ui.log('🤔', `That guess was wrong (${clean(why, 100)}). Spider keeps score, so it guesses less where it is often wrong.`);
   },
 

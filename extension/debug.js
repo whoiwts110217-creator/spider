@@ -316,6 +316,14 @@ async function renderNow() {
       : `on · ${s.moves.summary} · ${s.moves.total} moves since the panel opened, ${s.moves.kept} kept (at most ${s.moves.keep}) · ` +
         `${s.moves.calm ? 'Less motion: drawn at rest' : `${s.moves.beadsRun} beads ran, ${s.moves.beadsDone} arrived`}${s.moves.hidden ? ' · the panel is not in front, so nothing runs' : ''}` +
         `${s.moves.gate ? ' · the gate is shut: Spider waits for you' : ''}`) : '?'],
+    // 6.5.1: the light, the stage clock (how long each station took to answer) and the Stop timing
+    ['Spider at work: the light', s.moves && s.moves.on ? `${s.moves.light || 'nothing yet'}${s.moves.film && s.moves.film.on ? ` · a film is playing (move ${s.moves.film.at} of ${s.moves.film.of})` : ''}` +
+      ` · SPHERE says "Unknown" after ${s.moves.quietSec || 20} s without a word from the panel` : '?'],
+    ['Spider at work: how long each answer took', s.moves && s.moves.on ? `${s.moves.stages || 'nothing answered yet'}` +
+      `${s.moves.stopTook != null ? ` · stopped ${(s.moves.stopTook / 1000).toFixed(1)} s after STOP` : ''}` +
+      `${s.moves.reused ? ` · ${s.moves.reused} learned step${s.moves.reused === 1 ? '' : 's'} used again` : ''}` +
+      `${s.moves.guesses && (s.moves.guesses.right + s.moves.guesses.wrong + s.moves.guesses.open) ? ` · guesses: ${s.moves.guesses.right} right, ${s.moves.guesses.wrong} wrong, ${s.moves.guesses.open} not settled` : ''}` +
+      `${s.moves.frozen ? ` · ${s.moves.frozen} bead${s.moves.frozen === 1 ? '' : 's'} frozen by STOP` : ''}` : '?'],
   ];
   dl.replaceChildren(...facts.flatMap(([k, v]) => [el('dt', '', k), el('dd', '', String(v))]));
   $('#nowlog').replaceChildren(...(s.log || []).slice().reverse().map((l) => el('li', '', typeof l === 'string' ? l : `${l.icon || ''} ${l.text || JSON.stringify(l)}`)));

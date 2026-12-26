@@ -1127,9 +1127,35 @@ export class SelfTest {
       const mine = start ? since.filter((m) => m.tid === start.tid && !m.worker) : [];   // this read's own moves, by its task number
       const acts = mine.map((m) => `${m.station || 'spider'}:${m.act}`), others = since.length - mine.length;
       const reads = acts.filter((a) => a === 'page:read').length, back = acts.filter((a) => a === 'page:result' || a === 'page:failed' || a === 'page:skipped').length;
+      // 6.5.1: the light says it is done (and in how long), each page's answer was timed, and the film plays the
+      // read again from its start to its end without touching the live moves
+      const light = String(s.light || ''), timed = (s.log.stages && s.log.stages.page) ? s.log.stages.page.n : 0;
+      // (a panel that is not in front gets its timers slowed by the browser: there the film is started, checked and
+      // stopped here, not played to its end; in front, as you see it, it must play to its end by itself)
+      let film = 'no film hook';
+      if (this.hooks.movesFilm) {
+        const total0 = s.log.total, hidden = typeof document !== 'undefined' && document.hidden;
+        const played = this.hooks.movesFilm({ seconds: 1, fastest: 20 });
+        let most = 0, of = 0, t0 = Date.now();
+        while (Date.now() - t0 < 9000) {
+          const f = this.hooks.moves().film || {};
+          if (f.on) { most = Math.max(most, f.at || 0); of = f.of || of; } else if (Date.now() - t0 > 300) break;
+          if (hidden && most >= 1) break;
+          await sleep(60);
+        }
+        if (hidden && (this.hooks.moves().film || {}).on) this.hooks.movesFilm({ stop: true });
+        const after = this.hooks.moves();
+        const whole = hidden ? most >= 1 : most === of;
+        film = played && of === mine.length && whole && !(after.film || {}).on && after.log.total === total0 && after.log.ended && after.log.ended.color === 'done'
+          ? (hidden ? `the film started on this read's ${of} moves and handed back to live when stopped (the panel was not in front, so it was not played to its end)`
+            : `the film played ${of} moves again and handed back to live`)
+          : `the film did NOT play right (${played ? `${most} of ${of} for ${mine.length} moves, on: ${!!(after.film || {}).on}` : 'it would not start'})`;
+      }
       const ok = r.status === 'DONE' && acts[0] === 'spider:start' && acts[acts.length - 1] === 'spider:end' && reads >= 5 && back >= reads
-        && acts.length === 2 + reads + back && s.shown && s.lines.length > 0 && !!s.log.ended && s.log.ended.color === 'done' && !s.log.gate;
+        && acts.length === 2 + reads + back && s.shown && s.lines.length > 0 && !!s.log.ended && s.log.ended.color === 'done' && !s.log.gate
+        && /^Done in /.test(light) && timed >= reads && /handed back to live/.test(film);
       return [ok, `${r.status}: ${acts.length} moves for ${start ? start.tid : 'no task'} (${reads} pages started, ${back} read, not read or kept out)` +
+        `; the light: "${light}"; ${timed} page answers timed (${s.stagesLine || ''}); ${film}` +
         `${others ? `, and ${others} other move${others === 1 ? '' : 's'} at the same time (${since.filter((m) => !mine.includes(m)).map((m) => (m.station || 'spider') + ':' + m.act).slice(0, 4).join(', ')})` : ''}` +
         `, ${s.shown ? 'drawn in the panel' : 'NOT drawn'}; ${s.log.summary}` +
         `${s.calm ? '; Less motion: nothing runs, all drawn at rest' : s.hidden ? '; the panel was not in front: drawn at rest' : `; ${s.beadsRun || 0} beads ran`}`];
