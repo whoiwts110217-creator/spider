@@ -177,7 +177,7 @@ Every setting, limit and security check in one list, each with a switch; the rul
   - capabilities: DBG-TRAIL
 - `extension/settings.html` (96 lines): The page: Settings - Spider
   - snaps onto: `settings.js`
-- `extension/settings.js` (538 lines): Settings.js (the page) -- every Spider setting and limit, each with a switch.
+- `extension/settings.js` (549 lines): Settings.js (the page) -- every Spider setting and limit, each with a switch.
   - snaps onto: `ai.js`, `debug.js`, `settings-store.js`, `settings.js`
   - capabilities: SET-CENTER, SET-CONFIRM, SET-PRESET, SET-AUTONOMOUS
 - `extension/debug.html` (108 lines): The page: Debug - Spider

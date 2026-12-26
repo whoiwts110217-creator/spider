@@ -2369,6 +2369,22 @@ class Spider2(unittest.TestCase):
             H.real_click(sp, "#savepreset")
             time.sleep(0.4)
             self.assertIn("mine1", sp.js("document.querySelector('#mypresets').innerText"))
+            # 6.5.2: "What it leaves as it is" under Fully autonomous, with a link to each setting. A click goes to
+            # the setting, in the middle of the window, and it keeps its outline until the scroll is over
+            sp.js("window.scrollTo(0, 0); document.querySelector('.preset details.leaves').open = true; true")
+            self.assertEqual(sp.js("document.querySelectorAll('.preset details.leaves li').length"), 15)
+            H.real_click(sp, ".preset details.leaves a[href='#set-pyInstall']")
+            seen = []
+            for _ in range(40):
+                seen.append(sp.js("(() => { const r = document.getElementById('set-pyInstall'), b = r.getBoundingClientRect(); return [r.classList.contains('flash'), Math.round(b.top), Math.round(b.bottom), innerHeight, Math.round(scrollY)]; })()"))
+                if len(seen) > 4 and seen[-1][4] == seen[-4][4]:
+                    break                                                                       # the page has stopped
+                time.sleep(0.1)
+            flash, top, bottom, h, _ = seen[-1]
+            self.assertTrue(0 < top and bottom < h, "the setting is in full view: %r" % seen[-1])
+            self.assertTrue(flash, "still outlined when the page gets there: %r" % seen)
+            time.sleep(4.5)
+            self.assertFalse(sp.js("document.getElementById('set-pyInstall').classList.contains('flash')"), "and the outline goes")
         finally:
             sp.close()
 

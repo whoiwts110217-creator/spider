@@ -914,8 +914,8 @@ S32. (6.5.2) Settings, Look and feel, "How fast the page spider walks": if it sa
     task again: the spider sets off as soon as Spider has chosen a step, before Spider uses the
     thing, and Spider hardly waits for it. On a form, watch it walk on to the next box while
     the page settles. Then, in Settings, open "Fully autonomous" (do not apply it) and click
-    "What it leaves as it is (15)": click one link and the page jumps to that setting, outlined
-    in orange for a moment. Last, make the Spider panel as narrow as Chrome lets it: the tabs
+    "What it leaves as it is (15)": click one link and the page goes to that setting, in the
+    middle of the window, still outlined in orange when it gets there. Last, make the Spider panel as narrow as Chrome lets it: the tabs
     under "Prove it on this PC" show whole words (two lines where they must), never "Resear...".
 
 

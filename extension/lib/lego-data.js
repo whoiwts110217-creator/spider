@@ -939,7 +939,7 @@ export const FILES = [
   "path": "extension/settings.js",
   "name": "settings.js",
   "layer": "controls",
-  "lines": 538,
+  "lines": 549,
   "role": "Settings.js (the page) -- every Spider setting and limit, each with a switch.",
   "snaps": [
    "extension/lib/ai.js",

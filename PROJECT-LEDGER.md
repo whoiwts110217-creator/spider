@@ -403,11 +403,12 @@ Linux lab only.
 
 ## Verification evidence (Linux lab only; nothing has run on Windows)
 - 6.5.2 on `spider/6.5.2-checked`: `python -W default -m unittest tests.test_helper tests.test_spider2` = 147 run
-  in 1049 s, OK, 3 skipped (no tkinter), on the final code. The first full run (147 OK, 1069 s) came before two
+  in 1049 s, OK, 3 skipped (no tkinter), after the bay fix. The first full run (147 OK, 1069 s) came before two
   late fixes (see WORKLOG): the bay rebuilt every
   switch 50 ms after any settings change, losing a click that landed during the rebuild (test 94, run after 47, 50,
   62 and 82, failed three times; after the fix it passed three times), and two status lines that did not know Keeps
-  pace. Node 178/178 in 13 files; `node tests/test_stability.mjs`: 46 checks, 0 unmet;
+  pace. After the second full run, the Settings page's jump (outline kept until the scroll is over, the setting in
+  the middle of the window): lab tests 73, 74, 75 and 86 OK on it. Node 178/178 in 13 files; `node tests/test_stability.mjs`: 46 checks, 0 unmet;
   helper 36/36; `make_lego.py --check` ok. Lab evidence 6.5.2: 112 records, 101 passed, none failed, 11 "not tested
   here" (9 Windows-only, plus DK-NOTE and DK-CONFIG). Speed: Keeps pace 0.05 to 0.21 s a task over no page spider
   (final bench, `BENCH_POLL=0.05`). ZIP652.

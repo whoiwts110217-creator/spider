@@ -1130,6 +1130,13 @@ timed; the film started on this read's 14 moves and handed back to live when sto
      since their choices change), leaves a box you are typing in alone, and `markRow` touches the risk word only
      when it changes. After it, the same five tests passed three times out of three. Test 94 now also checks
      that a switch changed elsewhere is the same switch, brought up to date.
+  8. The demo found it: on the Settings page, the jump from "What it leaves as it is" to Installing Python
+     packages scrolled from 42.38 s to 43.90 s (80 frames), and the outline was removed 1.8 s after the click,
+     so it was nearly gone on arrival. The setting also landed at the top edge, its outline cut off. Now
+     (`settings.js`, `jump` and `outline`) a single setting goes to the middle of the window (a group still goes
+     to the top), and the outline stays until `scrollend`, then 1.8 s more (2 s fallback when no scroll is
+     needed). Lab test 75 clicks the link, waits for the page to stop, and checks the setting is in full view,
+     still outlined, and that the outline then goes.
 - Speed, final bench on the finished code (`BENCH_POLL=0.05`, 3 runs each, the lab's fake AI; seconds per task:
   newsletter, address form, find a price, address form learned over 4 runs):
   - no page spider: 2.52, 3.54, 3.25, 1.71;
@@ -1139,7 +1146,9 @@ timed; the film started on this read's 14 moves and handed back to live when sto
   1.68: runs differ by about a tenth of a second.
 - Verification (Linux lab only; nothing has run on Windows):
   - `python -W default -m unittest tests.test_helper tests.test_spider2` = 147 run in 1049 s, OK, 3 skipped (no
-    tkinter), on the final code. The first full run (147 run in 1069 s, OK) came before findings 6 and 7.
+    tkinter), after findings 6 and 7 (the first full run, 147 run in 1069 s, OK, came before them). Finding 8
+    came after it: tests 73, 74, 75 and 86 ran again on it, OK in 18.6 s, and test 75's new check failed on the
+    code before it ("[False, 0, 142, 437, …]": not outlined, at the top edge).
   - Lab evidence 6.5.2: 112 records, 101 passed, none failed, 11 "not tested here" (9 Windows-only, plus DK-NOTE
     and DK-CONFIG). UI-CRAWL: "the spider was there first (walked 47 ms, walked 46 ms)".
   - Before it, 13 lab tests on the changed parts (01, 65b, 73, 75, 87, 88, 95, 95b, 96, 97, 98z, 98za, 98zb):

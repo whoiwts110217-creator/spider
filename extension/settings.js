@@ -281,9 +281,20 @@ function renderNav() {
 
 function jump(id) {
   const t = document.getElementById('g-' + id) || document.getElementById(id);
-  if (t) t.scrollIntoView({ block: 'start', behavior: cur && cur.reduceMotion ? 'auto' : 'smooth' });
-  if (t && t.classList.contains('set')) { t.classList.add('flash'); setTimeout(() => t.classList.remove('flash'), 1800); }   // (6.5.2: which one)
+  const one = !!t && t.classList.contains('set');          // one setting (a group goes to the top)
+  if (t) t.scrollIntoView({ block: one ? 'center' : 'start', behavior: cur && cur.reduceMotion ? 'auto' : 'smooth' });
+  if (one) outline(t);
   history.replaceState(null, '', '#' + id);
+}
+
+// Which one: the setting keeps its outline until the page has finished scrolling to it, then 1.8 s more. (6.5.2: a
+// long scroll used to use the outline up on the way.)
+function outline(t) {
+  t.classList.add('flash');
+  let off = false;
+  const later = () => { if (off) return; off = true; setTimeout(() => t.classList.remove('flash'), 1800); };
+  document.addEventListener('scrollend', later, { once: true });
+  setTimeout(later, 2000);                                  // no scroll needed (it was in view already)
 }
 
 function renderGroups() {

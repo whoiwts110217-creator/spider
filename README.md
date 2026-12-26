@@ -23,7 +23,7 @@ preset, piece, self-test and page control), timed the lab's tasks against 4.3, l
   - "How fast the page spider walks" has a new choice, **Keeps pace**, now how Spider ships. When Spider is
     ready, the spider covers the rest of its walk at once and taps as Spider clicks, so Spider hardly waits
     for it.
-  - Measured in the lab on the final code (fake AI, 3 runs each, checked every 0.05 s with
+  - Measured in the lab (fake AI, 3 runs each, checked every 0.05 s with
     `BENCH_POLL=0.05`), Keeps pace adds 0.05 to 0.21 seconds a task, about 0.03 seconds a step, against no
     page spider at all. An earlier run of the same kind measured 0.04 to 0.14 s: runs differ by about a
     tenth of a second.
@@ -49,7 +49,8 @@ preset, piece, self-test and page control), timed the lab's tasks against 4.3, l
   sizes and waits it keeps; of the Clicker's rules they named only the window checks, not the preset rules.
   Two of those still make Spider ask you something, and its first words said it "never stops to ask". It now says "no longer stops to ask you before a step", names all 15, and says which
   two still come to you. A test checks that every setting the preset could loosen further is named. On the
-  Settings page, "What it leaves as it is" opens under the preset, with a link to each setting.
+  Settings page, "What it leaves as it is" opens under the preset, with a link to each setting: a click goes to
+  the setting, in the middle of the window, and it stays outlined until the page has got there.
 - **"Installing Python packages" counts as a protection.** It has a riskier choice, yet the safety summary
   did not count it and "Put every protection back" (Careful) did not reset it. Both do now; the values and
   the click are as before. A test checks that every setting with a riskier value is a protection and that
@@ -80,6 +81,9 @@ preset, piece, self-test and page control), timed the lab's tasks against 4.3, l
     was lost. Each switch is now brought up to date where it is, and a box you are typing in keeps what you
     typed. Lab test 94 found it: it clicks within 0.1 s of a settings change when the bay is already open.
   - The map's status line and the Debug page did not know the new speed: they said "normal walks" for Keeps pace.
+  - On the Settings page, a jump to one setting scrolled for about 1.5 s, and its outline lasted 1.8 s from the
+    click: it was nearly gone on arrival, and the setting sat cut off at the top edge. It now goes to the middle
+    of the window and keeps its outline until the scroll is over, then 1.8 s more. Lab test 75 checks it.
 - **Nothing removed, no new limits:** the promise check now compares with 6.5.1. tests/promises/changes.json
   says, with a why for each:
   - three new settings: `pageSpiderAhead`, and `crawlMemPages` and `crawlMemLines`, two limits that were
@@ -88,12 +92,16 @@ preset, piece, self-test and page control), timed the lab's tasks against 4.3, l
   - one kind: `pyInstall` from choice to protection.
 - Verification (Linux lab only; nothing has run on Windows):
   - Lab: `python -W default -m unittest tests.test_helper tests.test_spider2` = 147 run in 1049 s, OK, 3
-    skipped (no tkinter), on the final code. New: test 95b (the page spider walks ahead, and in Keeps pace
-    Spider hardly waits). 95 now pins Normal, 97 also checks the own-brain moves, 65b the website count, and 94
-    that a switch in the bay is updated where it is.
+    skipped (no tkinter), after the bay fix (only the Settings page's jump changed after it). New: test 95b
+    (the page spider walks ahead, and in Keeps pace Spider hardly waits). 95 now pins Normal, 97 also checks
+    the own-brain moves, 65b the website count, 94 that a switch in the bay is updated where it is, and 75 the
+    Settings page's jump.
   - The first full run (147 run in 1069 s, OK) came before the last fixes. Tests 47, 50, 62, 82 and 94 run
     together then failed 94 three times out of three; 6.5.1 passed the same run. After the bay fix they passed
     three times out of three.
+  - The Settings page's jump fix came after the second full run. The four Settings page tests (73, 74, 75, 86)
+    ran again on it: OK. Test 75's new check failed on the code before the fix (the setting at the top edge,
+    its outline already gone).
   - Lab evidence 6.5.2: 112 records, 101 passed, none failed, 11 "not tested here" (9 Windows-only, plus DK-NOTE and
     DK-CONFIG). UI-CRAWL GREEN: "the spider was there first (walked 47 ms, walked 46 ms)".
   - Node: 178 of 178 in 13 files (new: 3 in test_settings.mjs, 2 in test_webmem.mjs, 1 in test_moves.mjs).
