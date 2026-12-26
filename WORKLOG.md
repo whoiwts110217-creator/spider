@@ -1158,3 +1158,19 @@ timed; the film started on this read's 14 moves and handed back to live when sto
     stack above it on a narrow window.
   - Node 178/178 in 13 files; `node tests/test_stability.mjs`: 46 checks, 0 unmet; helper 36/36;
     `make_lego.py --check` ok.
+- Delivered (12-26): Spider6.5.2.zip (1,017,646 bytes, sha256 2e80eb38...52fa7d2, `git archive` of 8fbccfa), tested
+  unpacked: the same files as the commit, Node 178/178, LEGO check ok, helper 36/36, lab tests 01, 11, 47, 95b and
+  98zb OK (146 s). Demo video Spider6.5.2-checked-demo.mp4 (60 s), recorded from the unpacked zip with the settings
+  as Spider ships (the lab's fake AI and sample pages):
+  - the same address form twice, one above the other, each clock from Go to Spider's answer: Normal (6.5.1's way)
+    done in 6.4 s, Keeps pace (as 6.5.2 ships) in 4.2 s, both saved, 5 walks and 9 walks ahead each; then Keeps
+    pace at half speed;
+  - Spider's own brain on "Spider at work": open the sample store, then click Products, both steps chosen by
+    Spider's own brain, each line "Spider's own brain: ...", the answer "Done by Spider's own brain (no AI)";
+  - the Settings page: "Fully autonomous", "What it leaves as it is" (15), and a click on Installing Python
+    packages: the page scrolled for 1.55 s and arrived with the setting in the middle, still outlined (rows 326 to
+    431 of 757), the outline gone at 3.37 s;
+  - the panel at 360 and 430 pixels: every mode tab shows its whole words.
+  Making it found finding 8 (the outline nearly gone on arrival) and two things in the demo itself: the form filled
+  a corner of a 1600-pixel recording, so the two runs are now cropped to the form and stacked; and Chrome refused a
+  Settings window mostly off its screen.

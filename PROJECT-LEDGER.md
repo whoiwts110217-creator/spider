@@ -411,7 +411,8 @@ Linux lab only.
   the middle of the window): lab tests 73, 74, 75 and 86 OK on it. Node 178/178 in 13 files; `node tests/test_stability.mjs`: 46 checks, 0 unmet;
   helper 36/36; `make_lego.py --check` ok. Lab evidence 6.5.2: 112 records, 101 passed, none failed, 11 "not tested
   here" (9 Windows-only, plus DK-NOTE and DK-CONFIG). Speed: Keeps pace 0.05 to 0.21 s a task over no page spider
-  (final bench, `BENCH_POLL=0.05`). ZIP652.
+  (final bench, `BENCH_POLL=0.05`). The zip (Spider6.5.2.zip, from 8fbccfa) tested unpacked: same files, Node
+  178/178, LEGO ok, helper 36/36, lab 01, 11, 47, 95b and 98zb OK; demo video recorded from it.
 - 6.5.1 on `spider/6.5.1-everywhere`: `python -W default -m unittest tests.test_helper tests.test_spider2` = 146 run
   in 1083 s, OK, 3 skipped (no tkinter), on the final code (second full run; the first failed 47, 62 and 98zc and
   errored the three tests after 98zc: fixed, see WORKLOG). Node 172/172 in 13 suites (the promise check among them);
