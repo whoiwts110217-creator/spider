@@ -1409,3 +1409,18 @@ timed; the film started on this read's 14 moves and handed back to live when sto
     98t, 98y, 98z and 98za (334 s); 01, 47, 95, 96, 98s and 98zd (199 s): OK.
   - Node 190/190 in 14 files (test_find new: 6); `node tests/test_stability.mjs`: 46 checks, 0 unmet; helper 36/36;
     `make_lego.py --check` ok; `node tests/test_promises.mjs` unchanged and passing.
+- Delivered (12-27): Spider6.5.4.zip (1,076,895 bytes, sha256 81ba160b...aa3c6db7, `git archive` of ebd870a), tested
+  unpacked: the same files as the commit, version 6.5.4, Node 190/190, stability 0 unmet, LEGO check ok, helper
+  36/36, lab tests 01, 11, 47, 96, 98t, 98y, 98zd, 98ze, 98zf and 98zg OK (360 s). Demo video
+  Spider6.5.4-natural-demo.mp4 (88 s, sha256 7891b551...2558e51d), recorded from the unpacked zip (the lab's
+  sample pages and fake AIs):
+  - Slow, easy to follow: the address form's walks, feet planted, a turn before each tap, the web on each click and
+    the little dance at the end, as they were;
+  - Keeps pace (as Spider ships), shown at half speed: each walk as long as the step really takes;
+  - a page's pop-up: the spider and the card above it, "Thanks for subscribing, bob@example.com!";
+  - Back and Forward while Spider waits: the spider back beside the box ("relined 1, back 1" from the page's own
+    count of what it mended), then Allow;
+  - the panel's Read site, Look for: lake, "seed swap" (words in quotes are one phrase): the plan line, the
+    sparkles and stars on the web, "Found on 4 of 16 pages".
+  The first recording had no panel frames (the panel's tab was not the active one in its window); the recorder now
+  makes it active first, as 6.5.3's did, and the second recording is the one in the video.

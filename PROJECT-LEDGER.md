@@ -130,8 +130,9 @@ Spider 6.5.4 on branch `spider/6.5.4-natural` (6.5.3 + the page spider, natural:
 body turns to face the thing before the tap, and at Pace each walk is timed to the step's real length; it no longer
 vanishes behind a page's pop-up, after Back and Forward, a reload, a tab change or sleep, and the Debug page says
 what it is doing and what it mended; with Less motion it says it waits; Read site's Look for, with sparkles on the
-web and `read <site> look for <words>` from afar; no setting changed; see WORKLOG), committed locally;
-pushing it waits for the owner's yes. Install package Spider6.5.4.zip and a demo video: see WORKLOG.
+web and `read <site> look for <words>` from afar; no setting changed; see WORKLOG), ebd870a and the notes
+commit after it; pushing it waits for the owner's yes. Install package Spider6.5.4.zip (from ebd870a, tested
+unpacked) and a demo video (88 s): see WORKLOG.
 Before it: Spider 6.5.3 on branch `spider/6.5.3-every-screen`, on GitHub since 12-27 by the owner's yes (6.5.2 + every mode on "Spider at work": Research's search, each
 site read or not and the passages kept for the AIs; each tool Find tools records, coloured by its check; the Boba
 loop as a ring of runs around the AI station, with the light between runs and at the end; the AI's plan ahead in
