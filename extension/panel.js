@@ -5,7 +5,7 @@
 import { Silk } from './lib/silk.js';
 import { Engine } from './lib/engine.js';
 import { loadAdapters, brainChoices } from './lib/ai.js';
-import { download, isWebUrl, sleep, clean, workable, pageInTask, sameUrl, spiderPage, createWindow, siteWords } from './lib/util.js';
+import { download, isWebUrl, sleep, clean, saidOnce, workable, pageInTask, sameUrl, spiderPage, createWindow, siteWords } from './lib/util.js';
 import * as SC from './lib/schedule.js';
 import { notify } from './lib/notify.js';
 import { board } from './lib/status.js';
@@ -404,7 +404,7 @@ const ui = {
       const b = el('span', 'swbadge', String(r.n));
       b.style.setProperty('--c', r.color);
       const body = el('span', 'swbody');
-      body.append(el('span', 'swtask', r.task), el('span', 'swcap', r.result && r.status ? `${r.result.title}: ${clean(r.result.text || '', 140)}` :
+      body.append(el('span', 'swtask', r.task), el('span', 'swcap', r.result && r.status ? saidOnce(r.result.title, clean(r.result.text || '', 140)) :
         [r.tid, r.cap || r.words, r.step ? 'step ' + r.step : ''].filter(Boolean).join(' · ')));
       li.append(b, body);
       li.title = r.task;

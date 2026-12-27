@@ -74,8 +74,8 @@ The owner wants one Spider that everything joins, and one place to ask, see the 
 - **Nothing removed, no new limits:** one new setting (208 settings), the credits line, empty as it ships; no other
   setting, choice, default or range changed. `node tests/test_promises.mjs` passes.
 - **Checked (Linux lab only; nothing 6.x has run on Windows):** the full lab, `python -W default -m unittest
-  tests.test_helper tests.test_spider2`, 159 run in 1225 s, OK, 3 skipped (no tkinter). Lab evidence: 118 records, 107
-  passed, none failed, 11 not tested here (9 Windows-only, plus DK-NOTE and DK-CONFIG). Node 219/219 in 19 files;
+  tests.test_helper tests.test_spider2`, 159 run in 1241 s, OK, 3 skipped (no tkinter). Lab evidence: 118 records, 107
+  passed, none failed, 11 not tested here (9 Windows-only, plus DK-NOTE and DK-CONFIG). Node 220/220 in 19 files;
   `node tests/test_stability.mjs` 46 checks, 0 unmet; helper 37/37; `make_lego.py --check` and `make_files.py --check`
   ok. Lab tests 98zk (stop one task), 98zl (Who am I), 98zm (One Spider) and 98zn (needs work, live) are new. The zip,
   tested unpacked, passes the same checks (the first one did not: see WORKLOG).

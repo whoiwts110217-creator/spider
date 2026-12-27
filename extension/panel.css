@@ -273,6 +273,7 @@ button.k-trust { background: color-mix(in srgb, var(--cf-green) 16%, transparent
   border: 1px solid color-mix(in srgb, var(--c, var(--cf-line)) 55%, transparent); background: var(--cf-surface-1); aspect-ratio: 16 / 10; }
 #swarm .swtile img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top left; }
 #swarm .swtile.none img { opacity: .35; filter: grayscale(1); }
+#swarm .swtile img:not([src]) { visibility: hidden; }   /* 6.6: no picture of it yet: its caption says why (no broken-picture sign) */
 #swarm .swtile.ended img { opacity: .55; }
 #swarm .swtile figcaption { position: absolute; left: 0; right: 0; bottom: 0; padding: .12rem .3rem; font: 600 .66rem var(--cf-font-mono);
   color: #fff; background: linear-gradient(transparent, rgba(0, 0, 0, .78)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

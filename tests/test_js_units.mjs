@@ -515,3 +515,17 @@ test('6.0: swarm tasks are one per line; the board counts what is done, waiting,
   assert.deepEqual(SW.swarmCounts([{ status: 'DONE' }, { status: 'FAILED' }, { state: 'waiting' }, { state: 'queued' }, { state: 'thinking' }]),
     { total: 5, done: 2, waiting: 1, queued: 1, working: 1 });
 });
+
+test('6.6: a swarm row and its end say each title once', () => {
+  assert.equal(U.saidOnce('Stopped by you', 'stopped by you (the other tasks carried on)'), 'Stopped by you (the other tasks carried on)');
+  assert.equal(U.saidOnce('Stopped by you', 'stopped by you before it started (the other tasks carried on)'),
+    'Stopped by you before it started (the other tasks carried on)');
+  assert.equal(U.saidOnce('Done', 'Done by Spider\'s own brain (no AI): Waited.'), 'Done by Spider\'s own brain (no AI): Waited.');
+  assert.equal(U.saidOnce('Stopped', 'stopped by you'), 'Stopped by you');
+  // a different word that only starts the same, or other words, keep the title in front
+  assert.equal(U.saidOnce('Done', 'Donegal opened'), 'Done: Donegal opened');
+  assert.equal(U.saidOnce('Problem', 'the page did not load'), 'Problem: the page did not load');
+  assert.equal(U.saidOnce('Stopped', 'not started'), 'Stopped: not started');
+  assert.equal(U.saidOnce('Done', ''), 'Done');
+  assert.equal(U.saidOnce('', 'words'), 'words');
+});

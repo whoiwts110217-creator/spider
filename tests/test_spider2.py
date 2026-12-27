@@ -5056,6 +5056,8 @@ return true;
             H.wait_idle(30)
             rows = st.get("swarm") or []
             self.assertEqual(st["result"]["title"], "Swarm done (3 stopped by you)", st["result"])
+            self.assertIn("Stopped by you (the other tasks carried on)", st["result"]["text"])
+            self.assertNotIn("Stopped by you: stopped by you", st["result"]["text"])
             self.assertEqual([r["status"] for r in rows], ["STOPPED", "STOPPED", "DONE", "STOPPED"], rows)
             self.assertEqual(rows[0]["result"]["title"], "Stopped by you")
             self.assertIn("stopped by you before it started", rows[3]["result"]["text"])
@@ -5071,6 +5073,17 @@ return true;
             self.assertIn("#4 skipped: stopped by you before it started. The other tasks carry on.", log)
             self.assertIn("#1 stopped by you. The other tasks carry on.", log)
             self.assertEqual(H.js("document.querySelectorAll('#sw_rows .swstop').length"), 0, "no ■ once the swarm has ended")
+            # each row's end is said once (not "Stopped by you: stopped by you (...)", not "Done: Done by ...")
+            caps = H.js("[...document.querySelectorAll('#sw_rows .swcap')].map((x) => x.textContent)")
+            self.assertEqual(caps[0], "Stopped by you (the other tasks carried on)", caps)
+            self.assertEqual(caps[1], "Stopped by you (the other tasks carried on)", caps)
+            self.assertEqual(caps[3], "Stopped by you before it started (the other tasks carried on)", caps)
+            for c in caps:
+                self.assertNotRegex(c, r"(?i)^(done|stopped by you|stopped|problem): \1\b", caps)
+            # a worker with no picture yet (a wait, on no page) shows its reason, not a broken-picture sign
+            self.assertEqual(H.js("(() => { const f = document.createElement('figure'), i = document.createElement('img'); f.className = 'swtile';"
+                                  " f.append(i); document.querySelector('#sw_wall').append(f); const v = getComputedStyle(i).visibility; f.remove(); return v; })()"),
+                             "hidden")
         finally:
             self.close_swarm_windows(rows)
         H.reset_settings()

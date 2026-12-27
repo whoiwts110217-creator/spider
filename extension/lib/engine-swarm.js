@@ -14,7 +14,7 @@
 // STOP stops every worker; Pause pauses every worker at its next safe point. The ledger has one
 // SWARM line at the start and one at the end, and each task its own TASK lines as always.
 
-import { sleep, clean, StopError, oneAtATime, retainJob, fitWindow, createWindow } from './util.js';
+import { sleep, clean, saidOnce, StopError, oneAtATime, retainJob, fitWindow, createWindow } from './util.js';
 import { debug } from './debug.js';
 import { def } from './settings.js';
 
@@ -135,8 +135,8 @@ export const Swarm = {
       const fine = !all && byYou > 0 && done + byYou === results.length;
       const title = this.stopped ? 'Swarm stopped' : (all ? 'Swarm done' : fine ? (done ? `Swarm done (${byYou} stopped by you)` :
         'Swarm stopped (you stopped each task)') : 'Swarm finished with problems');
-      this.ui.result({ title, text: results.map((r) => `#${r.n}${r.tid ? ' ' + r.tid : ''} ${r.byYou ? BY_YOU : (WORD[r.status] || r.status)}: ` +
-        `${clean(r.note || '', 160)}`).join('\n') });
+      this.ui.result({ title, text: results.map((r) => `#${r.n}${r.tid ? ' ' + r.tid : ''} ` +
+        saidOnce(r.byYou ? BY_YOU : (WORD[r.status] || r.status), clean(r.note || '', 160))).join('\n') });
       this.signal({ state: this.stopped ? 'idle' : (all || (fine && done) ? 'done' : fine ? 'idle' : 'error'), cap: title,
         result: `${done} of ${results.length} done${byYou ? `, ${byYou} stopped by you` : ''}`, next: '', route: '' });
       if (sid) this.move?.('', 'end', `Swarm ${sid}: ${done} of ${results.length} done${count('STOPPED') ? `, ${count('STOPPED')} stopped` : ''}` +

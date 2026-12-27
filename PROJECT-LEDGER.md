@@ -132,8 +132,8 @@ the owner's ★ order of assembly; one swarm task stops on its own (■ in the p
 Who am I on the Debug page (FILES.json fingerprints, the helper's files, other Spider copies; helper 3.2.0); MILLENNIUM's
 Needs work view with each piece's next repair, opened by "Spider, which parts of you aren't working?", and pieces
 coloured live during Prove it; no one's name in Spider's files, with the owner's own credits line on this PC
-(`creditsLine`; 208 settings); see WORKLOG). The release commit cf7c231, a fix the zip test called for, and the notes
-commit after them; pushing it waits for the owner's yes. The older commits on GitHub still have the names (see WORKLOG, 6.6 A).
+(`creditsLine`; 208 settings); see WORKLOG). The release commit cf7c231, two fixes after it (one the zip test called
+for, one the demo's pictures did) and the notes commit; pushing it waits for the owner's yes. The older commits on GitHub still have the names (see WORKLOG, 6.6 A).
 Before it: Spider 6.5.5 on branch `spider/6.5.5-every-screen`, on GitHub since 12-27 by the owner's yes (6.5.4 + every screen: when an AI answers where the reader cannot
 see, Spider looks deeper at once and says so with a picture, and the next AI takes over instead of after the whole
 wait (new setting `readerMissed`: say, as it ships / use / off; 207 settings); each wait for the page after a step is
@@ -458,9 +458,10 @@ Linux lab only.
 
 ## Verification evidence (Linux lab only; nothing has run on Windows)
 - 6.6.0 on `spider/6.6-one-spider`: `python -W default -m unittest tests.test_helper tests.test_spider2` = 159 run
-  in 1225 s, OK, 3 skipped (no tkinter), on the fixed code (the zip test of the release commit found that FILES.json
-  listed the lab's own helper start script: see WORKLOG). Lab evidence 6.6.0: 118 records, 107 passed, none failed, 11 "not tested
-  here". Node 219/219 in 19 files; stability 46 checks, 0 unmet; helper 37/37; `make_lego.py --check` and
+  in 1241 s, OK, 3 skipped (no tkinter), on the final code (after two fixes: the zip test of the release commit found
+  that FILES.json listed the lab's own helper start script, and the demo's pictures found a swarm row saying its end
+  twice and a broken-picture sign on the live wall: see WORKLOG). Lab evidence 6.6.0: 118 records, 107 passed, none failed, 11 "not tested
+  here". Node 220/220 in 19 files; stability 46 checks, 0 unmet; helper 37/37; `make_lego.py --check` and
   `make_files.py --check` ok.
 - 6.5.4 on `spider/6.5.4-natural`: `python -W default -m unittest tests.test_helper tests.test_spider2` = 151 run
   in 1168 s, OK, 3 skipped (no tkinter), after test 98zf's own ledger check was narrowed (the first full run failed

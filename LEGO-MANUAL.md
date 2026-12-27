@@ -43,7 +43,7 @@ Three kinds of bricks:
 
 Small shared pieces everything stands on: waits that stay on time, the silk ledger, and the records Spider keeps.
 
-- `extension/lib/util.js` (215 lines): Small shared helpers.
+- `extension/lib/util.js` (225 lines): Small shared helpers.
 - `extension/lib/timer-worker.js` (3 lines): Keeps Spider's waits on time even when its window is hidden.
 - `extension/lib/silk.js` (296 lines): The ledger, inside the browser.
   - snaps onto: `util.js`

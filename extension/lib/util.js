@@ -44,6 +44,16 @@ export class StopError extends Error {
 export const norm = (s) => String(s == null ? '' : s).replace(/\s+/g, ' ').trim();
 
 // One legal silk summary: one line, no pipes, bounded length.
+// 6.6: a title and its words, said once: "Stopped by you (the other tasks carried on)", not "Stopped by you: stopped
+// by you (...)"; "Done by Spider's own brain ...", not "Done: Done by ..." (a swarm's rows and its end)
+export function saidOnce(title, text) {
+  const t = String(title || ''), x = String(text || '');
+  if (!x) return t;
+  if (!t) return x;
+  const same = x.slice(0, t.length).toLowerCase() === t.toLowerCase() && !/[\p{L}\p{N}]/u.test(x.charAt(t.length));
+  return same ? t + x.slice(t.length) : `${t}: ${x}`;
+}
+
 export function clean(text, limit = 400) {
   let t = norm(String(text == null ? '' : text).replace(/\|/g, '/'));
   if (t.length > limit) t = t.slice(0, limit - 3) + '...';

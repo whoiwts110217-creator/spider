@@ -63,7 +63,7 @@ export const FILES = [
   "path": "extension/lib/util.js",
   "name": "util.js",
   "layer": "foundation",
-  "lines": 215,
+  "lines": 225,
   "role": "Small shared helpers.",
   "snaps": [],
   "holds": [

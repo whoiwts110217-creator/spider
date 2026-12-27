@@ -1599,10 +1599,25 @@ else, 6.7 follows it.
     starting its own (the IndexError of the first zip test), and 98zi's words check allowed only the panel and the
     Python workbench among the pages that talked to the helper, while SPHERE, left open by an earlier test, had talked
     too (the words were right). Both now check only what is theirs.
+- **Caught while recording the demo** (from the zip of the fix, 5b6920c), by looking at its pictures:
+  - A swarm row said its end twice: "Stopped by you: stopped by you (the other tasks carried on)", and since 6.0
+    "Done: Done by Spider's own brain (no AI): ..."; the swarm's result card said each line the same way. Now each is
+    said once ("Stopped by you (the other tasks carried on)", "Done by Spider's own brain ..."): `saidOnce` in util.js,
+    used by the panel's rows and the swarm's end; the words underneath (the row's result, the ledger) are unchanged.
+    A Node test (test_js_units) and lab test 98zk check it.
+  - On the live wall, a worker with no picture yet (a wait, on no page) showed Chrome's broken-picture sign over its
+    tile; now the tile shows only its caption with the reason ("it is not on a web page now"). 98zk checks it.
+  - My own slip: the recorder ran 16 hand-picked self-test checks and left out "tab", which opens the page the page
+    checks use, so its Prove it failed 7 page checks at once (in 0.9 s, with a raw script error as the reason). The
+    shipped Prove it always runs the whole list (only the lab and the recorder ask for a part), so no one else can do
+    this; the recorder now runs the 16 checks that need no click, "tab" among them, and gives the test pages a window
+    of their own so MILLENNIUM stays in view.
 - Verification (Linux lab only; nothing has run on Windows):
   - `python -W default -m unittest tests.test_helper tests.test_spider2` = 159 run in 1240 s, OK, 3 skipped (no
-    tkinter), on the release commit (cf7c231), the first time; and again on the fixed code (after the zip test's
-    catch, above): 159 run in 1225 s, OK, 3 skipped. The shipped evidence is from the second run.
+    tkinter), on the release commit (cf7c231), the first time; again on the fixed code (after the zip test's catch,
+    above): 159 run in 1225 s, OK, 3 skipped; and a third time on the final code (after the demo's catch): 159 run in
+    1241 s, OK, 3 skipped. The shipped evidence is from the third run. Before it, the four swarm tests (98s, 98v, 98x,
+    98zk) on the demo's fixes: OK.
   - Lab evidence 6.6.0: 118 records, 107 passed, none failed, 11 "not tested here" (9 Windows-only, plus DK-NOTE and
     DK-CONFIG). DBG-WHOAMI from the self-test: "Spider 6.6.0: 104 of 104 match 6.6.0's list. The helper 3.2.0: 8 of 8
     match Spider 6.6.0's list." (the first run said 9 of 9: it counted the lab's own start script).
@@ -1611,7 +1626,8 @@ else, 6.7 follows it.
     11, 47, 98t, 98zb, 98zi, 98zk, 98zl, 98zm and 98zn OK in 255 s).
   - Before it, lab tests on the changed parts: 98zk (twice) and 98s; 98zl; 98zm (several runs while the names were laid
     out); 98zn (3.0 s, with the fresh open of MILLENNIUM): OK.
-  - Node 219/219 in 19 files (test_one 6, test_needswork 5 and test_whoami 5 new; test_remote 10); `node
+  - Node 220/220 in 19 files (test_one 6, test_needswork 5 and test_whoami 5 new; test_remote 10; test_js_units 25,
+    with the said-once test from the demo's catch); `node
     tests/test_stability.mjs`: 46 checks, 0 unmet; helper 37/37 (the Who am I test new); `make_lego.py --check` and
     `make_files.py --check` ok; `node tests/test_promises.mjs` 9/9 (creditsLine in changes.json and the README).
   - Pictures looked at (diag pictures, not shipped): One Spider at 320 px, 460 px and full width (the first ones showed
