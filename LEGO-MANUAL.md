@@ -191,7 +191,7 @@ Every setting, limit and security check in one list, each with a switch; the rul
 
 The tests that prove each piece works, and the rules that turn results into colours. Since 6.6.1, each piece's code line by line, proving one piece again, and your checklist P00-P16 filled from evidence.
 
-- `extension/lib/selftest.js` (1358 lines): "Prove it on this PC".
+- `extension/lib/selftest.js` (1362 lines): "Prove it on this PC".
   - snaps onto: `ai.js`, `blocks.js`, `brain.js`, `checklist.js`, `checks.js`, `guess.js`, `lego-data.js`, `live.js`, `local-ai.js`, `policy.js`, `proof.js`, `records.js`, `remote.js`, `schedule.js`, `settings.js`, `silk.js`, `skills.js`, `status.js`, `tab.js`, `util.js`, `web-memory.js`
   - capabilities: UI-NEEDS, UI-SOURCE
 - `extension/lib/checks.js` (100 lines): The list of Prove it's checks, which pieces each one proves, and (6.6.1) what each check needs to run, so one piece can be proven again on its own.

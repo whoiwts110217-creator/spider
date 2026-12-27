@@ -1017,7 +1017,7 @@ export const FILES = [
   "path": "extension/lib/selftest.js",
   "name": "selftest.js",
   "layer": "proof",
-  "lines": 1358,
+  "lines": 1362,
   "role": "\"Prove it on this PC\".",
   "snaps": [
    "extension/lib/ai.js",

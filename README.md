@@ -52,6 +52,11 @@ where and on which version, and a sheet to fill in at the HP.
   The `files` check now also needs both read back.
 - **The lab's own results** now ship each Prove it check's record as well as each piece's whole-run record, so the
   Proof page's lab column shows each check (MILLENNIUM's colours still come from the whole run).
+- **Each Prove it result is kept whole** (found by the zip test before release). The self-test kept 400 characters
+  of each result, so with Spider in a longer folder (as on a Windows PC) Who am I's result lost the Auto Clicker's
+  line; the lab's own copy cut each check's result at 380. Each result now keeps up to 1000 characters, the lab
+  keeps as much, and the Proof page's tooltip shows it whole. A Node test holds the two limits together and checks
+  that no shipped result reached them; lab test 98zl checks the result to its last sentence.
 - **When no website tab is open,** the log now says what Spider saw before it opens a search page: "No website tab
   was open (3 tabs open, none of them a website), so Spider opened a search page (DuckDuckGo) to start from." (The
   lab's test 24 met this once in 5.0 and once in 6.6.1 right after opening its page: see WORKLOG.)
@@ -60,10 +65,10 @@ where and on which version, and a sheet to fill in at the HP.
 - **Nothing removed, no new limits:** no setting added, removed or changed (208 settings). `node tests/test_promises.mjs`
   passes.
 - **Checked (Linux lab only; nothing 6.x has run on Windows):** the full lab, `python -W default -m unittest
-  tests.test_helper tests.test_spider2`, 164 run in 1250 s, OK, 3 skipped (no tkinter), on the final code (the first
-  full run failed test 24 once: see WORKLOG). Lab evidence: 212 records: one per piece (121: 110 passed, none failed,
+  tests.test_helper tests.test_spider2`, 164 run in 1236 s, OK, 3 skipped (no tkinter), on the final code (the first
+  full run failed test 24 once, and the zip test found results cut short: see WORKLOG). Lab evidence: 212 records: one per piece (121: 110 passed, none failed,
   11 not tested here: 9 Windows-only, plus DK-NOTE and DK-CONFIG) and, new, one per Prove it check (91: 81 passed, 10
-  not run here: they need Windows). Node 236/236 in 21 files; `node tests/test_stability.mjs` 46 checks, 0 unmet;
+  not run here: they need Windows). Node 237/237 in 21 files; `node tests/test_stability.mjs` 46 checks, 0 unmet;
   helper 39/39; `make_lego.py --check` and `make_files.py --check` ok; `node tests/test_promises.mjs` 9/9. Lab tests
   98zo (prove one piece again), 98zp (each piece's code) and 98zq (Proof you can hold) are new; 98zl (Who am I) now
   reads the profile and the Clicker's pairing. The zip is tested unpacked before it is sent (see WORKLOG).

@@ -25,6 +25,8 @@ from tests.oss_silk.silk import Silk as PySilk           # noqa: E402
 
 HELPER = os.path.join(ROOT, "helper", "spider_helper.py")
 EVIDENCE = os.path.join(EXT, "evidence", "lab.json")
+# 6.6.1: each Prove it result is kept up to this many characters, as the self-test keeps it (selftest.js DETAIL_MOST)
+DETAIL_MOST = 1000
 # Which lab tests prove which MILLENNIUM pieces (the self-test adds its own).
 LAB_BLOCKS = {
     "test_01_newsletter_asks_then_acts_with_real_clicks": ["BR-OPERATE", "POL-APPROVE", "BR-CARD", "SK-PYCOMPAT"],
@@ -253,7 +255,7 @@ class Harness:
         if then >= now:
             then = now[:17] + "%02d" % max(0, int(now[17:19]) - 1) + now[19:]
         for r in (self.selftest or {}).get("records", []):
-            recs.append({"block": r["block"], "test": r["test"], "pass": r["pass"], "detail": str(r.get("detail", ""))[:380], "at": then,
+            recs.append({"block": r["block"], "test": r["test"], "pass": r["pass"], "detail": str(r.get("detail", ""))[:DETAIL_MOST], "at": then,
                          "version": version, "env": env["id"], "ms": r.get("ms", 0)})
         for block, rs in sorted(per.items()):
             vals = [p for p, _ in rs]
@@ -5184,6 +5186,8 @@ return true;
                           rec[0]["detail"])
             self.assertIn(" Loaded from: %s · loaded from the command line · profile folder \"Default\"" % EXT, rec[0]["detail"])
             self.assertIn(" Auto Clicker: Not paired: no pairing file at ", rec[0]["detail"])
+            # 6.6.1: and whole, to its last sentence (the zip test's longer folder cut it at 400 characters before)
+            self.assertTrue(rec[0]["detail"].endswith(" In the Auto Clicker, its Chrome / Spider tab: Enable Spider direct."), rec[0]["detail"][-160:])
         finally:
             dp.close()
             try:

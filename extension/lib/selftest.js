@@ -25,6 +25,10 @@ import { LocalChat } from './local-ai.js';
 import { BUILT_IN_BRAINS } from './ai.js';
 import * as WM from './web-memory.js';
 
+// 6.6.1: how much of each result's text is kept (was 400: on a PC with longer folder names, Who am I's result
+// lost its Auto Clicker line). The lab keeps the same (tests/test_spider2.py DETAIL_MOST); a Node test holds both.
+export const DETAIL_MOST = 1000;
+
 const evaluate = async (tab, expr) => {
   const r = await tab.send('Runtime.evaluate', { expression: expr, returnByValue: true });
   return r && r.result ? r.result.value : undefined;
@@ -52,9 +56,9 @@ export class SelfTest {
   }
 
   rec(block, test, pass, detail, ms) {
-    this.records.push({ block, test, pass, detail: String(detail || '').slice(0, 400), ms: ms || 0 });
+    this.records.push({ block, test, pass, detail: String(detail || '').slice(0, DETAIL_MOST), ms: ms || 0 });
     // 6.6: MILLENNIUM colours the piece now, as each result comes in (the saved evidence follows at the end)
-    if (this.live) R.emit('prove', { phase: 'rec', nonce: this.nonce, env: this.live.env, block, test, pass, detail: String(detail || '').slice(0, 400), ms: ms || 0 });
+    if (this.live) R.emit('prove', { phase: 'rec', nonce: this.nonce, env: this.live.env, block, test, pass, detail: String(detail || '').slice(0, DETAIL_MOST), ms: ms || 0 });
   }
 
   async newTab(path) {

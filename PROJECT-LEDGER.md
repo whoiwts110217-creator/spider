@@ -470,9 +470,9 @@ Linux lab only.
 
 ## Verification evidence (Linux lab only; nothing has run on Windows)
 - 6.6.1 on `spider/6.6.1-proof`: `python -W default -m unittest tests.test_helper tests.test_spider2` = 164 run in
-  1250 s, OK, 3 skipped (no tkinter), on the final code (the first full run failed test 24 once: Spider found no website
-  tab right after the test opened one; see WORKLOG). Lab evidence 6.6.1: 212 records (121 per piece: 110 passed, none
-  failed, 11 "not tested here"; 91 per Prove it check: 81 passed, 10 not run here). Node 236/236 in 21 files;
+  1236 s, OK, 3 skipped (no tkinter), on the final code (the zip test found results cut at 400 characters: fixed, see
+  WORKLOG; the first full run failed test 24 once: Spider found no website tab right after the test opened one). Lab evidence 6.6.1: 212 records (121 per piece: 110 passed, none
+  failed, 11 "not tested here"; 91 per Prove it check: 81 passed, 10 not run here). Node 237/237 in 21 files;
   stability 46 checks, 0 unmet; helper 39/39; promises 9/9; `make_lego.py --check` and `make_files.py --check` ok.
 - 6.6.0 on `spider/6.6-one-spider`: `python -W default -m unittest tests.test_helper tests.test_spider2` = 159 run
   in 1241 s, OK, 3 skipped (no tkinter), on the final code (after two fixes: the zip test of the release commit found

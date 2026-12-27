@@ -242,7 +242,7 @@ function drawProofs() {
         if (r.version !== VERSION) td.classList.add('old');
         td.append(el('span', 'res', res === 'ok' ? '✓ passed' : res === 'bad' ? '✗ failed' : '… not finished'));
         td.append(el('span', 'when small', ` ${ago(r.at)}${r.version !== VERSION ? ' · on ' + r.version : ''}${r.suite ? ' · its pieces in the whole lab run' : r.shipped ? ' · shipped' : ''}`));
-        td.title = `${r.at} · Spider ${r.version} · ${r.detail || ''}`.slice(0, 600);
+        td.title = `${r.at} · Spider ${r.version} · ${r.detail || ''}`;   // 6.6.1: whole (the self-test keeps up to 1000 characters)
       }
       tr.append(td);
     }

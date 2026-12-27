@@ -1731,10 +1731,21 @@ plan that moved here (IDEAS.md plan row 6.6.1): proof the owner can hold before 
   bursts during Prove it). 98zq checks it. 98zq also errored once in eight runs: its wait through a page reload
   asked the page while it was gone; that wait now treats "no page yet" as no answer yet.
 - Also: two lab tests (98zl, 98zq) read Chrome's Preferences without closing the file (a ResourceWarning only).
+- **Found by the zip test (and fixed before release):** the zip test runs lab tests from the unpacked zip, in a longer
+  folder, and 98zl failed: the self-test kept 400 characters of each result, so Who am I's result lost the Auto
+  Clicker's line (on a Windows PC, with longer folder names, it would have been cut earlier still). The lab's own copy
+  of each check's result (new in 6.6.1) cut it again at 380, so 14 shipped results ended mid-word. Each result now
+  keeps up to 1000 characters (selftest.js `DETAIL_MOST`), the lab keeps as much (test_spider2.py `DETAIL_MOST`),
+  and the Proof page's tooltip shows it whole (it cut at 600). 98zl now checks the result to the end of its Clicker
+  sentence; it passed from a 128-character folder. A Node test holds the two limits together and checks that no
+  shipped result reached them. The whole run's summary per piece ("lab suite", since 3.0) is still cut at 380: it is
+  a summary, and each check's own result now ships whole beside it.
 - Verification (Linux lab only; nothing has run on Windows):
   - `python -W default -m unittest tests.test_helper tests.test_spider2`, first run: 164 run in 1326 s, 1 failure (test
     24, above), 3 skipped. A second run was stopped after 4 minutes when the review above found the Proof page bug.
-    Third run, on the final code: 164 run in 1250 s, OK, 3 skipped (no tkinter). The shipped evidence is from it.
+    Third run: 164 run in 1250 s, OK, 3 skipped (no tkinter); then the zip test found the cut above. Fourth run, on
+    the final code: 164 run in 1236 s, OK, 3 skipped (no tkinter). The shipped evidence is from it: Who am I's
+    result ships whole (502 characters, to its Clicker sentence); the longest result is 502 characters.
   - Lab evidence 6.6.1: 212 records. One per piece, from the whole run (121: 110 passed, none failed, 11 "not tested
     here": 9 Windows-only, plus DK-NOTE and DK-CONFIG), and, new, one per Prove it check, from the lab's own Prove it
     (91: 81 passed, 10 not run here: they need Windows). The self-test said: "Spider 6.6.1: 112 of 112 match 6.6.1's
@@ -1744,7 +1755,7 @@ plan that moved here (IDEAS.md plan row 6.6.1): proof the owner can hold before 
     trials, 160 fields, build lines Spider 6.6.1, helper 3.3.0".
   - Before it: lab tests 98zo, 98zp, 98zq and 98zl together (14.5 s), OK; 98zq ten times before the fix (one error, nine
     OK) and twice after it (OK); tests 18-25 in order and 24 alone, OK.
-  - Node 236/236 in 21 files (test_checklist 9 and test_proof 7 new; test_whoami and test_names extended); `node
+  - Node 237/237 in 21 files (test_checklist 9 and test_proof 8 new; test_whoami and test_names extended); `node
     tests/test_stability.mjs` 46 checks, 0 unmet; helper 39/39 (`WhoAmIReadBackTests` new); `node
     tests/test_promises.mjs` 9/9 (no setting added, removed or changed); `make_lego.py --check` and `make_files.py
     --check` ok.

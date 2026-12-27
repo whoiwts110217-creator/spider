@@ -131,3 +131,22 @@ test('6.6.1: every built piece says where its code is, and each check where its 
   assert.match(PF.checkLine(pr.checks[0]), /^Prove it check "tab": Open a page and take hold of the tab · lib\/selftest\.js t_tab · lines \d+-\d+ · #[0-9a-f]{12}$/);
   assert.ok(pr.lab.length >= 1 && /^Lab test test_\w+ · tests\/test_spider2\.py · lines \d+-\d+ · #[0-9a-f]{12}$/.test(PF.labLine(pr.lab[0])));
 });
+
+test('6.6.1: each Prove it result is kept whole: the self-test and the lab keep as much, and no shipped result reached it', () => {
+  // found by the zip test: the self-test kept 400 characters, so Spider in a longer folder lost Who am I's Clicker line
+  const most = Number((src.match(/^export const DETAIL_MOST = (\d+);$/m) || [])[1]);
+  const lab = readFileSync(new URL('./test_spider2.py', import.meta.url), 'utf8');
+  assert.ok(most >= 1000, 'the self-test keeps at least 1000 characters of each result');
+  assert.equal(Number((lab.match(/^DETAIL_MOST = (\d+)$/m) || [])[1]), most, 'the lab keeps as much of each result as the self-test');
+  assert.equal((src.match(/detail: String\(detail \|\| ''\)\.slice\(0, DETAIL_MOST\)/g) || []).length, 2, 'the record and the live result both keep it');
+  assert.ok(!/detail: String\(detail \|\| ''\)\.slice\(0, \d+\)/.test(src), 'no shorter cut of a result in the self-test');
+  assert.match(lab, /"detail": str\(r\.get\("detail", ""\)\)\[:DETAIL_MOST\]/, 'the lab copies each check\'s result up to the same length');
+  const page = readFileSync(new URL('../extension/owner-proof.js', import.meta.url), 'utf8');
+  assert.ok(!/td\.title = [^\n]*\.slice\(0, \d+\)/.test(page), 'the Proof page\'s tooltip shows the whole result');
+  const shipped = JSON.parse(readFileSync(new URL('../extension/evidence/lab.json', import.meta.url), 'utf8')).records
+    .filter((r) => r.test !== 'lab suite');
+  assert.deepEqual(shipped.filter((r) => String(r.detail || '').length >= most).map((r) => r.test), [],
+    'a shipped result reached the limit (it may have been cut): make what that check says shorter');
+  const files = shipped.find((r) => r.test === 'files');
+  assert.ok(files && / Auto Clicker: [^]*\.$/.test(files.detail), 'Who am I\'s shipped result ends with its whole Clicker sentence: ' + (files ? files.detail.slice(-80) : 'none'));
+});
