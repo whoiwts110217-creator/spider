@@ -440,6 +440,109 @@ class ClickerLimitTests(unittest.TestCase):
             shutil.rmtree(ws, ignore_errors=True)
 
 
+class WhoAmIReadBackTests(unittest.TestCase):
+    """6.6.1: Who am I reads back where the browser loaded Spider from, and the Auto Clicker's pairing (never its token)."""
+
+    def host(self):
+        h = spider_helper.Host.__new__(spider_helper.Host)
+        h.ws = spider_helper.Path(tempfile.mkdtemp())
+        return h
+
+    def test_the_profile_and_folder_come_from_the_browsers_own_files_and_nothing_else(self):
+        me, other, stranger = "a" * 32, "b" * 32, "c" * 32
+        root = spider_helper.Path(tempfile.mkdtemp())
+        try:
+            udd = root / "User Data"
+            spider, old, notes = root / "Spider2" / "extension", root / "Spider-old" / "extension", root / "Notes"
+            for folder, name, ver in ((spider, "Spider", "6.6.1"), (old, "Spider", "6.5.5"), (notes, "Notes helper", "1.0")):
+                folder.mkdir(parents=True)
+                (folder / "manifest.json").write_text(json.dumps({"name": name, "version": ver}))
+            (udd / "Default").mkdir(parents=True)
+            (udd / "Profile 1").mkdir(parents=True)
+            (udd / "Default" / "Secure Preferences").write_text(json.dumps({"extensions": {"settings": {
+                me: {"path": str(spider), "location": 4, "disable_reasons": []},
+                other: {"path": str(old), "location": 4, "disable_reasons": [1]},
+                stranger: {"path": str(notes), "location": 4}}}}))
+            (udd / "Default" / "Preferences").write_text(json.dumps({"profile": {"name": "Someone's name"}, "extensions": {"settings": {}}}))
+            (udd / "Profile 1" / "Preferences").write_text("not json")
+            h = self.host()
+            h.caller_id = lambda: me
+            h.user_data_dirs = lambda: [("usual", udd)]
+            r = h.op_browser_profile({})
+            self.assertEqual(r["me"], me)
+            self.assertEqual([(f["id"], f["profile"], f["path"], f["loaded"], f["off"], f["version"], f["me"]) for f in r["found"]],
+                             [(me, "Default", str(spider), "loaded unpacked", False, "6.6.1", True)])
+            self.assertEqual([(o["id"], o["path"], o["off"], o["version"]) for o in r["others"]], [(other, str(old), True, "6.5.5")],
+                             "another Spider in the same profile is found (switched off there); an extension not named Spider is not listed")
+            self.assertNotIn("Someone's name", json.dumps(r), "a profile's display name never leaves the browser's files")
+            self.assertEqual(r["looked"], [{"data": str(udd), "how": "usual"}])
+            # a copy asked about by its ID is found as well, and a store install is resolved inside the profile
+            (udd / "Profile 1" / "Preferences").write_text(json.dumps({"extensions": {"settings": {other: {"path": other + "/6.5.5_0", "location": 1}}}}))
+            r = h.op_browser_profile({"ids": [other, "../../etc", 5]})
+            store = [f for f in r["found"] if f["profile"] == "Profile 1"]
+            self.assertEqual([(f["id"], f["loaded"], f["path"].endswith(spider_helper.os.path.join("Profile 1", "Extensions", other, "6.5.5_0")), f["me"]) for f in store],
+                             [(other, "installed from a store", True, False)])
+        finally:
+            shutil.rmtree(root, ignore_errors=True)
+
+    def test_the_clicker_pairing_is_read_back_without_its_token(self):
+        import clicker_bridge
+        import http.server
+        import threading
+        h = self.host()
+        tmp = spider_helper.Path(tempfile.mkdtemp())
+        try:
+            pair = tmp / "spider-session.json"
+            h._clicker = lambda: clicker_bridge.ClickerBridge(session=pair)
+            r = h.op_clicker_pairing({})
+            self.assertEqual((r["present"], r["file"]), (False, str(pair)))
+            pair.write_text(json.dumps({"origin": "http://example.com:18765", "token": "f" * 64}))
+            r = h.op_clicker_pairing({})
+            self.assertEqual((r["present"], r["valid"]), (True, False))
+            self.assertIn("not a valid local Clicker pairing", r["why"])
+            # a Clicker answering on its port (a stand-in); the token goes to it and nowhere else
+            token = "0123456789abcdef" * 4
+            seen = []
+
+            class Fake(http.server.BaseHTTPRequestHandler):
+                def do_GET(self):
+                    seen.append(self.headers.get("X-Clicker-Token"))
+                    body = json.dumps({"ok": True, "running": False, "paused": False, "runId": 3, "error": ""}).encode()
+                    self.send_response(200)
+                    self.send_header("Content-Type", "application/json")
+                    self.end_headers()
+                    self.wfile.write(body)
+
+                def log_message(self, *a):
+                    pass
+            srv = None
+            for port in range(18765, 18776):
+                try:
+                    srv = http.server.HTTPServer(("127.0.0.1", port), Fake)
+                    break
+                except OSError:
+                    continue
+            if srv is None:
+                self.skipTest("no free Clicker port here")
+            threading.Thread(target=srv.serve_forever, daemon=True).start()
+            try:
+                pair.write_text(json.dumps({"origin": "http://127.0.0.1:%d" % port, "token": token}))
+                r = h.op_clicker_pairing({})
+                self.assertEqual((r["valid"], r["answering"], r["origin"], r["state"]["running"]), (True, True, "http://127.0.0.1:%d" % port, False))
+                self.assertEqual(seen, [token])
+                self.assertNotIn(token, json.dumps(r), "the token is never read back")
+                self.assertRegex(r["since"], r"^\d{4}-\d\d-\d\dT")
+            finally:
+                srv.shutdown()
+                srv.server_close()
+            r = h.op_clicker_pairing({})                             # paired, but the Clicker is not running
+            self.assertEqual((r["valid"], r["answering"]), (True, False))
+            self.assertIn("failed or timed out", r["why"])
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+            shutil.rmtree(h.ws, ignore_errors=True)
+
+
 class UpdateTests(unittest.TestCase):
     """A newer Spider zip in Downloads installs over the folder, with a backup."""
 

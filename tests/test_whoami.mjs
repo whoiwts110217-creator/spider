@@ -87,3 +87,35 @@ test('how Chrome says the copy was loaded, and which browser', () => {
   assert.equal(WHO.chromeWords('Mozilla/5.0 Chrome/131.0.0.0 Safari/537.36 Edg/131.0.0.0'), 'Edge 131');
   assert.equal(WHO.chromeWords(''), '');
 });
+
+test('6.6.1: where the browser loaded Spider from, other Spiders there, and the Auto Clicker, in words', () => {
+  const me = { id: 'a'.repeat(32), me: true, profile: 'Default', data: 'C:\\Users\\x\\AppData\\Local\\Google\\Chrome\\User Data', how: 'usual',
+    path: 'C:\\Spider2\\Spider2\\extension', loaded: 'loaded unpacked', off: false, name: 'Spider', version: '6.6.1' };
+  assert.equal(WHO.profileWords({ found: [me], others: [], looked: [] }, '6.6.1'),
+    'C:\\Spider2\\Spider2\\extension · loaded unpacked · profile folder "Default" in Chrome\'s profiles (C:\\Users\\x\\AppData\\Local\\Google\\Chrome\\User Data). ' +
+    '(Read by the helper from the browser\'s own profile files.)');
+  assert.match(WHO.profileWords({ found: [Object.assign({}, me, { version: '6.6.2' })] }, '6.6.1'),
+    /that folder now holds Spider 6\.6\.2, not the 6\.6\.1 Chrome loaded: reload Spider in chrome:\/\/extensions/, 'a folder unzipped over while loaded');
+  assert.equal(WHO.profileWords({ found: [], looked: [{ data: '/tmp/prof', how: 'started with' }] }),
+    'Not found in the browser folders looked in (/tmp/prof): a browser started with its own --user-data-dir keeps its profiles elsewhere. The extension ID above names this copy.');
+  assert.match(WHO.profileWords({ error: 'Needs helper 3.3.0 or newer (this one is 3.2.0): set the helper up again.' }), /^Needs helper 3\.3\.0/);
+  const old = { id: 'b'.repeat(32), profile: 'Default', path: 'C:\\Spider-old\\extension', off: false, name: 'Spider', version: '6.5.5' };
+  assert.equal(WHO.inBrowserWords([old]), `Another Spider is loaded in this browser: Spider 6.5.5 (ID ${'b'.repeat(32)}) from C:\\Spider-old\\extension, profile folder "Default", switched ON. ` +
+    'Two Spiders switched on both act on your pages: turn one off in chrome://extensions.');
+  // the verdict warns about a second Spider switched on in this browser, once, even if it also called the helper
+  const base = { spider: { manifest: '6.6.1', list: '6.6.1' }, files: { count: 3, same: 3, differ: [], missing: [] }, helper: { state: 'ready', version: '3.3.0' }, others: [], profile: { found: [me], others: [old] } };
+  assert.equal(WHO.verdict(base).line, 'Spider 6.6.1, with helper 3.3.0, but another Spider copy is switched on in this browser (C:\\Spider-old\\extension).');
+  assert.equal(WHO.verdict(Object.assign({}, base, { profile: { found: [me], others: [Object.assign({}, old, { off: true })] } })).tone, 'good', 'a copy switched off there is only listed');
+  const lines = WHO.whoLines(base, 0).map((l) => l[0]);
+  assert.deepEqual(lines, ['Version', 'This copy', 'Loaded from', 'Its files', 'The helper', 'Its files', 'Spider copies', 'In this browser']);
+  // the Auto Clicker
+  const now = Date.parse('2026-12-27T12:00:00Z');
+  assert.equal(WHO.clickerWords({ off: true }), 'Switched off in Settings (What Spider may use): not checked.');
+  assert.equal(WHO.clickerWords({ present: false, file: 'C:\\x\\spider-session.json' }), 'Not paired: no pairing file at C:\\x\\spider-session.json. In the Auto Clicker, its Chrome / Spider tab: Enable Spider direct.');
+  assert.equal(WHO.clickerWords({ present: true, valid: true, since: '2026-12-27T10:00:00+00:00', origin: 'http://127.0.0.1:18765', answering: true, ms: 12, state: { running: false } }, now),
+    'Paired (paired 2 h ago, http://127.0.0.1:18765) · answering in 12 ms · idle.');
+  assert.match(WHO.clickerWords({ present: true, valid: true, since: '2026-12-27T10:00:00+00:00', origin: 'http://127.0.0.1:18765', answering: false, why: 'Clicker request failed or timed out.' }, now),
+    /, but not answering: Clicker request failed or timed out\. Start the Auto Clicker, then check again\.$/);
+  assert.match(WHO.clickerWords({ legacy: true, answering: true, state: { running: true } }), /^Paired and answering · running \(a helper before 3\.3\.0/);
+  assert.equal(WHO.whoLines(Object.assign({}, base, { clicker: { off: true } }), 0).slice(-1)[0][0], 'Auto Clicker');
+});

@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Proof you can hold - Spider</title>
+<link rel="stylesheet" href="theme.css">
+<link rel="stylesheet" href="views.css">
+<link rel="stylesheet" href="owner-proof.css">
+</head>
+<body class="cf">
+<div class="haze" aria-hidden="true"></div>
+<header class="top">
+  <div class="brand"><span class="glyph">✓</span> PROOF YOU CAN HOLD <small id="vers">your checklist P00–P16, every check's last proof, and the HP test sheet</small></div>
+  <nav class="jump"><a href="millennium.html">MILLENNIUM</a><a href="debug.html">DEBUG</a><a href="settings.html">SETTINGS</a>
+    <button id="printlist" title="Prints the checklist P00–P16 as it stands in the environment you chose">Print the checklist</button>
+    <button id="printsheet" class="gold" title="Prints the HP test sheet: this build's numbers filled in, a block per trial for you to fill">Print the HP test sheet</button></nav>
+</header>
+
+<section class="bar">
+  <div id="envs" class="envs" role="tablist" aria-label="Environment"></div>
+  <div id="tally" class="tally" aria-label="The checklist in this environment"></div>
+</section>
+<section id="live" class="livebar hidden" aria-live="polite"></section>
+
+<main class="pmain">
+  <section class="card build" id="build" aria-label="This build">
+    <h2>This build <small class="muted" id="who_at"></small></h2>
+    <p id="whoverdict" class="who-verdict">Reading back…</p>
+    <table id="buildlines" class="kv"></table>
+  </section>
+
+  <section class="card" aria-label="Your checklist">
+    <h2>Your checklist, P00 to P16 <small class="muted" id="listsrc"></small></h2>
+    <p class="muted small" id="listnote"></p>
+    <div id="reqs" class="reqs"></div>
+  </section>
+
+  <section class="card" id="proofs" aria-label="Every check's last proof">
+    <h2>Every check's last proof, in each environment <small class="muted">(the HP column: run Prove it on your HP and its results appear beside the lab's)</small></h2>
+    <div class="tablewrap"><table id="prooftable" class="proofs"></table></div>
+  </section>
+
+  <section class="card sheet" id="sheet" aria-label="HP test sheet">
+    <h2>HP test sheet <small class="muted">fill it in here or by hand; it prints on its own</small></h2>
+    <table id="sheetbuild" class="kv sheetbuild"></table>
+    <p class="small sheetrule">One block per trial. A trial without its evidence is INCONCLUSIVE, never PASS. Write what you saw, not what Spider said.</p>
+    <div id="trials" class="trials"></div>
+    <p class="noprint"><button id="clearsheet" title="Empties what you typed into the sheet (the build lines stay)">Clear what I typed</button> <span class="muted small" id="sheetsaved"></span></p>
+  </section>
+
+  <section class="card" id="answers" aria-label="What this version answers">
+    <h2>What this version answers</h2>
+    <ul id="answerlist" class="ideas"></ul>
+  </section>
+
+  <aside class="card key" id="key" aria-label="Key and map">
+    <h2>Key and map</h2>
+    <div class="keygrid">
+      <div><h3>A requirement's status</h3><ul id="key_status"></ul></div>
+      <div><h3>A piece's colour</h3><ul id="key_colors"></ul></div>
+      <div><h3>An idea's mark</h3><ul id="key_marks"></ul></div>
+      <div><h3>Where this page comes from</h3><ul id="key_map"></ul></div>
+    </div>
+    <h3>Tips</h3><ul id="key_tips"></ul>
+    <h3>Sources</h3><ul id="key_sources" class="small"></ul>
+    <p class="serial mono" id="serial"></p>
+  </aside>
+</main>
+
+<script type="module" src="owner-proof.js"></script>
+</body>
+</html>

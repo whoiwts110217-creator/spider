@@ -7,10 +7,12 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 const src = readFileSync(new URL('../extension/lib/selftest.js', import.meta.url), 'utf8');
+// 6.6.1: the list of checks lives in checks.js (MILLENNIUM and the Proof page read it); the methods stay in selftest.js
+const list = readFileSync(new URL('../extension/lib/checks.js', import.meta.url), 'utf8');
 const dups = (list) => [...new Set(list.filter((x, i) => list.indexOf(x) !== i))];
 
 test('each self-test in the list has its own id', () => {
-  const ids = [...src.matchAll(/^ {2}\{ id: '([^']+)', kind: '/gm)].map((m) => m[1]);
+  const ids = [...list.matchAll(/^ {2}\{ id: '([^']+)', kind: '/gm)].map((m) => m[1]);
   assert.ok(ids.length > 50, `found ${ids.length} self-tests`);
   assert.deepEqual(dups(ids), [], 'two self-tests share an id: give each its own');
 });
@@ -22,7 +24,7 @@ test('each self-test method is defined once (a second one of the same name hides
 });
 
 test('each self-test in the list has a method to run (its own, or one named in the map)', () => {
-  const ids = [...src.matchAll(/^ {2}\{ id: '([^']+)', kind: '(auto|click)'/gm)].map((m) => m[1]);
+  const ids = [...list.matchAll(/^ {2}\{ id: '([^']+)', kind: '(auto|click)'/gm)].map((m) => m[1]);
   const names = new Set([...src.matchAll(/^ {2}async (t_[A-Za-z0-9_]+)\(\)/gm)].map((m) => m[1]));
   const map = Object.fromEntries([...(/const map = \{([^}]*)\}/.exec(src) || ['', ''])[1].matchAll(/'([^']+)': '([^']+)'/g)].map((m) => [m[1], m[2]]));
   const missing = ids.filter((id) => !names.has(map[id] || 't_' + id));

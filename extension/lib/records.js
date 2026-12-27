@@ -10,7 +10,7 @@
 
 import { oneAtATime } from './util.js';
 
-export const VERSION = (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.getManifest) ? chrome.runtime.getManifest().version : '6.6.0';
+export const VERSION = (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.getManifest) ? chrome.runtime.getManifest().version : '6.6.1';
 
 // ---------------------------------------------------------------- live events
 let bus = null;
@@ -56,13 +56,24 @@ export function envFrom(helperInfo, labRun) {
 // One record: { block, test, pass: true|false|null, detail, at, ms, env, version }
 export async function loadEvidence() { return get('evidence', {}); }
 
+// Over the limit the oldest records go first, but (6.6.1) each piece's newest result always stays, so a piece
+// proven once keeps its colour however many runs of other pieces come after it.
+export const EVIDENCE_MOST = 600;
+export function trimEvidence(records, most = EVIDENCE_MOST) {
+  if (records.length <= most) return records;
+  const newest = new Map();
+  records.forEach((r, i) => { const c = newest.get(r.block); if (c == null || String(r.at) >= String(records[c].at)) newest.set(r.block, i); });
+  const keep = new Set(newest.values());
+  for (let i = records.length - 1, room = most - keep.size; i >= 0 && room > 0; i--) if (!keep.has(i)) { keep.add(i); room--; }
+  return records.filter((r, i) => keep.has(i));
+}
+
 export async function addEvidence(env, records) {
   return one(async () => {
     const all = await loadEvidence();
     const slot = all[env.id] || { env, records: [] };
     slot.env = env;
-    slot.records = slot.records.concat(records.map((r) => Object.assign({ at: new Date().toISOString(), version: VERSION, env: env.id }, r)));
-    if (slot.records.length > 600) slot.records = slot.records.slice(-600);
+    slot.records = trimEvidence(slot.records.concat(records.map((r) => Object.assign({ at: new Date().toISOString(), version: VERSION, env: env.id }, r))), EVIDENCE_MOST);
     all[env.id] = slot;
     await put('evidence', all);
     emit('record', { kind: 'evidence', env: env.id });

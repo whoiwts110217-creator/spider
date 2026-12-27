@@ -167,8 +167,8 @@ const NODES = [
     what: 'Settings, skills, schedules, evidence, task history and the debug trail, kept in this browser profile.', set: 'sizes' },
   { id: 'views', lane: 'spider', row: 4, word: 'SPHERE', color: 'violet', file: 'sphere.html · lib/graph.js',
     what: 'The live map of your projects, tasks, tools, skills and AIs, with Spider in the middle. It follows the engine as it works: which part is busy, what waits for you, and what each bubble lets you do.', set: 'look' },
-  { id: 'mill', lane: 'spider', row: 5, word: 'MILLENNIUM', color: 'gold', file: 'millennium.html · lego.html',
-    what: 'MILLENNIUM shows what is proven on each PC, piece by piece (GREEN, YELLOW, RED, GRAY), what each piece needs and what it unlocks. LEGO shows how the code bricks fit together.', set: 'look' },
+  { id: 'mill', lane: 'spider', row: 5, word: 'MILLENNIUM', color: 'gold', file: 'millennium.html · lego.html · owner-proof.html',
+    what: 'MILLENNIUM shows what is proven on each PC, piece by piece (GREEN, YELLOW, RED, GRAY), what each piece needs and what it unlocks. LEGO shows how the code bricks fit together. Proof you can hold (6.6.1): your checklist P00-P16 filled from evidence, every check\'s last proof in each environment, and the printable HP test sheet.', set: 'look' },
   { id: 'pages2', lane: 'spider', row: 6, word: 'Settings · Debug', color: 'cyan', file: 'settings.html · debug.html',
     what: 'Every setting with a switch and its words; health checks, the live log, practice and step-by-step modes, the report.', set: 'debug' },
   { id: 'instinct', lane: 'spider', row: 7, word: 'Spider\'s own brain', color: 'gold', file: 'lib/instinct.js',
@@ -638,7 +638,7 @@ function showNode(id) {
   const g = SET.GROUPS.find((x) => x.id === n.set);
   if (g) { const b = el('button', 'small', `Its settings: ${g.title}`); b.onclick = () => api.openOwnPage('settings.html#' + g.id); row.append(b); }
   if (id === 'silk') { const b = el('button', 'small', 'Open the ledger'); b.onclick = () => api.showEvidence(''); row.append(b); }
-  if (id === 'views' || id === 'mill') for (const [w, p] of (id === 'views' ? [['Open SPHERE', 'sphere.html']] : [['Open MILLENNIUM', 'millennium.html'], ['Open LEGO', 'lego.html']])) { const b = el('button', 'small', w); b.onclick = () => api.openView(p); row.append(b); }
+  if (id === 'views' || id === 'mill') for (const [w, p] of (id === 'views' ? [['Open SPHERE', 'sphere.html']] : [['Open MILLENNIUM', 'millennium.html'], ['Open LEGO', 'lego.html'], ['Open Proof you can hold', 'owner-proof.html']])) { const b = el('button', 'small', w); b.onclick = () => api.openView(p); row.append(b); }
   if (id === 'pages2' || id === 'clicker' || id === 'mc') { const b = el('button', 'small', 'Debug page'); b.onclick = () => api.openOwnPage('debug.html'); row.append(b); }
   box.append(row);
 }

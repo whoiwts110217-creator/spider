@@ -8,6 +8,10 @@
 import { GROUPS, BLOCKS, byId } from './lib/blocks.js';
 import { board, counts, environments, MEANING } from './lib/status.js';
 import * as ST from './lib/status.js';
+import * as CK from './lib/checks.js';
+import * as PF from './lib/proof.js';
+import { askAgain, AGAIN_WORDS } from './lib/again.js';
+import { sha256hex } from './lib/util.js';
 import { listen, emit, VERSION } from './lib/records.js';
 import * as LOOK from './lib/look.js';
 import { Emblem } from './lib/emblem.js';
@@ -184,7 +188,7 @@ function onProve(m) {
   if (m.phase === 'now') {
     live.i = m.i; live.name = m.name; live.now = m.blocks || [];
     render();
-    liveLog.push({ phase: 'now', test: m.test, i: m.i, of: m.of, testing: outlined(), words: $('#live').innerText, at: Date.now() });
+    liveLog.push({ phase: 'now', nonce: live.nonce, test: m.test, i: m.i, of: m.of, testing: outlined(), words: $('#live').innerText, at: Date.now() });
     return;
   }
   if (m.phase === 'rec') {
@@ -193,7 +197,7 @@ function onProve(m) {
     if (i >= 0) boards[i] = board(liveRecords(envs[i]));
     live.now = (live.now || []).filter((x) => x !== m.block);
     render();
-    liveLog.push({ phase: 'rec', block: m.block, test: m.test, pass: m.pass, color: i >= 0 ? boards[i][m.block].color : '', tile: tileColor(m.block), testing: outlined(), at: Date.now() });
+    liveLog.push({ phase: 'rec', nonce: live.nonce, block: m.block, test: m.test, pass: m.pass, color: i >= 0 ? boards[i][m.block].color : '', tile: tileColor(m.block), testing: outlined(), at: Date.now() });
     if (liveLog.length > 400) liveLog.shift();
     if (selected === m.block) showDetail(selected);
     return;
@@ -415,16 +419,47 @@ function showDetail(id) {
   for (const r of recs) {
     const e = add(el('div', 'ev'));
     const w = r.pass === true ? 'PASSED' : r.pass === false ? 'FAILED' : 'NOT RUN';
-    e.append(el('b', r.pass === true ? 's-GREEN' : r.pass === false ? 's-RED' : 's-YELLOW', w), ` ${when(r.at)} · Spider ${r.version} · test "${r.test}"${r.ms ? ` · ${(r.ms / 1000).toFixed(1)}s` : ''}`, el('br'), r.detail || '');
+    const from = r.shipped ? ' · from the lab run shipped with Spider' : envs[cur].env.lab ? ' · run in this browser' : '';   // 6.6.1: where it was earned
+    e.append(el('b', r.pass === true ? 's-GREEN' : r.pass === false ? 's-RED' : 's-YELLOW', w), ` ${when(r.at)} · Spider ${r.version} · test "${r.test}"${r.ms ? ` · ${(r.ms / 1000).toFixed(1)}s` : ''}${from}`, el('br'), r.detail || '');
   }
+  // 6.6.1: where its code is, line by line with a hash, what that code touches, and what proves it
   add(el('h4', '', 'Where it lives'));
-  if (b.src.length) { const pre = add(el('pre', 'code')); pre.textContent = b.src.join('\n'); } else add(el('div', 'muted', 'No code yet.'));
+  const src = PF.SOURCE[id] || [];
+  if (src.length) {
+    const list = add(el('div', 'srclist'));
+    for (const x of src) list.append(srcRow(x));
+    const tw = PF.touchWords(id);
+    if (tw.length) { const t = add(el('p', 'touches')); t.append(el('b', '', 'What its code touches: '), tw.join('; ') + '.'); }
+    add(el('p', 'muted small', 'Read from the code this version shipped (each # is the start of its lines\' SHA-256). Prove it\'s "source" check hashes the same lines in the files Chrome loaded.'));
+  } else if (b.src.length) { const pre = add(el('pre', 'code')); pre.textContent = b.src.join('\n'); } else add(el('div', 'muted', 'No code yet.'));
+  const pr = PF.proofOf(id);
+  if (pr.checks.length || pr.lab.length) {
+    add(el('h4', '', 'What proves it'));
+    const list = add(el('div', 'srclist'));
+    for (const c of pr.checks) list.append(el('div', 'srcline', PF.checkLine(c)));
+    for (const x of pr.lab) list.append(el('div', 'srcline', PF.labLine(x)));
+  }
   add(el('h4', '', 'What it needs'));
   add(el('p', '', s.color === 'GREEN' ? 'Nothing: it passed here on this version.'
     : s.color === 'RED' ? `It failed here: ${s.why}.${s.blockedBy.length ? ' It also depends on failing pieces: ' + s.blockedBy.join(', ') + '.' : ''}`
       : s.color === 'GRAY' ? b.gray
         : (b.realOnly ? `Proof from real use: ${b.realOnly}.` : 'A passing test here: click "Prove it on this PC" in the Spider panel.')));
   if (s.color === 'RED' || s.color === 'YELLOW') { const nx = add(el('p', 'nextfix')); nx.append(el('b', '', 'Next repair: '), ST.repairFor(id, boards[cur])); }
+  // 6.6.1: prove this piece again: only its own checks and what they need; the results add to the rest
+  add(el('h4', '', 'Prove this piece again'));
+  const plan = CK.planFor({ blocks: id });
+  if (plan.only.length) {
+    add(el('p', 'againplan', CK.planWords(plan) + ' Every other piece keeps the result it has.'));
+    const row = add(el('div', 'againrow'));
+    const go = el('button', 'again', 'Prove this piece again');
+    const going = !!(live && !live.ended);
+    const said = el('span', 'againsaid muted', going ? 'A Prove it run is going: this waits for it to finish.' : '');
+    go.disabled = going;
+    go.onclick = () => proveAgain(id, go, said);
+    row.append(go, said);
+  } else {
+    add(el('p', 'muted', b.gray ? 'Nothing to prove yet: it is not built.' : `No Prove it check covers this piece yet: its proof is the lab's own test, shipped with Spider${b.realOnly ? `, or real use (${b.realOnly})` : ''}.`));
+  }
   // owner assembly
   add(el('h4', '', 'Your assembly (your decision, never Spider\'s)'));
   const a = assembly[id] || {};
@@ -456,7 +491,45 @@ function depBtn(id) {
   return btn;
 }
 
+// 6.6.1: a named piece of code opens into its lines, read from the file Chrome loaded and hashed again (a whole file,
+// or a file of the helper's, stays one line: the helper's files are not inside the extension)
+function srcRow(x) {
+  if (x.kind === 'file' || !String(x.file).startsWith('extension/')) return el('div', 'srcline mono', PF.sourceLine(x));
+  const d = el('details', 'srccode');
+  d.append(el('summary', 'srcline mono', PF.sourceLine(x)));
+  d.addEventListener('toggle', async () => {
+    if (!d.open || d.dataset.read) return;
+    d.dataset.read = '1';
+    const pre = el('pre', 'code');
+    pre.textContent = 'Reading…';
+    d.append(pre);
+    try {
+      const r = await fetch(chrome.runtime.getURL(x.file.replace(/^extension\//, '')), { cache: 'no-store' });
+      const text = PF.rangeText(PF.linesOf(await r.text()), x);
+      const part = text.split('\n'), most = 60;
+      pre.textContent = part.slice(0, most).map((l, i) => String(x.from + i).padStart(5) + '  ' + l).join('\n') +
+        (part.length > most ? `\n      … ${part.length - most} more lines, to line ${x.to}` : '');
+      const now = (await sha256hex(text)).slice(0, 12);
+      d.append(el('p', 'small ' + (now === x.hash ? 's-GREEN' : 's-RED'), now === x.hash ? `These lines hash as shown (#${now}).`
+        : `These lines now hash #${now}, not #${x.hash}: the file Chrome loaded is not the one this version shipped.`));
+      d.dataset.hash = now;
+    } catch (e) { pre.textContent = 'Could not read it: ' + String(e.message || e); }
+  });
+  return d;
+}
+
 function closeDetail() { $('#detail').classList.add('hidden'); selected = null; render(); }
+
+// 6.6.1: ask the Spider panel to prove one piece again. The panel shows its plan first (your Run starts it);
+// it answers at once, saying whether it is busy.
+async function proveAgain(id, btn, said) {
+  btn.disabled = true;
+  said.textContent = AGAIN_WORDS.asking;
+  const how = await askAgain({ blocks: [id] });
+  said.textContent = AGAIN_WORDS[how];
+  if (how === 'ok') setTimeout(() => { btn.disabled = !!(live && !live.ended); }, 4000);
+  else btn.disabled = false;
+}
 
 // ------------------------------------------------------------------ wiring
 for (const f of document.querySelectorAll('.filters button')) f.onclick = () => setFilter(f.dataset.f);
@@ -478,6 +551,7 @@ listen((m) => {
 
 window.millennium = {
   state: () => ({ env: envs[cur] && envs[cur].env, envs: envs.map((e) => e.env.id), counts: counts(boards[cur]),
+    records: envs[cur] ? envs[cur].records.length : 0, shipped: envs[cur] ? envs[cur].records.filter((r) => r.shipped).length : 0,   // 6.6.1
     status: Object.fromEntries(Object.entries(boards[cur]).map(([k, v]) => [k, v.color])) }),
   select, setEnv: (id) => { const i = envs.findIndex((e) => e.env.id === id); if (i >= 0) { cur = i; render(); if (selected) showDetail(selected); } return i >= 0; },
   detailText: () => $('#dbody').innerText,
@@ -494,6 +568,11 @@ window.millennium = {
     ended: live.ended, saved: live.saved, words: $('#live').innerText, testing: outlined() } : null),
   liveLog: () => liveLog.slice(),
   tileText: (id) => { const t = document.querySelector(`.tile[data-id="${id}"]`); return t ? t.innerText : null; },
+  // 6.6.1: prove one piece again (the plan, and pressing its button in the drawer)
+  againPlan: (id) => { const p = CK.planFor({ blocks: id }); return { only: p.only, brought: p.brought, words: CK.planWords(p) }; },
+  proveAgain: (id) => { select(id); const b = document.querySelector('#dbody button.again'); if (!b || b.disabled) return false; b.click(); return true; },
+  againSaid: () => { const x = document.querySelector('#dbody .againsaid'); return x ? x.textContent : null; },
+  source: () => envs[cur] && envs[cur].source,
 };
 const PROBE = new URLSearchParams(location.search).get('probe');
 if (PROBE) {

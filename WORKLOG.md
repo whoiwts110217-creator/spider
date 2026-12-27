@@ -1660,3 +1660,96 @@ else, 6.7 follows it.
   recording: a run of only some checks replaces the environment's results, as a whole run does. Only the lab and the
   recorder can ask for part of Prove it today; a "prove this piece again" button (6.6.1) must add to the results
   instead, and bring the "tab" check along with any page check.
+
+# Spider 6.6.1 (2026-12-27, branch spider/6.6.1-proof on top of spider/6.6-one-spider = a788285): proof you can hold
+
+The owner's direction: "Push and continue working on spider and make sure that it's fitting everything that I asked
+for and desired", toward 10.0 before the next HP test, with a download at each version. 6.6.1 is the part of the 6.6
+plan that moved here (IDEAS.md plan row 6.6.1): proof the owner can hold before the HP test.
+
+- **A. Prove one piece again (UI-AGAIN).** The self-test's list moved to `lib/checks.js` (selftest.js re-exports it)
+  with `NEEDS` (each page check needs "tab"; "views" needs "agent"; "replay" and "guess" need "approve") and
+  `planFor({blocks, checks})`, which brings what is needed along first. MILLENNIUM's drawer has "Prove this piece
+  again"; `lib/again.js` sends it to the panel (the cmd `selftest` over the Spider channel, answered with busy or not),
+  and the panel shows its plan card ("Prove BR-TAB again", what runs and why) before anything runs. The panel's
+  `proveIt` saves only the pieces tested; `trimEvidence` keeps each piece's newest result when the 600-record cap
+  drops old ones (the cap was there before; only the choice of what goes changed).
+  - **Correction of the 6.6 note above** ("a run of only some checks replaces the environment's results"): it was
+    only the lab's own environment. `environments()` showed this browser's records for the lab's id instead of the
+    results shipped with Spider, so a demo or lab run in the lab's environment hid every shipped result. On the
+    owner's PC the environment is the PC's own and results were always added. `mergeEnvironments` now puts the
+    shipped results underneath, marked shipped, and the drawer says where each was earned.
+- **C. Each piece's code, line by line (UI-SOURCE).** `tools/make_lego.py` resolves each piece's `src` entries
+  (`file Name`, `file a.b`, `helper op`) to file, name and line range, and the lines of each check and lab test that
+  prove it, with the first 12 hex digits of each range's SHA-256, into `lib/proof-data.js` (`--check` fails when it is
+  stale). `lib/proof.js` words them; the drawer shows "Where it lives", "What its code touches" (permissions in words,
+  helper operations) and "What proves it". Each named range opens into its lines, read from the file Chrome loaded
+  and hashed again. New self-test check `source` hashes every range again (over 400). Lab test 98zp.
+- **D. Who am I reads back more (helper 3.3.0).** New helper messages `browser.profile` (reads the browser's own
+  Preferences files, in the folder the browser was started with or the usual Chrome/Edge/Brave/Chromium folders: the
+  folder Spider was loaded from, how, its profile FOLDER name only, other Spiders loaded unpacked) and
+  `clicker.pairing` (the pairing file, whether it is a valid local pairing, since when, and whether the Clicker
+  answers; never the token). No message can steer which folders are read. Who am I adds "Loaded from", "In this
+  browser" and "Auto Clicker" (not checked when the owner switched the Clicker or the desktop off). The `files` check
+  needs both read back. Helper test `WhoAmIReadBackTests` (a made-up User Data folder with a profile display name that
+  must never appear; a fake Clicker on a free local port that must receive the token header). Lab test 98zl reads
+  Chrome's real Preferences (it waits until Chrome has written them, about 10 s after start).
+- **B. Proof you can hold (UI-PROOF).** `owner-proof.html`, `owner-proof.js`, `owner-proof.css`, `lib/checklist.js`:
+  - The checklist P00-P16 from the priority review (D19). Each requirement maps to the pieces that do it (`REQS`, my
+    reading of D19; the owner can correct it) and to every idea in IDEAS.md that cites it. `make_lego.py` reads
+    IDEAS.md into `lib/proof-data.js` (each idea's words, sources, mark, version) and a Node test holds every idea to
+    its line there. The status is computed, never typed: a red piece BLOCKS; nothing built is MISSING; VERIFIED needs
+    every piece green here and no idea open; only HP or owner ideas left is BLOCKED with that said; otherwise PARTIAL
+    with the next idea to build. NOT APPLICABLE only by the owner's press (kept on this PC; "Count it" undoes it).
+    In 6.6.1 most requirements are PARTIAL: their ideas for later versions are still open. That is the honest answer.
+  - Every check's last proof in each environment (the HP column), the HP test sheet (Who am I's build lines, then
+    the 16 HP runs of IDEAS.md section Z, each with the sign-off fields of D22 section 6 and a verdict; typed text kept
+    on this PC; print styles that print only the sheet or only the checklist), this version's answers, and a key and
+    map at the bottom.
+  - The lab's shipped evidence now also has each Prove it check's own record (timed when the lab's Prove it
+    finished, older than the per-piece whole-run records, so MILLENNIUM's colours still come from the whole run).
+  - New self-test check `checklist`: a made-up environment with four pieces passing and AI-SAW failing; the probe of
+    the page must give P15 BLOCKED by AI-SAW, and every requirement the status the rules give. Lab test 98zq (the page
+    end to end: build lines, the table, the sheet kept over a reload, printing, not applicable and back, "Prove P13
+    again" to the panel's plan). Node test `test_checklist.mjs` (9).
+- **Moved to 6.6.2 (said in IDEAS.md, not dropped):** inputs and outputs per piece (383 is partial: permissions and
+  helper operations are done), how pieces make one ability, MILLENNIUM's unfinished links dashed, the owner's
+  assembly by drag and its layout kept, a recorded failure on a piece, the Forge IDs, one health list. 396 waits for
+  the 3.3.14 source. 393 (a piece's related pieces light) has been true since 5.0 and is marked so.
+- **Nothing removed, no new limits:** no setting added, removed or changed (208). The evidence cap is the same 600.
+- **Test 24 failed once in the first full run** (a link that opens a new tab: the same test that failed once in 5.0,
+  cause unknown then because the dump showed only older log lines). This time the dump said why: when Go was
+  pressed, right after the test had opened its page and waited for it to load, Spider found no website tab it could
+  work in ("No website tab was open, so Spider opened a search page (DuckDuckGo)"), and the test AI saw DuckDuckGo
+  and finished. It passed again in order with tests 18-25 and alone. Spider looks at the active tab of the window used
+  last, then at every website tab outside its own AI window; why neither found the new tab is still not pinned. The
+  log line now says what Spider saw (how many tabs, and whether the website tabs were only in Spider's AI window), so
+  if it fails again the dump says which. The shipped evidence is from the second full run.
+- **Found in a review before release (and fixed):** the Proof page kept the environment you chose by its place in the
+  list, so a new environment appearing (the HP's first Prove it is sorted first) could switch the page to another
+  one; it now keeps it by its id, and a slower reload of the evidence never overwrites a newer one (results land in
+  bursts during Prove it). 98zq checks it. 98zq also errored once in eight runs: its wait through a page reload
+  asked the page while it was gone; that wait now treats "no page yet" as no answer yet.
+- Also: two lab tests (98zl, 98zq) read Chrome's Preferences without closing the file (a ResourceWarning only).
+- Verification (Linux lab only; nothing has run on Windows):
+  - `python -W default -m unittest tests.test_helper tests.test_spider2`, first run: 164 run in 1326 s, 1 failure (test
+    24, above), 3 skipped. A second run was stopped after 4 minutes when the review above found the Proof page bug.
+    Third run, on the final code: 164 run in 1250 s, OK, 3 skipped (no tkinter). The shipped evidence is from it.
+  - Lab evidence 6.6.1: 212 records. One per piece, from the whole run (121: 110 passed, none failed, 11 "not tested
+    here": 9 Windows-only, plus DK-NOTE and DK-CONFIG), and, new, one per Prove it check, from the lab's own Prove it
+    (91: 81 passed, 10 not run here: they need Windows). The self-test said: "Spider 6.6.1: 112 of 112 match 6.6.1's
+    list. The helper 3.3.0: 8 of 8 match"; "416 of 416 line ranges in 60 files hash as MILLENNIUM shows them"; "17
+    requirements filled from the probe's evidence, each as the rules give (P15 BLOCKED: AI-SAW failed its latest test
+    here: probe failure; P13 PARTIAL); every check's last proof: 59 checks in 2 environments; the HP test sheet: 16
+    trials, 160 fields, build lines Spider 6.6.1, helper 3.3.0".
+  - Before it: lab tests 98zo, 98zp, 98zq and 98zl together (14.5 s), OK; 98zq ten times before the fix (one error, nine
+    OK) and twice after it (OK); tests 18-25 in order and 24 alone, OK.
+  - Node 236/236 in 21 files (test_checklist 9 and test_proof 7 new; test_whoami and test_names extended); `node
+    tests/test_stability.mjs` 46 checks, 0 unmet; helper 39/39 (`WhoAmIReadBackTests` new); `node
+    tests/test_promises.mjs` 9/9 (no setting added, removed or changed); `make_lego.py --check` and `make_files.py
+    --check` ok.
+  - Pictures looked at (diag pictures, not shipped): the Proof page whole (this build, the checklist cards, every
+    check's last proof, the sheet, the answers, the key and map) and its two print layouts as PDF; they found the
+    proof table's lab column empty (the shipped results had only whole-run records: the stand-in and the per-check
+    records above came from it), the Prove again buttons wrapping, and stale pieces described too vaguely ("last tested
+    on Spider 6.6.0" now).

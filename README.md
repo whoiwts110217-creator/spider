@@ -1,6 +1,74 @@
-# Spider 6.6: the browser extension, the helper, Spider Desktop, skills, SPHERE, MILLENNIUM, LEGO, Settings and Debug
+# Spider 6.6.1: the browser extension, the helper, Spider Desktop, skills, SPHERE, MILLENNIUM, LEGO, Settings and Debug
 
 **To install it, read INSTRUCTIONS.txt.** This file is for anyone looking under the hood.
+
+## What's new in Spider 6.6.1: proof you can hold
+
+The owner wants proof to hold before the next HP test: which requirement is really done, which check last passed
+where and on which version, and a sheet to fill in at the HP.
+
+- **Proof you can hold, a page of its own.** Open it from the panel (**✓ Proof**, beside Prove it), the owner's bay
+  (the MILLENNIUM part), the Debug page or MILLENNIUM (PROOF).
+  - **Your checklist, P00 to P16** (your priority review of Dec 19). Each requirement is filled from evidence, never
+    typed in: VERIFIED only when every piece behind it passed its latest test in the environment you chose and none
+    of its ideas is left open; PARTIAL; MISSING (nothing of it is in Spider yet); BLOCKED (a piece failed its latest
+    test there, or what is left needs your HP or you); NOT APPLICABLE only when you press it (kept on this PC;
+    "Count it" undoes it). Each card has its pieces in their colours (each opens its MILLENNIUM drawer), two bars
+    (pieces proved here, ideas in Spider), the date and version of its newest test, its source (P03 in the review),
+    the ideas still open and the next one to build, and **Prove P03 again**: only its pieces' checks run, after the
+    panel shows the plan. The ideas come from IDEAS.md, read into the extension by `tools/make_lego.py` when the
+    version is made; a Node test holds every idea to its line there.
+  - **Every check's last proof, in each environment** (the HP column): a row for each of Prove it's 59 checks and a
+    column for each environment with evidence. Run Prove it on your HP and its column appears beside the lab's,
+    filled only by your HP's own runs. Each row has Prove again.
+  - **The HP test sheet:** this build's numbers filled in (Spider, helper, extension ID, files, the folder Chrome
+    loaded it from, the profile folder, browser, date), then a block for each HP trial (IDEAS.md section Z, 16
+    trials) with your sign-off fields: job, date, build, helper, profile, operator, wanted, observed, missing
+    evidence, next test, and PASS, FAIL or INCONCLUSIVE. Type into it on screen (kept on this PC until you clear it)
+    or print it and fill it by hand. **Print the HP test sheet** prints only the sheet, **Print the checklist** only
+    the checklist; buttons never print.
+  - What this version answers (its ideas from IDEAS.md), and a key and map at the bottom: what each status, colour
+    and mark means, where each part of the page comes from, tips, and the sources.
+- **Each piece's code, line by line (MILLENNIUM's drawer).** "Where it lives" gives each piece's file, the name,
+  the lines and the first 12 hex digits of their SHA-256, made by `tools/make_lego.py` from the code itself (into
+  `lib/proof-data.js`; `--check` says when it is stale). Each named range opens into its lines, read from the file
+  Chrome loaded and hashed again. Under it: what its code touches (each permission in words, the helper
+  operations) and what proves it (its Prove it check and its lab tests, with their lines).
+  - New self-test check `source`: every line range MILLENNIUM shows (over 400) is read again from the files Chrome
+    loaded and hashed again.
+- **Prove one piece again (MILLENNIUM's drawer).** "Prove this piece again" runs only the checks that cover it, with
+  the checks they need brought along first (a page check needs the tab check, "views" needs the whole task, a replay
+  needs the learned task), after the panel shows the plan. It adds to the environment's results: each piece keeps
+  its newest result, and every piece not tested keeps the one it has.
+  - Fixed from 6.6: a run in the lab's own environment (a lab run, a demo) hid the results shipped with Spider. They
+    now stay underneath, marked "from the lab run shipped with Spider"; your own runs say "run in this browser".
+  - Up to 600 results per environment, as before; now each piece's newest result always stays when old ones go.
+- **Who am I reads back more** (helper 3.3.0): the folder the browser loaded Spider from and how ("loaded
+  unpacked"), the profile folder (never the profile's name), other Spiders loaded in that browser (with a warning
+  when one is switched on), and the Auto Clicker's pairing: its file, its local address, since when, whether it
+  answers and what it is doing (never its token). The helper reads them from the browser's own profile files and
+  the Clicker's pairing file; nothing leaves the PC. With "Auto Clicker" or "Windows desktop control" switched off
+  (Settings, What Spider may use), the Clicker is not checked.
+  The `files` check now also needs both read back.
+- **The lab's own results** now ship each Prove it check's record as well as each piece's whole-run record, so the
+  Proof page's lab column shows each check (MILLENNIUM's colours still come from the whole run).
+- **When no website tab is open,** the log now says what Spider saw before it opens a search page: "No website tab
+  was open (3 tabs open, none of them a website), so Spider opened a search page (DuckDuckGo) to start from." (The
+  lab's test 24 met this once in 5.0 and once in 6.6.1 right after opening its page: see WORKLOG.)
+- **New on the Lego map:** UI-SOURCE (each piece's code, line by line), UI-AGAIN (prove one piece again), UI-PROOF
+  (Proof you can hold). New self-test checks: `source`, `checklist`. 131 pieces, 59 self-test checks.
+- **Nothing removed, no new limits:** no setting added, removed or changed (208 settings). `node tests/test_promises.mjs`
+  passes.
+- **Checked (Linux lab only; nothing 6.x has run on Windows):** the full lab, `python -W default -m unittest
+  tests.test_helper tests.test_spider2`, 164 run in 1250 s, OK, 3 skipped (no tkinter), on the final code (the first
+  full run failed test 24 once: see WORKLOG). Lab evidence: 212 records: one per piece (121: 110 passed, none failed,
+  11 not tested here: 9 Windows-only, plus DK-NOTE and DK-CONFIG) and, new, one per Prove it check (91: 81 passed, 10
+  not run here: they need Windows). Node 236/236 in 21 files; `node tests/test_stability.mjs` 46 checks, 0 unmet;
+  helper 39/39; `make_lego.py --check` and `make_files.py --check` ok; `node tests/test_promises.mjs` 9/9. Lab tests
+  98zo (prove one piece again), 98zp (each piece's code) and 98zq (Proof you can hold) are new; 98zl (Who am I) now
+  reads the profile and the Clicker's pairing. The zip is tested unpacked before it is sent (see WORKLOG).
+- Versions: Spider 6.6.1; the helper 3.3.0 (new: `browser.profile` and `clicker.pairing`); Spider Desktop 1.2.3 as
+  in 6.5.
 
 ## What's new in Spider 6.6: one Spider
 

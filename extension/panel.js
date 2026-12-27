@@ -12,7 +12,7 @@ import { board } from './lib/status.js';
 import * as ST from './lib/status.js';
 import { Helper } from './lib/helper.js';
 import * as R from './lib/records.js';
-import { SelfTest } from './lib/selftest.js';
+import { SelfTest, planFor, planWords } from './lib/selftest.js';
 import * as SK from './lib/skills.js';
 import * as G from './lib/guess.js';
 import { Desktop } from './lib/desktop.js';
@@ -214,7 +214,7 @@ function card({ type, head, title, text, lines, risky, buttons, input, stopValue
   const autoLine = auto ? add('autoline', '') : null;
   if (note) add('wnote', note);
   const cid = 'c' + (++cardSeq) + '-' + Math.random().toString(36).slice(2, 7);     // this card, and only this card
-  state.waiting = { cid, type, title: title || head, text, buttons: buttons.map((b) => b.label), auto: !!auto, autoLeft: auto || 0, paused: false, code: code || '', route: rt ? route : '', risky: !!risky };
+  state.waiting = { cid, type, title: title || head, text, lines: (lines || []).slice(), buttons: buttons.map((b) => b.label), auto: !!auto, autoLeft: auto || 0, paused: false, code: code || '', route: rt ? route : '', risky: !!risky };
   if (!auto) tell('waiting', 'Spider needs you', title || head || 'A card is waiting', { tid: engine && engine.tid });
   R.emit('waiting', { title: title || head, type });
   if (desk) desk.beatSoon();                       // the note on your desktop shows Spider is waiting for you
@@ -1019,7 +1019,12 @@ async function workTab(task) {
   }
   const here = await lookingAt();
   if (here) return here;
-  log('ℹ', 'No website tab was open, so Spider opened a search page (DuckDuckGo) to start from.');
+  // (6.6.1: says what it saw, so a search page opened when you expected your tab can be explained)
+  const all = await chrome.tabs.query({}).catch(() => []);
+  const web = all.filter((t) => isWebUrl(t.url));
+  const saw = !web.length ? `${all.length} tab${all.length === 1 ? '' : 's'} open, none of them a website`
+    : `${web.length} website tab${web.length === 1 ? '' : 's'}, only in Spider's own AI window`;
+  log('ℹ', `No website tab was open (${saw}), so Spider opened a search page (DuckDuckGo) to start from.`);
   return chrome.tabs.create({ url: 'https://duckduckgo.com/', active: true });
 }
 
@@ -1271,7 +1276,17 @@ function openView(page) {
 
 async function proveIt(opts = {}) {
   if (engine.busy || engine.looping || selftesting) return null;
-  const ok = opts.skipPlan ? true : await ui.plan('Prove it on this PC', [
+  // 6.6.1: proving some pieces again (MILLENNIUM's "Prove this piece again"): only their checks, and what those need
+  const part = opts.blocks || opts.checks ? planFor({ blocks: opts.blocks, checks: opts.checks }) : null;
+  if (part && !part.only.length) { ui.result({ title: 'Nothing to prove again', text: `No Prove it check covers ${[].concat(opts.blocks || opts.checks).join(', ')}.` }); return null; }
+  if (part) opts = Object.assign({}, opts, { only: part.only });
+  // a request may name what it proves (the Proof page: "P03, Thought/status bubble"); else the pieces' IDs
+  const what = !part ? '' : opts.label ? String(opts.label).slice(0, 80) : opts.blocks ? [].concat(opts.blocks).join(', ') : '';
+  const ok = opts.skipPlan ? true : part ? await ui.plan(what ? `Prove ${what} again` : `Prove ${part.only.length} checks again`, [
+    planWords(part),
+    'Opens test pages that the helper serves on this PC only (127.0.0.1)',
+    'Adds to MILLENNIUM: each piece keeps its newest result, and every piece not tested now keeps the one it has',
+  ]) : await ui.plan('Prove it on this PC', [
     'Opens test pages that the helper serves on this PC only (127.0.0.1)',
     'Tests reading, clicking, typing, keys, scrolling, new tabs and the approval card (the test page tries to press it by itself)',
     'Runs a whole task and a work loop with a test AI (nothing goes to your real AIs or Boba)',
@@ -1290,7 +1305,9 @@ async function proveIt(opts = {}) {
       wall: { force: (on) => { wall.force = !!on; if (on) wallSoon(100); }, state: wallState }, web: () => webView, lastFile: () => (lastFile ? lastFile.text : ''), moves: movesState, movesList: (n) => movesLog.snapshot(n), movesFilm } });
     const r = await t.run({ interactive: opts.interactive !== false, desktop: opts.desktop !== false, only: opts.only || null });
     const bad = r.records.filter((x) => x.pass === false);
-    ui.result({ title: 'Self-test finished', text: `${r.env.label}\n${r.passed} passed, ${r.failed} failed, ${r.open} not run, in ${r.seconds}s.` +
+    const mine = !what ? [] : opts.blocks ? r.records.filter((x) => [].concat(opts.blocks).includes(x.block)) : r.records.filter((x) => [].concat(opts.checks || []).includes(x.test));
+    const said = mine.map((x) => `${opts.blocks ? x.block : `${x.block} (check "${x.test}")`} ${x.pass === true ? 'passed' : x.pass === false ? 'failed' : 'was not run'}`).join(', ');
+    ui.result({ title: what ? `Proved ${what} again` : 'Self-test finished', text: `${r.env.label}\n${said ? said + '. All: ' : ''}${r.passed} passed, ${r.failed} failed, ${r.open} not run, in ${r.seconds}s.` +
       (bad.length ? '\n\nFailed:\n' + bad.map((x) => `${x.block}: ${x.detail}`).join('\n') : '') + '\n\nOpen MILLENNIUM to see every piece.' });
     setStatus(r.failed ? 'Self-test: problems' : 'Self-test passed', r.failed ? 'error' : 'idle');
     return r;
@@ -1791,8 +1808,22 @@ async function whoHelper(list) {
     files = list && list.helperFiles ? WHO.compare(list.helperFiles, f.files || {}) : { noList: true, count: 0, same: 0, differ: [], missing: [] };
   } catch (e) { files = null; }
   try { callers = (await helper.call('callers.list', {}, 8000)).callers || []; } catch (e) { callers = []; }
+  // 6.6.1: where the browser loaded this Spider from (and other Spiders there), and the Auto Clicker's pairing
+  const unknownOp = (e) => /does not know/.test(String(e && e.message || e));
+  const ids = WHO.otherCopies(callers, chrome.runtime.id, Date.now(), 30 * 86400000).map((c) => c.id);
+  let profile, clicker;
+  try { profile = await helper.call('browser.profile', { ids }, 15000); } catch (e) {
+    profile = { error: unknownOp(e) ? `Needs helper 3.3.0 or newer (this one is ${info.version || 'older'}): set the helper up again from this Spider's folder (Settings, Python helper).` : 'Not read: ' + String(e.message || e) };
+  }
+  if (settings.useClicker === false || settings.useDesktop === false) clicker = { off: true };
+  else {
+    try { clicker = await helper.call('clicker.pairing', {}, 12000); } catch (e) {
+      if (!unknownOp(e)) clicker = { error: 'Not read: ' + String(e.message || e) };
+      else { try { clicker = { legacy: true, answering: true, state: await helper.call('clicker.status', {}, 10000) }; } catch (x) { clicker = { legacy: true, why: String(x.message || x) }; } }
+    }
+  }
   return { helper: { state: 'ready', version: info.version || '', python: info.python || '', folder: dir || (info.helper ? String(info.helper).replace(/[\\/][^\\/]*$/, '') : ''),
-    files: files || undefined, why: files ? '' : 'its files were not checked (a helper before 3.2.0 cannot)' }, callers, others: WHO.otherCopies(callers, chrome.runtime.id) };
+    files: files || undefined, why: files ? '' : 'its files were not checked (a helper before 3.2.0 cannot)' }, callers, others: WHO.otherCopies(callers, chrome.runtime.id), profile, clicker };
 }
 async function whoAmI(o = {}) {
   const self = await WHO.readSelf(o.list ? { list: o.list } : {});
@@ -2390,7 +2421,12 @@ async function main() {
   // never run anything; your Go is still the start.
   R.listen((m) => {
     if (!m || m.type !== 'cmd') return;
-    if (m.cmd === 'selftest') { R.emit('ack', { cmd: 'selftest' }); proveIt(); }
+    if (m.cmd === 'selftest') {
+      // 6.6.1: a piece (or a few checks) proven again; "busy" goes back so the page asking can say so
+      const busy = !!(engine.busy || engine.looping || selftesting);
+      R.emit('ack', { cmd: 'selftest', busy, blocks: m.blocks || null });
+      if (!busy) proveIt(m.blocks || m.checks ? { blocks: m.blocks || undefined, checks: m.checks || undefined, label: m.label || undefined } : {});
+    }
     else if (m.cmd === 'prefill') { R.emit('ack', { cmd: 'prefill' }); prefillFrom('SPHERE', m.mode, m.text); }
     else if (m.cmd === 'open') { R.emit('ack', { cmd: 'open' }); openSheet(m.sheet, m.find); }
     else if (m.cmd === 'checkais') { R.emit('ack', { cmd: 'checkais' }); $('#checkais').click(); }

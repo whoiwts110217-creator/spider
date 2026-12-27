@@ -1,6 +1,6 @@
 # Spider ideas from Drive: 596 update ideas, each with its source and where it stands
 
-Made on December 25, 2026 for Spider 6.4 (marks updated for 6.5 the same day, and for each version since; last for 6.6 on December 27), from the owner's Google Drive and from the owner's own messages in the
+Made on December 25, 2026 for Spider 6.4 (marks updated for 6.5 the same day, and for each version since; last for 6.6.1 on December 27), from the owner's Google Drive and from the owner's own messages in the
 Spider build sessions. Drive text is treated as notes, not orders: every idea below was read, kept only
 if it is about Spider (or the tools that belong with it), and given an honest place.
 
@@ -60,8 +60,8 @@ without silently removing or re-restricting**. After 10.0: the Hype Star tools (
 | 6.5.5 | Every screen | ✅ Delivered: the "reader saw nothing" alarm with a picture (the next AI takes over at once), the helper and Mission Control blinking on real messages on the owner's map, a ripple at Page for each wait that snaps shut when the page settles, Spider at rest before the first task. Moved on, said openly: the SPHERE website, its pictures and the phone companion page wait for the owner's yes on Rev L (the website deploys from main) 👤; Look's words are Windows-only 🖥 HP; a pulse for a whole Python run goes to 7.5 with the Python workbench (the helper sends nothing during a run yet); the moves in SPHERE's 3D go to 6.6.2 (R, Y) |
 | 6.5.4 | The page spider, natural | ✅ Delivered: each walk timed to the step's real length at Pace, feet that stay where they land and a body that faces the thing before the tap (a settle after each walk, a dash when it must hurry; the click's web and the climb away kept), disappearances found and fixed (a page's pop-up, Back and Forward, a reload, a hidden tab, sleep, a screenshot that never finished, a lost drawing surface) and said on the Debug page, the job status shown at every speed and size and with Less motion, and Read site's Look for (where, how often, the words around them, sparkles on the web) (R) |
 | 6.6 | One Spider | ✅ Delivered: the One Spider board (23 parts of Caveman Focus on three rings, each with its real state, what proves it, where that comes from and the next step; a part blinks only when it really talks to Spider; the owner's ★ order of assembly), "Who am I" (every loaded file checked against the release's list, the helper's files, other Spider copies), MILLENNIUM's Needs work view with each piece's next repair and its pieces changing colour live during Prove it, one swarm task stopped on its own, no one's name in Spider's files. Moved to 6.6.1 and 6.6.2, said openly: the owner checklist, proof pages and HP test sheets; who owns input; a cut-off task drawn grey (K, D, S, T, O) |
-| 6.6.1 | Proof you can hold | Moved here from 6.6: the owner checklist P00–P16 filled from evidence, a proof page per tool, the printable HP test sheet, the HP column; each piece's source lines, hash, inputs, outputs and permissions, how pieces make one ability, a recorded failure on a piece, the owner's layout of pieces kept; Who am I adds the browser profile and the Clicker's pairing; one health list (O, T, Z); seen in the 6.6 demo: "prove this piece again" adds to an environment's results instead of replacing them, and brings the "tab" check along with any page check |
-| 6.6.2 | Everything connected | Moved here from 6.6: SPHERE's kinds of node and relationship (Caveman Focus, missions, a breadcrumb back) and its moves in 3D; a cut-off task drawn grey with its Resume knot; who owns input and where a command will go; pause one task alone; site health from a read; each part's folder and owner on One Spider (S, B, AB, K) |
+| 6.6.1 | Proof you can hold | ✅ Delivered: Proof you can hold, a page of its own (your checklist P00–P16 filled from evidence, each VERIFIED, PARTIAL, MISSING, BLOCKED or NOT APPLICABLE only when you say so; every check's last proof in each environment, the HP column; the printable HP test sheet with this build's numbers); each piece's code line by line with a hash, opening into its lines, and Prove it's "source" check hashing them again; prove one piece, one requirement or one check again, adding to an environment's results and bringing the checks they need; Who am I reads back the folder the browser loaded Spider from, its profile folder, other Spiders in that browser and the Auto Clicker's pairing (helper 3.3.0). Moved to 6.6.2: inputs and outputs per piece, how pieces make one ability, MILLENNIUM's unfinished links dashed, the owner's assembly by drag and its layout kept, a recorded failure on a piece, the Forge IDs, one health list |
+| 6.6.2 | Everything connected | Moved here from 6.6: SPHERE's kinds of node and relationship (Caveman Focus, missions, a breadcrumb back) and its moves in 3D; a cut-off task drawn grey with its Resume knot; who owns input and where a command will go; pause one task alone; site health from a read; each part's folder and owner on One Spider (S, B, AB, K); moved from 6.6.1: inputs and outputs per piece, how pieces make one ability, MILLENNIUM's unfinished links dashed, the owner's assembly by drag and its layout kept, a recorded failure on a piece, the Forge IDs, one health list (T, J) |
 | 6.7 | The cockpit | Gears beside every control, the status bubble, the action rail and continuity strip, a changes log (G, C, AC) |
 | 6.8 | Brains you add | Add, test, assign, switch off and remove a brain; health, tools and cost before switching (H, M) |
 | 6.9 | The inbox | An owner-chosen command inbox with sender check, expiry, duplicate guard and receipt; duplicate and no-progress stops as new switches (Q, J) |
@@ -131,7 +131,7 @@ value and its effect instead, and never lowers it.
 45. Stop during movement on the HP: Old option stays, no "Details shown", STOPPED, no click in Silk. *D22, MC, WC* 🖥 HP (the /shifty fixture is in the lab)
 46. A normal-click control run on a fresh page before the Stop trial. *MC* 🖥 HP
 47. Record movement start, Stop time, state and click log for each Stop trial. *MC* 🟡 6.5.1 (the Stop timing: from STOP to the end, in the light and on the Debug page; a log of Stop trials 🔜)
-48. Mark each trial PASS, FAIL or INCONCLUSIVE, and say what evidence is missing. *MC, D22 P16* 🔜 9.5
+48. Mark each trial PASS, FAIL or INCONCLUSIVE, and say what evidence is missing. *MC, D22 P16* 🟡 6.6.1 (the HP test sheet: PASS, FAIL or INCONCLUSIVE and the missing evidence for each trial ✅; Spider marking its own runs 🔜 9.5)
 49. Stop persists through a crash: a stopped job never resumes by itself. *D19 P11, WC (host 0.56)* 🟡 (held after reopening; crash test 🔜 7.0)
 50. Stop from either view (panel or desktop note) stops the same job. *D22 P04* 🟡 (desktop note Stop reaches the panel; one queue 🔜 7.0, with the engine that runs without the panel)
 51. Reconnect without repeating jobs or opening duplicate controls. *D22 P04* 🔜 7.0
@@ -172,7 +172,7 @@ value and its effect instead, and never lowers it.
 80. The 1.3.0 shortcut / 1.2.2 map mismatch shown as a version conflict, not hidden. *WC* ✅ 6.6 (One Spider: Spider Unified's part says 1.3.0 and that its map says 1.2.2, a version conflict)
 81. Mission Control host 0.56.0 (register says 0.54.0) shown with both numbers. *WC, D22 P12* ✅ 6.6 (One Spider: host 0.56.0 and the register's 0.54.0, and on each check the version its page names)
 82. A version badge alone proves nothing: show the loaded folder, extension ID and helper together. *C631, SH* ✅ 6.6 (Who am I: the ID, how it was loaded, the helper and its folder, every file checked against the release's list; Chrome does not tell an extension its own folder, so the files' fingerprints stand in for it)
-83. Read back profile, loaded extension path and ID, host, helper and Clicker pairing before a test. *SH* 🟡 (one Who am I card ✅ 6.6: the ID, the files, the helper and its folder; the browser profile and the Clicker's pairing 🔜 6.6.1)
+83. Read back profile, loaded extension path and ID, host, helper and Clicker pairing before a test. *SH* ✅ 6.6.1 (one Who am I card: the ID, the files, the helper and its folder since 6.6; the folder the browser loaded it from, its profile folder, other Spiders in that browser and the Clicker's pairing since 6.6.1; the host is in the environment's name)
 84. Detect two Spider copies loaded at once (3.0.0 and 4.0.1 were both seen) and say which is live. *OD* ✅ 6.6 (the helper keeps each Spider copy that calls it; the panel and Who am I say so when two called within 15 minutes)
 85. Chrome or Edge, any profile: Spider does not depend on one dedicated profile. *RH* ✅ 4.x
 
@@ -275,7 +275,7 @@ value and its effect instead, and never lowers it.
 164. Persist Stop through crashes. *D22 P11* 🟡 (stopped tasks stay held; crash test 🔜 7.0)
 165. Resume only eligible work after reconnect, and show which items are eligible. *D22 P11, §5* 🔜 7.0
 166. A bounded endurance test: productive time, idle time, interventions. *D22 P11, P15* 🔜 7.0
-167. Health-check each worker (panel, helper, desktop note, readers). *D19 P11* 🟡 (helper and Mission Control checks; the helper's own files in Who am I ✅ 6.6; one health list 🔜 6.6.1)
+167. Health-check each worker (panel, helper, desktop note, readers). *D19 P11* 🟡 (helper and Mission Control checks; the helper's own files in Who am I ✅ 6.6; one health list 🔜 6.6.2, moved from 6.6.1)
 168. Checkpoint long tasks so a restart continues from the last good step. *D19 P11* 🟡 (task-in-progress record; step-level continue 🔜 7.0)
 169. Respect storage, CPU and RAM limits, shown as numbers. *D19 P11, P14* 🔜 7.0
 170. Work with the panel closed (the engine in the background). *NOT_BUILT list* 🔜 7.0
@@ -373,16 +373,16 @@ value and its effect instead, and never lowers it.
 246. Pass, fail, blocked or inconclusive on every check, with the regression result attached. *D22 P16* 🟡 (lab.json; owner checks 🔜 9.5)
 247. Prior entries are preserved (append-only). *D22 P16, D19 P16* ✅ 4.x (ledger is append-only)
 248. A compact summary with drill-down to details. *D22 P16, D19 P16* ✅ 5.0 (result card + ledger + Debug)
-249. VERIFIED / PARTIAL / MISSING / BLOCKED / NOT APPLICABLE for each owner requirement P00–P16. *D19 P16* 🔜 6.6.1 (an owner checklist page in the bay, filled from evidence)
-250. Each requirement links to its source location and its dated test. *D19 P16* 🔜 6.6.1
+249. VERIFIED / PARTIAL / MISSING / BLOCKED / NOT APPLICABLE for each owner requirement P00–P16. *D19 P16* ✅ 6.6.1 (Proof you can hold: the checklist filled from evidence, opened from the panel, the bay, Debug and MILLENNIUM)
+250. Each requirement links to its source location and its dated test. *D19 P16* ✅ 6.6.1 (each requirement names its place in D19 and the date and version of its newest test)
 251. A dispatch, an open window or a heartbeat alone never closes a task. *OD* ✅ 5.x (DONE needs proof on the page)
 252. Record the action result, the observed effect and a useful failure reason. *OD* ✅ 5.x
 253. Keep older assemblies and conflicting versions for recovery. *OD* ✅ (backups; old zips kept)
 254. One receipt per job, the same in the panel, the ledger, the phone, SPHERE and Mission Control. *SSM, D22 §1* 🔜 9.5
 255. A receipt you can open from the phone alert. *D22 §1 ("a receipt you can trust")* 🔜 9.5
-256. A sign-off sheet per HP test: job, date, build, helper, profile, operator, wanted, observed, missing, next test. *D22 §6* 🔜 6.6.1 (printable from the bay)
+256. A sign-off sheet per HP test: job, date, build, helper, profile, operator, wanted, observed, missing, next test. *D22 §6* ✅ 6.6.1 (the HP test sheet on the Proof page: a block per trial, printed on its own)
 257. Evidence for a simulator never shown as evidence for the HP. *SSM §3, FG* ✅ 5.0 (lab.json says "lab")
-258. Show the environment where each GREEN was earned. *SSM §3* 🟡 (lab only today; HP column 🔜 6.6.1)
+258. Show the environment where each GREEN was earned. *SSM §3* ✅ 6.6.1 (the Proof page: every check's last proof in each environment, the HP's beside the lab's)
 259. Proof pictures (before and after) saved with the receipt, off as Spider ships. *SSM §8 (evidence)* 🔜 9.5
 260. "Find evidence of the result" from the mission box in one tap. *OD (north star)* 🟡 (result card links the ledger; one-tap open 🔜 6.7)
 
@@ -524,25 +524,25 @@ everywhere.
 377. RED means a known failure or blocker. *SSM §3* ✅ 5.0
 378. GRAY means no code yet. *SSM §3* ✅ 5.0
 379. A simulator GREEN never silently becomes an HP GREEN. *SSM §3* ✅ 5.0 (one environment column today)
-380. An HP column next to the lab column, filled only by HP evidence. *SSM §3, FG* 🔜 6.6.1
-381. Each piece shows name, ID, behaviour, source reference, dependencies, status, evidence, version, environment and repair notes. *SSM §3, RH, FG* 🟡 (all but source lines and hash 🔜 6.6.1)
-382. Source file, symbol and line range, with a short code excerpt and hash. *RH, FG* 🔜 6.6.1 (make_lego.py can read these)
-383. Inputs, outputs, side effects and permissions per piece. *RH, FG* 🔜 6.6.1
-384. A standalone acceptance test named on each piece. *RH, FG* ✅ 5.0 (self-test or lab test per piece)
+380. An HP column next to the lab column, filled only by HP evidence. *SSM §3, FG* ✅ 6.6.1 (the Proof page: one column per environment; the HP's fills only from the HP's own runs)
+381. Each piece shows name, ID, behaviour, source reference, dependencies, status, evidence, version, environment and repair notes. *SSM §3, RH, FG* ✅ 6.6.1 (source lines and hash added to the drawer)
+382. Source file, symbol and line range, with a short code excerpt and hash. *RH, FG* ✅ 6.6.1 (MILLENNIUM's drawer: file, name, lines and hash; each opens into its lines, hashed again)
+383. Inputs, outputs, side effects and permissions per piece. *RH, FG* 🟡 6.6.1 (what its code touches: permissions and helper operations ✅; inputs and outputs 🔜 6.6.2)
+384. A standalone acceptance test named on each piece. *RH, FG* ✅ 5.0 (self-test or lab test per piece; named with their lines in the drawer since 6.6.1)
 385. The next repair action written on a RED piece. *RH, FG* ✅ 6.6 (the next repair on each red piece and in its drawer)
 386. Unexplained or unclear behaviour marked RED rather than guessed. *FG* ✅ (the honest-limits rule)
 387. Keep proven small utilities whole; do not split them into meaningless parts. *FG, RH* ✅ (pieces are behaviours)
-388. Owner assembly: the owner drags pieces into a capability and sees what is missing. *SSM, FG* 🔜 6.6.1
-389. Unfinished connections stay visibly unresolved (dashed). *SSM §5 visual* 🟡 (One Spider draws the parts not joined yet dashed ✅ 6.6; MILLENNIUM's unfinished links 🔜 6.6.1)
-390. Show how several pieces make one finished ability (Browser Interaction = detect, tab, inspect, target, act, verify). *SSM §5 visual* 🔜 6.6.1
-391. A working single piece is shown apart from a finished end-to-end ability. *SSM §5 visual* 🔜 6.6.1
+388. Owner assembly: the owner drags pieces into a capability and sees what is missing. *SSM, FG* 🔜 6.6.2 (moved from 6.6.1)
+389. Unfinished connections stay visibly unresolved (dashed). *SSM §5 visual* 🟡 (One Spider draws the parts not joined yet dashed ✅ 6.6; MILLENNIUM's unfinished links 🔜 6.6.2, moved from 6.6.1)
+390. Show how several pieces make one finished ability (Browser Interaction = detect, tab, inspect, target, act, verify). *SSM §5 visual* 🔜 6.6.2 (moved from 6.6.1)
+391. A working single piece is shown apart from a finished end-to-end ability. *SSM §5 visual* 🔜 6.6.2 (moved from 6.6.1)
 392. Click a block: the exact explanation of its colour. *SSM §5 visual* ✅ 5.0
-393. Select a piece: its related pieces light. *SSM §5 visual* 🔜 6.6.1
+393. Select a piece: its related pieces light. *SSM §5 visual* ✅ 5.0 (selecting a piece lights what it needs and what it unlocks: its chain)
 394. Inspect a red piece: what failed, what was tested, which dependency. *SSM §9 D* ✅ 6.6 (the drawer says what failed and its next repair names the failing piece it stands on)
-395. Map the Forge candidate IDs (SP-MOUSE, SP-CHROME, SP-SAFE, SP-LEDGER) to pieces with no duplicates. *FG* 🔜 6.6.1
-396. The 1,289-node source inventory of 3.3.14 joined as GRAY or YELLOW pieces where they are still wanted. *FG, OD* 👤 (needs the 3.3.14 source) 🔜 6.6.1
-397. A layout export so the owner's arrangement of pieces is saved. *FG (visual owner puzzle)* 🔜 6.6.1
-398. Recorded failure replays on pieces (what the failure looked like). *FG* 🔜 6.6.1
+395. Map the Forge candidate IDs (SP-MOUSE, SP-CHROME, SP-SAFE, SP-LEDGER) to pieces with no duplicates. *FG* 🔜 6.6.2 (moved from 6.6.1)
+396. The 1,289-node source inventory of 3.3.14 joined as GRAY or YELLOW pieces where they are still wanted. *FG, OD* 👤 (needs the 3.3.14 source; planned for the version after it arrives)
+397. A layout export so the owner's arrangement of pieces is saved. *FG (visual owner puzzle)* 🔜 6.6.2 (moved from 6.6.1)
+398. Recorded failure replays on pieces (what the failure looked like). *FG* 🔜 6.6.2 (moved from 6.6.1)
 399. A piece's colour changes live when its self-test runs. *SSM §5* ✅ 6.6 (each piece the moment its test finishes; the piece being tested is outlined)
 400. "Spider, show me which parts of you aren't working" opens MILLENNIUM filtered to RED and YELLOW. *SSM §1 (7)* ✅ 6.6 (the panel answers in one line and opens the Needs work view; never sent as a task)
 
@@ -646,12 +646,12 @@ Each idea here is a check or a display. **None lowers a value the owner chose.**
 481. Other providers: each adapter verified on its own; a saved name proves no connection. *D22 §4* 🔜 6.8
 482. SkyDive kept out of baseline testing (trial paused by the owner). *D22 §4* ✅ (not in Spider)
 483. Phone companion: status and owner controls for the same HP queue; revocation and offline tested. *D22 §4* 🟡 (phone control ✅ 6.0; revocation test 🔜 6.9)
-484. A proof page in the bay listing each tool, its last proof and its date. *D22 §4* 🔜 6.6.1
-485. Each proof is one click to rerun on the lab fixtures. *D22 §4* ✅ 5.0 (self-tests by piece)
+484. A proof page in the bay listing each tool, its last proof and its date. *D22 §4* ✅ 6.6.1 (Proof you can hold: every check's last proof and its date, in each environment)
+485. Each proof is one click to rerun on the lab fixtures. *D22 §4* ✅ 5.0 (self-tests by piece; one piece, one requirement or one check alone since 6.6.1)
 
 ## Z. HP acceptance runs (what the owner will run at 10.0)
 
-486. Read back profile, extension path and ID, host, helper version and Clicker pairing first. *SH* 🟡 (Who am I ✅ 6.6: the ID, the files, the helper and its folder; the browser profile and the Clicker's pairing 🔜 6.6.1)
+486. Read back profile, extension path and ID, host, helper version and Clicker pairing first. *SH* ✅ 6.6.1 (Who am I: the ID, the files, the helper and its folder since 6.6; the loaded folder, its profile folder and the Clicker's pairing since 6.6.1; the host is in the environment's name)
 487. Check the nested folder C:\Spider2\Spider2 and keep the existing install. *SH, OD* ✅ (README says unzip to a new folder)
 488. Open a fresh Notepad and type the exact test sentence from the HP plan; verify the window and the exact text. *SH, OD* 🖥 HP
 489. Open Windows Storage without changing anything; time queueing, each AI wait, the local action and the result. *SH* 🖥 HP
@@ -665,7 +665,7 @@ Each idea here is a check or a display. **None lowers a value the owner chose.**
 497. Missing timing evidence makes a Stop trial inconclusive, not passed. *D22 §1* ✅ (rule)
 498. Extend runtime only after Stop, one job and cold start pass. *D22 §1* ✅ (order kept in the ledger)
 499. Compare resource use with vision on and off on the two-processor HP. *OD* 🖥 HP
-500. A printable HP test sheet generated by Spider with the right build numbers filled in. *D22 §6* 🔜 6.6.1
+500. A printable HP test sheet generated by Spider with the right build numbers filled in. *D22 §6* ✅ 6.6.1 (Proof you can hold: Spider, helper, ID, files, loaded from, profile folder, browser and date filled in)
 501. Run the lab's own self-tests on the HP from the bay (no fixtures needed for the offline ones). *DM* ✅ 5.0 (self-tests in the panel)
 
 ## AA. Desktop and Windows hands

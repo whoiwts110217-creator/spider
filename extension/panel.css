@@ -96,8 +96,9 @@ header .ver {
 #views .v-mill { --vc: var(--cf-gold); }
 #views .v-lego { --vc: var(--cf-teal); }
 #views .v-py { --vc: var(--cf-cyan); }
+#views .v-proof { --vc: var(--cf-green); }
 #views .prove {
-  grid-column: 1 / -1; font-weight: 700; font-size: .82rem; padding: .42rem;
+  grid-column: 1 / 4; font-weight: 700; font-size: .82rem; padding: .42rem;
   background: linear-gradient(90deg, color-mix(in srgb, var(--cf-green) 22%, transparent), color-mix(in srgb, var(--cf-teal) 14%, transparent));
   border-color: color-mix(in srgb, var(--cf-green) 50%, transparent); color: var(--cf-green);
 }

@@ -44,7 +44,7 @@ export const LAYERS = [
  {
   "id": "proof",
   "name": "Proof",
-  "about": "The tests that prove each piece works, and the rules that turn results into colours."
+  "about": "The tests that prove each piece works, and the rules that turn results into colours. Since 6.6.1, each piece's code line by line, proving one piece again, and your checklist P00-P16 filled from evidence."
  },
  {
   "id": "look",
@@ -54,7 +54,7 @@ export const LAYERS = [
  {
   "id": "views",
   "name": "What you see",
-  "about": "The panel you work in, and the map, the board, the Python workbench and this Lego manual."
+  "about": "The panel you work in, and the map, the board, the Python workbench and this Lego manual. Since 6.6.1, Proof you can hold: the checklist, every check's last proof and the HP test sheet."
  }
 ];
 
@@ -87,6 +87,7 @@ export const FILES = [
    "extension/lib/skills.js",
    "extension/lib/tab.js",
    "extension/lib/web-memory.js",
+   "extension/millennium.js",
    "extension/panel.js",
    "extension/sphere.js",
    "extension/sw.js",
@@ -131,13 +132,14 @@ export const FILES = [
   "path": "extension/lib/records.js",
   "name": "records.js",
   "layer": "foundation",
-  "lines": 201,
+  "lines": 212,
   "role": "What Spider keeps on this PC besides silk: * tool records: tools and skills Spider found, how to run them, and the proof that they worked (Found -> Understood -> Available -> Tested -> Reusable) * evidence: which capabil",
   "snaps": [
    "extension/lib/util.js"
   ],
   "holds": [
    "extension/debug.js",
+   "extension/lib/again.js",
    "extension/lib/bay.js",
    "extension/lib/desktop.js",
    "extension/lib/engine-actions.js",
@@ -151,6 +153,7 @@ export const FILES = [
    "extension/lib/skills.js",
    "extension/lib/status.js",
    "extension/millennium.js",
+   "extension/owner-proof.js",
    "extension/panel.js",
    "extension/sphere.js",
    "extension/workbench.js"
@@ -158,7 +161,8 @@ export const FILES = [
   "bricks": [
    "AG-RECOVER",
    "TL-RECORD",
-   "TL-STAGES"
+   "TL-STAGES",
+   "UI-AGAIN"
   ]
  },
  {
@@ -414,7 +418,6 @@ export const FILES = [
    "SET-POLICY",
    "SET-SITES",
    "SET-PRACTICE",
-   "DBG-TRAIL",
    "FAST-SETTLE",
    "FAST-PLAN",
    "FAST-EXPECT",
@@ -621,7 +624,9 @@ export const FILES = [
   "role": "The list of starter skills, their groups, and skills merged into others.",
   "snaps": [],
   "holds": [],
-  "bricks": []
+  "bricks": [
+   "SKL-PACK"
+  ]
  },
  {
   "path": "extension/lib/schedule.js",
@@ -739,7 +744,7 @@ export const FILES = [
   "path": "helper/spider_helper.py",
   "name": "spider_helper.py",
   "layer": "helper",
-  "lines": 1863,
+  "lines": 1983,
   "role": "Spider helper -- the part of Spider that runs on your PC.",
   "snaps": [
    "helper/selftest_fixtures.py",
@@ -928,6 +933,7 @@ export const FILES = [
    "extension/lib/helper.js",
    "extension/lib/local-ai.js",
    "extension/lib/settings-store.js",
+   "extension/owner-proof.js",
    "extension/panel.js",
    "extension/settings.js"
   ],
@@ -1017,17 +1023,21 @@ export const FILES = [
    "extension/lib/ai.js",
    "extension/lib/blocks.js",
    "extension/lib/brain.js",
+   "extension/lib/checklist.js",
+   "extension/lib/checks.js",
    "extension/lib/guess.js",
    "extension/lib/lego-data.js",
    "extension/lib/live.js",
    "extension/lib/local-ai.js",
    "extension/lib/policy.js",
+   "extension/lib/proof.js",
    "extension/lib/records.js",
    "extension/lib/remote.js",
    "extension/lib/schedule.js",
    "extension/lib/settings.js",
    "extension/lib/silk.js",
    "extension/lib/skills.js",
+   "extension/lib/status.js",
    "extension/lib/tab.js",
    "extension/lib/util.js",
    "extension/lib/web-memory.js"
@@ -1036,22 +1046,43 @@ export const FILES = [
    "extension/panel.js"
   ],
   "bricks": [
-   "UI-NEEDS"
+   "UI-NEEDS",
+   "UI-SOURCE"
+  ]
+ },
+ {
+  "path": "extension/lib/checks.js",
+  "name": "checks.js",
+  "layer": "proof",
+  "lines": 100,
+  "role": "The list of Prove it's checks, which pieces each one proves, and (6.6.1) what each check needs to run, so one piece can be proven again on its own.",
+  "snaps": [],
+  "holds": [
+   "extension/lib/checklist.js",
+   "extension/lib/proof.js",
+   "extension/lib/selftest.js",
+   "extension/millennium.js",
+   "extension/owner-proof.js"
+  ],
+  "bricks": [
+   "UI-AGAIN"
   ]
  },
  {
   "path": "extension/lib/blocks.js",
   "name": "blocks.js",
   "layer": "proof",
-  "lines": 245,
+  "lines": 251,
   "role": "MILLENNIUM: Spider's capabilities as pieces you can inspect.",
   "snaps": [],
   "holds": [
    "extension/lego.js",
+   "extension/lib/checklist.js",
    "extension/lib/graph.js",
    "extension/lib/selftest.js",
    "extension/lib/status.js",
    "extension/millennium.js",
+   "extension/owner-proof.js",
    "extension/sphere.js"
   ],
   "bricks": []
@@ -1060,7 +1091,7 @@ export const FILES = [
   "path": "extension/lib/status.js",
   "name": "status.js",
   "layer": "proof",
-  "lines": 182,
+  "lines": 193,
   "role": "Turns recorded evidence into MILLENNIUM colours.",
   "snaps": [
    "extension/lib/blocks.js",
@@ -1069,14 +1100,84 @@ export const FILES = [
   "holds": [
    "extension/lego.js",
    "extension/lib/bay.js",
+   "extension/lib/selftest.js",
    "extension/millennium.js",
+   "extension/owner-proof.js",
    "extension/panel.js",
    "extension/sphere.js"
   ],
   "bricks": [
    "UI-MILL",
    "UI-NEEDS",
+   "UI-AGAIN",
    "UI-CHAIN"
+  ]
+ },
+ {
+  "path": "extension/lib/proof-data.js",
+  "name": "proof-data.js",
+  "layer": "proof",
+  "lines": 1077,
+  "role": "Made by tools/make_lego.py from the real code.",
+  "snaps": [],
+  "holds": [
+   "extension/lib/checklist.js",
+   "extension/lib/proof.js"
+  ],
+  "bricks": []
+ },
+ {
+  "path": "extension/lib/proof.js",
+  "name": "proof.js",
+  "layer": "proof",
+  "lines": 70,
+  "role": "6.6.1 \"Proof you can hold\": each piece traced to its code and to what proves it, in words.",
+  "snaps": [
+   "extension/lib/checks.js",
+   "extension/lib/proof-data.js"
+  ],
+  "holds": [
+   "extension/lib/selftest.js",
+   "extension/millennium.js"
+  ],
+  "bricks": [
+   "UI-SOURCE"
+  ]
+ },
+ {
+  "path": "extension/lib/checklist.js",
+  "name": "checklist.js",
+  "layer": "proof",
+  "lines": 183,
+  "role": "6.6.1: the owner checklist P00-P16 (the owner's priority review of Dec 19, \"D19\"), each requirement filled from evidence and never typed in: the MILLENNIUM pieces that prove it (their colours in one environment) and the ",
+  "snaps": [
+   "extension/lib/blocks.js",
+   "extension/lib/checks.js",
+   "extension/lib/proof-data.js"
+  ],
+  "holds": [
+   "extension/lib/selftest.js",
+   "extension/owner-proof.js"
+  ],
+  "bricks": [
+   "UI-PROOF"
+  ]
+ },
+ {
+  "path": "extension/lib/again.js",
+  "name": "again.js",
+  "layer": "proof",
+  "lines": 23,
+  "role": "6.6.1: ask the Spider panel to prove some pieces or checks again (MILLENNIUM's drawer and the Proof page).",
+  "snaps": [
+   "extension/lib/records.js"
+  ],
+  "holds": [
+   "extension/millennium.js",
+   "extension/owner-proof.js"
+  ],
+  "bricks": [
+   "UI-AGAIN"
   ]
  },
  {
@@ -1245,7 +1346,7 @@ export const FILES = [
   "path": "extension/panel.html",
   "name": "panel.html",
   "layer": "views",
-  "lines": 235,
+  "lines": 236,
   "role": "The page: Spider",
   "snaps": [
    "extension/panel.js"
@@ -1257,7 +1358,7 @@ export const FILES = [
   "path": "extension/panel.js",
   "name": "panel.js",
   "layer": "views",
-  "lines": 2581,
+  "lines": 2617,
   "role": "The Spider panel: where you give jobs, say yes or no, and see everything Spider does.",
   "snaps": [
    "extension/lib/ai.js",
@@ -1310,6 +1411,7 @@ export const FILES = [
    "REP-BUNDLE",
    "UPD-APPLY",
    "UI-NEEDS",
+   "UI-AGAIN",
    "UI-SILK",
    "SET-LEDGER",
    "DBG-PAGE",
@@ -1341,7 +1443,7 @@ export const FILES = [
   "path": "extension/sphere.js",
   "name": "sphere.js",
   "layer": "views",
-  "lines": 1129,
+  "lines": 1132,
   "role": "SPHERE: the navigable map of Caveman Focus, drawn only from Spider's real records.",
   "snaps": [
    "extension/lib/ai.js",
@@ -1457,14 +1559,18 @@ export const FILES = [
   "path": "extension/millennium.js",
   "name": "millennium.js",
   "layer": "views",
-  "lines": 520,
+  "lines": 599,
   "role": "The capability board.",
   "snaps": [
+   "extension/lib/again.js",
    "extension/lib/blocks.js",
+   "extension/lib/checks.js",
    "extension/lib/emblem.js",
    "extension/lib/look.js",
+   "extension/lib/proof.js",
    "extension/lib/records.js",
-   "extension/lib/status.js"
+   "extension/lib/status.js",
+   "extension/lib/util.js"
   ],
   "holds": [
    "extension/millennium.html"
@@ -1472,6 +1578,8 @@ export const FILES = [
   "bricks": [
    "UI-MILL",
    "UI-NEEDS",
+   "UI-SOURCE",
+   "UI-AGAIN",
    "UI-CHAIN"
   ]
  },
@@ -1539,7 +1647,7 @@ export const FILES = [
   "path": "extension/lib/lego-data.js",
   "name": "lego-data.js",
   "layer": "views",
-  "lines": 1745,
+  "lines": 1889,
   "role": "Made by tools/make_lego.py from the real code.",
   "snaps": [],
   "holds": [
@@ -1574,6 +1682,42 @@ export const FILES = [
    "extension/welcome.html"
   ],
   "bricks": []
+ },
+ {
+  "path": "extension/owner-proof.html",
+  "name": "owner-proof.html",
+  "layer": "views",
+  "lines": 74,
+  "role": "The page: Proof you can hold - Spider",
+  "snaps": [
+   "extension/owner-proof.js"
+  ],
+  "holds": [],
+  "bricks": [
+   "UI-PROOF"
+  ]
+ },
+ {
+  "path": "extension/owner-proof.js",
+  "name": "owner-proof.js",
+  "layer": "views",
+  "lines": 438,
+  "role": "6.6.1 \"Proof you can hold\": the owner checklist P00-P16 filled from evidence (never typed in), every Prove it check's last proof in each environment (the HP column), and a printable HP test sheet with this build's number",
+  "snaps": [
+   "extension/lib/again.js",
+   "extension/lib/blocks.js",
+   "extension/lib/checklist.js",
+   "extension/lib/checks.js",
+   "extension/lib/debug.js",
+   "extension/lib/records.js",
+   "extension/lib/status.js"
+  ],
+  "holds": [
+   "extension/owner-proof.html"
+  ],
+  "bricks": [
+   "UI-PROOF"
+  ]
  }
 ];
 

@@ -47,7 +47,7 @@ import uuid
 import zipfile
 from pathlib import Path
 
-VERSION = "3.2.0"
+VERSION = "3.3.0"
 HOST = "com.cavemanfocus.spider"
 HERE = Path(__file__).resolve().parent
 WIN = os.name == "nt"
@@ -933,6 +933,126 @@ class Host:
             files[p.name] = hashlib.sha256(b).hexdigest()[:16]
         return {"dir": str(HERE), "files": files, "version": VERSION}
 
+    # ---- 6.6.1: Who am I also reads back where the browser loaded this Spider from (which browser, which profile
+    # folder, which folder on disk), other Spider copies loaded there, and the Auto Clicker's pairing. Chrome does
+    # not tell an extension its profile; the browser's own profile files do. Only the entries of Spider's own IDs
+    # (and of other extensions named Spider) are read out; never a profile's display name, never another setting.
+    LOCATION_WORDS = {1: "installed from a store", 2: "installed by a program (file)", 3: "installed by a program (registry)", 4: "loaded unpacked",
+                      5: "built in", 6: "installed by a policy", 7: "installed by a program (update)", 8: "loaded from the command line",
+                      9: "installed by a policy (download)", 10: "built in (external)"}
+
+    @staticmethod
+    def user_data_dirs():
+        """Where Chromium browsers keep their profiles: the folder this helper's browser was started with (read
+        from its parent processes' command lines, where the system shows them), then the usual folders."""
+        out = []
+        if sys.platform.startswith("linux"):
+            pid = os.getppid()
+            for _ in range(4):
+                try:
+                    for x in Path("/proc/%d/cmdline" % pid).read_bytes().split(b"\0"):
+                        if x.startswith(b"--user-data-dir="):
+                            out.append(("started with", Path(os.fsdecode(x.split(b"=", 1)[1]))))
+                    pid = int(Path("/proc/%d/stat" % pid).read_text().rsplit(")", 1)[1].split()[1])
+                except (OSError, ValueError, IndexError):
+                    break
+                if pid <= 1:
+                    break
+        home = Path.home()
+        if WIN:
+            base = Path(os.environ.get("LOCALAPPDATA") or (home / "AppData" / "Local"))
+            usual = [base / "Google" / "Chrome" / "User Data", base / "Microsoft" / "Edge" / "User Data",
+                     base / "BraveSoftware" / "Brave-Browser" / "User Data", base / "Chromium" / "User Data"]
+        elif sys.platform == "darwin":
+            sup = home / "Library" / "Application Support"
+            usual = [sup / "Google" / "Chrome", sup / "Microsoft Edge", sup / "BraveSoftware" / "Brave-Browser", sup / "Chromium"]
+        else:
+            cfg = Path(os.environ.get("XDG_CONFIG_HOME") or (home / ".config"))
+            usual = [cfg / "google-chrome", cfg / "microsoft-edge", cfg / "BraveSoftware" / "Brave-Browser", cfg / "chromium"]
+        seen, uniq = set(), []
+        for how, d in out + [("usual", d) for d in usual]:
+            if str(d) not in seen and d.is_dir():
+                seen.add(str(d))
+                uniq.append((how, d))
+        return uniq
+
+    @staticmethod
+    def _manifest_of(folder):
+        try:
+            m = json.loads((Path(folder) / "manifest.json").read_text(encoding="utf-8-sig")[:200000])
+            return {"name": str(m.get("name", ""))[:60], "version": str(m.get("version", ""))[:20]}
+        except (OSError, ValueError, TypeError):
+            return {}
+
+    def op_browser_profile(self, a):
+        me = self.caller_id()
+        want = {me} | {x for x in (a.get("ids") or [])[:8] if isinstance(x, str) and re.fullmatch(r"[a-p]{32}", x)}
+        found, others, looked = [], [], []
+        for how, udd in self.user_data_dirs():
+            looked.append({"data": str(udd), "how": how})
+            try:
+                profiles = sorted(p for p in udd.iterdir() if p.is_dir() and ((p / "Preferences").is_file() or (p / "Secure Preferences").is_file()))
+            except OSError:
+                continue
+            for prof in profiles[:40]:
+                ext = {}
+                for name in ("Preferences", "Secure Preferences"):
+                    f = prof / name
+                    try:
+                        if f.stat().st_size > 40 * 1024 * 1024:
+                            continue
+                        d = json.loads(f.read_text(encoding="utf-8"))
+                    except (OSError, ValueError):
+                        continue
+                    got = ((d.get("extensions") or {}).get("settings") or {}) if isinstance(d, dict) else {}
+                    for k, v in (got.items() if isinstance(got, dict) else []):
+                        if isinstance(v, dict):
+                            ext.setdefault(k, {}).update({x: v[x] for x in ("path", "location", "disable_reasons", "state") if x in v})
+                for k, v in ext.items():
+                    loc, path = v.get("location"), v.get("path")
+                    if not isinstance(path, str):
+                        continue
+                    folder = Path(path) if Path(path).is_absolute() else prof / "Extensions" / path
+                    reasons = v.get("disable_reasons")
+                    entry = {"id": k, "profile": prof.name, "data": str(udd), "how": how, "path": str(folder),
+                             "loaded": self.LOCATION_WORDS.get(loc, ""), "off": bool(reasons) or v.get("state") == 0}
+                    if k in want:
+                        entry["me"] = k == me
+                        entry.update(self._manifest_of(folder))
+                        found.append(entry)
+                    elif loc in (4, 8):
+                        m = self._manifest_of(folder)
+                        if m.get("name", "").startswith("Spider"):
+                            entry.update(m)
+                            others.append(entry)
+        return {"me": me, "found": found, "others": others[:10], "looked": looked}
+
+    def op_clicker_pairing(self, a):
+        """The Auto Clicker's pairing, read back: the pairing file (never its token), and whether the Clicker answers."""
+        c = self._clicker()
+        out = {"file": str(c.session), "present": c.session.is_file()}
+        if not out["present"]:
+            return out
+        out["since"] = datetime.datetime.fromtimestamp(c.session.stat().st_mtime, datetime.timezone.utc).isoformat(timespec="seconds")
+        try:
+            pair = json.loads(c.session.read_text(encoding="utf-8-sig"))
+        except (OSError, ValueError):
+            pair = None
+        origin, token = (str(pair.get("origin", "")), str(pair.get("token", ""))) if isinstance(pair, dict) else ("", "")
+        out["valid"] = bool(re.fullmatch(r"http://127\.0\.0\.1:187(?:6[5-9]|7[0-5])", origin) and re.fullmatch(r"[0-9a-f]{64}", token))
+        if not out["valid"]:
+            out["why"] = "the pairing file is not a valid local Clicker pairing (it needs a 127.0.0.1 address and its token)"
+            return out
+        out["origin"] = origin
+        t0 = time.time()
+        try:
+            st = c.status()
+            out.update(answering=True, state={k: st.get(k) for k in ("running", "paused", "recording", "scheduled", "error")})
+        except RuntimeError as e:
+            out.update(answering=False, why=str(e))
+        out["ms"] = int((time.time() - t0) * 1000)
+        return out
+
     def op_hello(self, a):
         if a.get("spider") is not None or self.caller_id():
             self.note_caller(a.get("spider") or "")
@@ -947,7 +1067,7 @@ class Host:
                 "desknote": (HERE / "spider_desktop.py").exists() and tk,
                 "caller": self.caller_id(),
                 "features": ["python", "tools", "desktop", "uia", "ocr", "shots", "skills", "update", "report", "shadow-dom", "key-combos", "silk-inspector", "desknote",
-                             "whoami"]}
+                             "whoami", "profile", "clicker-pairing"]}
 
     def op_ping(self, a):
         return {"pong": True, "at": now()}

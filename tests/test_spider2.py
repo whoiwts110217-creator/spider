@@ -126,6 +126,9 @@ LAB_BLOCKS = {
     "test_98zl_who_am_i_reads_this_spider_back_from_its_files_and_names_a_changed_one": ["DBG-WHOAMI"],
     "test_98zm_one_spider_shows_every_part_and_blinks_only_the_ones_that_really_talk": ["UI-ONE"],
     "test_98zn_millennium_colours_each_piece_as_prove_it_runs_and_says_what_needs_work": ["UI-NEEDS"],
+    "test_98zo_prove_one_piece_again_adds_to_the_results_and_brings_what_it_needs": ["UI-AGAIN"],
+    "test_98zp_each_piece_shows_its_code_line_by_line_and_prove_it_hashes_the_same_lines": ["UI-SOURCE", "UI-MILL"],
+    "test_98zq_proof_you_can_hold_fills_the_checklist_from_evidence_and_prints_the_hp_sheet": ["UI-PROOF"],
 }
 
 CHROME = shutil.which("google-chrome") or shutil.which("chromium") or find_browser()
@@ -145,6 +148,19 @@ def free_port(preferred=PORT):
                 continue
     raise RuntimeError("no free port for the test browser")
 H = None
+
+
+def read_text(path):
+    with open(path, encoding="utf-8", errors="replace") as f:
+        return f.read()
+
+
+def soft_js(page, expr):
+    """A page's answer, or None while it is (re)loading and has no page to ask."""
+    try:
+        return page.js(expr)
+    except CDPError:
+        return None
 
 
 class Harness:
@@ -179,6 +195,7 @@ class Harness:
         self.results = {}          # lab test name -> passed? (None: skipped here)
         self.skips = {}            # lab test name -> why it was skipped here
         self.selftest = None
+        self.selftest_at = None
         args = [CHROME, "--headless=new", "--no-sandbox", "--user-data-dir=" + os.path.join(self.tmp, "prof"),
                 "--remote-debugging-port=%d" % self.port, "--load-extension=" + EXT,
                 "--disable-extensions-except=" + EXT, "--no-first-run", "about:blank"]
@@ -229,6 +246,15 @@ class Harness:
         now = time.strftime("%Y-%m-%dT%H:%M:%S%z")
         now = now[:-2] + ":" + now[-2:]
         recs = []
+        # 6.6.1: each Prove it check's own record ships too (the Proof page's lab column), timed when Prove it ran:
+        # older than the piece's "lab suite" record below, so MILLENNIUM's colours still come from the whole run
+        then = self.selftest_at or now
+        then = then[:-2] + ":" + then[-2:] if re.search(r"[+-]\d{4}$", then) else then
+        if then >= now:
+            then = now[:17] + "%02d" % max(0, int(now[17:19]) - 1) + now[19:]
+        for r in (self.selftest or {}).get("records", []):
+            recs.append({"block": r["block"], "test": r["test"], "pass": r["pass"], "detail": str(r.get("detail", ""))[:380], "at": then,
+                         "version": version, "env": env["id"], "ms": r.get("ms", 0)})
         for block, rs in sorted(per.items()):
             vals = [p for p, _ in rs]
             ok = False if False in vals else (True if True in vals else None)
@@ -1240,6 +1266,7 @@ class Spider2(unittest.TestCase):
         self.assertTrue(r, "the self-test did not finish")
         self.assertNotIn("error", r)
         H.selftest = r
+        H.selftest_at = time.strftime("%Y-%m-%dT%H:%M:%S%z")        # 6.6.1: when Prove it ran (each check's own record ships with this time)
         bad = [x for x in r["records"] if x["pass"] is False]
         self.assertEqual(bad, [], json.dumps(bad, indent=1))
         passed = {x["block"] for x in r["records"] if x["pass"] is True}
@@ -5093,7 +5120,8 @@ return true;
         the version (manifest and file list), this copy's ID and how it was loaded, every file Chrome
         loaded against FILES.json, the helper's version, folder and own files, and the Spider copies
         that called it. A changed or missing file is named, another copy is seen, and the self-test
-        "files" proves it."""
+        "files" proves it. 6.6.1: also the folder the browser loaded it from and its profile folder (read
+        from the browser's own profile files), and the Auto Clicker's pairing."""
         from tests.test_helper import Channel
         H.reset_settings()
         man = H.js("chrome.runtime.getManifest().version")
@@ -5101,24 +5129,31 @@ return true;
         with open(os.path.join(EXT, "FILES.json"), encoding="utf-8") as f:
             listed = json.load(f)
         n, nh = listed["count"], len(listed["helperFiles"])
+        # 6.6.1: where the browser loaded Spider from: Chrome writes it into the profile's Preferences a few seconds after it starts
+        prof = os.path.join(H.tmp, "prof")
+        prefs = os.path.join(prof, "Default", "Preferences")
+        self.until(lambda: os.path.exists(prefs) and ext_id in read_text(prefs), 60, "Chrome's own record of this Spider")
         dp = H.own_page("debug.html")
         try:
             got = lambda: dp.js("(() => { const w = window.spiderDebug && window.spiderDebug.who(); "
                                 "return w && w.report.helper && w.report.helper.state !== 'off' ? w : null; })()")
             w = self.until(got, 40, "Who am I on the Debug page")
-            lines = dict((k, v) for k, v in w["lines"][:3])
+            lines = dict((k, v) for k, v in w["lines"][:4])
             self.assertEqual(w["verdict"]["tone"], "good", w["verdict"])
             self.assertEqual(w["verdict"]["line"], "This is Spider %s, whole: every file as it shipped, with helper %s." % (man, listed["helper"]))
             self.assertEqual(lines["Version"], "%s (manifest.json and the file list agree)" % man)
             self.assertEqual(lines["This copy"].split(" · ")[:2], ["Extension ID %s" % ext_id, "loaded unpacked (Load unpacked: a folder on this PC)"])
             self.assertRegex(lines["Its files"], r"^%d of %d match %s's list\. \(checked in [\d.]+ s\)$" % (n, n, re.escape(man)))
-            rest = w["lines"][3:]
-            self.assertEqual([k for k, v in rest], ["The helper", "Its files", "Spider copies"])
+            self.assertEqual(lines["Loaded from"], '%s · loaded from the command line · profile folder "Default" in the folder this browser was started with (%s). '
+                             "(Read by the helper from the browser's own profile files.)" % (EXT, prof))
+            rest = w["lines"][4:]
+            self.assertEqual([k for k, v in rest], ["The helper", "Its files", "Spider copies", "Auto Clicker"])
+            self.assertRegex(rest[3][1], r"^Not paired: no pairing file at .+spider-session\.json\. In the Auto Clicker, its Chrome / Spider tab: Enable Spider direct\.$")
             self.assertRegex(rest[0][1], r"^Version %s · Python 3\.[\d.]+ · its folder .*helper$" % re.escape(listed["helper"]))
             self.assertEqual(rest[1][1], "%d of %d match Spider %s's list." % (nh, nh, man))
             self.assertEqual(rest[2][1], "Only this one has called the helper in the last 7 days (another copy is seen here only when it talks to the helper).")
             self.assertEqual(dp.js("document.querySelector('#who_verdict').className"), "who-verdict good")
-            self.assertEqual(dp.js("document.querySelectorAll('#who_lines tr').length"), 6)
+            self.assertEqual(dp.js("document.querySelectorAll('#who_lines tr').length"), 8)
             # another Spider copy says hello to the helper (an older one, which does not say its version)
             other = Channel(H.ws)
             try:
@@ -5129,14 +5164,14 @@ return true;
             w = self.until(lambda: (lambda x: x if x and x["report"]["others"] else None)(got()), 30, "the other copy")
             self.assertEqual(w["verdict"]["tone"], "warn")
             self.assertEqual(w["verdict"]["line"], "Spider %s, with helper %s, but another Spider copy called the helper lately." % (man, listed["helper"]))
-            self.assertRegex(w["lines"][5][1], r"^It answers this one \(%s\) and another one called it lately: abcdefghijklmnopabcdefghijklmnop "
+            self.assertRegex(w["lines"][6][1], r"^It answers this one \(%s\) and another one called it lately: abcdefghijklmnopabcdefghijklmnop "
                                                r"\(before 6\.6: its version unknown\), last \d+ s ago\. Two Spiders loaded at once" % ext_id)
             # a changed file and a missing one are named (a stand-in list: nothing on disk is touched)
             bent = json.loads(json.dumps(listed))
             bent["files"]["lib/util.js"] = "0" * 16
             bent["files"]["lib/not-here.js"] = "1" * 16
             bent["count"] = n + 1
-            r = H.js("window.spider.whoAmI({ list: %s }).then((w) => ({ v: w.verdict, files: w.lines[2][1], f: w.report.files }))" % json.dumps(bent))
+            r = H.js("window.spider.whoAmI({ list: %s }).then((w) => ({ v: w.verdict, files: w.lines[3][1], f: w.report.files }))" % json.dumps(bent))
             self.assertEqual(r["v"]["tone"], "bad")
             self.assertTrue(r["v"]["line"].startswith("Mixed: 2 of its %d files are not as %s shipped them" % (n + 1, man)), r["v"])
             self.assertTrue(r["files"].startswith("%d of %d match %s's list; 1 differ (an older, newer or edited copy): lib/util.js; 1 missing: lib/not-here.js."
@@ -5147,6 +5182,8 @@ return true;
             self.assertTrue(rec and rec[0].get("pass") is True, st["records"] if not rec else rec)
             self.assertIn("Spider %s: %d of %d match %s's list. The helper %s: %d of %d match Spider %s's list." % (man, n, n, man, listed["helper"], nh, nh, man),
                           rec[0]["detail"])
+            self.assertIn(" Loaded from: %s · loaded from the command line · profile folder \"Default\"" % EXT, rec[0]["detail"])
+            self.assertIn(" Auto Clicker: Not paired: no pairing file at ", rec[0]["detail"])
         finally:
             dp.close()
             try:
@@ -5319,6 +5356,266 @@ return true;
             H.js("document.querySelector('#result') && document.querySelector('#result').classList.add('hidden'); true")
             if mill:
                 mill.close()
+
+    def test_98zo_prove_one_piece_again_adds_to_the_results_and_brings_what_it_needs(self):
+        """6.6.1 (IDEAS 485; seen in the 6.6 demo): MILLENNIUM's drawer proves one piece again. Only its check and the
+        checks it needs run (a page check brings "tab" along), after the panel shows the plan and Run is pressed;
+        the results add to the environment's results (the results shipped with Spider stay underneath), so every
+        other piece keeps its colour; each evidence line says where it was earned; a busy panel says so and starts
+        nothing; a piece no check covers says what proves it."""
+        mill = H.b.new_tab("chrome-extension://%s/millennium.html" % H.ext)
+        nonce = None
+        try:
+            self.until(lambda: mill.js("!!(window.millennium && window.millennium.state().envs.length)"), 15, "MILLENNIUM")
+            self.assertTrue(mill.js("window.millennium.setEnv('lab')"))
+            st0 = mill.js("window.millennium.state()")
+            shipped = len(json.load(open(EVIDENCE, encoding="utf-8"))["records"])
+            self.assertEqual(st0["shipped"], shipped, "the results shipped with Spider are all there, whatever this browser ran")
+            if st0["records"] > shipped:
+                self.assertEqual(mill.js("window.millennium.source()"), "this browser, over the results shipped with Spider")
+            # 1. the plan, in the drawer; a piece no check covers says what proves it
+            plan = mill.js("window.millennium.againPlan('BR-CLICK')")
+            self.assertEqual((plan["only"], plan["brought"]), (["tab", "click"], ["tab"]))
+            mill.js("window.millennium.select('BR-CLICK'); true")
+            words = mill.js("window.millennium.detailText()")
+            self.assertIn("PROVE THIS PIECE AGAIN", words.upper())
+            self.assertIn(plan["words"] + " Every other piece keeps the result it has.", words)
+            self.assertIn("from the lab run shipped with Spider", words, "the shipped result says where it was earned")
+            mill.js("window.millennium.select('UI-ONE'); true")
+            self.assertIn("No Prove it check covers this piece yet: its proof is the lab's own test, shipped with Spider.", mill.js("window.millennium.detailText()"))
+            # 2. a busy panel says so, and nothing starts
+            H.js("window.spider.engine.busy = true; true")
+            try:
+                self.assertTrue(mill.js("window.millennium.proveAgain('BR-CLICK')"))
+                self.until(lambda: mill.js("window.millennium.againSaid()") == "Spider is busy with a task or a test: press this again when it finishes.", 10, "busy, said")
+                self.assertIsNone(H.state()["waiting"], "no plan card")
+            finally:
+                H.js("window.spider.engine.busy = false; true")
+            # 3. the real thing: the plan first, then only the two checks
+            self.assertTrue(mill.js("window.millennium.proveAgain('BR-CLICK')"))
+            c = H.wait_card("plan", 20)["waiting"]
+            self.assertEqual(c["title"], "Prove BR-CLICK again")
+            self.assertEqual(c["lines"][0], plan["words"])
+            self.assertIn("Adds to MILLENNIUM: each piece keeps its newest result, and every piece not tested now keeps the one it has", c["lines"])
+            self.until(lambda: mill.js("window.millennium.againSaid()") == "Its plan is in the Spider panel: press Run there. The colours here follow the run.", 10, "the plan, said")
+            H.press("Run")
+            lv = self.until(lambda: (lambda x: x if x and x["ended"] and x["saved"] and x["of"] == 2 else None)(mill.js("window.millennium.live()")), 120, "the two checks ran")
+            nonce = lv["nonce"]
+            ran = [x["test"] for x in mill.js("window.millennium.liveLog()") if x["phase"] == "now" and x.get("nonce") == nonce]
+            self.assertEqual(ran, ["tab", "click"])
+            self.assertEqual((lv["passed"], lv["failed"]), (2, 0), lv)
+            st1 = self.until(lambda: (lambda x: x if x["records"] == st0["records"] + 2 else None)(mill.js("window.millennium.state()")), 15, "two results added")
+            self.assertEqual(st1["shipped"], shipped, "nothing shipped was replaced")
+            self.assertEqual((st1["status"]["BR-TAB"], st1["status"]["BR-CLICK"]), ("GREEN", "GREEN"))
+            down = set(mill.js("window.millennium.chain('BR-TAB').down.concat(window.millennium.chain('BR-CLICK').down)"))
+            changed = {k for k, v in st1["status"].items() if st0["status"].get(k) != v} - {"BR-TAB", "BR-CLICK"}
+            self.assertEqual(changed - down, set(), "only the two pieces (and what stands on them) can change colour")
+            self.assertEqual(mill.js("window.millennium.source()"), "this browser, over the results shipped with Spider")
+            mill.js("window.millennium.select('BR-CLICK'); true")
+            ev = mill.js("window.millennium.detailText()")
+            first = ev.split("PASSED", 1)[1].split("\n")[0]
+            self.assertRegex(first, r"^ just now · Spider [\d.]+ · test \"click\" · [\d.]+s · run in this browser$")
+            self.assertIn("from the lab run shipped with Spider", ev, "the shipped result is still there, underneath")
+            res = H.state()["result"]
+            self.assertEqual(res["title"], "Proved BR-CLICK again")
+            self.assertIn("BR-CLICK passed. All: 2 passed, 0 failed, 0 not run", res["text"])
+        finally:
+            H.js("window.spider.engine.busy = false; true")
+            H.js("""chrome.storage.local.get('evidence').then((g) => { const all = g.evidence || {};
+                if (all.lab && %s) all.lab.records = all.lab.records.filter((r) => r.selftest !== %s);
+                return chrome.storage.local.set({ evidence: all }); }).then(() => true)""" % (json.dumps(bool(nonce)), json.dumps(nonce or "")))
+            H.js("document.querySelector('#result') && document.querySelector('#result').classList.add('hidden'); true")
+            mill.close()
+
+    def test_98zp_each_piece_shows_its_code_line_by_line_and_prove_it_hashes_the_same_lines(self):
+        """6.6.1 (IDEAS 381-384): MILLENNIUM's drawer shows where a piece's code is (file, name, lines and the start
+        of their SHA-256), what that code touches with the permission it needs, and what proves the piece (its
+        Prove it check and its lab tests, with their lines); Prove it's "source" check reads every one of those
+        line ranges again from the files Chrome loaded and hashes them again. A named range opens into its lines,
+        read from the file Chrome loaded, with its hash checked again."""
+        mill = H.b.new_tab("chrome-extension://%s/millennium.html" % H.ext)
+        nonce = None
+        try:
+            self.until(lambda: mill.js("!!(window.millennium && window.millennium.state().envs.length)"), 15, "MILLENNIUM")
+            r = H.js("window.spider.selftest({only: ['source'], interactive: false})", timeout=120)
+            self.assertEqual((r["passed"], r["failed"]), (1, 0), r)
+            nonce = self.until(lambda: (lambda x: x["nonce"] if x and x["ended"] and x["saved"] else None)(mill.js("window.millennium.live()")), 20, "the run ended")
+            rec = [x for x in r["records"] if x["block"] == "UI-SOURCE"][0]
+            m = re.match(r"^(\d+) of (\d+) line ranges in (\d+) files hash as MILLENNIUM shows them \((\d+) more are in the helper's and tools' files: Who am I checks the helper's whole\)$", rec["detail"])
+            self.assertTrue(m, rec["detail"])
+            self.assertEqual(m.group(1), m.group(2))
+            self.assertGreater(int(m.group(1)), 300)
+            self.assertGreater(int(m.group(3)), 30)
+            want = mill.js("""import('./lib/proof.js').then((P) => ({ src: P.SOURCE['BR-TAB'].map(P.sourceLine), touch: P.touchWords('BR-TAB'),
+                check: P.checkLine(P.proofOf('BR-TAB').checks[0]), lab: P.proofOf('BR-TAB').lab.map(P.labLine) }))""")
+            self.assertTrue(want["src"][0].startswith("lib/tab.js · Tab.attach · lines "), want["src"])
+            mill.js("window.millennium.select('BR-TAB'); true")
+            words = mill.js("window.millennium.detailText()")
+            for line in want["src"] + [want["check"]] + want["lab"]:
+                self.assertIn(line, words)
+            self.assertIn("What its code touches: " + "; ".join(want["touch"]) + ".", words)
+            self.assertIn('Chrome\'s debugger: trusted clicks and keys (permission "debugger"', words)
+            self.assertIn("Prove it's \"source\" check hashes the same lines in the files Chrome loaded.", words)
+            # the lines named are the code: the check's own lines, read from the file, start with its method
+            c = mill.js("import('./lib/proof.js').then((P) => P.CHECKS.source)")
+            text = open(os.path.join(EXT, "lib", "selftest.js"), encoding="utf-8").read().split("\n")
+            self.assertTrue(text[c["from"] - 1].strip().startswith("async t_source()"), text[c["from"] - 1])
+            self.assertEqual(text[c["to"] - 1], "  }")
+            # a named range opens into its lines, read from the file Chrome loaded and hashed again (IDEAS 382)
+            first = mill.js("import('./lib/proof.js').then((P) => P.SOURCE['BR-TAB'].find((x) => x.kind !== 'file' && x.file.startsWith('extension/')))")
+            mill.js("(() => { const d = document.querySelector('#dbody details.srccode'); d.open = true; return true; })()")
+            got = self.until(lambda: mill.js("(() => { const d = document.querySelector('#dbody details.srccode'); return d && d.dataset.hash ? "
+                                             "{ hash: d.dataset.hash, code: d.querySelector('pre').textContent, said: d.querySelector('p').textContent } : null; })()"), 10, "the lines read")
+            self.assertEqual(got["hash"], first["hash"])
+            self.assertEqual(got["said"], "These lines hash as shown (#%s)." % first["hash"])
+            fl = open(os.path.join(EXT, first["file"].replace("extension/", "", 1)), encoding="utf-8").read().split("\n")
+            self.assertTrue(got["code"].startswith("%5d  %s" % (first["from"], fl[first["from"] - 1])), got["code"][:200])
+        finally:
+            H.js("""chrome.storage.local.get('evidence').then((g) => { const all = g.evidence || {};
+                if (all.lab && %s) all.lab.records = all.lab.records.filter((r) => r.selftest !== %s);
+                return chrome.storage.local.set({ evidence: all }); }).then(() => true)""" % (json.dumps(bool(nonce)), json.dumps(nonce or "")))
+            mill.close()
+
+    def test_98zq_proof_you_can_hold_fills_the_checklist_from_evidence_and_prints_the_hp_sheet(self):
+        """6.6.1: Proof you can hold. The owner checklist P00-P16 is filled from this environment's evidence by the
+        rules (a red piece blocks a requirement; VERIFIED needs every piece green and no idea left open; "not
+        applicable" only by the owner's press, and undone by "Count it"); every check's last proof in each
+        environment; the HP test sheet with this build's numbers filled in, what the owner types kept on this PC,
+        and printing it prints only the sheet; "Prove P13 again" puts the plan in the panel."""
+        H.reset_settings()
+        man = H.js("chrome.runtime.getManifest().version")
+        ext_id = H.js("chrome.runtime.id")
+        with open(os.path.join(EXT, "FILES.json"), encoding="utf-8") as f:
+            listed = json.load(f)
+        H.js("chrome.storage.local.remove(['ownerChecklistNA', 'hpSheetDraft']).then(() => true)")
+        prefs = os.path.join(H.tmp, "prof", "Default", "Preferences")
+        self.until(lambda: os.path.exists(prefs) and ext_id in read_text(prefs), 60, "Chrome's own record of this Spider")
+        pg = H.own_page("owner-proof.html")
+        try:
+            pg.js("document.body.dataset.who = ''; true")
+            pg.js("document.querySelector('#who_at button') && document.querySelector('#who_at button').click(); true")
+            st = self.until(lambda: (lambda x: x if x and x["who"] else None)(pg.js("window.spiderProof.state()")), 40, "the page and Who am I")
+            self.assertEqual(len(st["rows"]), 17)
+            self.assertEqual([r["id"] for r in st["rows"]], ["P%02d" % i for i in range(17)])
+            self.assertEqual(sum(st["tally"].values()), 17)
+            # 1. each card follows the rules from what it shows: its pieces' colours and its open ideas
+            cards = pg.js("[...document.querySelectorAll('#reqs .req')].map((c) => ({ p: c.dataset.p, status: c.querySelector('.status').dataset.status,"
+                          " colors: [...c.querySelectorAll('.pc')].map((x) => x.dataset.color), open: c.querySelectorAll('.open-ideas li').length,"
+                          " why: c.querySelector('.why').textContent, again: !!c.querySelector('button.again') }))")
+            for c in cards:
+                if "RED" in c["colors"]:
+                    self.assertEqual(c["status"], "BLOCKED", c)
+                elif c["status"] == "VERIFIED":
+                    self.assertEqual((set(c["colors"]), c["open"]), ({"GREEN"}, 0), c)
+                else:
+                    self.assertIn(c["status"], ("PARTIAL", "MISSING", "BLOCKED"), c)
+                    self.assertFalse(set(c["colors"]) == {"GREEN"} and c["open"] == 0, c)
+            # 2. this build, read back: the sheet carries the same numbers
+            build = dict(pg.js("window.spiderProof.sheet().build"))
+            self.assertEqual(build["Spider"], man)
+            self.assertEqual(build["Helper"], listed["helper"])
+            self.assertEqual(build["Extension ID"], ext_id)
+            self.assertEqual(build["Files"], "%d of %d files as shipped" % (listed["count"], listed["count"]))
+            self.assertEqual(build["Loaded from"], "%s (loaded from the command line)" % EXT)
+            self.assertEqual(build["Profile folder"], "Default")
+            self.assertRegex(build["Browser"], r"Chrome")
+            self.assertEqual(pg.js("[...document.querySelectorAll('#sheetbuild tr')].length"), 8)
+            # 3. every check's last proof, one column per environment
+            n_checks = H.js("import(chrome.runtime.getURL('lib/checks.js')).then((m) => m.TESTS.length)")
+            self.assertEqual(pg.js("document.querySelectorAll('#prooftable tbody tr').length"), n_checks)
+            self.assertEqual(pg.js("document.querySelectorAll('#prooftable th.envcol').length"), len(st["envs"]))
+            # the environment chosen stays chosen when another appears (the HP's first Prove it adds one, sorted first)
+            chosen = st["envs"][-1]
+            self.assertTrue(pg.js("window.spiderProof.setEnv(%s)" % json.dumps(chosen)))
+            H.js("window.spider.records.addEvidence({id: 'zq-new-pc', label: 'A PC that just ran Prove it', os: 'Lab'}, "
+                 "[{block: 'BR-TAB', test: 'tab', pass: true, detail: 'zq'}]).then(() => true)")
+            try:
+                self.until(lambda: "zq-new-pc" in pg.js("window.spiderProof.state()")["envs"], 10, "the new environment listed")
+                self.assertEqual(pg.js("window.spiderProof.state()")["env"], chosen)
+                self.assertEqual(pg.js("document.querySelector('#envs button.on').dataset.env"), chosen)
+            finally:
+                H.js("chrome.storage.local.get('evidence').then((g) => { const all = g.evidence || {}; delete all['zq-new-pc']; "
+                     "return chrome.storage.local.set({ evidence: all }); }).then(() => true)")
+            pg.js("window.spiderProof.reload().then(() => true)")
+            self.until(lambda: "zq-new-pc" not in pg.js("window.spiderProof.state()")["envs"], 10, "the new environment gone")
+            self.assertEqual(pg.js("window.spiderProof.state()")["env"], chosen)
+            # 4. the HP test sheet: a block per trial with the fields to fill; what is typed is kept on this PC
+            trials = pg.js("window.spiderProof.sheet().trials")
+            self.assertEqual(trials[:2], [486, 487])
+            self.assertEqual(pg.js("document.querySelectorAll('#trials .trial').length"), len(trials))
+            self.assertEqual(pg.js("document.querySelectorAll('#trials .trial[data-n=\"488\"] .field').length"), 10)
+            pre = pg.js("Object.fromEntries([...document.querySelectorAll('#trials .trial[data-n=\"488\"] [data-field]')].map((x) => [x.dataset.field, x.value]))")
+            self.assertEqual(pre["Build"], "Spider %s · ID %s" % (man, ext_id))
+            self.assertEqual(pre["Profile"], "Default")
+            self.assertTrue(pre["Wanted"].startswith("Open a fresh Notepad and type the exact test sentence"), pre)
+            self.assertEqual((pre["Observed"], pre["Job"]), ("", ""))
+            pg.js("(() => { const t = document.querySelector('#trials .trial[data-n=\"488\"] [data-field=\"Observed\"]'); t.value = 'Typed in Notepad, window found'; "
+                  "t.dispatchEvent(new Event('input')); document.querySelector('#trials .trial[data-n=\"488\"] input[value=\"INCONCLUSIVE\"]').click(); return true; })()")
+            self.until(lambda: H.js("chrome.storage.local.get('hpSheetDraft').then((s) => s.hpSheetDraft && s.hpSheetDraft['488'] || null)"), 10, "the sheet kept")
+            kept = H.js("chrome.storage.local.get('hpSheetDraft').then((s) => s.hpSheetDraft['488'])")
+            self.assertEqual(kept, {"Observed": "Typed in Notepad, window found", "verdict": "INCONCLUSIVE"})
+            soft_js(pg, "location.reload(); true")              # (a look while the page reloads finds no page: that is no answer yet)
+            self.until(lambda: soft_js(pg, "document.body.dataset.ready === '1' && !!document.querySelector('#trials .trial[data-n=\"488\"]')"), 20, "the page again")
+            self.assertEqual(pg.js("document.querySelector('#trials .trial[data-n=\"488\"] [data-field=\"Observed\"]').value"), "Typed in Notepad, window found")
+            self.assertTrue(pg.js("document.querySelector('#trials .trial[data-n=\"488\"] input[value=\"INCONCLUSIVE\"]').checked"))
+            # 5. printing the sheet prints only the sheet, and no button
+            pg.js("document.body.dataset.print = 'sheet'; true")
+            pg.call("Emulation.setEmulatedMedia", {"media": "print"})
+            try:
+                shown = pg.js("({ sheet: getComputedStyle(document.querySelector('#sheet')).display, reqs: getComputedStyle(document.querySelector('#reqs').closest('.card')).display,"
+                              " proofs: getComputedStyle(document.querySelector('#proofs')).display, key: getComputedStyle(document.querySelector('#key')).display,"
+                              " button: getComputedStyle(document.querySelector('#printsheet')).display, bg: getComputedStyle(document.body).backgroundColor })")
+                self.assertEqual((shown["reqs"], shown["proofs"], shown["key"], shown["button"]), ("none", "none", "none", "none"), shown)
+                self.assertNotEqual(shown["sheet"], "none", shown)
+                self.assertEqual(shown["bg"], "rgb(255, 255, 255)", shown)
+                pg.js("document.body.dataset.print = 'list'; true")
+                shown = pg.js("({ sheet: getComputedStyle(document.querySelector('#sheet')).display, reqs: getComputedStyle(document.querySelector('#reqs').closest('.card')).display })")
+                self.assertEqual((shown["sheet"], shown["reqs"] != "none"), ("none", True), shown)
+            finally:
+                pg.call("Emulation.setEmulatedMedia", {"media": ""})
+                pg.js("delete document.body.dataset.print; true")
+            pg.js("document.querySelector('#clearsheet').click(); true")
+            self.until(lambda: H.js("chrome.storage.local.get('hpSheetDraft').then((s) => JSON.stringify(s.hpSheetDraft))") == "{}", 10, "the sheet cleared")
+            self.assertEqual(pg.js("document.querySelector('#trials .trial[data-n=\"488\"] [data-field=\"Observed\"]').value"), "")
+            # 6. "not applicable" is the owner's alone: one press, kept on this PC, undone by "Count it"
+            before = dict((r["id"], r["status"]) for r in pg.js("window.spiderProof.state().rows"))
+            pg.js("document.querySelector('.req[data-p=\"P05\"] button.na').click(); true")
+            self.until(lambda: dict((r["id"], r["status"]) for r in pg.js("window.spiderProof.state().rows"))["P05"] == "NOT APPLICABLE", 10, "P05 not applicable")
+            self.assertEqual(pg.js("window.spiderProof.state().tally['NOT APPLICABLE']"), 1)
+            self.assertTrue(H.js("chrome.storage.local.get('ownerChecklistNA').then((s) => !!(s.ownerChecklistNA && s.ownerChecklistNA.P05))"))
+            self.assertEqual(pg.js("document.querySelector('.req[data-p=\"P05\"] button.na').textContent"), "Count it")
+            pg.js("document.querySelector('.req[data-p=\"P05\"] button.na').click(); true")
+            self.until(lambda: dict((r["id"], r["status"]) for r in pg.js("window.spiderProof.state().rows"))["P05"] == before["P05"], 10, "P05 counted again")
+            # 7. "Prove P13 again": only its pieces' checks, and the plan is in the panel first
+            p13 = [c for c in cards if c["p"] == "P13"][0]
+            self.assertTrue(p13["again"], p13)
+            pg.js("document.querySelector('.req[data-p=\"P13\"] button.again').click(); true")
+            c = H.wait_card("plan", 20)["waiting"]
+            self.assertEqual(c["title"], "Prove P13, Built-in update workflow and updater regression again")
+            words = H.js("import(chrome.runtime.getURL('lib/checks.js')).then((m) => m.planWords(m.planFor({ blocks: ['UPD-APPLY', 'DBG-WHOAMI'] })))")
+            self.assertEqual(c["lines"][0], words)
+            self.until(lambda: pg.js("document.querySelector('.req[data-p=\"P13\"] .againsaid').textContent") ==
+                       "Its plan is in the Spider panel: press Run there. The colours here follow the run.", 10, "the plan, said")
+            H.press("Cancel")
+            H.wait_idle(20)
+            # 8. what this version answers, and the key at the bottom
+            answers = H.js("import(chrome.runtime.getURL('lib/checklist.js')).then((m) => Object.values(m.IDEAS).filter((x) => x.v === chrome.runtime.getManifest().version).length)")
+            self.assertEqual(pg.js("document.querySelectorAll('#answerlist li').length"), max(1, answers))
+            key = pg.js("({ s: document.querySelectorAll('#key_status li').length, c: document.querySelectorAll('#key_colors li').length, m: document.querySelectorAll('#key_marks li').length,"
+                        " map: document.querySelectorAll('#key_map li').length, src: document.querySelectorAll('#key_sources li').length, serial: document.querySelector('#serial').textContent })")
+            self.assertEqual((key["s"], key["c"], key["m"], key["map"]), (5, 4, 5, 6), key)
+            self.assertGreaterEqual(key["src"], 5)
+            self.assertRegex(key["serial"], r"^Spider %s · \d+ ideas: \d+ in Spider, \d+ partly, \d+ planned, \d+ for your HP, \d+ need you · %d Prove it checks · 17 requirements$"
+                             % (re.escape(man), n_checks))
+            # 9. the self-test "checklist" proves the page the same way (in a full lab run Prove it runs it with the rest)
+            stt = H.js("window.spider.selftest({ only: ['checklist'], interactive: false })", timeout=120)
+            rec = [x for x in stt["records"] if x.get("block") == "UI-PROOF"]
+            self.assertTrue(rec and rec[0].get("pass") is True, stt["records"] if not rec else rec)
+            self.assertRegex(rec[0]["detail"], r"^17 requirements filled from the probe's evidence, each as the rules give \(P15 BLOCKED: AI-SAW failed its latest test here: probe failure")
+            self.assertIn("the HP test sheet: %d trials, %d fields, build lines Spider %s, helper %s" % (len(trials), len(trials) * 10, man, listed["helper"]), rec[0]["detail"])
+        finally:
+            pg.close()
+            H.js("chrome.storage.local.remove(['ownerChecklistNA', 'hpSheetDraft']).then(() => true)")
 
     def test_98w_every_window_spider_opens_fits_the_screen(self):
         """6.0: the swarm's windows, Spider's AI window and the panel's own window are cut to the screen

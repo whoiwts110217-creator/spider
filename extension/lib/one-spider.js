@@ -59,7 +59,7 @@ export const PARTS = [
     proof: 'The lab\'s website tests (the bridge, the spin, the state).', next: 'Rev L goes live only with your yes (the website deploys from its main branch).', set: 'sphereSiteState', piece: 'UI-SPHERE' },
   { id: 'clicker', short: 'Clicker', ring: 'talks', status: 'talks', word: 'Auto Clicker', ver: 'paired Clicker v1.5.25', from: 'notes', live: true,
     what: 'Your Auto Clicker: Spider checks it, loads a preset, runs it within your limits and stops it, through the helper.',
-    proof: 'Windows only. Your checklist (P12): test Ask and Do apart; a saved preset proves no click.', next: 'The HP test: refuse first, then save and read back a harmless preset.', set: 'useClicker', piece: '' },
+    proof: 'Windows only. Your checklist (P12): test Ask and Do apart; a saved preset proves no click. Who am I (Debug page) reads its pairing back: the file, the address and whether it answers (6.6.1).', next: 'The HP test: refuse first, then save and read back a harmless preset.', set: 'useClicker', piece: '' },
   { id: 'boba', ring: 'talks', status: 'held', word: 'Boba', ver: 'its coordinator', from: 'notes', live: true,
     what: 'Your project dispatcher: in a Boba loop it writes the next task, Spider does it and reports back.',
     proof: 'LOOP-BOBA in the lab, with a test Boba. Its coordinator\'s unattended runs are held (BOBA-004, Nov 15).', next: 'Only your decision lifts the hold; Spider never lifts it by itself.', set: 'bobaUrl', piece: 'LOOP-BOBA' },

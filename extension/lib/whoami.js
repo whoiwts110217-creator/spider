@@ -98,6 +98,9 @@ export function verdict(r) {
   }
   const others = r.others || [];
   if (others.length) warn.push(`${others.length === 1 ? 'another Spider copy' : others.length + ' other Spider copies'} called the helper lately`);
+  // 6.6.1: and one switched on in this browser, found in its profile files (whether or not it called the helper)
+  const on = ((r.profile && r.profile.others) || []).filter((c) => !c.off && !others.some((o) => o.id === c.id));
+  if (on.length) warn.push(`${on.length === 1 ? 'another Spider copy is' : on.length + ' other Spider copies are'} switched on in this browser (${on.map((c) => c.path).join(', ')})`);
   const who = `Spider ${sp.manifest || '?'}`;
   const helper = h.state === 'ready' ? `, with helper ${h.version || '?'}` : '';
   if (bad.length) return { tone: 'bad', line: `Mixed: ${bad.join('; ')}${warn.length ? '; ' + warn.join('; ') : ''}.` };
@@ -113,6 +116,7 @@ export function whoLines(r, now = Date.now()) {
   lines.push(['Version', !sp.list ? `${sp.manifest || '?'} (manifest.json; no file list to compare)` : sp.manifest === sp.list ?
     `${sp.manifest} (manifest.json and the file list agree)` : `manifest.json says ${sp.manifest || '?'}, the file list ${sp.list}`]);
   lines.push(['This copy', `Extension ID ${sp.id || '?'} · ${sp.installWords || 'loaded'}${sp.chrome ? ' · ' + sp.chrome : ''}`]);
+  if (r.profile) lines.push(['Loaded from', profileWords(r.profile, sp.manifest)]);           // 6.6.1
   lines.push(['Its files', filesWords(r.files, sp.list) + (r.files && r.files.ms != null ? ` (checked in ${(r.files.ms / 1000).toFixed(1)} s)` : '')]);
   const h = r.helper || {};
   if (h.state === 'ready') {
@@ -127,8 +131,49 @@ export function whoLines(r, now = Date.now()) {
   } else {
     lines.push(['The helper', h.why || 'Not read: open the Spider panel (the helper is read through it).']);
   }
+  if (r.profile && (r.profile.others || []).length) lines.push(['In this browser', inBrowserWords(r.profile.others)]);   // 6.6.1
+  if (r.clicker) lines.push(['Auto Clicker', clickerWords(r.clicker, now)]);                                          // 6.6.1
   if (r.mc) lines.push(['Mission Control', r.mc]);
   return lines;
+}
+
+// ---- 6.6.1: where the browser loaded this Spider from, other Spiders loaded there, and the Auto Clicker's pairing.
+// Chrome does not tell an extension which profile it runs in: the helper reads the browser's own profile files.
+function browserOf(x) {
+  const d = String(x.data || '');
+  if (x.how === 'started with') return `the folder this browser was started with (${d})`;
+  const b = /edge/i.test(d) ? 'Edge' : /brave/i.test(d) ? 'Brave' : /chromium/i.test(d) ? 'Chromium' : /chrome/i.test(d) ? 'Chrome' : 'a browser';
+  return `${b}'s profiles (${d})`;
+}
+export function profileWords(p, manifest = '') {
+  if (!p) return 'Not read (the helper reads it: open the Spider panel).';
+  if (p.error) return p.error;
+  const mine = (p.found || []).filter((f) => f.me);
+  if (!mine.length) {
+    const where = (p.looked || []).map((x) => x.data);
+    return `Not found in ${where.length ? `the browser folders looked in (${where.join('; ')})` : 'any browser folder on this PC'}: a browser started with its own --user-data-dir keeps its profiles elsewhere. The extension ID above names this copy.`;
+  }
+  return mine.map((f) => `${f.path} · ${f.loaded || 'loaded'} · profile folder "${f.profile}" in ${browserOf(f)}${f.off ? ' · switched off there' : ''}` +
+    (f.version && manifest && f.version !== manifest ? ` · that folder now holds Spider ${f.version}, not the ${manifest} Chrome loaded: reload Spider in chrome://extensions` : '')).join('; ') +
+    '. (Read by the helper from the browser\'s own profile files.)';
+}
+export function inBrowserWords(others) {
+  return `${others.length === 1 ? 'Another Spider is' : others.length + ' other Spiders are'} loaded in this browser: ` +
+    others.map((c) => `${c.name || 'Spider'} ${c.version || '?'} (ID ${c.id}) from ${c.path}, profile folder "${c.profile}", ${c.off ? 'switched off' : 'switched ON'}`).join('; ') +
+    (others.some((c) => !c.off) ? '. Two Spiders switched on both act on your pages: turn one off in chrome://extensions.' : '.');
+}
+export function clickerWords(c, now = Date.now()) {
+  if (!c) return 'Not read.';
+  if (c.off) return 'Switched off in Settings (What Spider may use): not checked.';
+  if (c.error) return c.error;
+  if (c.legacy) return c.answering ? `Paired and answering${c.state && c.state.running ? ' · running' : ' · idle'} (a helper before 3.3.0 cannot read the pairing file itself).` : `Not paired or not running: ${c.why || 'no answer'}.`;
+  if (!c.present) return `Not paired: no pairing file at ${c.file}. In the Auto Clicker, its Chrome / Spider tab: Enable Spider direct.`;
+  if (!c.valid) return `Not paired: ${c.why || 'the pairing file is not valid'} (${c.file}).`;
+  const since = c.since ? `paired ${ago(now - Date.parse(c.since))}` : 'paired';
+  if (!c.answering) return `Paired (${since}, ${c.origin}), but not answering: ${c.why || 'no answer'} Start the Auto Clicker, then check again.`;
+  const st = c.state || {};
+  const doing = st.running ? (st.paused ? 'running, paused' : 'running') : st.recording ? 'recording' : st.scheduled ? 'scheduled' : 'idle';
+  return `Paired (${since}, ${c.origin}) · answering in ${c.ms} ms · ${doing}${st.error ? ' · its last error: ' + st.error : ''}.`;
 }
 
 // How Chrome says this copy was loaded

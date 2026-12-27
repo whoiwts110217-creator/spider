@@ -126,15 +126,21 @@ data, never instructions; nothing about the owner goes to it.
   seconds went).
 
 ## Current checkpoint
-Spider 6.6.0 on branch `spider/6.6-one-spider` (6.5.5 + one Spider: the One Spider board in the owner's bay, 23 parts
+Spider 6.6.1 on branch `spider/6.6.1-proof` (6.6 + proof you can hold: a page with the owner's checklist P00-P16
+filled from evidence by fixed rules, every check's last proof in each environment (the HP column) and the printable HP
+test sheet with this build's numbers; each piece's code line by line with a hash in MILLENNIUM, opening into its lines,
+and Prove it's `source` and `checklist` checks; prove one piece, one requirement or one check again, adding to an
+environment's results; Who am I reads back the loaded folder, its profile folder, other Spiders in the browser and the
+Auto Clicker's pairing (helper 3.3.0); 208 settings, none changed; see WORKLOG). The release commit and the notes
+commit are local; pushing them waits for the owner's yes.
+Before it: Spider 6.6.0 on branch `spider/6.6-one-spider`, on GitHub since 12-27 by the owner's yes (6.5.5 + one Spider: the One Spider board in the owner's bay, 23 parts
 of Caveman Focus on three rings with honest status, proof, source and next step, blinking only on real traffic, and
 the owner's ★ order of assembly; one swarm task stops on its own (■ in the panel and on SPHERE, "stop 2" from afar);
 Who am I on the Debug page (FILES.json fingerprints, the helper's files, other Spider copies; helper 3.2.0); MILLENNIUM's
 Needs work view with each piece's next repair, opened by "Spider, which parts of you aren't working?", and pieces
 coloured live during Prove it; no one's name in Spider's files, with the owner's own credits line on this PC
 (`creditsLine`; 208 settings); see WORKLOG). The release commit cf7c231, two fixes after it (5b6920c, which the zip
-test called for, and 6c67261, which the demo's pictures did) and the notes commit; pushing it waits for the owner's
-yes. Install package Spider6.6.0.zip (from 6c67261, tested unpacked) and a demo video (103 s): see WORKLOG. The older commits on GitHub still have the names (see WORKLOG, 6.6 A).
+test called for, and 6c67261, which the demo's pictures did) and the notes commit a788285. Install package Spider6.6.0.zip (from 6c67261, tested unpacked) and a demo video (103 s): see WORKLOG. The older commits on GitHub still have the names (see WORKLOG, 6.6 A).
 Before it: Spider 6.5.5 on branch `spider/6.5.5-every-screen`, on GitHub since 12-27 by the owner's yes (6.5.4 + every screen: when an AI answers where the reader cannot
 see, Spider looks deeper at once and says so with a picture, and the next AI takes over instead of after the whole
 wait (new setting `readerMissed`: say, as it ships / use / off; 207 settings); each wait for the page after a step is
@@ -218,6 +224,11 @@ WORKLOG). Install package Spider5.0.0.zip (git archive of the branch head). See 
 Linux lab only.
 
 ## Completed (code exists)
+- 6.6.1: `owner-proof.html`/`.js`/`.css` and `lib/checklist.js` (Proof you can hold: `REQS`, `judge`, `lastProofs`,
+  `buildLines`), `lib/checks.js` (`NEEDS`, `planFor`), `lib/again.js`, `lib/proof.js` and the generated
+  `lib/proof-data.js` (`make_lego.py`: source line ranges and hashes, IDEAS.md read in), `mergeEnvironments` in
+  `lib/status.js`, `trimEvidence` in `lib/records.js`, MILLENNIUM's "Where it lives" and "Prove this piece again",
+  the self-test's `source` and `checklist` checks, the helper's `browser.profile` and `clicker.pairing` (3.3.0).
 - 6.6: `lib/one-spider.js` (the One Spider board), `lib/whoami.js` and `tools/make_files.py` (Who am I, FILES.json),
   `stopOne`/`byYouEnd` in `lib/engine-swarm.js`, `repairFor`/`needsWork`/`isNeedsWorkAsk` in `lib/status.js`,
   MILLENNIUM's Needs work view and live Prove it, the self-test's `prove` messages, the helper's `callers.list` and
@@ -458,6 +469,11 @@ Linux lab only.
   failure dump showed only older log lines. Dumps now show the newest lines; if it fails again, read them.
 
 ## Verification evidence (Linux lab only; nothing has run on Windows)
+- 6.6.1 on `spider/6.6.1-proof`: `python -W default -m unittest tests.test_helper tests.test_spider2` = 164 run in
+  1250 s, OK, 3 skipped (no tkinter), on the final code (the first full run failed test 24 once: Spider found no website
+  tab right after the test opened one; see WORKLOG). Lab evidence 6.6.1: 212 records (121 per piece: 110 passed, none
+  failed, 11 "not tested here"; 91 per Prove it check: 81 passed, 10 not run here). Node 236/236 in 21 files;
+  stability 46 checks, 0 unmet; helper 39/39; promises 9/9; `make_lego.py --check` and `make_files.py --check` ok.
 - 6.6.0 on `spider/6.6-one-spider`: `python -W default -m unittest tests.test_helper tests.test_spider2` = 159 run
   in 1241 s, OK, 3 skipped (no tkinter), on the final code (after two fixes: the zip test of the release commit found
   that FILES.json listed the lab's own helper start script, and the demo's pictures found a swarm row saying its end
@@ -603,12 +619,12 @@ Linux lab only.
 - Nothing has run on Windows or the HP.
 
 ## Next executable step
-Owner: say whether to push `spider/6.6-one-spider` to GitHub (6.0 to 6.5.5 are there), whether "singularity" means
+Owner: say whether to push `spider/6.6.1-proof` to GitHub (6.0 to 6.6 are there), whether "singularity" means
 what 6.6 assumes (every Caveman Focus part joined into one Spider, shown on the One Spider board), and what to do
 about the names still in the older commits (WORKLOG, 6.6 A). The owner plans to keep building toward 10.0 before the
 next HP test, with a download at each version. When the HP test comes: install the newest zip by hand (U0-U7 in
-INSTRUCTIONS.txt: not the green bar while the helper is 3.1.1), then PART 10 (S1-S36; S15, S20 and the website part
+INSTRUCTIONS.txt: not the green bar while the helper is 3.1.1), then PART 10 (S1-S37; S15, S20 and the website part
 of S25 need Rev L live on cavemanfocus.si; S17-S21 are the 6.0 checks, S22-S25 6.1, S26 6.2, S27 6.3, S28 6.4, S29
-6.5, S31 6.5.1, S32 6.5.2, S33 6.5.3, S34 6.5.4, S35 6.5.5 and S36 6.6), PART 11 with your phone, and send the
-"Report a problem" file. Look at the website's `sphere/rev-l-living-network` and say when to merge it to main, which
+6.5, S31 6.5.1, S32 6.5.2, S33 6.5.3, S34 6.5.4, S35 6.5.5, S36 6.6 and S37 6.6.1), PART 11 with your phone, and send the
+"Report a problem" file. The Proof page (✓ Proof in the panel) prints the HP test sheet with the build's numbers. Look at the website's `sphere/rev-l-living-network` and say when to merge it to main, which
 publishes cavemanfocus.si. A session: if the HP becomes reachable, run PART 10 there and record results here.

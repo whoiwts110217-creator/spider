@@ -61,11 +61,22 @@ export function counts(bd) {
 // Every environment that has evidence: this PC (from your self-tests and
 // checks) and the lab (shipped with this version of Spider).
 export async function environments() {
-  const envs = [];
   const local = await loadEvidence();
-  for (const slot of Object.values(local)) envs.push({ env: slot.env, records: slot.records, source: 'this PC' });
   const lab = await labEvidence();
-  if (lab && lab.records && !local[lab.env.id]) envs.push({ env: lab.env, records: lab.records, source: 'shipped', generated: lab.generated });
+  return mergeEnvironments(local, lab);
+}
+// 6.6.1: a run in the lab's own environment (a lab run or a demo) adds to the results shipped with Spider
+// instead of hiding them: the shipped ones go underneath, each marked shipped, and every piece keeps its
+// newest result. A partial run ("Prove this piece again") changes only the pieces it tested.
+export function mergeEnvironments(local, lab) {
+  const envs = [];
+  for (const slot of Object.values(local || {})) envs.push({ env: slot.env, records: slot.records, source: 'this PC' });
+  if (lab && lab.records) {
+    const shipped = lab.records.map((r) => Object.assign({ shipped: true }, r));
+    const mine = envs.find((e) => e.env.id === lab.env.id);
+    if (mine) Object.assign(mine, { records: shipped.concat(mine.records), source: 'this browser, over the results shipped with Spider', generated: lab.generated });
+    else envs.push({ env: lab.env, records: shipped, source: 'shipped', generated: lab.generated });
+  }
   envs.sort((a, b) => (a.env.lab ? 1 : 0) - (b.env.lab ? 1 : 0));
   return envs;
 }

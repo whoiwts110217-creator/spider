@@ -1,6 +1,6 @@
 """Builds Spider's Lego map from the real code, so it can never drift from it.
 
-  python tools/make_lego.py            writes extension/lib/lego-data.js and LEGO-MANUAL.md
+  python tools/make_lego.py            writes extension/lib/lego-data.js, LEGO-MANUAL.md and (6.6.1) extension/lib/proof-data.js
   python tools/make_lego.py --check    exits 1 if either is out of date (the tests use this)
   python tools/make_lego.py --html X   also writes a standalone copy of the LEGO page to X
 
@@ -37,21 +37,26 @@ LAYERS = [
     ("controls", "Your controls (4.0, 4.1)", "Every setting, limit and security check in one list, each with a switch; the rules that decide what may happen by itself; and the pages where you see and change them.",
      ["extension/lib/settings.js", "extension/lib/policy.js", "extension/lib/settings-store.js", "extension/lib/debug.js",
       "extension/settings.html", "extension/settings.js", "extension/debug.html", "extension/debug.js"]),
-    ("proof", "Proof", "The tests that prove each piece works, and the rules that turn results into colours.",
-     ["extension/lib/selftest.js", "extension/lib/blocks.js", "extension/lib/status.js", "helper/selftest_fixtures.py", "extension/evidence/lab.json"]),
+    ("proof", "Proof", "The tests that prove each piece works, and the rules that turn results into colours. Since 6.6.1, each piece's code line by line, proving one piece again, and your checklist P00-P16 filled from evidence.",
+     ["extension/lib/selftest.js", "extension/lib/checks.js", "extension/lib/blocks.js", "extension/lib/status.js", "extension/lib/proof-data.js",
+      "extension/lib/proof.js", "extension/lib/checklist.js", "extension/lib/again.js",
+      "helper/selftest_fixtures.py", "extension/evidence/lab.json"]),
     ("look", "The look (5.0)", "One look on every page: the colours and type, the light theme and calm mode, the Spider emblem that shows what it is doing, the step timeline, and the owner's bay with the map and key of every part. Since 6.2, Spider's web: the site Read site reads, drawn as it reads it. Since 6.3, what changed: Spider remembers each site it read (codes, never words) and rings what is new, changed or broken on the next read. Since 6.4, several readers at once, each with its own spider on the web, taking turns at the site.",
      ["extension/lib/look.js", "extension/lib/emblem.js", "extension/lib/steps.js", "extension/lib/bay.js", "extension/lib/web.js", "extension/lib/web-draw.js",
       "extension/lib/web-memory.js"]),
-    ("views", "What you see", "The panel you work in, and the map, the board, the Python workbench and this Lego manual.",
+    ("views", "What you see", "The panel you work in, and the map, the board, the Python workbench and this Lego manual. Since 6.6.1, Proof you can hold: the checklist, every check's last proof and the HP test sheet.",
      ["extension/panel.html", "extension/panel.js", "extension/sphere.html", "extension/sphere.js", "extension/lib/graph.js",
       "extension/lib/spin.js", "extension/sphere-bridge.js", "site/index.html", "site/site.js",
       "extension/millennium.html", "extension/millennium.js", "extension/workbench.html", "extension/workbench.js",
-      "extension/lego.html", "extension/lego.js", "extension/lib/lego-data.js", "extension/welcome.html", "extension/welcome.js"]),
+      "extension/lego.html", "extension/lego.js", "extension/lib/lego-data.js", "extension/welcome.html", "extension/welcome.js",
+      "extension/owner-proof.html", "extension/owner-proof.js"]),
 ]
 
 # Files rewritten by every full test run: listed, but without a line count (it would always be stale).
 VOLATILE = {"extension/evidence/lab.json"}
 SELF = "extension/lib/lego-data.js"
+PROOF_OUT = "extension/lib/proof-data.js"        # 6.6.1: where each piece's code is, line by line (made here too)
+GENERATED = {SELF, PROOF_OUT, "extension/FILES.json", "extension/evidence/lab.json", "LEGO-MANUAL.md"}
 
 # One task, start to finish: which bricks it passes through.
 FLOW = [
@@ -143,15 +148,485 @@ def file_of_src(s):
     return "extension/" + f
 
 
+# ---------------------------------------------------------------- 6.6.1: each piece's code, line by line
+# A piece names its code loosely ("lib/tab.js Tab.attach", "panel.js workTab", "helper python.run", "lib/dom.js
+# observe"). Each name is found in its file: a definition (function, method, class, const), a branch of a
+# dispatcher (case 'observe':), a helper operation (op_python_run), a setting (key: 'x'), or failing all of
+# those the first line that mentions it. Its lines and their hash go into proof-data.js: MILLENNIUM's drawer and
+# the Proof page show them, and Prove it's "source" check hashes the same lines in the files Chrome loaded.
+
+def src_file(tok):
+    if tok == "helper":
+        return "helper/spider_helper.py"
+    for cand in (tok, "extension/" + tok, "extension/lib/" + tok):
+        if os.path.isfile(os.path.join(ROOT, cand)):
+            return cand
+    return None
+
+
+def split_src(s):
+    """'lib/tab.js Tab.attach, click (real input)' -> ('extension/lib/tab.js', ['Tab.attach', 'click'])"""
+    first, _, rest = s.partition(" ")
+    rest = re.sub(r"\([^)]*\)", " ", rest)                    # words in brackets describe; they are not names
+    names = [x.rstrip(".:") for x in re.split(r"[\s,;]+", rest)]
+    return src_file(first), [x for x in names if re.fullmatch(r"[A-Za-z_$][\w$]*(?:[./][A-Za-z_$][\w$]*)*", x)]
+
+
+def js_end(lines, start):
+    """The last line (0-based) of the JS construct that starts on lines[start]: brackets matched, strings,
+    template literals, comments and regular expressions skipped."""
+    depth, seen, stack = 0, False, []
+    mode = None                       # None, "'", '"', "`", "//", "/*", "re"
+    prev = ""                         # the last code character outside strings (for telling / from a regex)
+    for i in range(start, len(lines)):
+        line = lines[i]
+        j = 0
+        if mode == "//":
+            mode = None
+        while j < len(line):
+            c = line[j]
+            if mode in ("'", '"'):
+                if c == "\\":
+                    j += 2
+                    continue
+                if c == mode:
+                    mode = None
+                j += 1
+                continue
+            if mode == "`":
+                if c == "\\":
+                    j += 2
+                    continue
+                if c == "`":
+                    mode = None
+                elif c == "$" and line[j + 1:j + 2] == "{":
+                    stack.append("${")
+                    depth += 1
+                    mode = None
+                    j += 2
+                    continue
+                j += 1
+                continue
+            if mode == "/*":
+                if line[j:j + 2] == "*/":
+                    mode = None
+                    j += 2
+                    continue
+                j += 1
+                continue
+            if mode == "re":
+                if c == "\\":
+                    j += 2
+                    continue
+                if c == "[":
+                    k = line.find("]", j + 1)
+                    j = (k + 1) if k > 0 else len(line)
+                    continue
+                if c == "/":
+                    mode = None
+                j += 1
+                continue
+            if line[j:j + 2] == "//":
+                break
+            if line[j:j + 2] == "/*":
+                mode = "/*"
+                j += 2
+                continue
+            if c in "'\"`":
+                mode = c
+                j += 1
+                continue
+            if c == "/" and (prev == "" or prev in "(,=:[!&|?{};+-*%<>~^") :
+                mode = "re"
+                j += 1
+                continue
+            if c in "{[(":
+                if c in "{[" and depth == 0:
+                    seen = True              # the body (or a literal) itself: braces inside (...) are parameters
+                depth += 1
+                stack.append(c)
+            elif c in "}])":
+                depth -= 1
+                top = stack.pop() if stack else ""
+                if top == "${":
+                    mode = "`"               # back inside the template literal
+                    j += 1
+                    continue
+                if depth == 0 and seen:
+                    return i
+            elif c == ";" and depth == 0:
+                return i
+            if not c.isspace():
+                prev = c
+            j += 1
+        if mode == "//":
+            mode = None
+        if depth == 0 and i > start and not seen and line.strip():
+            return i
+        if depth == 0 and seen:
+            return i
+    return len(lines) - 1
+
+
+_PYTOK = {}
+
+
+def py_tokens(lines):
+    """(lines inside a multi-line string, {first line of a statement: its last line}), 0-based, from Python's
+    own tokenizer: a string's lines are text, not indentation."""
+    key = id(lines)
+    if key not in _PYTOK:
+        import io
+        import tokenize
+        inside, ends, start = set(), {}, None
+        skip = (tokenize.NL, tokenize.COMMENT, tokenize.INDENT, tokenize.DEDENT, tokenize.NEWLINE, tokenize.ENCODING)
+        try:
+            for tok in tokenize.generate_tokens(io.StringIO("\n".join(lines) + "\n").readline):
+                (sl, _sc), (el, _ec) = tok.start, tok.end
+                if el > sl and tok.type not in skip:
+                    inside.update(range(sl, el))            # 0-based: the lines after the token's first one
+                if start is None and tok.type not in skip:
+                    start = sl - 1
+                if tok.type == tokenize.NEWLINE:
+                    if start is not None:
+                        ends[start] = el - 1
+                    start = None
+        except (tokenize.TokenError, SyntaxError):
+            pass
+        _PYTOK[key] = (inside, ends, lines)              # (lines kept so the id is not reused)
+    return _PYTOK[key][:2]
+
+
+def py_end(lines, start):
+    inside, ends = py_tokens(lines)
+    if not re.match(r"\s*(?:async\s+)?(?:def|class)\b", lines[start]):
+        return ends.get(start, start)                    # an assignment: to the end of its statement
+    ind = len(lines[start]) - len(lines[start].lstrip())
+    last = start
+    for i in range(start + 1, len(lines)):
+        t = lines[i]
+        if not t.strip() or i in inside:
+            if t.strip():
+                last = i
+            continue
+        if len(t) - len(t.lstrip()) <= ind:
+            break
+        last = i
+    return last
+
+
+def js_defs(lines):
+    """[(name, line, indent)] for every definition in a JS file; methods also as Class.method."""
+    out, cls, cls_ind = [], None, -1
+    rx = [r"^\s*(?:export\s+)?(?:default\s+)?class\s+([\w$]+)",
+          r"^\s*(?:export\s+)?(?:async\s+)?function\s*\*?\s*([\w$]+)\s*\(",
+          r"^\s*(?:export\s+)?(?:const|let|var)\s+([\w$]+)\s*=",
+          r"^\s+(?:static\s+)?(?:async\s+)?(?:get\s+|set\s+)?\*?([\w$]+)\s*\(.*\)\s*\{\s*(?://.*)?$",
+          r"^\s*[\w$]+\.prototype\.([\w$]+)\s*=\s*(?:async\s+)?(?:function\b|\()",
+          r"^\s+['\"]?([\w$]+)['\"]?\s*:\s*(?:async\s*)?(?:\([^)]*\)|[\w$]+)\s*=>",
+          r"^\s+['\"]?([\w$]+)['\"]?\s*:\s*(?:async\s+)?function\b"]
+    for i, l in enumerate(lines):
+        ind = len(l) - len(l.lstrip())
+        if cls and l.strip() and ind <= cls_ind and not l.strip().startswith(("}", "//", "*")):
+            cls = None
+        for k, r in enumerate(rx):
+            m = re.match(r, l)
+            if m and m.group(1) not in ("if", "for", "while", "switch", "catch", "return", "function", "else", "do"):
+                out.append((m.group(1), i, ind))
+                if k == 0:
+                    cls, cls_ind = m.group(1), ind
+                elif cls and ind > cls_ind:
+                    out.append((cls + "." + m.group(1), i, ind))
+                break
+    return out
+
+
+def py_defs(lines):
+    out, cls = [], None
+    for i, l in enumerate(lines):
+        m = re.match(r"^class\s+(\w+)", l)
+        if m:
+            cls = m.group(1)
+            out.append((cls, i, 0))
+            continue
+        m = re.match(r"^(\s*)(?:async\s+)?def\s+(\w+)", l)
+        if m:
+            out.append((m.group(2), i, len(m.group(1))))
+            if cls and m.group(1):
+                out.append((cls + "." + m.group(2), i, len(m.group(1))))
+            elif not m.group(1):
+                cls = None
+            continue
+        m = re.match(r"^([A-Za-z_]\w*)\s*=", l)
+        if m:
+            out.append((m.group(1), i, 0))
+    return out
+
+
+def case_range(lines, i, lo=0, hi=None):
+    """A dispatcher branch: from its case line to the line before the next case or default at its indent."""
+    hi = len(lines) - 1 if hi is None else hi
+    ind = len(lines[i]) - len(lines[i].lstrip())
+    if lines[i].rstrip().endswith("{"):
+        return i, js_end(lines, i)
+    for k in range(i + 1, hi + 1):
+        t = lines[k]
+        if t.strip() and len(t) - len(t.lstrip()) <= ind and re.match(r"\s*(case\b|default\b|\})", t):
+            return i, k - 1
+    return i, hi
+
+
+def find_name(rel, lines, name):
+    """(first, last, kind) of a name in a file (0-based lines), or None."""
+    py = rel.endswith(".py")
+    defs = py_defs(lines) if py else js_defs(lines)
+    ends = py_end if py else js_end
+    head, _, sub = name.partition("/")
+    if "." in head and not any(n == head for n, _i, _d in defs) and not (py and rel.endswith("spider_helper.py")):
+        obj, _, meth = head.rpartition(".")                    # ui.mission: the mission method of the ui object
+        for n, i, _ind in defs:
+            if n == obj:
+                a, b = i, ends(lines, i)
+                for n2, k, _d in defs:
+                    if n2 == meth and a < k <= b:
+                        return k, ends(lines, k), "definition"
+    for n, i, _ind in sorted(defs, key=lambda d: d[2]):       # the outermost one first: a local of the same name is not it
+        if n == head:
+            a, b = i, ends(lines, i)
+            if sub:                                            # act/click: the click branch inside act
+                for k in range(a, b + 1):
+                    if re.match(r"\s*case\s+'%s'\s*:" % re.escape(sub), lines[k]):
+                        return case_range(lines, k, a, b) + ("branch",)
+            return a, b, "definition"
+    if py and rel.endswith("spider_helper.py"):
+        op = "op_" + head.replace(".", "_")
+        for n, i, _ind in defs:
+            if n == op:
+                return i, py_end(lines, i), "operation"
+    if not py:
+        for i, l in enumerate(lines):
+            if re.match(r"\s*case\s+'%s'\s*:" % re.escape(head), l):
+                return case_range(lines, i) + ("branch",)
+        for i, l in enumerate(lines):                         # if (a === 'use_skill') { ... }
+            if re.search(r"===\s*'%s'\s*\)\s*\{\s*(?://.*)?$" % re.escape(head), l):
+                return i, js_end(lines, i), "branch"
+        for i, l in enumerate(lines):
+            if re.search(r"\bkey:\s*'%s'" % re.escape(head), l):
+                return i, i, "setting"
+    tail = head.split(".")[-1]
+    for i, l in enumerate(lines):
+        code = l.split("//")[0] if not py else l.split("#")[0]
+        if re.search(r"(?<![\w$])%s(?![\w$])" % re.escape(tail), code):
+            return i, i, "mention"
+    return None
+
+
+TOUCH = [("debugger", r"chrome\.debugger\b"), ("tabs", r"chrome\.tabs\b"), ("scripting", r"chrome\.scripting\b"), ("storage", r"chrome\.storage\b"),
+         ("alarms", r"chrome\.alarms\b"), ("notifications", r"chrome\.notifications\b"), ("downloads", r"chrome\.downloads\b"),
+         ("windows", r"chrome\.windows\b"), ("management", r"chrome\.management\b"), ("sidePanel", r"chrome\.sidePanel\b"),
+         ("nativeMessaging", r"connectNative|sendNativeMessage|helper\.call\(|\.call\('[a-z]+\.[a-z_.]+'"),
+         ("programs", r"\bsubprocess\b|\bos\.startfile\b"), ("winapi", r"\bctypes\b|\bwindll\b"), ("files", r"\.write_text\(|open\([^)]*['\"][wax]b?['\"]"),
+         ("network", r"\burllib\.request\b|\bhttp\.server\b|\bsocket\b")]
+
+
+def touches(text):
+    return [k for k, r in TOUCH if re.search(r, text)]
+
+
+def helper_ops(text):
+    return sorted(set(re.findall(r"\.call\('([a-z]+\.[a-z_.]+)'", text)))
+
+
+def lines_hash(lines, a, b):
+    import hashlib
+    return hashlib.sha256("\n".join(lines[a:b + 1]).encode("utf-8")).hexdigest()[:12]
+
+
+def lab_tests():
+    """The lab's test-to-pieces map, read from tests/test_spider2.py, and where each test is."""
+    rel = "tests/test_spider2.py"
+    text = read(rel)
+    m = re.search(r"^LAB_BLOCKS\s*=\s*\{(.*?)^\}", text, re.S | re.M)
+    pairs = re.findall(r'"(test_\w+)":\s*\[([^\]]*)\]', m.group(1)) if m else []
+    lines = text.split("\n")
+    out = {}
+    for name, ids in pairs:
+        at = next((i for i, l in enumerate(lines) if re.match(r"\s+def %s\(" % name, l)), None)
+        entry = dict(test=name, file=rel)
+        if at is not None:
+            b = py_end(lines, at)
+            entry.update({"from": at + 1, "to": b + 1, "hash": lines_hash(lines, at, b)})
+        for b_ in re.findall(r'"([A-Z0-9-]+)"', ids):
+            out.setdefault(b_, []).append(entry)
+    return out
+
+
+def proof_data(bl):
+    """{SOURCE: {piece: [entries]}, CHECKS: {check: entry}, LAB: {piece: [entries]}, MISSING: [...]}"""
+    cache, source, missing = {}, {}, []
+
+    def lines_of(rel):
+        if rel not in cache:
+            cache[rel] = read(rel).split("\n")
+        return cache[rel]
+
+    for b in bl:
+        out = []
+        for s in b["src"]:
+            rel, names = split_src(s)
+            if not rel:
+                missing.append("%s: no file for %r" % (b["id"], s))
+                continue
+            assert rel not in GENERATED, "%s names a generated file (%s): its lines change with every build" % (b["id"], rel)
+            lines = lines_of(rel)
+            if not names:
+                a, z = 0, len(lines) - 1
+                while z > 0 and not lines[z].strip():
+                    z -= 1
+                found = [("", a, z, "file")]
+            else:
+                found = []
+                for n in names:
+                    r = find_name(rel, lines, n)
+                    if r is None:
+                        missing.append("%s: %s has no %s" % (b["id"], rel, n))
+                    else:
+                        found.append((n, r[0], r[1], r[2]))
+            for n, a, z, kind in found:
+                text = "\n".join(lines[a:z + 1])
+                e = {"file": rel, "name": n, "kind": kind, "from": a + 1, "to": z + 1, "hash": lines_hash(lines, a, z)}
+                t = touches(text)
+                if t:
+                    e["touches"] = t
+                ops = helper_ops(text)
+                if ops:
+                    e["ops"] = ops
+                out.append(e)
+        source[b["id"]] = out
+    # the Prove it checks: where each one's code is
+    ck = read("extension/lib/checks.js")
+    st = "extension/lib/selftest.js"
+    sl = lines_of(st)
+    mp = dict(re.findall(r"'([\w-]+)': '(t_\w+)'", (re.search(r"const map = \{([^}]*)\}", read(st)) or [None, ""])[1]))
+    checks = {}
+    for cid in re.findall(r"^ {2}\{ id: '([\w-]+)', kind: '", ck, re.M):
+        fn = "desktop" if cid == "desktop" else mp.get(cid, "t_" + cid)
+        r = find_name(st, sl, fn)
+        if r is None or r[2] != "definition":
+            missing.append("check %s: no method %s in selftest.js" % (cid, fn))
+            continue
+        checks[cid] = {"fn": fn, "file": st, "from": r[0] + 1, "to": r[1] + 1, "hash": lines_hash(sl, r[0], r[1])}
+    return dict(SOURCE=source, CHECKS=checks, LAB=lab_tests(), OWNERS=owner_items(), MISSING=missing)
+
+
+# ---- 6.6.1: the owner checklist P00-P16 and the HP acceptance runs, read from IDEAS.md (the owner's ideas, each
+# with its source and where it stands). An idea's state is its mark outside brackets (a mark inside brackets
+# is about a part of it): done, partial, planned, hp (only the owner's HP can prove what is left) or owner.
+IDEAS_MD = "IDEAS.md"
+MARKS = {"\u2705": "done", "\U0001f7e1": "partial", "\U0001f51c": "planned", "\U0001f5a5": "hp", "\U0001f464": "owner"}
+MARK_RE = "|".join(MARKS)
+
+
+def idea_state(tail):
+    bare = tail
+    while True:
+        cut = re.sub(r"\([^()]*\)", "", bare)
+        if cut == bare:
+            break
+        bare = cut
+    found = [MARKS[m] for m in re.findall(MARK_RE, bare)] or [MARKS[m] for m in re.findall(MARK_RE, tail)[:1]]
+    assert found, "an idea without a mark: " + tail
+    if "owner" in found:
+        state = "owner"
+    elif "hp" in found and set(found) <= {"done", "hp"}:
+        state = "hp"
+    else:
+        state = found[0]
+    ver = re.search(r"(?:%s)\s*(\d+\.[\dx]+(?:\.\d+)?)" % MARK_RE, bare)
+    return state, ver.group(1) if ver else ""
+
+
+def owner_items():
+    """{IDEAS: {n: idea}, OWNER: {P00: [n, ...]}, HPRUNS: [n, ...], SOURCES: {code: document}, TOTALS: {state: count}}"""
+    text = read(IDEAS_MD)
+    table = text.split("| Code | Document |", 1)[1].split("\n\n", 1)[0]
+    sources = dict(re.findall(r"^\| ([^|]+?) \| ([^|]+?) \|$", table, re.M))
+    now = json.loads(read("extension/manifest.json"))["version"]
+    ideas, owner, runs, totals, section = {}, {}, [], {}, ""
+    for line in text.split("\n"):
+        if line.startswith("## "):
+            section = line[3:]
+            continue
+        m = re.match(r"^(\d+)\. (.*?)\s\*([^*]+)\*\s*(.*)$", line)
+        if not m:
+            continue
+        n, words, src, tail = int(m.group(1)), m.group(2), m.group(3), m.group(4).strip()
+        state, ver = idea_state(tail)
+        totals[state] = totals.get(state, 0) + 1
+        idea = {"n": n, "t": words, "src": src, "s": state, "v": ver, "at": tail}
+        ps = sorted(set(re.findall(r"\bP(\d\d)\b", src)))
+        for x in ps:
+            owner.setdefault("P" + x, []).append(n)
+        if section.startswith("Z. "):
+            runs.append(n)
+        if ps or section.startswith("Z. ") or ver == now:        # and what this version answers
+            ideas[n] = idea
+    assert sorted(owner) == ["P%02d" % i for i in range(17)], "every owner requirement P00-P16 has ideas: %s" % sorted(owner)
+    assert runs, "IDEAS.md has its HP acceptance runs (section Z)"
+    return dict(IDEAS=ideas, OWNER=owner, HPRUNS=runs, SOURCES=sources, TOTALS=dict(sorted(totals.items())))
+
+
+def proof_js(pd):
+    one = lambda v: json.dumps(v, ensure_ascii=False, separators=(", ", ": "))
+    L = ["// proof-data.js -- made by tools/make_lego.py from the real code. Do not edit by hand: run",
+         "// python tools/make_lego.py after changing files. Where each piece's code is (file, name, lines and the",
+         "// first 12 hex digits of their SHA-256), what that code touches, which Prove it check and which lab test",
+         "// prove it, and where their code is. MILLENNIUM's drawer and the Proof page show it; Prove it's \"source\"",
+         "// check hashes the same lines again in the files Chrome loaded.",
+         "export const SOURCE = {"]
+    for k, v in pd["SOURCE"].items():
+        L.append(" %s: [" % json.dumps(k))
+        for e in v:
+            L.append("  %s," % one(e))
+        L.append(" ],")
+    L.append("};")
+    L.append("")
+    L.append("export const CHECKS = {")
+    for k, v in pd["CHECKS"].items():
+        L.append(" %s: %s," % (json.dumps(k), one(v)))
+    L.append("};")
+    L.append("")
+    L.append("export const LAB = {")
+    for k, v in sorted(pd["LAB"].items()):
+        L.append(" %s: [%s]," % (json.dumps(k), ", ".join(one(e) for e in v)))
+    L.append("};")
+    ow = pd["OWNERS"]
+    L.append("")
+    L.append("// 6.6.1: from IDEAS.md: the ideas behind each owner requirement P00-P16 and the HP acceptance runs (section Z),")
+    L.append("// each with its source and where it stands (s: done, partial, planned, hp or owner; v: its version)")
+    L.append("export const IDEAS = {")
+    for n in sorted(ow["IDEAS"]):
+        L.append(" %d: %s," % (n, one(ow["IDEAS"][n])))
+    L.append("};")
+    L.append("export const OWNER = %s;" % one(dict(sorted(ow["OWNER"].items()))))
+    L.append("export const HPRUNS = %s;" % one(ow["HPRUNS"]))
+    L.append("export const SOURCES = {")
+    for k, v in ow["SOURCES"].items():
+        L.append(" %s: %s," % (json.dumps(k), json.dumps(v, ensure_ascii=False)))
+    L.append("};")
+    L.append("export const TOTALS = %s;" % one(ow["TOTALS"]))
+    return "\n".join(L) + "\n"
+
+
 def build():
     groups, bl = blocks()
     files = []
     for lid, lname, ldesc, paths in LAYERS:
         for rel in paths:
             full = os.path.join(ROOT, rel)
-            if not os.path.exists(full):
+            if not os.path.exists(full) and rel != PROOF_OUT:        # (the proof data is made below, in main)
                 continue
-            text = read(rel)
+            text = read(rel) if os.path.exists(full) else ""
             lines = 0 if rel in VOLATILE else text.count("\n") + 1      # data that every test run rewrites: no count
             files.append(dict(path=rel, name=os.path.basename(rel), layer=lid, lines=lines,
                               role=role_of(rel, text), snaps=imports_of(rel, text)))
@@ -260,12 +735,22 @@ def standalone(data, groups, bl, skills):
 
 def main():
     data, groups, bl, skills = build()
+    pd = proof_data(bl)
+    if pd["MISSING"]:
+        print("names that point at no code:\n  " + "\n  ".join(pd["MISSING"]))
+        if "--loose" not in sys.argv:
+            sys.exit(2)
+    out_proof = proof_js(pd)
     for f in data["files"]:                    # this map lists its own file: count the lines it is about to have
         if f["path"] == SELF:
             f["lines"] = js(data).count("\n") + 1
             f["lines"] = js(data).count("\n") + 1
+        if f["path"] == PROOF_OUT:             # and the proof data's, from what is about to be written
+            f["lines"] = out_proof.count("\n") + 1
+            f["role"] = role_of(PROOF_OUT, out_proof)
+            f["snaps"] = []
     out_js, out_md = js(data), manual(data, groups, bl, skills)
-    targets = [("extension/lib/lego-data.js", out_js), ("LEGO-MANUAL.md", out_md)]
+    targets = [("extension/lib/lego-data.js", out_js), ("LEGO-MANUAL.md", out_md), (PROOF_OUT, out_proof)]
     if "--check" in sys.argv:
         stale = [p for p, t in targets if not os.path.exists(os.path.join(ROOT, p)) or read(p) != t]
         print("out of date: " + ", ".join(stale) if stale else "the Lego map matches the code")

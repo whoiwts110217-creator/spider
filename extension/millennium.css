@@ -126,3 +126,22 @@
 .worklist .wholds, .worklist .wfix { color: var(--cf-ink-2); }
 @media (max-width: 760px) { .worklist .wrow { grid-template-columns: 12px 84px 1fr; } .worklist .wholds { display: none; } .worklist .wfix { grid-column: 2 / -1; } }
 .nextfix { border-left: 3px solid var(--cf-gold); padding-left: 8px; }
+
+/* 6.6.1: prove this piece again (in the drawer) */
+.detail .againplan { margin: 4px 0 6px; font-size: .86rem; color: var(--cf-ink-2); }
+.detail .againrow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.detail button.again { border-color: color-mix(in srgb, var(--cf-blue) 60%, var(--cf-line)); background: color-mix(in srgb, var(--cf-blue) 14%, var(--cf-surface-2)); font-weight: 600; }
+.detail button.again:disabled { opacity: .55; cursor: default; }
+.detail .againsaid { font-size: .82rem; }
+.detail .srclist { display: flex; flex-direction: column; gap: 3px; }
+.detail .srcline { font-size: .8rem; padding: 2px 6px; border-left: 2px solid var(--cf-line-2); overflow-wrap: anywhere; }
+.detail .srcline.mono { font-family: var(--cf-mono, ui-monospace, monospace); }
+.detail .touches { font-size: .84rem; margin: 6px 0 2px; }
+.detail .small { font-size: .76rem; }
+
+/* 6.6.1: a named piece of code opens into its lines */
+details.srccode > summary { cursor: pointer; list-style: none; }
+details.srccode > summary::before { content: '▸ '; color: var(--blue); }
+details.srccode[open] > summary::before { content: '▾ '; }
+details.srccode pre.code { margin: 4px 0 2px; max-height: 320px; font-size: 11px; }
+details.srccode p { margin: 0 0 6px; }
