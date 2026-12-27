@@ -13,6 +13,7 @@
 import { Tab } from './tab.js';
 import { sleep, norm, sha256hex, clean } from './util.js';
 import { debug } from './debug.js';
+import { newLines, sawPick, sawWhole } from './saw.js';
 
 // Brains that are not websites (6.0): an AI program on this PC (lib/local-ai.js), and
 // Spider's own brain (lib/instinct.js), which needs no AI at all. They are listed with
@@ -232,6 +233,12 @@ export class AIChat {
     const chromeLines = [...new Set(body0.split('\n').map(norm).filter((l) => l.length >= 2))]
       .sort((x, y) => y.length - x.length);
     const chromeSet = new Set(chromeLines);
+    // 6.5.5 Settings, AI brain: "When the reader sees nothing" (say: say so, with a picture; use: take the text the page
+    // shows where the reader does not look, when it reads as a whole answer; off: wait as before). Note now what
+    // those places show, so that only what comes after this message counts (lib/saw.js).
+    const deep = this.env.readerMissed !== 'off';
+    const useDeep = this.env.readerMissed === 'use';
+    if (deep) await tab.dom('deepMark', {}).catch(() => null);
     T.looked = Date.now();
     // 1. type (nothing has left the PC yet)
     await tab.dom('focusInput', { sels: sIn });
@@ -343,10 +350,11 @@ export class AIChat {
     // came and went (it has said it is done)
     const quickNeed = () => (busy0 ? 1500 : (sawBusy ? 120 : 300));
     const tail0 = tailAfter((await tab.dom('body')) || '', prompt, chromeLines);
+    let peekAt = 0, peekText = '', peekSince = 0, lastBusy = 0;      // 6.5.5: looking where the reader does not
     for (;;) {
       check();
       const busy = await isBusy();
-      if (busy) sawBusy = true;
+      if (busy) { sawBusy = true; lastBusy = Date.now(); }
       let text;
       if (tag) {
         const tails = tailsAfterTag(String((await tab.dom('body')) || ''), tag).map((t) => trimTail(t, chromeSet));
@@ -365,14 +373,32 @@ export class AIChat {
       else if (text && !busy && Date.now() - since >= stableNeed) break;
       else if (text && busy && Date.now() - since >= stuckMs) { stuckBusy = true; break; }
       if (busy || text) started = true;
+      // 6.5.5: the reader still sees nothing, but the site has stopped writing (its "still writing" sign came and went),
+      // or Spider may take an answer from where the reader does not look ("Use it"): look there now and then. The same
+      // new text for a moment is what the AI wrote. Without the site's own "done", only a whole answer ends the wait
+      // early, so a slow thinker's "Thinking..." is never taken for its answer, nor cut off.
+      if (deep && !text && !busy && Date.now() - t0 >= 3000 && Date.now() - peekAt >= (useDeep ? 1000 : 2000) &&
+          (sawBusy ? Date.now() - lastBusy >= 1500 : useDeep)) {
+        peekAt = Date.now();
+        const seen = await this.lookDeeper(prompt, body0);
+        if (!seen.text || seen.text !== peekText) { peekText = seen.text; peekSince = Date.now(); }
+        else {
+          const whole = useDeep && sawWhole(seen.text, opts.complete);
+          if (Date.now() - peekSince >= (whole && typeof opts.complete === 'function' ? 900 : Math.max(stableNeed, 2000)) && (whole || sawBusy)) {
+            return this.sawNothing(fp, seen, opts, t0, method, `the site stopped writing ${Math.round((Date.now() - lastBusy) / 1000)}s ago`);
+          }
+        }
+      }
       if (!started && Date.now() - t0 > Math.min(timeoutMs, this.env.noStart || NO_START_MS)) {   // Settings, AI brain
         const secs = Math.round((Date.now() - t0) / 1000);
         await silk.append('SPIDER', 'RESULT', `AMBIGUOUS fp=${fp} ai=${this.name} no answer started in ${secs}s; not resent`);
-        return { status: 'AMBIGUOUS', fp, text: '', method, error: `${this.label()} did not start answering in ${secs}s` };
+        const out = { status: 'AMBIGUOUS', fp, text: '', method, error: `${this.label()} did not start answering in ${secs}s` };
+        return deep ? this.sawNothing(fp, await this.lookDeeper(prompt, body0), opts, t0, method, `no answer started in ${secs}s`, out) : out;
       }
       if (Date.now() - t0 > timeoutMs) {
         await silk.append('SPIDER', 'RESULT', `AMBIGUOUS fp=${fp} ai=${this.name} timeout after ${Math.round(timeoutMs / 1000)}s, partial ${last.length} chars; not resent`);
-        return { status: 'AMBIGUOUS', fp, text: last, method, error: `${this.label()} took too long` };
+        const out = { status: 'AMBIGUOUS', fp, text: last, method, error: `${this.label()} took too long` };
+        return deep && !last ? this.sawNothing(fp, await this.lookDeeper(prompt, body0), opts, t0, method, `no text in ${Math.round(timeoutMs / 1000)}s`, out) : out;
       }
       // look more often once the answer is coming, or all along with the quick check on
       await sleep(quick && (started || this.env.quickPage !== false) ? Math.min(this.env.poll, quick && started && sawBusy ? 150 : 250) : this.env.poll);
@@ -385,6 +411,49 @@ export class AIChat {
     await silk.append('SPIDER', 'RESULT', `GOT fp=${fp} ai=${this.name} chars=${last.length} sha=${sha} secs=${secs} via=${method}${quickHit ? ' quick' : ''}` +
       (stuckBusy ? ' busy-signal-never-cleared' : '') + (busy0 ? ' busy-signal-ignored' : '') + (tries.length > 1 ? ` sent-by=${sentBy}` : ''));
     return { status: 'OK', fp, text: last, method, sentBy, secs, stuckBusy, notes };
+  }
+
+  // 6.5.5: what the page shows now that it did not show before this message: where the reader does not look (shadow
+  // roots, frames: lib/dom.js deepNew) and on the page itself; Spider's own message shown back is not counted.
+  async lookDeeper(prompt, body0) {
+    const d = await this.tab.dom('deepNew', { most: 60000 }).catch(() => null);
+    const body = String((await this.tab.dom('body').catch(() => '')) || '');
+    return sawPick(d, newLines(body0, body), prompt);
+  }
+
+  // 6.5.5: a picture of the AI's page as it is now (kept in the panel only; never saved or sent anywhere).
+  async picture() {
+    try {
+      const shot = await Promise.race([this.tab.send('Page.captureScreenshot', { format: 'jpeg', quality: 60 }), sleep(4000).then(() => null)]);
+      return shot && shot.data ? { b64: shot.data, mime: 'image/jpeg' } : null;
+    } catch (e) { return null; }
+  }
+
+  // 6.5.5: the reader saw nothing. Take the picture, say in the ledger how much the page shows where the reader does
+  // not look (never the text itself), and either take that text as the answer ("Use it", when it reads as a whole
+  // answer) or end as before: AMBIGUOUS, not sent again, with what was seen for the log, the board and the picture.
+  // `out`: the result the wait already wrote in the ledger (no answer started, or no text by the longest wait).
+  async sawNothing(fp, seen, opts, t0, method, why, out = null) {
+    const { silk } = this.env;
+    const secs = Math.round((Date.now() - t0) / 1000);
+    const pic = await this.picture();
+    const use = this.env.readerMissed === 'use';
+    const saw = { chars: seen.chars, where: seen.where, snip: seen.text.slice(0, 400), places: seen.places, closed: seen.closed, other: seen.other,
+      pic, why, use: this.env.readerMissed || 'say', used: false };
+    if (use && sawWhole(seen.text, opts.complete)) {
+      saw.used = true;
+      const sha = (await sha256hex(seen.text)).slice(0, 16);
+      await silk.append('SPIDER', 'RESULT', `GOT fp=${fp} ai=${this.name} chars=${seen.text.length} sha=${sha} secs=${secs} via=deep-${seen.where}` +
+        ` (the reader saw nothing: ${why}; Keeper's setting readerMissed=use)`);
+      return { status: 'OK', fp, text: seen.text, method: 'deep-' + seen.where, sentBy: 'button', secs, saw, notes: [] };
+    }
+    await silk.append('SPIDER', 'SYSTEM', `SAW fp=${fp} ai=${this.name} reader saw nothing (${why}): the page shows ${seen.chars} new chars` +
+      `${seen.where ? ' ' + seen.where : ''}${seen.places > 1 ? ` in ${seen.places} places` : ''}${seen.other ? `; ${seen.other} frame(s) from another site` : ''}; picture=${pic ? 'yes' : 'no'}`);
+    if (out) return Object.assign(out, { saw });
+    await silk.append('SPIDER', 'RESULT', `AMBIGUOUS fp=${fp} ai=${this.name} reader saw nothing ${secs}s after sending, ${why}; not resent`);
+    return { status: 'AMBIGUOUS', fp, text: '', method, saw,
+      error: seen.chars ? `${this.label()} answered where Spider's reader does not look (${seen.chars} characters ${seen.where === 'frame' ? 'in a frame' : seen.where === 'page' ? 'away from the message' : 'in a shadow root'})`
+        : `${this.label()} stopped writing, but Spider's reader saw no answer` };
   }
 
   // Look without sending anything: which parts of the page does Spider see?

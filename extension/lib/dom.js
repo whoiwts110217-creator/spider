@@ -604,6 +604,75 @@ export function spiderDom(op, a) {
     case 'last': { const l = all(a.sels); return l.length ? (l[l.length - 1].innerText || '').trim() : ''; }
     case 'busy': return !!first(a.sels);
     case 'body': return document.body ? document.body.innerText : '';
+    // 6.5.5: where the AI reader does not look. The reader takes text by innerText, which leaves out what an element
+    // draws inside its own shadow root (open or closed) and what is inside frames. deepMark notes what those places
+    // show now (before a message goes); deepNew gives what they show that is new since then, each with where it is:
+    // a part seen for the first time whole, a part that changed only its new lines (lib/saw.js newLines, the same
+    // rule). Closed shadow roots only where the browser lets an extension see them (chrome.dom); frames from another
+    // site are only counted. Spider's own layers never.
+    case 'deepMark':
+    case 'deepNew': {
+      const most = Math.max(2000, Math.min(400000, Number(a.most) || 60000));
+      const D = S.deep || (S.deep = { mark: new WeakMap() });
+      if (op === 'deepMark') D.mark = new WeakMap();
+      const out = { parts: [], roots: 0, closed: 0, frames: 0, other: 0 };
+      let size = 0;
+      const own = (el) => /^spider-/.test(el.id || '') || el.hasAttribute('data-spider-self');
+      const rootOf = (el) => {
+        if (el.shadowRoot) return [el.shadowRoot, false];
+        try {
+          const r = typeof chrome !== 'undefined' && chrome.dom && chrome.dom.openOrClosedShadowRoot ? chrome.dom.openOrClosedShadowRoot(el) : null;
+          return r ? [r, true] : null;
+        } catch (e) { return null; }
+      };
+      const textIn = (root) => {           // what a shadow root shows itself (the roots inside it are walked on their own)
+        const t = [];
+        for (const n of root.childNodes) {
+          if (n.nodeType === 3) t.push(n.textContent);
+          else if (n.nodeType === 1 && !/^(style|script|template)$/i.test(n.localName)) t.push(n.innerText || '');
+        }
+        return t.join('\n').trim();
+      };
+      const fresh = (was, now) => {        // the lines of now that was did not have, each as often as it is new
+        const left = new Map();
+        for (const l of was.split('\n')) { const k = norm(l); if (k) left.set(k, (left.get(k) || 0) + 1); }
+        const keep = [];
+        for (const l of now.split('\n')) { const k = norm(l); if (!k) continue; const n = left.get(k) || 0; if (n) left.set(k, n - 1); else keep.push(l.trim()); }
+        return keep.join('\n');
+      };
+      const note = (node, where, text) => {
+        if (op === 'deepMark') { D.mark.set(node, text); return; }
+        const was = D.mark.get(node);
+        if (was === text || size >= most) return;
+        const t = (was === undefined ? text : fresh(was, text)).trim();
+        if (!t) return;
+        const cut = t.slice(0, most - size);
+        size += cut.length;
+        out.parts.push({ where, text: cut, grown: was !== undefined });
+      };
+      const walk = (root, depth) => {
+        if (!root || depth > 10) return;
+        let list;
+        try { list = root.querySelectorAll('*'); } catch (e) { return; }
+        for (const el of list) {
+          if (own(el)) continue;
+          const r = rootOf(el);
+          if (r) {
+            out.roots++;
+            if (r[1]) out.closed++;
+            note(r[0], 'shadow', textIn(r[0]));
+            walk(r[0], depth + 1);
+          }
+          if (el.localName === 'iframe' || el.localName === 'frame') {
+            let d = null;
+            try { d = el.contentDocument; } catch (e) { d = null; }
+            if (d && d.body) { out.frames++; note(d, 'frame', (d.body.innerText || '').trim()); walk(d, depth + 1); } else out.other++;
+          }
+        }
+      };
+      walk(document, 0);
+      return out;
+    }
     case 'hasText': {                    // does the page show this (text, or what is in a box)? Settings, AI brain: expectations
       const want = norm(a.text).toLowerCase();
       if (!want) return true;
