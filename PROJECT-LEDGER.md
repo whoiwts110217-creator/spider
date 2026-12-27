@@ -131,8 +131,9 @@ filled from evidence by fixed rules, every check's last proof in each environmen
 test sheet with this build's numbers; each piece's code line by line with a hash in MILLENNIUM, opening into its lines,
 and Prove it's `source` and `checklist` checks; prove one piece, one requirement or one check again, adding to an
 environment's results; Who am I reads back the loaded folder, its profile folder, other Spiders in the browser and the
-Auto Clicker's pairing (helper 3.3.0); 208 settings, none changed; see WORKLOG). The release commit and the notes
-commit are local; pushing them waits for the owner's yes.
+Auto Clicker's pairing (helper 3.3.0); 208 settings, none changed; see WORKLOG). Its commits (5f8bafb, the release;
+dcc897f, d378756 and dbb672c, three fixes found by the zip test and the demo's pictures; and the delivery notes) are
+local; pushing them waits for the owner's yes.
 Before it: Spider 6.6.0 on branch `spider/6.6-one-spider`, on GitHub since 12-27 by the owner's yes (6.5.5 + one Spider: the One Spider board in the owner's bay, 23 parts
 of Caveman Focus on three rings with honest status, proof, source and next step, blinking only on real traffic, and
 the owner's ★ order of assembly; one swarm task stops on its own (■ in the panel and on SPHERE, "stop 2" from afar);

@@ -1786,3 +1786,30 @@ plan that moved here (IDEAS.md plan row 6.6.1): proof the owner can hold before 
     proof table's lab column empty (the shipped results had only whole-run records: the stand-in and the per-check
     records above came from it), the Prove again buttons wrapping, and stale pieces described too vaguely ("last tested
     on Spider 6.6.0" now).
+
+- Delivered (12-27): Spider6.6.1.zip (1,276,912 bytes, sha256 2629d2e8...2c79a7c0, `git archive` of dbb672c), tested
+  unpacked: the same files as the commit, version 6.6.1, the file list matches (112 in the extension, 8 of the
+  helper), Node 238/238, stability 0 unmet, LEGO check ok, helper 39/39, lab tests 01, 11, 47, 98t, 98zb, 98zk, 98zl,
+  98zn, 98zo, 98zp and 98zq OK (253 s). No per-PC file and no private word list in it; its only email address is the
+  sample bob@example.com. Demo video Spider6.6.1-proof-demo.mp4 (118 s, sha256 e4ff87e2...36e821bf), recorded from
+  the unpacked zip (the lab's sample pages and test AIs, a lab stand-in for the Auto Clicker, and one made-up
+  environment where one piece fails, each labelled as sample data):
+  - Who am I on the Debug page: Spider 6.6.1 with helper 3.3.0, every file as shipped; the folder Chrome loaded it
+    from (the unpacked zip, from the command line) and its profile folder ("Default"); the Auto Clicker not paired (no
+    pairing file in the lab, and what to press in the Clicker), then the stand-in paired the way the Clicker pairs:
+    answering in 10 ms, idle;
+  - the Proof page: this build's numbers from Who am I; the checklist P00-P16 from the lab's evidence (0 VERIFIED,
+    16 PARTIAL, 1 BLOCKED: P01, whose rest needs your HP), each card with its pieces in their colours, pieces proved,
+    ideas in Spider, its newest test's date, its source and its next idea (P13: idea 201, the rest planned for 7.0);
+    the made-up environment beside it;
+  - every check's last proof, one column per environment; the HP test sheet typed into (Observed, PASS), kept on this
+    PC, and as it prints (only the sheet, every word dark on white);
+  - "Prove P13 again" from its card: the panel's plan, Run, "Proved P13, Built-in update workflow and updater
+    regression again", and the card's newest test dated just now;
+  - MILLENNIUM: a piece's code line by line (lib/tab.js, Tab.attach, lines 105-116), read from the file Chrome loaded
+    and hashed again, the same as shipped; then "Prove this piece again" on BR-TAB: its plan in the panel, the run live,
+    "Proved BR-TAB again", and every other piece keeping its own result.
+  The first recordings found the checklist's "Next" wording (above) and a slip in my recorder (it read the panel's
+  previous result title; fixed in the recorder, not in Spider). The third, from d378756's zip, found the faint print
+  (above). The fourth, from dbb672c's zip, is the video. In the video's own boxes, long folder paths now wrap and a box
+  cut short ends in "..." (the composer, not Spider).
