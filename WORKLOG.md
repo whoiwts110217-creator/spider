@@ -1633,4 +1633,30 @@ else, 6.7 follows it.
   - Pictures looked at (diag pictures, not shipped): One Spider at 320 px, 460 px and full width (the first ones showed
     names on top of each other and cut off at the edges: the layout above came from them); MILLENNIUM's Needs work,
     wide and narrow, the live strip, and the drawer's next repair.
-
+- Delivered (12-27): Spider6.6.0.zip (1,170,876 bytes, sha256 e9f3e32c...41750d48, `git archive` of 6c67261), tested
+  unpacked: the same files as the commit, version 6.6.0, the file list matches (104 in the extension, 8 of the
+  helper), Node 220/220, stability 0 unmet, LEGO check ok, helper 37/37, lab tests 01, 11, 47, 98t, 98zb, 98zi, 98zk,
+  98zl, 98zm and 98zn OK (257 s). No per-PC file and no private word list in it; its only email address is the
+  sample bob@example.com. Demo video Spider6.6.0-one-spider-demo.mp4 (103 s, sha256 6eef849b...2176f66a), recorded
+  from the unpacked zip (the lab's sample pages and test AIs; one made-up environment with three failures, labelled
+  as sample data):
+  - One Spider in the owner's bay: the board, a tap on Mission Control (what is known, where it comes from, the next
+    step), real traffic blinking (a helper ping, the Clicker's status with no good answer, the Debug window's Mission
+    Control check), a tap on Spider Unified, and the owner's order of assembly (★1 Spider Unified, ★2 Mission Control);
+  - Who am I on the Debug page: Spider 6.6.0 with helper 3.2.0, 104 of 104 files and 8 of 8; then a lab channel
+    standing in for a second Spider copy calling the helper, and Who am I saying so, with what to do;
+  - a swarm of three: ■ on #1 while it waits; #2 carries on and #3 takes #1's turn; "Swarm done (1 stopped by you)",
+    each row and the result card saying its end once, the ledger's STOP_ONE and END lines;
+  - MILLENNIUM live during Prove it (16 checks that need no click): each piece coloured the moment its test ends,
+    20 passed, 0 failed, in 5.1 s;
+  - "Spider, which parts of you aren't working?": answered in one line, never sent as a task, MILLENNIUM's Needs work
+    with each piece's next repair (the counts explained: the video's run replaced the environment's results with its
+    20, as a whole Prove it does);
+  - the sample environment with three failures: UI-LEGO stands on UI-MILL, and its next repair says to repair UI-MILL
+    first.
+  The first recording (from 5b6920c's zip) is what found the doubled words and the broken-picture sign above; its
+  Prove it failed 7 page checks because the recorder left out "tab" (my slip, above). A second try failed to open the
+  test pages' window (placed partly off the screen). The third, from 6c67261's zip, is the video. Also seen while
+  recording: a run of only some checks replaces the environment's results, as a whole run does. Only the lab and the
+  recorder can ask for part of Prove it today; a "prove this piece again" button (6.6.1) must add to the results
+  instead, and bring the "tab" check along with any page check.

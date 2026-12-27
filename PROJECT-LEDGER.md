@@ -132,8 +132,9 @@ the owner's ★ order of assembly; one swarm task stops on its own (■ in the p
 Who am I on the Debug page (FILES.json fingerprints, the helper's files, other Spider copies; helper 3.2.0); MILLENNIUM's
 Needs work view with each piece's next repair, opened by "Spider, which parts of you aren't working?", and pieces
 coloured live during Prove it; no one's name in Spider's files, with the owner's own credits line on this PC
-(`creditsLine`; 208 settings); see WORKLOG). The release commit cf7c231, two fixes after it (one the zip test called
-for, one the demo's pictures did) and the notes commit; pushing it waits for the owner's yes. The older commits on GitHub still have the names (see WORKLOG, 6.6 A).
+(`creditsLine`; 208 settings); see WORKLOG). The release commit cf7c231, two fixes after it (5b6920c, which the zip
+test called for, and 6c67261, which the demo's pictures did) and the notes commit; pushing it waits for the owner's
+yes. Install package Spider6.6.0.zip (from 6c67261, tested unpacked) and a demo video (103 s): see WORKLOG. The older commits on GitHub still have the names (see WORKLOG, 6.6 A).
 Before it: Spider 6.5.5 on branch `spider/6.5.5-every-screen`, on GitHub since 12-27 by the owner's yes (6.5.4 + every screen: when an AI answers where the reader cannot
 see, Spider looks deeper at once and says so with a picture, and the next AI takes over instead of after the whole
 wait (new setting `readerMissed`: say, as it ships / use / off; 207 settings); each wait for the page after a step is
