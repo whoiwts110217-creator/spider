@@ -37,7 +37,7 @@
   "lib/guess.js": "ec0a5cc5676dcb3e",
   "lib/helper.js": "4bdd14d8f40cf4cf",
   "lib/instinct.js": "919313b353a94810",
-  "lib/lego-data.js": "92bb4d5b25d43231",
+  "lib/lego-data.js": "f033185c24b0c4eb",
   "lib/live.js": "1d0db7fb10428891",
   "lib/local-ai.js": "cf1ed6a819571d36",
   "lib/look.js": "a99d5b7f6a1dea0e",
@@ -116,8 +116,7 @@
   "install_helper.bat": "944fd09ce666ea95",
   "selftest_fixtures.py": "7be04476d7070c3e",
   "spider_desktop.py": "f40636d65102374c",
-  "spider_helper.py": "4d4105c55e4d161d",
-  "spider_helper.sh": "1a328219ff1a4952",
+  "spider_helper.py": "85d1c150dcba6c49",
   "winui.py": "259f0a9feb7cbb3b"
  }
 }

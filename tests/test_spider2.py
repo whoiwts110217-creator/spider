@@ -4940,15 +4940,18 @@ return true;
             for url, ok in ((H.base + "/", True), ("http://127.0.0.1:9/", False)):
                 H.settings(missionControlUrl=url, missionControlCheck=True)
                 n0 = H.js("window.spider.bayMap()")["blinked"]
+                t0 = H.js("Date.now()")
                 dp = H.own_page("debug.html")
                 try:
                     for _ in range(60):
                         m = H.js("window.spider.bayMap()")
-                        if m["mc"] and m["blinked"] > n0 and m["trail"][-1]["id"] == "mc":
+                        if m["mc"] and m["mc"]["at"] >= t0 and m["blinked"] > n0:
                             break
                         time.sleep(0.25)
                     self.assertEqual(m["mc"]["ok"], ok, m["mc"])
-                    self.assertEqual(m["trail"][-1]["path"], "pages2>mc mc>pages2")
+                    # (6.6: the Debug page also asks the panel "Who am I" as it opens, so the helper's real answers can
+                    # come after the check: the check's own line is the newest Mission Control one, not always the newest)
+                    self.assertEqual([x["path"] for x in m["trail"] if x["id"] == "mc"][-1], "pages2>mc mc>pages2")
                 finally:
                     dp.close()
             # 4. the words: click the Helper, then Mission Control
@@ -4959,7 +4962,10 @@ return true;
                 return H.js("document.querySelector('#bay_mapinfo').innerText")
             at = H.js("window.spider.bayMap()")["at"]
             words = click(at["helper"])
-            self.assertRegex(words, r"Messages since this panel opened: \d+ \(the panel \d+, the Python workbench \d+\), \d+ with no good answer\. Last: ping, answered in \d+ ms \(")
+            # (every page that talked to the helper is counted, most first: SPHERE too when an earlier test left it open)
+            self.assertRegex(words, r"Messages since this panel opened: \d+ \([^()]*\), \d+ with no good answer\. Last: ping, answered in \d+ ms \(")
+            pages = re.search(r"Messages since this panel opened: \d+ \(([^()]*)\)", words).group(1).split(", ")
+            self.assertTrue(any(re.fullmatch(r"the panel \d+", x) for x in pages) and any(re.fullmatch(r"the Python workbench \d+", x) for x in pages), pages)
             words = click(at["mc"])
             self.assertRegex(words, r"No answer at the last check")
             self.assertRegex(words, r"Last check from the Debug page: no answer \(")
@@ -5011,7 +5017,8 @@ return true;
         self.work("/shop")
         n0 = len(H.silk_lines())
         H.go("swarm", "wait 40 seconds\nwait 40 seconds\nopen %s/store?sw=8, then click Products\nwait 40 seconds" % H.base)
-        H.wait(lambda s: sum(1 for r in (s.get("swarm") or []) if r.get("tid")) >= 2, 60, "two workers going")
+        # (this swarm's own four rows: an earlier test's swarm can still be in the state for a moment)
+        H.wait(lambda s: len(s.get("swarm") or []) == 4 and sum(1 for r in (s.get("swarm") or []) if r.get("tid")) >= 2, 60, "two workers going")
         rows = H.state().get("swarm") or []
         btn = lambda n: "document.querySelector('#sw_rows .swstop[data-n=\"%d\"]')" % n
         try:

@@ -10,13 +10,16 @@ hiding behind a version badge. The helper checks its own files against the same 
 A fingerprint is the first 16 hex digits of the file's SHA-256. Text files are read with Windows line
 ends turned into plain ones first, so a copy that git or an editor changed only in its line ends still
 matches. Left out: FILES.json itself, the lab's evidence (written after the run), and the helper's
-files that its install or Settings rewrite on the PC (its browser registration and its list of extra
-Spider IDs). Run it after the last edit, with make_lego.py, before the lab run and the release commit.
+files that its install or Settings make on each PC (its browser registration, its start script and its
+list of extra Spider IDs): they are never shipped, so listing one would make every PC look "mixed". In
+a git checkout, any file git ignores is left out too, and named. Run it after the last edit, with
+make_lego.py, before the lab run and the release commit.
 """
 import hashlib
 import json
 import os
 import re
+import subprocess
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -27,7 +30,7 @@ OUT = os.path.join(EXT, "FILES.json")
 TEXT = {".js", ".mjs", ".css", ".html", ".json", ".md", ".txt", ".py", ".pyw", ".svg", ".bat", ".sh", ".csv", ".xml"}
 SKIP_EXT = {"FILES.json"}
 SKIP_EXT_DIRS = {"evidence"}
-SKIP_HELPER = {"com.cavemanfocus.spider.json", "allowed_extra_ids.json"}
+SKIP_HELPER = {"com.cavemanfocus.spider.json", "allowed_extra_ids.json", "spider_helper.bat", "spider_helper.sh"}   # made on each PC
 HELPER_KINDS = {".py", ".pyw", ".bat", ".sh"}
 
 
@@ -61,6 +64,17 @@ def helper_files():
     return out
 
 
+def ignored_by_git(paths):
+    """The paths (relative to the repository) that git ignores: made on this PC, never shipped. None outside a checkout."""
+    if not paths or not os.path.isdir(os.path.join(ROOT, ".git")):
+        return set()
+    try:
+        r = subprocess.run(["git", "check-ignore", "--stdin"], cwd=ROOT, input="\n".join(paths), capture_output=True, text=True, timeout=30)
+    except (OSError, subprocess.SubprocessError):
+        return set()
+    return {ln.strip() for ln in r.stdout.splitlines() if ln.strip()}
+
+
 def version_of(path, pattern):
     with open(path, encoding="utf-8") as f:
         m = re.search(pattern, f.read(), re.M)
@@ -72,6 +86,11 @@ def build():
         spider = json.load(f)["version"]
     helper = version_of(os.path.join(HELPER, "spider_helper.py"), r'^VERSION = "([^"]+)"')
     ext, hlp = ext_files(), helper_files()
+    ign = ignored_by_git(["extension/" + p for p in ext] + ["helper/" + n for n in hlp])
+    if ign:
+        print("left out, because git ignores them (made on this PC, never shipped): %s" % ", ".join(sorted(ign)), file=sys.stderr)
+        ext = {p: v for p, v in ext.items() if "extension/" + p not in ign}
+        hlp = {n: v for n, v in hlp.items() if "helper/" + n not in ign}
     return {
         "about": "Every file Spider %s ships, with the first 16 hex digits of its SHA-256 (Windows line ends read as plain ones "
                  "in text files). Made by tools/make_files.py; read by Who am I (the Debug page) and the self-test \"files\"." % spider,

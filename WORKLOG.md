@@ -1580,12 +1580,35 @@ else, 6.7 follows it.
 - Also: README (what's new in 6.6), INSTRUCTIONS.txt (what's new, the update steps, S30, S36 a-f), the bay's
   history, IDEAS.md statuses, the version (manifest, records.js). LEGO: UI-ONE, UI-NEEDS and DBG-WHOAMI (128
   pieces).
+- **Caught by the zip test, after the release commit (cf7c231).** The first zip, tested unpacked, failed 4 lab tests,
+  one Node test and one helper test; the full lab in the working folder had passed:
+  - FILES.json listed `helper/spider_helper.sh`, which the lab's own helper install had made in the working folder
+    (git ignores it: each PC makes its own, with its own paths). A clean copy does not have it, and on the owner's PC
+    the install makes `spider_helper.bat` instead, so Who am I would have said the helper's files were not as shipped,
+    and the self-test `files` would have failed on every PC. `make_files.py` now leaves out the helper's per-PC files
+    (the helper's own MACHINE_FILES: its browser registration, its start scripts, its list of extra IDs) and, in a git
+    checkout, any file git ignores, naming it; the helper's `files.check` leaves them out too, and `test_whoami` fails
+    if FILES.json ever lists one. The fix is a second commit; the zip is made from it.
+  - Lab test 98zi waited for the Debug page's Mission Control check to be the newest line on the owner's map. Since
+    6.6 the Debug page also asks the panel "Who am I" as it opens, and the helper's real answers to that can come after
+    the check (in the clean copy they did, every time). Both lines are real; the test now looks for the check's own line.
+  - The fix was checked the same way before the full lab: a snapshot of the working folder, zipped and tested unpacked
+    (the zip test now prints whole tracebacks). That found my own slip, the LEGO map out of date after the helper edit
+    (one line count: run make_lego.py before make_files.py after every helper edit), and two more lab tests that
+    assumed what earlier tests leave behind: 98zk read the previous test's two-row swarm for a moment, right after
+    starting its own (the IndexError of the first zip test), and 98zi's words check allowed only the panel and the
+    Python workbench among the pages that talked to the helper, while SPHERE, left open by an earlier test, had talked
+    too (the words were right). Both now check only what is theirs.
 - Verification (Linux lab only; nothing has run on Windows):
   - `python -W default -m unittest tests.test_helper tests.test_spider2` = 159 run in 1240 s, OK, 3 skipped (no
-    tkinter), on the release code (version 6.6.0), the first time.
+    tkinter), on the release commit (cf7c231), the first time; and again on the fixed code (after the zip test's
+    catch, above): 159 run in 1225 s, OK, 3 skipped. The shipped evidence is from the second run.
   - Lab evidence 6.6.0: 118 records, 107 passed, none failed, 11 "not tested here" (9 Windows-only, plus DK-NOTE and
-    DK-CONFIG). DBG-WHOAMI from the self-test: "Spider 6.6.0: 104 of 104 match 6.6.0's list. The helper 3.2.0: 9 of 9
-    match Spider 6.6.0's list."
+    DK-CONFIG). DBG-WHOAMI from the self-test: "Spider 6.6.0: 104 of 104 match 6.6.0's list. The helper 3.2.0: 8 of 8
+    match Spider 6.6.0's list." (the first run said 9 of 9: it counted the lab's own start script).
+  - Before committing the fix: two snapshots of the working folder, zipped and tested unpacked like a release; the
+    second passed everything (Node 219/219, stability 0 unmet, LEGO and the file list ok, helper 37/37, lab tests 01,
+    11, 47, 98t, 98zb, 98zi, 98zk, 98zl, 98zm and 98zn OK in 255 s).
   - Before it, lab tests on the changed parts: 98zk (twice) and 98s; 98zl; 98zm (several runs while the names were laid
     out); 98zn (3.0 s, with the fresh open of MILLENNIUM): OK.
   - Node 219/219 in 19 files (test_one 6, test_needswork 5 and test_whoami 5 new; test_remote 10); `node

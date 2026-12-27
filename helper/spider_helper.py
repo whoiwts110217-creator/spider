@@ -922,7 +922,7 @@ class Host:
         for p in sorted(HERE.iterdir()):
             if not p.is_file() or p.suffix.lower() not in (".py", ".pyw", ".bat", ".sh"):
                 continue
-            if p.name in ("com.cavemanfocus.spider.json", "allowed_extra_ids.json"):
+            if p.name in MACHINE_NAMES:                 # made on this PC by the install or Settings: never shipped, never listed
                 continue
             try:
                 b = p.read_bytes()
@@ -1509,6 +1509,7 @@ def zip_version(path):
 # Made on this PC by "install" (PART 5): your Python's path and your Spider's ID. An update never
 # overwrites them, or the helper would point at someone else's Python and say "set up for another copy".
 MACHINE_FILES = ("helper/" + HOST + ".json", "helper/spider_helper.bat", "helper/spider_helper.sh", "helper/allowed_extra_ids.json")
+MACHINE_NAMES = {f.split("/")[-1] for f in MACHINE_FILES}
 EXTRA_IDS_FILE = HERE / "allowed_extra_ids.json"
 
 

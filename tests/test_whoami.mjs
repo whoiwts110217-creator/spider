@@ -23,7 +23,12 @@ test('fingerprints: the same as tools/make_files.py for every file Spider ships,
     assert.equal(await WHO.fingerprint(fs.readFileSync(path.join(ROOT, 'helper', name)), name), fp, name);
   }
   assert.ok(!('FILES.json' in LIST.files) && !Object.keys(LIST.files).some((p) => p.startsWith('evidence/')), 'the list and the lab evidence are left out');
-  assert.ok(!('com.cavemanfocus.spider.json' in LIST.helperFiles) && !('allowed_extra_ids.json' in LIST.helperFiles), 'files the PC rewrites are left out');
+  // the helper's files that its install or Settings make on each PC are never shipped: listing one made every clean
+  // copy "mixed" (6.6's first zip listed spider_helper.sh, made by the lab's own install; caught by the zip test)
+  const perPC = fs.readFileSync(path.join(ROOT, '.gitignore'), 'utf8').split(/\r?\n/).map((l) => l.trim())
+    .filter((l) => l.startsWith('helper/')).map((l) => l.slice('helper/'.length));
+  for (const n of ['com.cavemanfocus.spider.json', 'allowed_extra_ids.json', 'spider_helper.bat', 'spider_helper.sh']) assert.ok(perPC.includes(n), `.gitignore names helper/${n}`);
+  assert.deepEqual(perPC.filter((n) => n in LIST.helperFiles), [], 'files made on each PC are never listed');
 });
 
 test('line ends: a text file with Windows line ends matches; a picture is read as it is', async () => {
