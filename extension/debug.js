@@ -253,6 +253,21 @@ function details(d) {
   if (typeof d !== 'object') return String(d);
   return Object.entries(d).map(([k, v]) => `${k}=${typeof v === 'string' ? v : JSON.stringify(v)}`).join('  ');
 }
+
+// 6.5.4: what the page spider last said it is doing, in words, and what it mended to stay on the screen
+const SEEN_WORD = { moving: 'moving', waiting: 'waiting with Spider', resting: 'resting (drawn, still)', hidden: 'hidden for a moment', background: 'in a tab you are not looking at',
+  leaving: 'climbing away', broken: 'NOT DRAWN' };
+const FIX_WORD = { raised: 'put back above a pop-up', reattached: 'put back on a page that took it away', back: 'came back with the page (Back or Forward)',
+  relined: 'asked Spider again whether to stay', slept: 'slept with the computer', lost: 'drawing surface lost', restored: 'drawn again after that',
+  unhid: 'showed itself again after a screenshot', drawErrors: 'drawing errors' };
+function spiderSeen(p) {
+  const m = p.mended || p.fixes || {};                    // (over the whole task: every page's spider)
+  const fixes = Object.keys(m).filter((k) => m[k]).map((k) => `${FIX_WORD[k] || k} ×${m[k]}`).join(', ');
+  const odd = ['broken', 'hidden', 'background', 'leaving'].includes(p.seen);
+  return `${SEEN_WORD[p.seen] || p.seen}${odd ? ': ' + p.why : (p.why ? ' · ' + p.why : '')} · told ${p.ago}s ago` +
+    `${p.top ? ' · above everything on the page' : ''}${p.line ? '' : ' · no line to the panel'}${fixes ? ' · mended this task: ' + fixes : ''}`;
+}
+
 function renderLive() {
   const src = $('#fsource').value, lvl = Number($('#flevel').value), q = $('#ftext').value.trim().toLowerCase();
   const rows = events.filter((e) => (!src || e.source === src) && e.lvl <= lvl && (!q || `${e.source} ${e.what} ${details(e.data)}`.toLowerCase().includes(q)));
@@ -290,6 +305,7 @@ async function renderNow() {
     ['Swarm', s.swarm ? `${s.swarm.working} working, ${s.swarm.waiting} waiting for you, ${s.swarm.done} of ${s.swarm.total} finished` : 'none running'],
     ...(s.swarm ? s.swarm.rows.map((w) => [`  Worker #${w.n}`, `${w.status || w.state}${w.tid ? ' · ' + w.tid : ''}${w.step ? ' step ' + w.step : ''}${w.cap ? ' · ' + w.cap : ''}`]) : []),
     ['Spiders on pages', String(s.pageSpiders == null ? '?' : s.pageSpiders)],
+    ['The page spider', s.pageSpider ? spiderSeen(s.pageSpider) : 'not on a page now'],   // 6.5.4
     ['Remote control', s.remote ? (s.remote.on ? `listening${s.remote.holder ? '' : ' (another panel)'} · ${s.remote.polls} checks · ${s.remote.handled} commands` +
       `${s.remote.last ? ` · last: "${s.remote.last}" ${String(s.remote.lastAt).slice(11, 19)}` : ''}${s.remote.error ? ' · problem: ' + s.remote.error : ''}${s.remote.locked ? ' · LOCKED' : ''}`
       : 'phone off') : '?'],

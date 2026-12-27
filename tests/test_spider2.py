@@ -2,6 +2,7 @@
 # Chrome, driving fake websites and fake AIs on 127.0.0.1.
 #   python -m unittest tests.test_spider2 -v
 import json
+import math
 import re
 import os
 import shutil
@@ -113,6 +114,11 @@ LAB_BLOCKS = {
     "test_98zb_spider_at_work_draws_every_move": ["UI-MOVES", "UI-SPHERE", "AG-MISSION"],
     # 6.5.1: every move, everywhere (the light, Unknown on SPHERE, the Stop timing, the film)
     "test_98zc_the_light_says_what_spider_does_and_for_how_long": ["UI-MOVES", "UI-SPHERE", "AG-RECOVER"],
+    # 6.5.4: the page spider, natural
+    "test_98zd_the_page_spider_stays_on_the_screen_and_says_why_when_it_cannot": ["UI-CRAWL", "BR-POPUP", "BR-CARD"],
+    "test_98ze_the_page_spider_walks_like_a_spider_and_in_time": ["UI-CRAWL"],
+    "test_98zf_read_site_looks_for_words_on_every_page": ["UI-FIND", "UI-WEB", "UI-SPHERE"],
+    "test_98zg_the_page_spider_says_it_waits_at_every_speed_and_size_and_with_less_motion": ["UI-CRAWL", "BR-CARD"],
 }
 
 CHROME = shutil.which("google-chrome") or shutil.which("chromium") or find_browser()
@@ -350,6 +356,8 @@ class Harness:
         js = "window.spider.setMode(%s); document.querySelector('#task').value = %s;" % (json.dumps(mode), json.dumps(text))
         if "pages" in extra:
             js += "document.querySelector('#crawlpages').value = %d;" % extra["pages"]
+        if mode == "crawl":                    # (6.5.4: Look for keeps what was typed: each read here says what it looks for)
+            js += "document.querySelector('#crawlfind').value = %s;" % json.dumps(extra.get("find", ""))
         if "judge" in extra:
             js += "document.querySelector('#judge').value = %s;" % json.dumps(extra["judge"])
         if "uncheck" in extra:
@@ -3126,6 +3134,17 @@ class Spider2(unittest.TestCase):
                     " host: !!document.getElementById('spider-crawler-host') }; } }).then((r) => r[0].result); })"
                     ".catch((e) => ({ err: String(e) }))" % json.dumps(url)) or {}
 
+    def crawler_iso(self, page, body, arg=None):
+        """Run `body` (with C: the page spider, arg) in Spider's own private copy of the page's scripts (6.5.4)."""
+        url = page.js("location.href")
+        return H.js("chrome.tabs.query({}).then((ts) => { const t = ts.find((x) => x.url === %s); if (!t) return { err: 'no tab' };"
+                    " return chrome.scripting.executeScript({ target: { tabId: t.id }, func: (arg) => { const C = globalThis.__spiderCrawler; %s }, args: [%s] })"
+                    ".then((r) => r[0].result); }).catch((e) => ({ err: String(e) }))" % (json.dumps(url), body, json.dumps(arg)))
+
+    def crawler_seen(self, page):
+        r = self.crawler_iso(page, "return C ? C.where() : null;")
+        return r if isinstance(r, dict) and "seen" in r else None
+
     def test_96_the_page_spiders_moves_each_follow_a_real_step(self):
         """6.0: a double tap, a held right tap, a key stomp (with the key's name), a ring while Spider waits,
         a climb out before goto and back and a drop onto the new page; at the end it never celebrates
@@ -4392,6 +4411,397 @@ class Spider2(unittest.TestCase):
             self.assertRegex(now, r"Spider at work: how long each answer took\s+(AI|Page|You|Tools) \d+× ")
         finally:
             dp.close()
+
+    def test_98zd_the_page_spider_stays_on_the_screen_and_says_why_when_it_cannot(self):
+        """6.5.4: each way the page spider used to vanish without a word, mended and said: a page's pop-up covered it
+        (and Spider's card and the AI's numbered boxes); the page brought back by Back or Forward had lost its line to
+        Spider; a long wait for you counted as quiet and sent it away; a reload while Spider waited left no spider; a
+        screenshot that never said "unhide", a page that took its layer away, the drawing surface lost. It says what
+        it is doing (moving, waiting, resting, hidden, in a background tab, broken with why) and the Debug page shows it."""
+        try:
+            # ---- a pop-up: everything of Spider's above it, the card inside it (a real click on it counts)
+            H.reset_settings(learn=False, replay=False)
+            page = self.work("/popup")
+            page.bring_to_front()
+            H.go("do", "Sign me up for the newsletter with bob@example.com")
+            H.wait_card("approve")
+            w = self.until(lambda: (lambda r: r if r and r.get("seen") == "waiting" else None)(self.crawler_seen(page)), 10, "the spider waiting beside the box")
+            self.assertTrue(w["top"], "the page spider is in the top layer, above the pop-up")
+            self.assertTrue(page.js("!!document.querySelector(':modal')"), "the pop-up is open")
+            self.assertEqual(page.js("document.getElementById('spider-approval-host').parentNode.tagName"), "DIALOG", "the card sits inside the pop-up")
+            self.assertGreater(w["fixes"]["raised"], 0, "it went back above the pop-up")
+            H.overlay_click(page, "allow")                     # a real click on the card, inside the pop-up
+            self.until(lambda: not (H.state().get("waiting") or {}).get("title", "").startswith("Type"), 10, "the real click on the page card counted")
+            for _ in range(20):
+                st = H.state()
+                if st["result"] is not None:
+                    break
+                if st.get("waiting"):
+                    H.press("Allow")
+                time.sleep(0.4)
+            st = H.wait(lambda s: s["result"] is not None, 60, "the pop-up task")
+            self.assertIn("Subscribed", st["result"]["text"])
+            self.assertFalse(page.js("!!document.querySelector(':modal')"), "the page closed its pop-up")
+            bd = self.crawler_iso(page, "const h = document.getElementById('spider-crawler-host'); return h ? getComputedStyle(h, '::backdrop').display : 'gone';")
+            self.assertIn(bd, ("none", "gone"), "the page's dimming (::backdrop) is never drawn behind the spider")
+            H.wait_idle()
+            # the AI's numbered boxes: above the pop-up, none on the link behind it, which the AI is told about
+            page = self.work("/popup?again=1")
+            o = H.js("import('./lib/tab.js').then(async (m) => { const ts = await chrome.tabs.query({}); const t = ts.find((x) => x.url.includes('/popup?again=1'));"
+                     " const tab = new m.Tab(t.id); const o = await tab.dom('observe', { part: 1, chars: 300, max: 80, screen: true });"
+                     " const n = await tab.dom('marks', { max: 80 }); return { lines: o.lines, n }; })")
+            self.assertRegex(o["lines"][0], r'"Email"', "the pop-up's own box comes first")
+            self.assertTrue(o["lines"][-1].endswith("(behind a pop-up)") and "Widget Store" in o["lines"][-1], o["lines"])
+            self.assertEqual(o["n"], 2, "numbered boxes on the two things in the pop-up, none on the link behind it")
+            self.assertTrue(page.js("document.getElementById('spider-marks-host').matches(':popover-open')"), "the numbered boxes are above the pop-up")
+            H.js("import('./lib/tab.js').then(async (m) => { const ts = await chrome.tabs.query({}); const t = ts.find((x) => x.url.includes('/popup?again=1'));"
+                 " return new m.Tab(t.id).dom('unmarks', {}); })")
+            page.close()
+
+            # ---- one task waiting at a card: each way it used to vanish
+            H.reset_settings(learn=False, replay=False, pageSpiderIdleMins=1)
+            page = self.work("/shop?v=stay")
+            page.bring_to_front()
+            H.go("do", "Sign me up for the newsletter with bob@example.com")
+            H.wait_card("approve")
+            self.until(lambda: (lambda r: r if r and r.get("seen") == "waiting" else None)(self.crawler_seen(page)), 10, "waiting with Spider")
+            self.until(lambda: H.js("window.spider.pageSpiders()") == 1, 8, "one line held: this task's spider (the last one has climbed away)")
+            # its tab out of sight, and back
+            H.p.bring_to_front()
+            self.until(lambda: (lambda r: r if r and r["seen"] == "background" else None)(self.crawler_seen(page)), 5, "in a background tab")
+            page.bring_to_front()
+            self.until(lambda: (lambda r: r if r and r["seen"] == "waiting" else None)(self.crawler_seen(page)), 5, "shown again")
+            # hidden for a screenshot that never says "unhide": back by itself
+            self.crawler_iso(page, "C.cmd('hide', {}); return true;")
+            self.assertEqual(self.crawler_seen(page)["seen"], "hidden")
+            w = self.until(lambda: (lambda r: r if r and r["fixes"]["unhid"] == 1 else None)(self.crawler_seen(page)), 8, "shown again after 5 seconds")
+            self.assertFalse(w["hidden"])
+            # the page takes its layer away: back on the page
+            page.js("document.getElementById('spider-crawler-host').remove(); true")
+            self.until(lambda: page.js("!!document.getElementById('spider-crawler-host')"), 5, "its layer back on the page")
+            self.assertEqual(self.crawler_seen(page)["fixes"]["reattached"], 1)
+            # the drawing surface lost (a graphics reset): said, and drawn again when it comes back
+            self.crawler_iso(page, "C.cv.dispatchEvent(new Event('contextlost')); return true;")
+            w = self.crawler_seen(page)
+            self.assertEqual((w["seen"], w["why"]), ("broken", "the browser lost its drawing surface (it comes back by itself)"))
+            self.crawler_iso(page, "C.cv.dispatchEvent(new Event('contextrestored')); return true;")
+            w = self.crawler_seen(page)
+            self.assertEqual((w["seen"], w["fixes"]["lost"], w["fixes"]["restored"]), ("waiting", 1, 1))
+            # the computer slept 400 s during the wait: not quiet time
+            r = self.crawler_iso(page, "C.tick = Date.now() - 400000; C.lastCmd = Date.now() - 400000; C.idleTick(); return { on: !C.leaving, quiet: Date.now() - C.lastCmd };")
+            self.assertTrue(r["on"])
+            self.assertLess(r["quiet"], 40000)
+            # a long wait for you: Spider says "still here" (every 20 s), so a minute at the card is not quiet
+            self.crawler_iso(page, "C.lastCmd = Date.now() - 70000; return true;")
+            self.until(lambda: (self.crawler_iso(page, "return Date.now() - C.lastCmd;") or 99999) < 25000, 25, "Spider's \"still here\"")
+            self.assertTrue(self.crawler_iso(page, "C.idleTick(); return !C.leaving;"), "still there after the 1-minute setting")
+            # the page reloads while Spider waits: the spider is back on it at once, waiting with Spider
+            page.js("location.reload(); true")
+            time.sleep(0.6)
+            self.until(lambda: (lambda r: r if r and r["seen"] == "waiting" else None)(self.crawler_seen(page)), 6, "the spider back on the reloaded page")
+            # Back and Forward while the task runs: the page kept by the browser asks Spider again, and stays
+            page.js("location.href = %s; true" % json.dumps(H.base + "/store?v=away"))
+            self.until(lambda: "/store" in page.js("location.href"), 10, "away")
+            self.until(lambda: H.js("window.spider.pageSpiders()") == 0, 5, "the line cut while the page is away")
+            page.js("history.back(); true")
+            w = self.until(lambda: (lambda r: r if r and r["fixes"]["back"] == 1 else None)(self.crawler_seen(page)), 10, "back from the browser's cache")
+            self.assertEqual((w["line"], w["fixes"]["relined"], w["seen"]), (True, 1, "waiting"))
+            self.until(lambda: H.js("window.spider.pageSpiders()") == 1, 5, "its line held again")
+            self.assertTrue(self.crawler_iso(page, "try { C.port.postMessage({ t: 'here' }); return true; } catch (e) { return false; }"))
+            # the Debug page says it all
+            dp = H.own_page("debug.html")
+            try:
+                dp.js("document.querySelector('[data-tab=now]').click(); true")
+                self.wait_page(dp, "/The page spider/.test(document.querySelector('#nowfacts').innerText)", "the panel's facts")
+                now = self.until(lambda: (lambda t: t if "came back with the page" in t else None)(dp.js("document.querySelector('#nowfacts').innerText")), 10, "the page spider's row")
+                # (the Debug page opened in front: the work tab is out of sight now, and the spider says so)
+                self.assertRegex(now, r"The page spider\s+(waiting with Spider · Spider waits for you|in a tab you are not looking at: its tab is not on the screen now)"
+                                      r" · told \d+s ago · above everything on the page · mended this task: .*showed itself again after a screenshot ×1")
+                for word in ("put back on a page that took it away ×1", "drawing surface lost ×1", "drawn again after that ×1", "slept with the computer ×1",
+                             "came back with the page (Back or Forward) ×1", "asked Spider again whether to stay ×1"):
+                    self.assertIn(word, now)
+            finally:
+                dp.close()
+            trail = [e for e in H.js("window.spider.debugTrail()") if e.get("source") == "crawl" and e.get("what") == "seen"]
+            self.assertTrue(any("back 1" in (e.get("data") or {}).get("fixed", "") for e in trail), "the trail notes what it mended")
+            # the safety net still works: two quiet minutes, no sleep
+            self.assertTrue(self.crawler_iso(page, "C.tick = Date.now() - 30000; C.lastCmd = Date.now() - 120000; C.idleTick(); return !!C.leaving;"))
+            self.until(lambda: self.crawler_seen(page) is None, 5, "it climbed away")
+            H.press("Stop")
+            H.wait_idle()
+
+            # ---- Back after the task ended: the page kept by the browser still had the spider; it climbs away at once
+            H.reset_settings(learn=False, replay=False, logLevel="verbose")
+            page = self.work("/shop?v=ended")
+            page.bring_to_front()
+            H.go("do", "Sign me up for the newsletter with bob@example.com")
+            H.wait_card("approve")
+            self.until(lambda: self.crawler_seen(page), 10, "the spider")
+            page.js("location.href = %s; true" % json.dumps(H.base + "/store?v=away2"))
+            self.until(lambda: "/store" in page.js("location.href"), 10, "away")
+            H.press("Stop")
+            H.wait_idle()
+            page.js("history.back(); true")
+            seen = []
+            end = time.time() + 6
+            while time.time() < end:
+                w = self.crawler_seen(page)
+                seen.append(w["seen"] if w else None)
+                if w is None and "/shop" in page.js("location.href"):
+                    break
+                time.sleep(0.15)
+            self.assertIn("leaving", seen, "it climbs away (the exit you liked), not a blink")
+            self.assertIsNone(seen[-1])
+            self.assertFalse(page.js("!!document.getElementById('spider-crawler-host')"))
+            refused = [e for e in H.js("window.spider.debugTrail()") if e.get("source") == "crawl" and e.get("what") == "line refused"]
+            self.assertTrue(refused, "the panel said no: no task of Spider works there now")
+        finally:
+            H.reset_settings(learn=False, replay=False)
+
+    GAIT_SAMPLER = """
+globalThis.__trace = [];
+const tick = () => {
+  const K = globalThis.__spiderCrawler;
+  if (globalThis.__trace.length < 2500) {
+    if (K && K.legs) globalThis.__trace.push({ t: performance.now(), x: K.pos.x, y: K.pos.y, h: K.heading, g: K.gait || 0, m: K.mode,
+      w: !!K.path, lp: !!(K.path && K.path.leap), f: K.target && K.target.face ? [K.target.face.x, K.target.face.y] : null,
+      ft: K.legs.map((l) => [l.foot.x, l.foot.y, l.lift || 0]) });
+    requestAnimationFrame(tick);
+  }
+};
+requestAnimationFrame(tick);
+return true;
+"""
+
+    def test_98ze_the_page_spider_walks_like_a_spider_and_in_time(self):
+        """6.5.4: keeping pace, a walk ahead takes about as long as Spider really takes before that step (learned from
+        the last few), so it arrives in one even walk instead of setting off slowly and dashing the rest; walking,
+        its feet stay where they are put (two groups of four legs taking turns) and it faces the thing before its
+        leg strikes. Spider never waits for it more than it did."""
+        task = "Fill in my delivery address: Ada Lovelace, 12 Lake Road, Port Huron, ZIP 48060, and save it"
+        auto = {"approve" + k: "auto" for k in ("Ordinary", "Send", "Money", "Agree")}
+        try:
+            # ---- keeping pace (the setting as it comes): walks timed to the real gaps
+            walks = []
+            for run in range(3):
+                H.reset_settings(learn=False, replay=False, logLevel="verbose", **auto)
+                page = self.work("/address?pace=%d" % run)
+                page.bring_to_front()
+                top = max([e.get("n", 0) for e in H.js("window.spider.debugTrail()")] or [0])
+                H.go("do", task)
+                st = H.wait(lambda s: s["result"] is not None, 90, "the address task")
+                self.assertIn("Saved the delivery address", st["result"]["text"])
+                got = [e["data"] for e in H.js("window.spider.debugTrail()") if e.get("n", 0) > top and e.get("source") == "crawl" and e.get("what") == "walk"]
+                self.assertGreaterEqual(len(got), 5, got)
+                for w in got:
+                    self.assertLess(w["ms"], 60, "keeping pace, Spider does not wait for the spider: %r" % w)
+                if run:
+                    walks += got
+                H.wait_idle()
+                page.close()
+            timed = [w for w in walks if w.get("planned")]
+            self.assertGreaterEqual(len(timed), 8, walks)
+            self.assertTrue(all(w.get("why") in ("chosen", "next") and w.get("gap") for w in timed), timed)
+            lefts = sorted((w.get("left") or 0) for w in timed)
+            # (before 6.5.4 a walk ahead set off at the normal speed and had about 230 to 360 ms of walking left when
+            # Spider was ready, all of it crammed into 25 ms; now it is there or nearly: the dart's shortest walk at most)
+            self.assertLessEqual(lefts[len(lefts) // 2], 35, lefts)
+            self.assertLessEqual(lefts[-1], 90, lefts)
+
+            # ---- planted feet, at the Show and Normal speeds: a foot on the ground never slides; the strike faces the thing
+            for speed in ("show", "normal"):
+                H.reset_settings(learn=False, replay=False, logLevel="verbose", pageSpiderSpeed=speed, **auto)
+                page = self.work("/address?gait=" + speed)
+                page.bring_to_front()
+                H.go("do", task)
+                self.until(lambda: self.crawler_seen(page), 15, "the spider")
+                self.crawler_iso(page, self.GAIT_SAMPLER)
+                H.wait(lambda s: s["result"] is not None, 120, "the address task at " + speed)
+                time.sleep(0.3)
+                tr = self.crawler_iso(page, "return globalThis.__trace;")
+                H.wait_idle()
+                page.close()
+                slide = body = 0.0
+                swings = 0
+                for a, b in zip(tr, tr[1:]):
+                    if not (a["w"] and b["w"]) or a["lp"] or b["lp"] or a["g"] > 0.05 or b["g"] > 0.05:
+                        continue                                      # (walking with planted strides, not leaping or dashing)
+                    body += math.hypot(b["x"] - a["x"], b["y"] - a["y"])
+                    for fa, fb in zip(a["ft"], b["ft"]):
+                        if fa[2] == 0 and fb[2] == 0:
+                            slide += math.hypot(fb[0] - fa[0], fb[1] - fa[1])
+                        elif fa[2] == 0 and fb[2] > 0:
+                            swings += 1
+                self.assertGreater(body, 150, "it walked at %s" % speed)
+                self.assertLessEqual(slide, 0.01 * body, "feet on the ground stay put at %s: %.1f px slid over %.0f px walked" % (speed, slide, body))
+                self.assertGreaterEqual(swings, 30, "its legs stepped at %s" % speed)
+                strike = {"show": 640, "normal": 420}[speed] * 0.27
+                faced = []
+                for i, (a, b) in enumerate(zip(tr, tr[1:])):
+                    if b["m"] == "tap" and a["m"] != "tap" and b["f"]:
+                        at = next((c for c in tr[i + 1:] if c["t"] >= b["t"] + strike), None)
+                        if at and at["f"]:
+                            off = (at["h"] - math.atan2(at["f"][1] - at["y"], at["f"][0] - at["x"]) + math.pi) % (2 * math.pi) - math.pi
+                            faced.append(abs(off))
+                self.assertGreaterEqual(len(faced), 4, faced)
+                self.assertLess(max(faced), 0.15, "facing the thing when its leg strikes at %s: %r" % (speed, faced))
+        finally:
+            H.reset_settings(learn=False, replay=False)
+
+    def test_98zf_read_site_looks_for_words_on_every_page(self):
+        """6.5.4: Look for. Read site looks for words on every page it reads, the way Ctrl+F looks on one page: the
+        plan says so, the result starts with exactly the pages that have them (how often, the words around them),
+        each of those knots sparkles on the web in the panel and on SPHERE, and the file starts with every page and
+        snippet. A word on no page says so. The silk ledger only counts, and nothing more is remembered."""
+        H.reset_settings(crawlDelayMs=150)
+        self.panel_in_front()
+        host = urllib.parse.urlparse(H.base).netloc
+        origin = "%s://%s" % (urllib.parse.urlparse(H.base).scheme, host)
+        sp = None
+        try:
+            H.js("window.spider.webMemory.forget(%s)" % json.dumps(origin))
+            H.go("crawl", H.base + "/garden/", pages=16, find='lake, "seed swap"')
+            H.wait_card("plan")
+            self.until(lambda: 'Looking for "lake", "seed swap" on every page it reads, the way Ctrl+F looks on one page' in H.js("document.body.innerText"), 5, "the plan's Look for line")
+            H.press("Run")
+            st = H.wait(lambda s: s["result"] is not None, 120, "result")
+            res = st["result"]
+            self.assertEqual(res["title"], "Found on 4 of 16 pages")
+            lines = res["text"].split("\n")
+            self.assertRegex(lines[0], r'^Found "lake", "seed swap" on 4 of 16 pages read \(\d+ times\)$')
+            stars = [l for l in lines if l.startswith("✦ ")]
+            self.assertEqual([re.sub(r" \(.*$", "", l[2:]) for l in stars], ["Lakeside Garden Club", "Events", "Seed swap", "Harvest supper"], stars)
+            # (the start page: its heading, then five times its line: "The Lakeside Garden Club meets ... by the lake")
+            self.assertRegex(res["text"], r"✦ Lakeside Garden Club \(11 times\)\n    «Lake»side Garden Club The «Lake»side Garden Club meets every second…\n    …Saturday by the «lake»\.")
+            self.assertRegex(res["text"], r"✦ Harvest supper \(4 times\)\n    [^\n]*in the hall by the «lake»\.")
+            self.assertRegex(res["text"], r"• Roses\b", "every page read is still listed")
+            # the file starts with where
+            f = H.js("window.spider.lastFile().text")
+            self.assertRegex(f, r'^LOOKED FOR: "lake", "seed swap"\nFOUND ON 4 OF 16 PAGES READ \(\d+ TIMES\)\n\nURL: %s/garden/\nTITLE: Lakeside Garden Club\nFOUND: "lake" 11 times\n  «Lake»side Garden Club The «Lake»side' % re.escape(H.base))
+            head = f.split("=" * 70)[0]
+            self.assertIn('FOUND: "seed swap" 1 time', head)
+            self.assertEqual(re.findall(r"^URL: (.*)$", head, re.M), [H.base + u for u in ("/garden/", "/garden/events", "/garden/events/spring", "/garden/events/autumn")],
+                             "only the pages where it was found head the file, in the order read")
+            # the web: those four knots sparkle (the panel and SPHERE), and the line under the web says what was looked for
+            end = self.until(lambda: (lambda w: w if w and w["status"] == "DONE" and not w["walking"] and not w["settling"] else None)(H.js("window.spider.web()")),
+                             15, "the web finished")
+            self.assertEqual(end["find"], ["lake", "seed swap"])
+            self.assertEqual(len(end["found"]), 4)
+            self.assertEqual(end["founds"], 4, "each sparkled once as it was found")
+            self.assertEqual(end["foundWords"], '"lake", "seed swap" found on 4 pages')
+            urls = H.js("(() => { const v = window.spider.webView(); return v.web.foundPages().map((k) => k.url); })()")
+            self.assertEqual(sorted(u.replace(H.base, "") for u in urls), ["/garden/", "/garden/events", "/garden/events/autumn", "/garden/events/spring"])
+            chg = H.js("(document.querySelector('#web_chg') || {}).textContent || ''")
+            self.assertIn('Looked for: "lake", "seed swap" found on 4 pages', chg)
+            self.assertIn("has what you looked for", chg)
+            board = self.web_board()
+            self.assertIn('"lake", "seed swap" found on 4 pages', board["sum"])
+            sp = self.sphere_tab(open_one=True)
+            got = self.until(lambda: (lambda w: w if w and w["status"] == "DONE" else None)(sp.js("window.sphere.state().web")), 20, "SPHERE's web")
+            self.assertEqual(got.get("found") and len(got["found"]), 4, "SPHERE sparkles the same knots")
+            self.assertIn('found on 4 pages', sp.js("(document.querySelector('#w_chg') || {}).textContent || ''"))
+            # the ledger counts, never words
+            # (only this read's own lines: earlier tasks' own words, such as "12 Lake Road", are theirs; the full lab run found that)
+            said = silk_text(H.silk_lines()[-60:]).split("\n")
+            found = [l for l in said if " FOUND " in l]
+            self.assertTrue(found and found[-1].endswith("FOUND 4 of 16 pages (2 things looked for)"), found[-3:])
+            tid = re.search(r"TASK (T-\d+) FOUND", found[-1]).group(1)
+            mine = [l for l in said if re.search(r"\b%s\b" % re.escape(tid), l)]
+            self.assertGreaterEqual(len(mine), 3, mine)
+            self.assertTrue(any(" START mode=crawl " in l and "look-for=2" in l for l in mine), mine)
+            self.assertFalse(any("lake" in l.lower() or "seed swap" in l.lower() for l in mine), mine)
+            # a word on no page
+            self.panel_in_front()
+            H.go("crawl", H.base + "/garden/", pages=4, find="xylophone")
+            H.wait_card("plan")
+            H.press("Run")
+            st = H.wait(lambda s: s["result"] is not None and s["result"]["title"] != "Found on 4 of 16 pages", 60, "the second read")
+            self.assertEqual(st["result"]["title"], "Read 4 pages: not found")
+            self.assertTrue(st["result"]["text"].startswith('"xylophone": not found on any of the 4 pages read'))
+            self.assertTrue(H.js("window.spider.lastFile().text").startswith('LOOKED FOR: "xylophone"\nNOT FOUND ON ANY OF THE 4 PAGES READ'))
+            # and a read that looks for nothing is as it was
+            H.go("crawl", H.base + "/garden/", pages=3)
+            H.wait_card("plan")
+            H.press("Run")
+            st = H.wait(lambda s: s["result"] is not None and s["result"]["title"] == "Read 3 pages", 60, "the plain read")
+            self.assertFalse(H.js("window.spider.lastFile().text").startswith("LOOKED FOR"))
+            self.assertNotIn("Looked for", H.js("(document.querySelector('#web_chg') || {}).textContent || ''"))
+        finally:
+            if sp:
+                try:
+                    sp.close()
+                except Exception:
+                    pass
+            H.js("window.spider.webMemory.forget(%s)" % json.dumps(origin))
+            H.reset_settings()
+
+    def page_card_box(self, page):
+        """Where Spider's card on the page is (it is in a closed shadow root: found through the debugger)."""
+        doc = page.call("DOM.getDocument", {"depth": -1, "pierce": True})
+        found = []
+
+        def walk(n, inside):
+            d = dict(zip(n.get("attributes", [])[::2], n.get("attributes", [])[1::2]))
+            if inside and n.get("nodeName") == "DIV" and d.get("class", "").split()[:1] == ["card"]:
+                found.append(n["nodeId"])
+            for c in n.get("children", []):
+                walk(c, inside)
+            for c in n.get("shadowRoots", []):
+                walk(c, True)
+        walk(doc["root"], False)
+        for nid in found:
+            try:
+                q = page.call("DOM.getBoxModel", {"nodeId": nid})["model"]["border"]
+                return {"x0": q[0], "y0": q[1], "x1": q[4], "y1": q[5]}
+            except Exception:
+                pass
+        return None
+
+    def test_98zg_the_page_spider_says_it_waits_at_every_speed_and_size_and_with_less_motion(self):
+        """6.5.4 (the owner's notes: check speed, size and less motion without hiding what Spider is doing). While Spider
+        asks before a step, at Pace and 50%, at Show and 250%, and with Less motion: the spider stands by the thing with
+        its question mark wholly on the screen and says it waits for you (with Less motion too: 6.5.3 said "standing
+        still"), Spider's card is clear of the bubble, and the spider never takes a click: what is under it gets it."""
+        try:
+            for name, kw, size in (("Pace, 50%", dict(pageSpiderSpeed="pace", pageSpiderSize=50), 11),
+                                   ("Show, 250%", dict(pageSpiderSpeed="show", pageSpiderSize=250), 55),
+                                   ("Less motion", dict(reduceMotion=True), 22)):
+                H.reset_settings(learn=False, replay=False, logLevel="verbose", **kw)
+                page = self.work("/shop")
+                vw, vh = page.js("[innerWidth, innerHeight]")
+                page.js("window.__hits = []; addEventListener('click', (e) => __hits.push([e.isTrusted, e.target.id || e.target.tagName]), true); true")
+                H.go("do", "Sign me up for the newsletter with bob@example.com")
+                for k in range(2):
+                    H.wait_card("approve")
+                    w = self.until(lambda: (lambda w: w if w and w.get("mode") == "ask" and w.get("bubble") else None)(self.crawler_seen(page)),
+                                   5, "%s: the spider asking" % name)
+                    self.assertEqual((w["seen"], w["why"], w["state"]), ("waiting", "Spider waits for you", "waiting"), name)
+                    self.assertEqual((w["size"], w["calm"]), (size, name == "Less motion"), name)
+                    b = w["bubble"]
+                    self.assertEqual(b["kind"], "ask", name)
+                    self.assertTrue(b["x"] - b["w"] / 2 >= 0 and b["x"] + b["w"] / 2 <= vw and b["y"] - b["h"] / 2 >= 0 and b["y"] + b["h"] / 2 <= vh,
+                                    "%s: the question mark is wholly on the screen: %r in %dx%d" % (name, b, vw, vh))
+                    c = self.page_card_box(page)
+                    self.assertIsNotNone(c, "%s: Spider's card on the page" % name)
+                    self.assertTrue(b["x"] + b["w"] / 2 < c["x0"] or b["x"] - b["w"] / 2 > c["x1"] or b["y"] + b["h"] / 2 < c["y0"] or b["y"] - b["h"] / 2 > c["y1"],
+                                    "%s: the card is clear of the bubble: %r, %r" % (name, b, c))
+                    # a real click right on the spider: the page gets it
+                    n = len(page.js("__hits"))
+                    for t in ("mousePressed", "mouseReleased"):
+                        page.call("Input.dispatchMouseEvent", {"type": t, "x": w["x"], "y": w["y"], "button": "left", "clickCount": 1})
+                    hit = self.until(lambda: (lambda h: h[n] if len(h) > n else None)(page.js("__hits")), 5, "%s: the click" % name)
+                    self.assertTrue(hit[0], name)
+                    self.assertNotEqual(hit[1], "spider-crawler-host", "%s: the spider took a click" % name)
+                    if k == 0:
+                        H.press("Allow")
+                    else:
+                        H.overlay_click(page, "allow")
+                st = H.wait(lambda s: s["result"] is not None, 60, "a result")
+                self.assertEqual(st["result"]["title"], "Done", name)
+                self.assertIn("Thanks for subscribing, bob@example.com", page.js("document.body.innerText"), name)
+                H.wait_idle()
+        finally:
+            H.reset_settings()
 
     def test_98w_every_window_spider_opens_fits_the_screen(self):
         """6.0: the swarm's windows, Spider's AI window and the panel's own window are cut to the screen

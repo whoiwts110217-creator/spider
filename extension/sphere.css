@@ -112,6 +112,7 @@ body.cf { overflow: hidden; display: flex; flex-direction: column; height: 100vh
 .webcard .wchg { font: 600 11px var(--cf-font-mono); color: var(--cf-ink-2); margin-top: 4px; }
 .webcard .wchg .ring { display: inline-block; width: 9px; height: 9px; border-radius: 50%; border: 2px solid currentColor; vertical-align: -1px; margin: 0 3px 0 7px; }
 .webcard .wchg .ring.dash { border-style: dashed; }
+.webcard .wchg .ring.found { width: auto; height: auto; border: 0; border-radius: 0; font-size: 12px; line-height: 1; vertical-align: 0; text-shadow: 0 0 6px currentColor; }   /* 6.5.4: Look for */
 .webcard .wchg .legend { display: block; margin-top: 2px; color: var(--cf-ink-3); font-weight: 500; }
 /* Spider at work (6.5): every move Spider makes, drawn as it happens (lib/moves-draw.js) */
 .movescard { background: radial-gradient(120% 90% at 50% 50%, color-mix(in srgb, var(--cf-cyan) 9%, var(--cf-glass)), var(--cf-glass)); }

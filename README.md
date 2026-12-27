@@ -1,6 +1,85 @@
-# Spider 6.5.3: the browser extension, the helper, Spider Desktop, skills, SPHERE, MILLENNIUM, LEGO, Settings and Debug
+# Spider 6.5.4: the browser extension, the helper, Spider Desktop, skills, SPHERE, MILLENNIUM, LEGO, Settings and Debug
 
 **To install it, read INSTRUCTIONS.txt.** This file is for anyone looking under the hood.
+
+## What's new in Spider 6.5.4: the page spider, natural
+
+The owner watched the page spider move, click and draw its web. They liked the web on each click and the climb
+away on its thread at the end, and asked for more natural movement, and for the times it vanished without a
+reason to be found and fixed. 6.5.4 keeps the click's web and the climb away and does both. It also adds Look for
+to Read site.
+
+- **It walks like a spider.**
+  - Each foot stays where it lands until it steps again. Before, the planted feet slid along with the body (by
+    about a third of its body length at Show speed) and snapped back at turns. In the lab's traces the feet now
+    slide 0.0 pixels at Show, Normal and Pace.
+  - Each step lands where the body will be halfway through that foot's time on the ground, so a turn on the spot
+    is small steps, not a skid. A foot left behind takes a quick step to catch up.
+  - The body turns to face the thing before the tap: within 0.15 radians at the moment of the strike (0.0 in
+    the lab at Show and Normal).
+  - It settles as it stops (a small crouch). When it must hurry (at Pace, or a fast turn), it dashes with its legs
+    tucked instead of flicking its feet.
+- **At Pace, each walk is timed to its step.** At Pace Spider never waits for the page spider (6.5.2): the spider
+  walks ahead to the next thing while the page settles. It planned that walk for Normal speed, so Spider was
+  usually ready first, with 0.2 to 0.4 s of the walk left, and the spider covered that in 0.025 s: a jump. Now
+  Spider learns how long each kind of step really takes (the middle of the last five) and the spider plans its
+  walk to take 90% of that. In the lab's address task, when Spider is ready the spider now has 0.02 to 0.03 s of
+  its walk left (at most 0.06 s), and the task takes as long as before (3.9 s).
+- **It no longer vanishes without a reason.** The owner's notes asked to trace each disappearance across
+  navigation, tab changes and sleep, and to tell moving, idle and hidden from real failures. Found and fixed:
+  - **A page's pop-up** (a modal dialog) is drawn by the browser above everything else, and it covered the
+    spider, Spider's marks and Spider's card. They now go above it too. The card sits inside the pop-up, so its
+    buttons still take your click (a pop-up blocks clicks outside it), and the things behind the pop-up are
+    listed as "(behind a pop-up)", so the AI knows they are not reachable.
+  - **Back and Forward:** the browser keeps pages for Back and Forward, and the spider on such a page lost its
+    line to Spider. It now asks Spider again: it stays while a task of Spider's still works in that tab, and
+    climbs away when none does.
+  - **A reload** during a task: the spider comes back on the new page.
+  - **A tab you switch away from:** the browser stops drawing it, so a spider climbing away there never finished.
+    Now it goes at once when nobody can see its tab, and its climb always ends.
+  - **Sleep:** the time the computer slept no longer counts toward "Leaves a quiet page after", and while a task
+    runs Spider tells the spider every 20 s that it is still there, so a long wait for you never counts as quiet.
+  - **Hidden for a screenshot:** it shows itself again after at most 5 s, even if the screenshot never finishes.
+  - **A lost drawing surface** (the browser can drop one when memory is low or the graphics reset): the spider
+    says so and is drawn again when the surface comes back.
+  - **A spider left after its task:** the panel no longer gives it a line, and it climbs away.
+- **Moving, waiting, hidden or broken: said, not guessed.** The Debug page has a row for the page spider: moving,
+  waiting with Spider (and for what), resting, hidden for a moment, in a tab you are not looking at, climbing
+  away, or NOT DRAWN with why (the page took its layer away, drawing failed, no frame drawn while it should move).
+  It also lists what it mended this task: put back above a pop-up, put back on a page that took it away, came
+  back with the page (Back or Forward), asked Spider again whether to stay, slept with the computer, drawing
+  surface lost and drawn again, showed itself again after a screenshot. The panel's status shows the spider's
+  state while a task works in a tab. With Less motion it now says it waits for you (6.5.3 said "standing still").
+  The self-test's page spider record says it was drawn each time Spider asked.
+- **Speed, size and Less motion never hide what Spider is doing.** At Pace and 50%, at Show and 250%, and with
+  Less motion, the lab checks that while Spider asks, the spider's question mark is wholly on the screen,
+  Spider's card is clear of it, and a real click right on the spider goes to the page under it.
+- **Look for, in Read site.** Next to "Pages to read" in the panel: words to look for on every page Read site
+  reads, the way Ctrl+F looks on one page (any letters, upper or lower case; several things separated by
+  commas; up to 8).
+  - The result's title says it: "Found on 4 of 16 pages", or "Read 16 pages: not found". It starts with each
+    page where they were found, how often, and up to three snippets with what you looked for marked «like this».
+    The file starts with every such page and up to eight snippets each.
+  - On Spider's web, in the panel and on SPHERE, each of those pages gets a sparkle as it is found and keeps a
+    four-point star; the key says "✦ has what you looked for", and the line under the web says what was looked
+    for and on how many pages.
+  - From your phone: "read example.com look for opening hours" starts it, like any task from afar. Starting tasks
+    from afar is still off as Spider ships, and the SPHERE website still only sees, stops, pauses and resumes.
+  - Nothing more is kept: the site memory still keeps short codes, never words, and the silk ledger only counts
+    ("FOUND 4 of 16 pages (2 things looked for)").
+- **Nothing removed, no new limits:** no setting, choice, default or range changed (206 settings, as in 6.5.3). Look
+  for is empty unless you type in it, and a read that looks for nothing is as it was. `node tests/test_promises.mjs`
+  passes unchanged.
+- **New on the Lego map:** UI-FIND (Look for) and BR-POPUP (pop-ups); the page spider's piece (UI-CRAWL) says what
+  6.5.4 changed. New self-test checks: `popup` and `find`. The helper's lab pages gain /popup for the self-test;
+  they come with the zip as always.
+- **Checked (Linux lab only; nothing 6.x has run on Windows):** the full lab, `python -W default -m unittest
+  tests.test_helper tests.test_spider2`, 151 run in 1168 s, OK, 3 skipped (no tkinter). Lab evidence: 114 records, 103
+  passed, none failed, 11 not tested here (9 Windows-only, plus DK-NOTE and DK-CONFIG). Node 190/190 in 14 files;
+  `node tests/test_stability.mjs` 46 checks, 0 unmet; helper 36/36; `make_lego.py --check` ok. Lab tests 98zd to 98zg
+  are new. The first full run failed only 98zf's own check of the ledger (it also read earlier tasks' own words, such
+  as an address); the test now reads only the read's own lines.
+- Versions: Spider 6.5.4; the helper (3.1.2) and Spider Desktop (1.2.3) are as in 6.5.
 
 ## What's new in Spider 6.5.3: every mode on the board
 

@@ -46,6 +46,24 @@ document.getElementById('sub').addEventListener('click', (e) => {
 });
 </script></body></html>""",
 
+    # 6.5.4: the same form in a pop-up (a modal dialog: the browser's top layer, above every z-index), on a page
+    # that dims everything behind any pop-up: Spider's layers stay on top of it, and never dim the page themselves
+    "/popup": """<html><head><title>Lakeside Shop (pop-up)</title>
+<style>::backdrop { background: rgba(255, 0, 0, 0.35); } body { background: #fff; margin: 0; padding: 8px; }</style></head><body>
+<h1>Lakeside Shop</h1><p id=msg>Behind the pop-up.</p><p><a href="/store">Widget Store</a></p>
+<dialog id=pop><p>Get our newsletter.</p>
+<label for=email>Email</label> <input id=email type=email>
+<button id=sub>Subscribe</button></dialog>
+<script>
+const pop = document.getElementById('pop');
+if (!/closed=1/.test(location.search)) pop.showModal();
+document.getElementById('sub').addEventListener('click', (e) => {
+  window.lastTrusted = e.isTrusted;
+  const v = document.getElementById('email').value;
+  if (v.includes('@')) { document.getElementById('msg').textContent = 'Thanks for subscribing, ' + v + '!'; pop.close(); }
+});
+</script></body></html>""",
+
     # 6.0: the page spider's moves, each on a real step (lab test 96)
     "/moves": """<html><head><title>Moves</title></head><body>
 <h1>Moves</h1><p>Practice page for the spider's moves.</p>

@@ -45,6 +45,7 @@ export const TESTS = [
   { id: 'key', kind: 'auto', blocks: ['BR-KEY'], name: 'Press Enter; the page confirms it' },
   { id: 'secret', kind: 'auto', blocks: ['POL-SECRET'], name: 'Refuse to type into a password box' },
   { id: 'card', kind: 'auto', blocks: ['BR-CARD'], name: 'Show the approval card; the page cannot press it' },
+  { id: 'popup', kind: 'auto', blocks: ['BR-POPUP'], name: "A page with a pop-up open: its controls come first, the AI's numbered boxes are drawn above it, and the card goes inside it, where your click reaches it" },
   { id: 'scroll', kind: 'auto', blocks: ['BR-SCROLL'], name: 'Scroll the page' },
   { id: 'goto', kind: 'auto', blocks: ['BR-NAV'], name: 'Open a page and verify it really changed (and report when it did not)' },
   { id: 'newtab', kind: 'auto', blocks: ['BR-NEWTAB'], name: 'Follow a link that opens a new tab' },
@@ -80,6 +81,7 @@ export const TESTS = [
   { id: 'wall', kind: 'auto', blocks: ['UI-WALL'], name: "The live wall: a swarm of two (Spider's own brain, each waits a few seconds on its page), and the panel shows a live picture of each worker's page under the swarm board" },
   { id: 'live', kind: 'auto', blocks: ['RC-LIVE', 'RC-SCREEN'], name: "Live from afar: a short task's live feed and a picture of a test page go to a command topic (the helper's stand-in for ntfy.sh) as ntfy takes them, with no task words; from Spider's SPHERE page the phone-only commands are refused and the ledger says so" },
   { id: 'web', kind: 'auto', blocks: ['UI-WEB'], name: "Spider's web: Read site reads the lab's garden site and the panel draws it as it reads: a knot for each page in the colour of how it went (a page that is not there, one robots.txt keeps Spider off), the threads Spider followed, and the spider's walk to each page" },
+  { id: 'find', kind: 'auto', blocks: ['UI-FIND'], name: 'Look for words on a whole site: Read site reads the garden site looking for "lake, seed swap": exactly the pages that have them are listed with the words around them, sparkle on the web, and head the file; a word on no page says so' },
   { id: 'changes', kind: 'auto', blocks: ['UI-CHANGES', 'SCH-SITE'], name: "What changed: Read site reads the lab's garden site, the site changes (a new page, a changed page, a page gone), and the next read finds exactly those, on the web and in the file; then a scheduled re-read finds the way back and tells you. The lab's garden is forgotten afterwards" },
   { id: 'readers', kind: 'auto', blocks: ['AG-READERS'], name: "Several readers: Read site reads the lab's garden site with one reader, then with three at once: three spiders on the web, the same pages read, and the pause between pages held at the site (the readers take turns)" },
   { id: 'moves', kind: 'auto', blocks: ['UI-MOVES'], name: "Spider at work: Read site reads six pages of the lab's garden site; each page it starts and reads is a move, drawn in the panel with its words, from the start to the end" },
@@ -205,6 +207,37 @@ export class SelfTest {
     await withTimeout(p, 5000, 'removing the card').catch(() => {});
     const ok = shown === true && answered === null && tries > 0 && out === 'pressed 1 trusted';
     return [ok, `card shown: ${shown}; the page tried to press it ${tries} times; card answer before removal: ${answered === null ? 'none (good)' : answered}`];
+  }
+
+  // 6.5.4: a pop-up (a modal dialog) covers any z-index and takes the clicks from the rest of the page
+  async t_popup() {
+    const tab = await this.newTab('/popup');
+    await tab.attach();
+    try {
+      const o = await tab.dom('observe', { part: 1, chars: 400, max: 80, screen: true });
+      const lines = (o && o.lines) || [];
+      const behind = lines.filter((l) => / \(behind a pop-up\)$/.test(l));
+      const n = await tab.dom('marks', { max: 80 });
+      const marks = await evaluate(tab, "(() => { const h = document.getElementById('spider-marks-host'); return h ? { top: h.matches(':popover-open') } : null; })()");
+      await tab.dom('unmarks', {});
+      let settled = null;
+      const p = tab.dom('highlight', { id: 1, title: 'Self-test card on a pop-up: nobody should press this', why: 'checking where it sits' }, { retry: false })
+        .then((v) => { settled = v; }, () => { settled = 'error'; });
+      await sleep(700);
+      const card = await evaluate(tab, "(() => { const h = document.getElementById('spider-approval-host'); return h ? { inside: !!h.parentNode && h.parentNode.tagName === 'DIALOG' } : null; })()");
+      const answered = settled;
+      await tab.dom('unhighlight', {});
+      await withTimeout(p, 5000, 'removing the card').catch(() => {});
+      const topOk = !!(marks && (marks.top || typeof HTMLElement.prototype.showPopover !== 'function'));
+      const ok = /"Email"/.test(lines[0] || '') && behind.length === 1 && /Widget Store/.test(behind[0]) && n === 2 && topOk && !!(card && card.inside) && answered === null;
+      return [ok, `first in the list: ${lines[0] || 'nothing'}; marked behind the pop-up: ${behind.length ? behind.join(', ') : 'none'}; ` +
+        `numbered boxes: ${n}${marks ? (marks.top ? ', above the pop-up' : ', NOT above the pop-up') : ''}; the card ${card ? (card.inside ? 'sat inside the pop-up' : 'sat OUTSIDE the pop-up (clicks cannot reach it)') : 'never showed'}`];
+    } finally {
+      await tab.detach().catch(() => {});
+      this.tabs = this.tabs.filter((x) => x !== tab.id);
+      await chrome.tabs.remove(tab.id).catch(() => {});
+      if (this.tab) await chrome.tabs.update(this.tab.id, { active: true }).catch(() => {});   // (the next checks work in the self-test's own tab, in front)
+    }
   }
 
   async t_scroll() {
@@ -663,7 +696,11 @@ export class SelfTest {
       const went = walks.filter((w) => w.walked || w.calm || w.hidden);
       let gone = false;
       for (const end = Date.now() + 5000; !gone && Date.now() < end;) { gone = (await new Tab(r.tabId).crawl('where')) == null; if (!gone) await sleep(250); }
-      this.rec('UI-CRAWL', 'approve', r.status === 'DONE' && walks.length >= 1 && went.length === walks.length && gone,
+      // 6.5.4: and it never failed to draw (what it said it was doing, each time Spider told it something)
+      const st = this.engine.crawlStats || { reports: 0, broken: 0, why: '', low: 0 };
+      const drew = st.broken ? `it said ${st.broken} time(s) that it could not be drawn (${st.why}); ` : (st.reports ? `it was drawn each of the ${st.reports} times Spider asked; ` : '');
+      this.rec('UI-CRAWL', 'approve', r.status === 'DONE' && walks.length >= 1 && went.length === walks.length && gone && !st.broken,
+        drew +
         `before ${walks.length} click(s) the spider ${went.length === walks.length ? 'was' : 'was NOT always'} there first (${walks.map((w) => w.ahead ? `walked ahead, Spider waited ${w.ms} ms` : w.walked ? `walked ${w.ms} ms` : (w.calm ? 'appeared: less motion' : (w.hidden ? 'tab not on screen' : 'no answer'))).join(', ') || 'no clicks'}); ` +
         (gone ? 'it left the page at the end' : 'it was still on the page 5 seconds after the end'));
     }
@@ -1028,6 +1065,31 @@ export class SelfTest {
       if (k('/garden/old-news').state !== 'failed') bits.push('the missing page was drawn as ' + (k('/garden/old-news').state || 'nothing'));
       if (k('/private/garden-notes').state !== 'refused') bits.push('the robots.txt page was drawn as ' + (k('/private/garden-notes').state || 'nothing'));
       return [ok, bits.join('; ')];
+    } finally { e.settings = was; }
+  }
+
+  // 6.5.4: Look for. The garden site, 16 pages: "lake" is on the start page (Lakeside, by the lake) and on the
+  // Harvest supper page (its words are written by its own script, so Spider reads it in its window); "seed swap"
+  // on the Events page and on Seed swap's own page. Then a word that is on no page.
+  async t_find() {
+    if (!this.hooks.web) return [null, 'needs the panel'];
+    const e = this.engine;
+    const was = e.settings;
+    e.settings = Object.assign({}, was, { approvePlans: 'auto', crawlDelayMs: 150, crawlDepth: 3, crawlSameSite: true, crawlRobots: true, crawlWeb: true, crawlWebMost: 150, crawlRemember: false });
+    try {
+      const r = await e.crawl(`${this.base}/garden/`, 16, { find: 'lake, "seed swap"' });
+      const v = this.hooks.web(), W = v && v.web;
+      const file = this.hooks.lastFile ? this.hooks.lastFile() : '';
+      const got = W ? W.foundPages().map((k) => k.url.replace(this.base, '')).sort() : [];
+      const want = ['/garden/', '/garden/events', '/garden/events/autumn', '/garden/events/spring'];
+      const top = W && W.get(this.base + '/garden/');
+      const ok1 = r.status === 'DONE' && r.found === 4 && JSON.stringify(got) === JSON.stringify(want) && !!top && top.found >= 10 && /«Lake»side/.test(top.snip)
+        && /^LOOKED FOR: "lake", "seed swap"\nFOUND ON 4 OF 16 PAGES READ/.test(file) && file.indexOf('URL: ' + this.base + '/garden/events/autumn') < file.indexOf('=====');
+      const r2 = await e.crawl(`${this.base}/garden/`, 4, { find: 'xylophone' });
+      const W2 = this.hooks.web() && this.hooks.web().web;
+      const ok2 = r2.status === 'DONE' && r2.found === 0 && !!W2 && W2.foundPages().length === 0 && /"xylophone" not found/.test(W2.foundWords());
+      return [ok1 && ok2, `${r.status}: found on ${got.join(', ') || 'no page'}${top ? ` (the start page ${top.found} times: ${String(top.snip).slice(0, 70)})` : ''}; `
+        + `then "xylophone": ${W2 ? W2.foundWords() : 'no web'}${ok1 ? '' : '; the file starts: ' + String(file).slice(0, 90).replace(/\n/g, ' | ')}`];
     } finally { e.settings = was; }
   }
 

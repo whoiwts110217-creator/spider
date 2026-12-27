@@ -27,6 +27,9 @@ const PULSE_MS = 900;                     // ms: a ring's one pulse as Spider fi
 export const READER_COLORS = ['', '#4cc9f0', '#ff5d8f', '#c3f584', '#f8a5ff', '#e9ecef'];
 
 // The ring around a changed page (and the words for the legend).
+// 6.5.4: Look for: a page where what you looked for was found: a sparkle round its knot.
+export const FOUND_MARK = { color: '#fff3bf', glow: '#ffe066', words: 'has what you looked for' };
+
 export const CHANGE_RING = {
   new: { color: '#63e6be', dash: [], words: 'new' },
   changed: { color: '#ff922b', dash: [], words: 'changed' },
@@ -49,17 +52,26 @@ function css(el, name, dflt) {
 // key to the rings drawn. Plain words; nothing here comes from the pages.
 export function showChanges(el, W) {
   if (!el || !el.ownerDocument) return;
-  const line = W ? W.changeLine() : '';
+  const found = W && W.find && W.find.length ? W.foundWords() : '';       // 6.5.4: Look for
+  const line = [W ? W.changeLine() : '', found ? 'Looked for: ' + found : ''].filter(Boolean).join(' · ');
   el.classList.toggle('hidden', !line);
   el.replaceChildren();
   if (!line) return;
   const doc = el.ownerDocument;
   el.append(doc.createTextNode(line));
   const shown = MARKED.filter((c) => W.list.some((k) => k.change === c));
-  if (!shown.length) return;
+  const sparkle = found && W.list.some((k) => k.found > 0);
+  if (!shown.length && !sparkle) return;
   const key = doc.createElement('span');
   key.className = 'legend';
-  key.append(doc.createTextNode('Rings:'));
+  key.append(doc.createTextNode(shown.length ? 'Rings:' : 'Key:'));
+  if (sparkle) {
+    const dot = doc.createElement('span');
+    dot.className = 'ring found';
+    dot.style.color = FOUND_MARK.glow;
+    dot.textContent = '✦';
+    key.append(dot, doc.createTextNode(FOUND_MARK.words));
+  }
   for (const c of shown) {
     const r = CHANGE_RING[c];
     const dot = doc.createElement('span');
@@ -105,11 +117,15 @@ export class WebView {
   apply(ev) {
     const r = this.web.apply(ev);
     const fresh = !!(ev && ev.op === 'start');
-    if (fresh) { this.pick = -1; this.hover = -1; this.crew = []; this.walked = 0; this.most = 0; this.frames = 0; this.settles = 0; this.pulses = []; this.marks = 0; this.pulsed = 0; }   // counted per read
+    if (fresh) { this.pick = -1; this.hover = -1; this.crew = []; this.walked = 0; this.most = 0; this.frames = 0; this.settles = 0; this.pulses = []; this.marks = 0; this.pulsed = 0; this.founds = 0; }   // counted per read
     this.layout(fresh);
     if (r.mark) {
       this.marks++;
       if (!this.calm()) { this.pulses.push({ id: r.mark.id, change: r.mark.change, t0: performance.now() }); this.pulsed++; }
+    }
+    if (r.found) {                                                          // 6.5.4: found here: a sparkle grows and fades, once
+      this.founds = (this.founds || 0) + 1;
+      if (!this.calm()) { this.pulses.push({ id: r.found.id, change: 'found', t0: performance.now() }); this.pulsed++; }
     }
     if (r.walk) this.startWalk(r.walk);
     else if (this.walking() || this.settle || this.pulses.length) this.tick();
@@ -350,6 +366,22 @@ export class WebView {
         ctx.beginPath(); ctx.arc(p.x, p.y, k.id === 0 ? 10.5 : 6.4, 0, Math.PI * 2); ctx.stroke();
         ctx.restore();
       }
+      if (k.found > 0) {                                                       // 6.5.4: what you looked for is on this page
+        const r0 = k.id === 0 ? 12.5 : 8.6;
+        ctx.save();
+        ctx.shadowColor = FOUND_MARK.glow; ctx.shadowBlur = 8;
+        ctx.fillStyle = FOUND_MARK.color;
+        ctx.beginPath();
+        for (let i = 0; i < 8; i++) {                                           // a four-pointed star behind the knot's top right
+          const a = -Math.PI / 4 + (i * Math.PI) / 4, rr = i % 2 ? 1.3 : 4.2;
+          const x = p.x + r0 * 0.72 + rr * Math.cos(a), y = p.y - r0 * 0.72 + rr * Math.sin(a);
+          if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y);
+        }
+        ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = hexA(FOUND_MARK.glow, 0.9); ctx.lineWidth = 1.2; ctx.setLineDash([1.5, 2.2]);
+        ctx.beginPath(); ctx.arc(p.x, p.y, r0, 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+      }
       if (k.id === 0) { ctx.strokeStyle = hexA(gold, 0.8); ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(p.x, p.y, 8, 0, Math.PI * 2); ctx.stroke(); }
       if (k.id === this.pick || k.id === this.hover) { ctx.strokeStyle = ink; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(p.x, p.y, 7.5, 0, Math.PI * 2); ctx.stroke(); }
       if (k.more) { ctx.fillStyle = hexA(ink, 0.6); ctx.fillText('+' + k.more, p.x + 6, p.y - 5); }
@@ -358,7 +390,7 @@ export class WebView {
     if (this.pulses.length) {
       const now = performance.now();
       for (const q of this.pulses) {
-        const p = pos[q.id], ring = CHANGE_RING[q.change];
+        const p = pos[q.id], ring = q.change === 'found' ? FOUND_MARK : CHANGE_RING[q.change];
         if (!p || !ring) continue;
         const f = Math.min(1, Math.max(0, (now - q.t0) / PULSE_MS));
         ctx.save();
@@ -373,6 +405,7 @@ export class WebView {
     const order = [];
     for (const k of W.list) if (k.state === 'reading') order.push([k.id, true]);
     order.push([this.pick, true], [this.hover, true], [0, true]);
+    { let n = 0; for (const k of W.list) if (k.found > 0 && n < (this.big ? 10 : 6)) { order.push([k.id, false]); n++; } }   // 6.5.4: where what you looked for was found
     { let n = 0; for (const k of W.list) if (MARKED.includes(k.change) && n < (this.big ? 10 : 5)) { order.push([k.id, false]); n++; } }   // 6.3: pages that changed, where there is room
     if (this.big) { let n = 0; for (const k of W.list) if (k.depth === 1 && k.state === 'read' && n < 13) { order.push([k.id, false]); n++; } }
     const placed = [], seen = new Set();
@@ -437,6 +470,7 @@ export class WebView {
       readers: W.readers || 1, walkingNow: this.walkingNow(), most: this.most,
       rings: this.lay ? this.lay.rings.length : 0, frames: this.frames, at: W.at,
       since: W.since, remember: W.remember, changes: W.changeCounts(), changeLine: W.changeLine(), marks: this.marks, pulsed: this.pulsed, pulsing: this.pulses.length,
+      find: W.find.slice(), found: W.foundPages().map((k) => k.id), foundWords: W.foundWords(), founds: this.founds || 0,   // 6.5.4
       spider: this.crew[0] && this.crew[0].spider ? { x: Math.round(this.crew[0].spider.x), y: Math.round(this.crew[0].spider.y) } : null,
       spiders: this.crew.map((c) => (c && c.spider ? { x: Math.round(c.spider.x), y: Math.round(c.spider.y) } : null)),
       size: { w: this.w, h: this.h }, pick: this.pick, calm: !!this.calm() };

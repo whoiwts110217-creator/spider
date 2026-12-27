@@ -1,9 +1,22 @@
 SPIDER 6.5 - START HERE
 =======================
 
-Spider 6.5.1 lives inside your web browser (Microsoft Edge or Google Chrome) and uses the logins
+Spider 6.5.4 lives inside your web browser (Microsoft Edge or Google Chrome) and uses the logins
 you already have. A small helper program on your PC lets it run Python and use the Windows
 desktop. Spider can prove what works on your PC, and it learns skills as it goes.
+
+WHAT'S NEW IN 6.5.4: THE PAGE SPIDER WALKS LIKE A SPIDER, AND READ SITE CAN LOOK FOR WORDS
+ - The spider on the page now walks like a real one: each foot stays where it lands, and it turns
+   to face the button or box before it taps. At "Keeps pace" each walk is timed to how long the
+   step really takes, so it no longer jumps the last bit. The web on each click and the climb away
+   on its thread at the end are as they were.
+ - It no longer disappears without a reason: not behind a page's pop-up, not after Back and Forward
+   or a reload, not when you switch tabs or the PC sleeps. The Debug page says what it is doing
+   (moving, waiting with Spider, in a tab you are not looking at, leaving, or not drawn and why).
+ - Read site has a "Look for" box: Spider looks for those words on every page it reads, like
+   Ctrl+F on a whole site. The result lists the pages where they are, with the words around
+   them, and those pages sparkle on the web. From your phone: "read example.com look for ...".
+ - 206 settings, as in 6.5.3: nothing was taken away and no limit was tightened.
 
 WHAT'S NEW IN 6.5: WATCH SPIDER AT WORK, EVERY MOVE ON SCREEN
  - While Spider works, the panel now draws everything it does, whatever you asked: "Spider at
@@ -360,7 +373,7 @@ if something goes wrong, so once you have 6.4 or 6.5 the green bar is safe again
 the green bar is fine; U0 is still a good idea.)
 U0. Keep a copy of the Spider you have now (for "GOING BACK" at the end of this file): in File
     Explorer, right-click C:\Spider2, Copy, then Paste in C:\ and rename the copy  Spider2-before-6.5
-U1. Right-click Spider6.5.1.zip and choose "Extract All...". Type   C:\   and click Extract.
+U1. Right-click Spider6.5.4.zip and choose "Extract All...". Type   C:\   and click Extract.
 U2. Windows says files already exist: choose "Replace the files in the destination". If Windows
     says a file is in use, close the Spider panel and the note on your desktop (right-click the
     little spider, Exit), then click Try Again. Never click Skip: that leaves old and new files mixed.
@@ -506,7 +519,7 @@ HELP AND UPDATES
 
 PART 1 - PUT THE FOLDER IN PLACE (1 minute)
 -------------------------------------------
-1. Right-click the file Spider6.5.1.zip and choose "Extract All...".
+1. Right-click the file Spider6.5.4.zip and choose "Extract All...".
 2. In the box that shows where to extract, delete what's there and type:   C:\
    (that's C, colon, backslash). Click "Extract".
 3. You now have a folder called C:\Spider2 with the folders "extension" and "helper" inside.
@@ -635,7 +648,7 @@ D2. Open the Spider panel (click the orange spider). Within a few seconds:
      - the Spider panel's log says: "Spider is on your desktop: Spider Desktop 1.2.3 answered in ... ms"
 D3. Read the four lines at the top of the note. They only say Connected when it is true:
        Desktop connection   Connected to the Spider helper 3.1.2
-       Browser connection   Connected: Spider 6.5.1 panel, heard 2s ago
+       Browser connection   Connected: Spider 6.5.4 panel, heard 2s ago
        Spider's brain       ChatGPT (chosen in Spider's settings)
        Current task         None
 D4. THE TEST: click in the box at the bottom of the note, type
@@ -770,7 +783,7 @@ Open it: click "Debug" at the bottom of Spider (or the DEBUG link on the Setting
  - The red STOP at the top right stops everything, like the one in the panel.
 
 
-PART 10 - CHECK 6.5.3 ON YOUR PC (about 40 minutes; this is how we know it works on the HP)
+PART 10 - CHECK 6.5.4 ON YOUR PC (about 45 minutes; this is how we know it works on the HP)
 ------------------------------------------------------------------------------------------
 S1. Click "Settings" at the bottom of Spider. The top should say
        "Every protection is at its safest".
@@ -899,8 +912,8 @@ S29. (6.5) Click Do it and type a small task on a page you know, such as  Open e
     Settings, Look and feel: switch "Spider at work: a picture of every move" off: the picture
     goes. Switch it back on.
 S30. Click "Prove it on this PC" once more (it now also proves the 5.0, 5.2, 6.0, 6.1, 6.2, 6.3,
-    6.4, 6.5 and 6.5.1 pieces; 6.5.2 and 6.5.3 add no new piece), then click "Report a problem", type
-    "6.5.3 checks", and send me the file (or tell me which step did not do what it says).
+    6.4, 6.5, 6.5.1 and 6.5.4 pieces; 6.5.2 and 6.5.3 add no new piece), then click "Report a problem",
+    type "6.5.4 checks", and send me the file (or tell me which step did not do what it says).
 S31. (6.5.1) Do S29's task again and keep SPHERE open next to the panel. When the card asks for your
     yes, look at the line above "Spider at work" in both: "Waiting for you · 12 s", and the seconds
     count up while nothing moves. Click Allow until it is done: the line says "Done in ... s". Click
@@ -939,6 +952,24 @@ S33. (6.5.3) Every mode on "Spider at work". Keep SPHERE open next to the panel 
        also shows "Task T-... (from your phone)": the answer says it started, the task's end says
        how it went.
 
+S34. (6.5.4) The page spider, natural, and Look for:
+    a. Settings, Look and feel, "How fast the page spider walks": choose "Slow, easy to follow". Do
+       S29's task and watch its legs: each foot stays where it lands until it steps again (no
+       sliding), and just before each tap the spider turns to face the thing. Then choose "Keeps
+       pace" again and do it once more: no jumps at the end of a walk, and Spider hardly waits.
+    b. Where did it go? Start S29's task and, while a card waits for you, open Debug in its own tab:
+       "The page spider" says "in a tab you are not looking at". Go back to the task's tab: it is
+       there, and Debug says "waiting with Spider · Spider waits for you". On a task that goes on to
+       a second page, press Back and then Forward while it waits: the spider comes back with the
+       page, and Debug lists "came back with the page (Back or Forward)". Close the laptop lid for
+       a minute while a card waits; open it: the spider is still there.
+    c. Settings, Look and feel: Less motion on, and "Size of the page spider" 250%. Do S29's task: the
+       spider appears without walking, its question mark is on the screen while it waits, and clicks
+       on it go to the page. Put both back (Less motion off, 100%).
+    d. Read site: a site you know, and in "Look for" a word you know is on some of its pages. The
+       result says "Found on ... of ... pages", each page with the words around it, the word marked
+       «like this»; those pages sparkle on the web (and on SPHERE), and "Save text file" starts with
+       LOOKED FOR. Then a word that is on none: "Read ... pages: not found".
 
 PART 11 - CONTROL SPIDER FROM YOUR PHONE (6.0, once, 5 minutes)
 ----------------------------------------------------------------

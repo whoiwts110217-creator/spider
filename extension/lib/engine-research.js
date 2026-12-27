@@ -9,6 +9,7 @@ import { sleep, norm, clean, StopError, isWebUrl, host } from './util.js';
 import * as P from './policy.js';
 import { def } from './settings.js';
 import * as WM from './web-memory.js';
+import * as FIND from './find.js';
 import { GREY } from './moves.js';
 
 export function sameOrigin(u, origin) {
@@ -390,13 +391,16 @@ export const Research = {
     // 6.4: "Readers at once" (Settings, Research and reading): pages read at the same time, each by its own
     // spider on the web. They take turns at each site (polite above), so the pause still holds per site.
     const readers = Math.max(1, Math.min(def('crawlReaders').max, Math.round(Number(st.crawlReaders) || 1)));
+    // 6.5.4: Look for (the panel's box under "Pages to read", or "look for ... on ..." from afar): words to find on every page
+    const terms = FIND.findTerms(o.find || '');
     const plan = [`Read up to ${maxPages} pages ${same ? `on ${host(start)} (this site only)` : `starting at ${host(start)} (links to other sites too)`}, up to ${depthMax} links deep`
         + (readers > 1 ? `, ${readers} readers at once` : ''),
       `${robots ? 'robots.txt honoured' : 'robots.txt NOT checked (your setting)'}, ${delay > 0 ? `${Math.round(delay / 100) / 10} s between pages of a site` + (readers > 1 ? ' (the readers take turns)' : '') : 'no pause between pages (your setting)' + (readers > 1 ? `: up to ${readers} pages of a site at the same moment` : '')}`,
       'Nothing is sent to any AI', 'You get one text file with everything Spider read'];
+    if (terms.length) plan.splice(2, 0, `Looking for ${FIND.termsWords(terms)} on every page it reads, the way Ctrl+F looks on one page: where it is found is listed in the result, marked on the web and written at the top of the file`);
     const go = await this.askPlan('Read a site', plan);
     if (!go) return { status: 'CANCELLED' };
-    await this.begin('crawl', start, `pages=${maxPages}` + (readers > 1 ? ` readers=${readers}` : '') + (go === 'auto' ? ' plan=auto-allowed' : ''), o.from);
+    await this.begin('crawl', start, `pages=${maxPages}` + (readers > 1 ? ` readers=${readers}` : '') + (terms.length ? ` look-for=${terms.length}` : '') + (go === 'auto' ? ' plan=auto-allowed' : ''), o.from);
     // 6.3: what Spider remembers of this site from the last read (lib/web-memory.js: codes, never words),
     // to show what changed. Settings, Research and reading: "Remember each site's web".
     const remember = st.crawlRemember !== false;
@@ -412,7 +416,7 @@ export const Research = {
     const mem = {}, tried = new Set(), parentOf = new Map(), slots = [], live = new Map();
     let changes = null;
     this.crawlReadersNow = readers;
-    this.webSay({ op: 'start', url: start, pages: maxPages, depth: depthMax, most: Number(st.crawlWebMost) || 150, since: before ? before.at : '', remember, afresh, readers });
+    this.webSay({ op: 'start', url: start, pages: maxPages, depth: depthMax, most: Number(st.crawlWebMost) || 150, since: before ? before.at : '', remember, afresh, readers, find: terms });
     let status = 'DONE', note = '';
     try {
       const seen = new Set(), queue = [[start, 0]], free = Array.from({ length: readers }, (_, i) => i);
@@ -441,13 +445,18 @@ export const Research = {
           }
         }
         slot.ch = ch;
+        if (terms.length && p.ok) {                                         // 6.5.4: Look for, on this page as Spider read it
+          const f = FIND.findIn(p.text, terms, FIND.FILE_SNIPS);
+          if (f.n) slot.found = f;
+        }
         const said = ch ? { change: ch.change, addedN: ch.addedN, goneN: ch.goneN, first: ch.added[0] ? ch.added[0].slice(0, 140) : '', titleWas: ch.title ? ch.title.was : '' } : {};
+        if (slot.found) Object.assign(said, { found: slot.found.n, snip: slot.found.snips[0] ? slot.found.snips[0].text.slice(0, 200) : '' });
         if (p.ok) this.webSay(Object.assign({ op: 'read', url, final: p.url, title: p.title, chars: (p.text || '').length, via: p.via, reader: r }, said));
         else {                                                               // (a page that now fails keeps the name it had when Spider read it)
           const had = !refused && before && before.pages[url] && before.pages[url].t;
           this.webSay(Object.assign({ op: refused ? 'skip' : 'fail', url, why: p.error, reader: r }, refused ? {} : said, had ? { title: had } : {}));
         }
-        this.ui.log(p.ok ? '📄' : '–', `${p.ok ? (p.title || url) : url}${p.ok ? '' : ' (' + p.error + ')'}`);
+        this.ui.log(p.ok ? (slot.found ? '✦' : '📄') : '–', `${p.ok ? (p.title || url) : url}${p.ok ? '' : ' (' + p.error + ')'}${slot.found ? ` (what you looked for: ${slot.found.n === 1 ? 'once' : slot.found.n + ' times'})` : ''}`);
         // "This site only" means the same origin, not the same first letters: https://example.com.other.net
         // starts with https://example.com but is another site.
         if (p.ok && depth < depthMax) {
@@ -496,10 +505,18 @@ export const Research = {
         await this.silk.append('SPIDER', 'RESULT', `TASK ${this.tid} CHANGES ${WM.sayChanges(changes, before.at)}`);   // (counts only, never words)
       }
       const sep = '\n\n' + '='.repeat(70) + '\n\n';
-      const text = (changes ? WM.changeReport(rows, changes, before.at) + sep : '') + ok.map((p) => `URL: ${p.url}\nTITLE: ${p.title}\n\n${p.text}`).join(sep);
+      // 6.5.4: Look for: the pages where it was found, in the order read (silk: counts only, never words)
+      const found = terms.length ? done.filter((x) => x.p.ok && x.found) : [];
+      if (terms.length) await this.silk.append('SPIDER', 'RESULT', `TASK ${this.tid} FOUND ${found.length} of ${ok.length} pages (${terms.length} thing${terms.length === 1 ? '' : 's'} looked for)`);
+      const findText = terms.length ? FIND.findReport(terms, found.map((x) => ({ url: x.p.url, title: x.p.title, f: x.found })), ok.length) + sep : '';
+      const text = findText + (changes ? WM.changeReport(rows, changes, before.at) + sep : '') + ok.map((p) => `URL: ${p.url}\nTITLE: ${p.title}\n\n${p.text}`).join(sep);
       const mark = (ch) => !ch ? '' : ({ new: ' (new)', back: ' (works again)',
         changed: ` (changed: ${ch.quiet ? WM.quietWords(ch) : `${ch.addedN} new line${ch.addedN === 1 ? '' : 's'}, ${ch.goneN} gone`})` }[ch.change] || '');
       const head = changes ? [WM.sayChanges(changes, before.at)] : (remember ? [WM.sayChanges(null, '') + (afresh ? WM.AFRESH : '')] : []);
+      if (terms.length) {                                                   // 6.5.4: where what you looked for is, first
+        head.unshift(FIND.findSay(terms, found.map((x) => x.found), ok.length), ...found.map((x) => `✦ ${x.p.title || x.p.url} (${x.found.n === 1 ? 'once' : x.found.n + ' times'})`
+          + x.found.snips.slice(0, FIND.SNIPS_MOST).map((sn) => '\n    ' + sn.text).join('')));
+      }
       const list = head.concat(done.filter((x) => x.p.ok).map((x) => '• ' + (x.p.title || x.p.url) + mark(x.ch)),
         done.filter((x) => x.ch && x.ch.change === 'fails').map((x) => `✕ ${(before.pages[x.url] && before.pages[x.url].t) || x.url}: now fails (${x.ch.why || '?'})`));
       if (!ok.length && !WM.anyChange(changes)) {                          // (6.3.1, blended: a site that is down twice is not "unchanged")
@@ -507,7 +524,8 @@ export const Research = {
         note = 'No pages could be read. Changes could not be verified.';
         list.splice(0, list.length, note);
       }
-      resultCard = { title: `Read ${ok.length} pages`, text: list.join('\n'),     // (shown once the memory is saved: below)
+      resultCard = { title: terms.length && ok.length ? (found.length ? `Found on ${found.length} of ${ok.length} pages` : `Read ${ok.length} pages: not found`) : `Read ${ok.length} pages`, text: list.join('\n'),     // (shown once the memory is saved: below)
+        found: terms.length ? { terms, pages: found.map((x) => ({ url: x.p.url, title: x.p.title, n: x.found.n })) } : null,
         file: { name: `spider-${host(start).replace(/[^\w.-]/g, '_')}.txt`, text },
         changes: changes ? { since: before.at, counts: changes, words: WM.sayChanges(changes, before.at) } : null };
     } catch (e) {
@@ -534,7 +552,7 @@ export const Research = {
       await this.end(status, note);
       this.finish(status);
     }
-    return { status, note, changes, since: before ? before.at : '' };
+    return { status, note, changes, since: before ? before.at : '', found: resultCard && resultCard.found ? resultCard.found.pages.length : null };
   },
 
   // Spider's web (6.2, lib/web.js): what Read site really does, one event at a time, for the panel's

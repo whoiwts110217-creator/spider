@@ -1313,3 +1313,99 @@ timed; the film started on this read's 14 moves and handed back to live when sto
   recorder scrolled the wrong thing. SPHERE is now recorded at 780 pixels, where its cards stack. The first
   caption for the loop was wrong too (it said both runs signed up for the newsletter; run 1 found a price),
   caught from the recorded moves before the video was made.
+
+# Spider 6.5.4 (2026-12-27, branch spider/6.5.4-natural on top of spider/6.5.3-every-screen = b63e56c): the page spider, natural
+
+- Why: the owner's "Yes, you can push that and then continue" (12-27), after 6.5.3 was pushed. Their Drive notes
+  for the next version (read as data): D19 P01, the owner watched Spider move, click and draw its web and wants
+  more natural movement, keeping the web on each click and the climb away on its thread, which they liked; find and
+  fix unexplained disappearances, telling animation, idle and hidden apart from real failures, on the desktop and
+  the browser, without blocking the user. D22 P01: keep web clicks and intentional exits visible; trace
+  disappearances across navigation, tab changes and sleep; check speed, size and reduced motion without hiding the
+  job status. Plus IDEAS 339 to 342 and 527.
+- A. Disappearances, each found with a lab page or a trace, then fixed (`lib/crawler.js`, `lib/dom.js`,
+  `lib/engine-crawl.js`, `panel.js`; the crawler's own version `V` 9 → 10, so an old copy on an open page is
+  replaced):
+  - a modal dialog is in the browser's top layer and covered the spider, the marks and the card. New lab page
+    /popup (a dialog with a red ::backdrop over a Widget Store link). The crawler's host is a popover (top layer)
+    and `onTop()` raises it again over a newer modal, fullscreen element or popover that is not Spider's own
+    (ids `spider-*`). The marks host and the card do the same; the card mounts inside the open dialog
+    (`topModal`), since a modal blocks clicks outside it; lines behind the dialog say "(behind a pop-up)"
+    (`behind`); `keepUp` re-mounts a card the page removed. The ::backdrop rule `display:none` keeps the page's
+    tint off Spider's layers;
+  - Back and Forward (the page comes from the back-forward cache, its port to the panel is dead): `pageshow`
+    with `persisted` → `reline()`: the panel says yes only while a task of its own works in that tab
+    (`crawlHas`), else 'line refused' and the spider climbs away;
+  - a reload during a task: `tabs.onUpdated` (complete) puts the spider back (`crawlHere`);
+  - a hidden tab: rAF does not run there, so a spider climbing away in it never finished, and a second spider came
+    with the next task (test 98zd saw 2). `leave()` destroys at once when `document.hidden`, and a timer ends
+    every climb (`dur + 400` ms);
+  - sleep: `idleTick` does not count a gap over `ASLEEP_MS` (150 s) toward "Leaves a quiet page after", and while
+    a task runs the engine sends 'here' every `KEEP_MS` (20 s), so a long wait for the user is never quiet;
+  - hidden for a screenshot: it unhides itself after `HIDE_MOST` (5 s);
+  - `contextlost`/`contextrestored` on its 2D canvas: counted and said, then drawn again; `frame()` is in try/catch
+    (`drawErr`);
+  - watch listeners: pageshow, visibilitychange, resume, contextlost/restored, toggle, fullscreenchange.
+- B. Said, not guessed: `where()` adds `seen` and `why` (`seenNow`: moving, waiting, resting, hidden, background,
+  leaving, broken with why), `top`, `line`, `drawnAgo`, `fixes` and `uid`; the engine keeps it (`crawlSaw`, with a
+  task-wide tally of mends from the uid deltas, as a reload makes a new spider). Debug, "The page spider": the
+  state word, why, and "mended this task: …" (`SEEN_WORD`, `FIX_WORD`). The panel's status shows it while a task
+  works in a tab or for 10 s after. The self-test's UI-CRAWL record says it was drawn each time Spider asked, or
+  how often it was not.
+- C. Timing at Pace (`lib/engine-crawl.js`): before, each walk ahead was planned at Normal and Spider was ready
+  first, so it hurried 225 to 366 ms of walk into 25 ms. `GAPS` keeps the last 5 real gaps per kind ('chosen':
+  from choosing a step to doing it; 'next': from one step to the next) and `gapOf` gives their middle; the walk
+  ahead is planned at `GAP_SHARE` (0.9) of it, between the dart's least and the walk's own time. A first diag
+  found the learned gaps at about 10 ms: the 'chosen' walk after 'next' replaced the first record for the same
+  thing. Fixed (the first record for an id is kept). Now 18 to 29 ms are left when Spider is ready (a few 55 to
+  61 ms, the dart's least); the address task takes 3.93 s, as before.
+- D. Legs (`lib/crawler.js`): before, planted feet slid with the body (34% of the body at Show) and snapped at
+  turns (60 to 78 px). Now `walkLegs` moves the stride phase by the distance walked plus the turn, and each swing
+  lands at the body pose predicted for the middle of its stance (position and heading, the turn clamped to what
+  is left); a planted foot stays; a step under way finishes; a foot left beyond reach takes a 0.06 s step. A dash
+  (`K.gait`) tucks the legs when the speed plus the turn passes `plantMost` (12 steps a second of 2.8 body
+  lengths), so a fast pivot at Pace (about 50 rad/s) no longer flicks the feet. The body faces the target in the
+  last 40% of a walk; a quick turn (`K.spin`) before the strike when it is still off by more than 0.08 rad; a
+  settle (a crouch over 170 ms) after a walk. `thenThere()` keeps pace: if a walk is still going, it hurries and
+  the tap, key or typing follows after at most 29 ms. In the traces (gait654.py, rAF in the isolated world): slide
+  0.0 px at Show, Normal and Pace; facing at the strike 0.0 rad at Show and Normal, at Pace 0 to 0.06 but one 0.37
+  (the next walk setting off).
+- E. Look for (new `lib/find.js`, pure): `findTerms` (commas, quotes off, each once, at most 8 of 80 letters),
+  `findIn` (Ctrl+F: case-insensitive, spaces folded; every match counted; snippets that never overlap, every match
+  in them marked «»), `findSay`, `findReport`. Read site (`crawl`, `lib/engine-research.js`) takes `o.find`: a plan
+  line, each page's count and snippets (log icon ✦), the file's LOOKED FOR section first, the result's title
+  ("Found on k of n pages" / "Read n pages: not found") and its first lines, `found` in the return; the silk line
+  counts only. The web (`lib/web.js`): `find`, each knot's `found` and `snip`, `foundPages`, `foundWords`, in the
+  summary, the knot's words and the snapshot; drawn (`lib/web-draw.js`): a pulse when found, a four-point star and
+  a dashed ring (`FOUND_MARK`), "Looked for: …" and a key entry. The panel: the Look for box (`#crawlfind`); from
+  afar, `read <site> look for <words>` (`lib/remote.js` COMMANDS, `readArgs`), a start-class command under the
+  same switches. The site memory is unchanged (codes, never words).
+- F. The owner's "speed, size and reduced motion without hiding the job status": a look while Spider asks (Pace
+  50%, Show 250%, Less motion) found the bubble on the screen and Spider's card clear of it in all three, the
+  card's layer above the spider's (its id is `spider-*`, so the spider never raises itself over it), and one
+  fault: with Less motion `seenNow` said "resting · standing still" while Spider waited, because "waiting" needed
+  the animation loop. Fixed: with Less motion it waits standing still. `where()` adds `size`, `calm`, `speed`,
+  `state` and `bubble` (where the last frame drew it).
+- Proof: pieces UI-FIND (new) and BR-POPUP (new), UI-CRAWL says what 6.5.4 changed; self-test checks `popup` and
+  `find`; Node `tests/test_find.mjs` (6 tests); lab tests 98zd (disappearances and the words for them), 98ze
+  (walks like a spider and in time), 98zf (Look for), 98zg (the job status at every speed and size and with Less
+  motion; a real click on the spider goes to the page). The lab's `go()` sets Look for on every Read site (empty
+  unless given), so each read says what it looks for.
+- Also: the bay (two tips, the history); INSTRUCTIONS.txt (what's new in 6.5.4 at the top, PART 10 is the 6.5.4
+  check with S34 a-d, and the zip's name, which had said Spider6.5.1.zip since 6.5.2); IDEAS.md statuses.
+- Found on the way: test 47's self-test failed BR-NEWTAB ("no new tab followed") after the new `popup` check
+  left its tab in front; the check now closes its tab and goes back to the self-test's own. The first full lab run
+  (151 run in 1175 s) failed only test 98zf's own ledger check: it looked at the last 60 ledger lines, which in a
+  full run hold earlier tasks' own words (the address task's "12 Lake Road"). It now checks only the read's own
+  lines (its start, FOUND and end), which never hold the words; re-run after test 87 (the address task), OK.
+- Verification (Linux lab only; nothing has run on Windows):
+  - `python -W default -m unittest tests.test_helper tests.test_spider2` = 151 run in 1168 s, OK, 3 skipped (no
+    tkinter), after the 98zf fix. The first full run (151 run in 1175 s) failed only 98zf, as above; it ran on the
+    same extension code.
+  - Lab evidence 6.5.4: 114 records, 103 passed, none failed, 11 "not tested here" (9 Windows-only, plus DK-NOTE and
+    DK-CONFIG). UI-CRAWL: "it was drawn each of the 8 times Spider asked; before 2 click(s) the spider was there first
+    (walked 45 ms, walked 45 ms)". BR-POPUP and UI-FIND from the self-test.
+  - Before it, lab tests on the changed parts: 98zd (33 s), 98ze (28 s), 98zf (12.6 s), 98zg (14.5 s); 11, 47, 55, 56,
+    98t, 98y, 98z and 98za (334 s); 01, 47, 95, 96, 98s and 98zd (199 s): OK.
+  - Node 190/190 in 14 files (test_find new: 6); `node tests/test_stability.mjs`: 46 checks, 0 unmet; helper 36/36;
+    `make_lego.py --check` ok; `node tests/test_promises.mjs` unchanged and passing.

@@ -33,6 +33,7 @@ export const COMMANDS = [
   { cmd: 'answer', cls: 'answer', words: ['answer', 'reply', 'say'], arg: true, use: 'answer <words>', says: 'answers a card that asks you something' },
   { cmd: 'do', cls: 'start', words: ['do', 'task', 'start'], arg: true, use: 'do <task>', says: 'starts a task in a new tab' },
   { cmd: 'swarm', cls: 'start', words: ['swarm'], arg: true, use: 'swarm <task> ; <task>', says: 'starts several tasks at once' },
+  { cmd: 'read', cls: 'start', words: ['read', 'crawl'], arg: true, use: 'read <site> look for <words>', says: 'reads a site (Read site); "look for" finds words on every page (6.5.4)' },
   { cmd: 'brain', cls: 'start', words: ['brain', 'use'], arg: 'maybe', use: 'brain <name>', says: 'chooses the AI that plans each step (alone: says which)' },
   { cmd: 'live', cls: 'watch', phone: true, words: ['live', 'feed', 'follow'], use: 'live', says: 'sends each step here as it happens' },
   { cmd: 'quiet', cls: 'brake', phone: true, words: ['quiet', 'mute', 'silence', 'shh'], use: 'quiet', says: 'stops the live feed' },
@@ -75,6 +76,12 @@ export function classOf(c) {
   if (c.cmd === 'brain' && !c.arg) return 'watch';                     // "brain" alone only says which
   const d = COMMANDS.find((x) => x.cmd === c.cmd);
   return d ? d.cls : '';
+}
+
+// 6.5.4: "read example.com look for refund, returns" -> { site, find }. "find" or "for" work as well as "look for".
+export function readArgs(arg) {
+  const m = /^(\S+)(?:\s+(?:look(?:ing)?\s+for|find|for)\s+([\s\S]+))?$/i.exec(String(arg || '').trim());
+  return m ? { site: m[1], find: (m[2] || '').trim() } : { site: '', find: '' };
 }
 
 // The tasks in a swarm command: one per line, or split with ";".

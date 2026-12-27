@@ -193,7 +193,7 @@ export const FILES = [
   "path": "extension/lib/dom.js",
   "name": "dom.js",
   "layer": "hands",
-  "lines": 638,
+  "lines": 708,
   "role": "Spider's eyes and fingers inside a page, including open Shadow DOMs.",
   "snaps": [],
   "holds": [
@@ -206,6 +206,7 @@ export const FILES = [
    "BR-FIND",
    "BR-SCROLL",
    "BR-CARD",
+   "BR-POPUP",
    "POL-SECRET",
    "VIS-LOOK",
    "TL-SKILLMD",
@@ -235,7 +236,7 @@ export const FILES = [
   "path": "extension/lib/crawler.js",
   "name": "crawler.js",
   "layer": "hands",
-  "lines": 1156,
+  "lines": 1378,
   "role": "The spider you can watch on the page while Spider works.",
   "snaps": [],
   "holds": [
@@ -243,6 +244,7 @@ export const FILES = [
    "extension/lib/tab.js"
   ],
   "bricks": [
+   "BR-POPUP",
    "UI-CRAWL"
   ]
  },
@@ -490,7 +492,7 @@ export const FILES = [
   "path": "extension/lib/engine-research.js",
   "name": "engine-research.js",
   "layer": "engine",
-  "lines": 625,
+  "lines": 643,
   "role": "A brick of the Engine: Ask AIs, Research and Read a site: the same question to several AIs, web research with sources, reading one site politely (robots.txt), and checking which AIs are ready.",
   "snaps": [
    "extension/lib/brain.js",
@@ -511,6 +513,7 @@ export const FILES = [
    "SET-SITES",
    "UI-WEB",
    "UI-CHANGES",
+   "UI-FIND",
    "UI-MOVES"
   ]
  },
@@ -518,7 +521,7 @@ export const FILES = [
   "path": "extension/lib/engine-crawl.js",
   "name": "engine-crawl.js",
   "layer": "engine",
-  "lines": 254,
+  "lines": 331,
   "role": "A brick of the Engine: the spider you can watch on the page.",
   "snaps": [
    "extension/lib/crawler.js",
@@ -672,7 +675,7 @@ export const FILES = [
   "path": "extension/lib/remote.js",
   "name": "remote.js",
   "layer": "own",
-  "lines": 378,
+  "lines": 385,
   "role": "Remote control (6.0): your phone, any message, and the SPHERE website.",
   "snaps": [
    "extension/lib/util.js"
@@ -687,7 +690,8 @@ export const FILES = [
   "bricks": [
    "RC-REMOTE",
    "RC-LIVE",
-   "RC-SCREEN"
+   "RC-SCREEN",
+   "UI-FIND"
   ]
  },
  {
@@ -976,7 +980,7 @@ export const FILES = [
   "path": "extension/debug.js",
   "name": "debug.js",
   "layer": "controls",
-  "lines": 608,
+  "lines": 624,
   "role": "Debug.js (the page) -- health checks, the live debug trail, what Spider is doing right now, quick modes, page tools, the ledger and storage.",
   "snaps": [
    "extension/lib/brain.js",
@@ -993,14 +997,15 @@ export const FILES = [
    "extension/debug.html"
   ],
   "bricks": [
-   "DBG-PAGE"
+   "DBG-PAGE",
+   "UI-CRAWL"
   ]
  },
  {
   "path": "extension/lib/selftest.js",
   "name": "selftest.js",
   "layer": "proof",
-  "lines": 1246,
+  "lines": 1308,
   "role": "\"Prove it on this PC\".",
   "snaps": [
    "extension/lib/ai.js",
@@ -1030,7 +1035,7 @@ export const FILES = [
   "path": "extension/lib/blocks.js",
   "name": "blocks.js",
   "layer": "proof",
-  "lines": 231,
+  "lines": 235,
   "role": "MILLENNIUM: Spider's capabilities as pieces you can inspect.",
   "snaps": [],
   "holds": [
@@ -1069,7 +1074,7 @@ export const FILES = [
   "path": "helper/selftest_fixtures.py",
   "name": "selftest_fixtures.py",
   "layer": "proof",
-  "lines": 1008,
+  "lines": 1026,
   "role": "A tiny fake internet for testing Spider 2, served on 127.0.0.1 only: - websites: a shop with a newsletter form, a store with products, a members login page, a hostile page that tries to trick and auto-approve Spider, a l",
   "snaps": [],
   "holds": [
@@ -1146,7 +1151,7 @@ export const FILES = [
   "path": "extension/lib/bay.js",
   "name": "bay.js",
   "layer": "look",
-  "lines": 1049,
+  "lines": 1053,
   "role": "The owner's bay at the bottom of the Spider panel (5.0).",
   "snaps": [
    "extension/lib/brain.js",
@@ -1168,7 +1173,7 @@ export const FILES = [
   "path": "extension/lib/web.js",
   "name": "web.js",
   "layer": "look",
-  "lines": 324,
+  "lines": 341,
   "role": "Spider's web (6.2): the site \"Read site\" reads, drawn as an orb web that grows while Spider reads it.",
   "snaps": [
    "extension/lib/web-memory.js"
@@ -1181,14 +1186,15 @@ export const FILES = [
   "bricks": [
    "AG-READERS",
    "UI-WEB",
-   "UI-CHANGES"
+   "UI-CHANGES",
+   "UI-FIND"
   ]
  },
  {
   "path": "extension/lib/web-draw.js",
   "name": "web-draw.js",
   "layer": "look",
-  "lines": 447,
+  "lines": 481,
   "role": "Draws Spider's web (lib/web.js) on a canvas (6.2): rings like an orb web's spiral, each link a silk thread, each page a knot in the colour of how it went, and Spider's own spider (emblem.js drawSpider) walking the thread",
   "snaps": [
    "extension/lib/emblem.js",
@@ -1201,7 +1207,8 @@ export const FILES = [
   "bricks": [
    "AG-READERS",
    "UI-WEB",
-   "UI-CHANGES"
+   "UI-CHANGES",
+   "UI-FIND"
   ]
  },
  {
@@ -1228,7 +1235,7 @@ export const FILES = [
   "path": "extension/panel.html",
   "name": "panel.html",
   "layer": "views",
-  "lines": 234,
+  "lines": 235,
   "role": "The page: Spider",
   "snaps": [
    "extension/panel.js"
@@ -1240,7 +1247,7 @@ export const FILES = [
   "path": "extension/panel.js",
   "name": "panel.js",
   "layer": "views",
-  "lines": 2415,
+  "lines": 2434,
   "role": "The Spider panel: where you give jobs, say yes or no, and see everything Spider does.",
   "snaps": [
    "extension/lib/ai.js",
@@ -1301,6 +1308,7 @@ export const FILES = [
    "UI-EVIDENCE",
    "UI-DOHERE",
    "UI-WEB",
+   "UI-FIND",
    "UI-MOVES"
   ]
  },
@@ -1517,7 +1525,7 @@ export const FILES = [
   "path": "extension/lib/lego-data.js",
   "name": "lego-data.js",
   "layer": "views",
-  "lines": 1723,
+  "lines": 1731,
   "role": "Made by tools/make_lego.py from the real code.",
   "snaps": [],
   "holds": [

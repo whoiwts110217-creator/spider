@@ -1121,7 +1121,8 @@ async function go(opts = {}) {
       let url = text;
       if (!isWebUrl(url)) url = 'https://' + url.replace(/^\/+/, '');
       log('▶', `Read the site: ${url}`);
-      const r = await engine.crawl(url, Math.max(1, Math.min(SET.def('crawlPages').max, +$('#crawlpages').value || 20)), { from: from ? 'remote:' + from : 'panel' });
+      const find = String($('#crawlfind').value || '').trim();             // 6.5.4: Look for (optional)
+      const r = await engine.crawl(url, Math.max(1, Math.min(SET.def('crawlPages').max, +$('#crawlpages').value || 20)), { from: from ? 'remote:' + from : 'panel', find });
       if (r.status === 'CANCELLED') { log('↷', 'Cancelled.'); setStatus('Idle'); }
     }
   } catch (e) {
@@ -1675,6 +1676,9 @@ function snapshot() {
       remember: settings.crawlRemember !== false, sites: Number(settings.crawlRememberSites) || 50, numbers: settings.crawlChangeIgnoreNumbers === true,
       readers: Math.max(1, Number(settings.crawlReaders) || 1) },   // 6.2: Spider's web (6.3: what changed; 6.4: readers at once)
     pageSpiders: crawlPorts.size,
+    // 6.5.4: what the page spider last said it is doing (while a task runs, or just after)
+    pageSpider: engine && engine.crawlSeen && (anyCrawling() || Date.now() - engine.crawlSeen.at < 10000)
+      ? Object.assign({}, engine.crawlSeen, { ago: Math.round((Date.now() - engine.crawlSeen.at) / 1000) }) : null,
     moves: (() => { const v = movesState(); return { on: movesOn(), keep: Number(settings.movesKeep) || 200, lines: Number(settings.movesLines) || 6,   // Spider at work (6.5)
       total: v.log.total, kept: v.log.kept, task: v.log.task.count, now: v.log.now, gate: v.log.gate, paused: v.log.paused, summary: v.log.summary,
       shown: v.shown, beadsRun: v.beadsRun || 0, beadsDone: v.beadsDone || 0, calm: !!v.calm, hidden: !!v.hidden,
@@ -1911,6 +1915,7 @@ async function doRemote(c, channel) {
       return 'Nothing to resume: Spider is not paused.';
     case 'allow': case 'skip': case 'pick': case 'answer': return answerFromAfar(c.cmd, c.arg, details);
     case 'do': case 'swarm': return remoteStart(c.cmd, c.arg, channel, details);
+    case 'read': return remoteStart('crawl', c.arg, channel, details);           // 6.5.4: Read site from afar (and Look for)
     case 'brain': return c.arg ? remoteBrain(c.arg, channel) : brainWords();
     case 'live': {                                   // 6.1: the live feed (lib/live.js)
       const said = liveFeed.start();
@@ -1959,6 +1964,17 @@ function answerFromAfar(cmd, arg, details) {
 // A task from afar: the same as Go here, but in a new tab (never the one you left open,
 // unless Settings, Remote control, "Tasks from afar may use the tab you left open" is on).
 function remoteStart(kind, text, channel, details) {
+  if (kind === 'crawl') {                                                    // 6.5.4: "read <site> look for <words>"
+    const rd = RM.readArgs(text);
+    if (!rd.site) return 'Read which site? Like: read example.com look for refund policy';
+    if (engine.busy || engine.looping || selftesting) return 'Spider is busy: send stop first, or wait until it finishes.';
+    if (!silk.writable()) return 'Spider will not act until its ledger is looked at (at the PC).';
+    setMode('crawl');
+    $('#task').value = rd.site;
+    $('#crawlfind').value = rd.find;
+    go({ from: channel }).catch((e) => log('✗', String((e && e.message) || e)));
+    return `Reading ${details ? clean(rd.site, 120) : 'the site'}${rd.find ? `, looking for ${details ? clean(rd.find, 120) : 'your words'} on every page` : ''}. Its plan asks for your Allow as usual.`;
+  }
   const lines = kind === 'swarm' ? RM.swarmLines(text) : [String(text || '').trim()].filter(Boolean);
   if (!lines.length) return kind === 'swarm' ? 'Swarm what? Like: swarm find the price of milk ; find the price of eggs' : 'Do what? Like: do find the price of milk on example.com';
   if (engine.busy || engine.looping || selftesting) return 'Spider is busy: send stop first, or wait until it finishes.';
@@ -2345,10 +2361,13 @@ async function main() {
 // workers run the tasks (each with its own spider), so a line is held while any of them is.
 const crawlPorts = new Set();
 const anyCrawling = () => !!engine && (!!engine.crawling || (engine.workers || []).some((w) => w && w.crawling));
+// 6.5.4: and only for a tab where one of those tasks has its spider (a page brought back by Back or Forward asks again)
+const crawlsIn = (tabId) => !!engine && [engine].concat(engine.workers || []).some((w) => w && w.crawlHas && w.crawlHas(tabId));
 chrome.runtime.onConnect.addListener((port) => {
   if (!port || port.name !== 'spider-crawler') return;
-  if (!anyCrawling()) {
-    debug('crawl', 'line refused', { tab: port.sender && port.sender.tab ? port.sender.tab.id : null, why: 'no task is running' });
+  const tabId = port.sender && port.sender.tab ? port.sender.tab.id : null;
+  if (!anyCrawling() || (tabId != null && !crawlsIn(tabId))) {
+    debug('crawl', 'line refused', { tab: tabId, why: anyCrawling() ? 'no task of Spider works in that tab now' : 'no task is running' });
     try { port.disconnect(); } catch (e) { /* gone */ }
     return;
   }

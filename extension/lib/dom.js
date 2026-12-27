@@ -22,9 +22,10 @@ export function spiderDom(op, a) {
     const q = S.quiet = { at: Date.now(), last: 0 };
     // The spider you can watch on the page (crawler.js) is not the page changing: its one box
     // coming or going is left out (everything else it does is drawn inside that box).
-    const mine = (n) => n && n.id === 'spider-crawler-host';
-    const pageChanged = (list) => list.some((m) => !(m.type === 'childList' && m.target === document.documentElement &&
-      [...m.addedNodes, ...m.removedNodes].every(mine)));
+    // 6.5.4: nor are Spider's card and numbered boxes, wherever they are put (inside a pop-up, too), nor their own changes
+    const MINE = new Set(['spider-crawler-host', 'spider-marks-host', HOST_ID]);
+    const mine = (n) => !!n && MINE.has(n.id);
+    const pageChanged = (list) => list.some((m) => !(mine(m.target) || (m.type === 'childList' && [...m.addedNodes, ...m.removedNodes].every(mine))));
     try { new MutationObserver((list) => { if (pageChanged(list)) q.last = Date.now(); }).observe(document, { subtree: true, childList: true, characterData: true, attributes: true }); }
     catch (e) { S.quiet = null; }
   }
@@ -57,6 +58,42 @@ export function spiderDom(op, a) {
     return null;
   };
   const norm = (t) => String(t == null ? '' : t).replace(/\s+/g, ' ').trim();
+  // 6.5.4: the pop-up open now (a modal dialog: the page behind it can be neither clicked nor typed in), the last opened if several
+  const topModal = () => { try { const l = [...document.querySelectorAll('dialog')].filter((d) => d.matches(':modal')); return l[l.length - 1] || null; } catch (e) { return null; } };
+  // ... and is this control behind it? (inside the pop-up, or inside a shadow root inside it, it is not)
+  const behind = (el, modal) => { if (!modal || !el) return false; for (let p = el; p; p = p.parentNode || p.host) { if (p === modal) return false; } return true; };
+  // 6.5.4: Spider's own layers (the numbered boxes for the AI, the card that asks you) go in the browser's top layer,
+  // above everything the page shows: a pop-up, a page's popover or full screen cover any z-index. A pop-up takes the
+  // clicks from everything outside it, so the card, which you click, goes inside the pop-up while one is open
+  // (inside: true). A page that dims what is behind its pop-ups (CSS ::backdrop) never dims the page behind Spider's.
+  const LAYER = 'all:initial !important;position:fixed !important;inset:0 !important;z-index:2147483647 !important;pointer-events:none !important;' +
+    'display:block !important;visibility:visible !important;opacity:1 !important;';
+  const onTop = (host, inside) => {
+    try {
+      if (!host.querySelector('style[data-spider-guard]')) {
+        const g = document.createElement('style');
+        g.setAttribute('data-spider-guard', '');
+        g.textContent = '#' + host.id + '::backdrop{display:none !important}';
+        host.appendChild(g);
+      }
+      const modal = inside ? topModal() : null;
+      if (modal) {
+        if (host.matches(':popover-open')) host.hidePopover();
+        host.removeAttribute('popover');
+        if (host.parentNode !== modal) modal.appendChild(host);
+        return 'inside';
+      }
+      if (typeof host.showPopover !== 'function') { if (host.parentNode !== document.documentElement) document.documentElement.appendChild(host); return 'z'; }
+      if (host.matches(':popover-open')) host.hidePopover();
+      if (host.getAttribute('popover') !== 'manual') host.setAttribute('popover', 'manual');
+      if (host.parentNode !== document.documentElement) document.documentElement.appendChild(host);
+      host.showPopover();
+      return 'top';
+    } catch (e) {
+      try { if (!host.isConnected) document.documentElement.appendChild(host); } catch (e2) { /* the page's rules win */ }
+      return 'z';
+    }
+  };
   const vis = (el) => {
     if (!el || !el.getBoundingClientRect) return false;
     const r = el.getBoundingClientRect();
@@ -160,7 +197,12 @@ export function spiderDom(op, a) {
       });
       const vh = innerHeight, vw = innerWidth;
       const inView = (el) => { const r = el.getBoundingClientRect(); return r.bottom > 0 && r.top < vh && r.right > 0 && r.left < vw; };
-      const ordered = keep.filter(inView).concat(keep.filter((el) => !inView(el)));
+      // 6.5.4: with a pop-up open, its own controls come first; those behind it cannot be used until it closes
+      const modal = topModal();
+      const front = modal ? keep.filter((el) => !behind(el, modal)) : keep;
+      const back = modal ? keep.filter((el) => behind(el, modal)) : [];
+      const ordered = front.filter(inView).concat(front.filter((el) => !inView(el)), back);
+      S.behind = new Set(back);
       S.els = ordered.slice(0, a.max || 120);
       const items = [];
       const lines = [];
@@ -189,6 +231,7 @@ export function spiderDom(op, a) {
         if (el.getAttribute('aria-expanded') === 'true') line += ' (open)';
         if (el.tagName === 'CANVAS' || el.getAttribute('draggable') === 'true') line += ' (can drag)';
         if (!inView(el)) line += ' (below)';
+        if (S.behind.has(el)) line += ' (behind a pop-up)';
         const stable = {};
         for (const [k, attr] of [['domId','id'],['testId','data-testid']]) {
           const v = el.getAttribute(attr); if (v && v.length <= 120) stable[k] = v;
@@ -257,11 +300,11 @@ export function spiderDom(op, a) {
       if (host) host.remove();
       host = document.createElement('div');
       host.id = 'spider-marks-host';
-      host.style.cssText = 'position:fixed;inset:0;z-index:2147483646;pointer-events:none;';
+      host.style.cssText = LAYER;                     // 6.5.4: in the top layer (onTop below), above any pop-up
       const root = host.attachShadow({ mode: 'closed' });
       let n = 0;
       S.els.forEach((el, i) => {
-        if (n >= (a.max || 80) || !el.isConnected) return;
+        if (n >= (a.max || 80) || !el.isConnected || (S.behind && S.behind.has(el))) return;
         const r = el.getBoundingClientRect();
         if (r.width < 2 || r.height < 2 || r.bottom < 0 || r.top > innerHeight || r.right < 0 || r.left > innerWidth) return;
         const box = document.createElement('div');
@@ -272,7 +315,7 @@ export function spiderDom(op, a) {
         root.append(box, tag);
         n++;
       });
-      document.documentElement.appendChild(host);
+      onTop(host, false);
       return n;
     }
     case 'unmarks': { const h = document.getElementById('spider-marks-host'); if (h) h.remove(); return true; }
@@ -425,7 +468,7 @@ export function spiderDom(op, a) {
       if (S.resolve) { const r0 = S.resolve; S.resolve = null; r0('replaced'); }
       const host = document.createElement('div');
       host.id = HOST_ID;
-      host.style.cssText = 'all:initial;position:fixed;inset:0;z-index:2147483647;pointer-events:none;';
+      host.style.cssText = LAYER;                     // 6.5.4: in the top layer, or inside the page's pop-up (mount below)
       const root = host.attachShadow({ mode: a.anyClicks ? 'open' : 'closed' });
       root.innerHTML =
         '<style>' +
@@ -441,11 +484,12 @@ export function spiderDom(op, a) {
         '.allow{background:#2f9e44;color:#fff}.trust{background:rgba(64,192,87,.18);color:#8ce99a;border-color:rgba(64,192,87,.45)}.skip{background:rgba(255,255,255,.1);color:#e7eefc;border-color:rgba(255,255,255,.14)}.stop{background:#e03131;color:#fff}' +
         '.wait{background:rgba(255,212,59,.14);color:#ffd43b;border-color:rgba(255,212,59,.35)}.a{margin-top:9px;font-weight:600;font-size:12.5px;color:#8ce99a}' +
         '.bar{height:4px;border-radius:99px;background:rgba(255,255,255,.1);overflow:hidden;margin-top:6px}.bar i{display:block;height:100%;background:linear-gradient(90deg,#51cf66,#4dabf7);transition:width .95s linear}' +
+        '.p{margin-top:8px;font-size:12.5px;color:#ffd43b}.p:empty{display:none}' +
         '</style><div class="box"></div><div class="card"><div class="h"></div><div class="t"></div><div class="w"></div>' +
         '<div class="b"><button class="allow">Allow</button>' +
         (!a.risky ? '<button class="trust" title="Allow ordinary steps for the rest of this task">Trust task</button>' : '') +
         '<button class="skip">Skip</button><button class="stop">Stop</button>' +
-        (a.auto ? '<button class="wait">Wait</button>' : '') + '</div><div class="a"></div>' +
+        (a.auto ? '<button class="wait">Wait</button>' : '') + '</div><div class="a"></div><div class="p"></div>' +
         (a.auto ? '<div class="bar"><i style="width:100%"></i></div>' : '') + '</div>';
       const card = root.querySelector('.card');
       if (a.risky) card.classList.add('risky');
@@ -493,11 +537,37 @@ export function spiderDom(op, a) {
       addEventListener('scroll', place, true);
       addEventListener('resize', place);
       addEventListener('keydown', onKey, true);
-      document.documentElement.appendChild(host);
+      // 6.5.4: above everything the page shows, and inside the page's pop-up while one is open, so your click reaches
+      // it (a pop-up takes the clicks from everything outside it). Moved again if the pop-up closes, or another opens.
+      const popNote = root.querySelector('.p');
+      const sigNow = () => {
+        const m = topModal();
+        let n = 0;
+        try { n = document.querySelectorAll(':modal, :fullscreen, :popover-open:not([id^="spider-"])').length; } catch (e) { /* older browser */ }
+        return (m ? [...document.querySelectorAll('dialog')].indexOf(m) : -1) + ':' + n;
+      };
+      let sig = '';
+      const mount = () => {
+        sig = sigNow();
+        popNote.textContent = '';
+        if (onTop(host, true) !== 'inside') return;
+        // a pop-up that moves its insides (a CSS transform) would carry the card with it, cut off: on top instead,
+        // to be seen, and the Spider panel to answer in
+        const r = host.getBoundingClientRect(), de = document.documentElement;
+        if (Math.abs(r.left) > 1 || Math.abs(r.top) > 1 || r.width < de.clientWidth - 2 || r.height < de.clientHeight - 2) {
+          onTop(host, false);
+          popNote.textContent = "This page's pop-up holds the clicks here: answer in the Spider panel.";
+        }
+      };
+      mount();
+      const keepUp = setInterval(() => { if (!host.isConnected || sigNow() !== sig) { mount(); place(); } }, 300);
+      // a click on the card is Spider's, not the page's: the page's own "click outside closes it" never sees it
+      for (const t of ['click', 'mousedown', 'mouseup', 'pointerdown', 'pointerup', 'touchstart', 'touchend']) card.addEventListener(t, (ev) => ev.stopPropagation());
       const expire = setTimeout(() => { if (S.resolve) { const r = S.resolve; S.resolve = null; r('cancel'); } }, 15 * 60 * 1000);
       return new Promise((resolve) => {
         S.resolve = (v) => {
           clearTimeout(expire);
+          clearInterval(keepUp);
           if (S.autoTimer) { clearInterval(S.autoTimer); S.autoTimer = null; }
           removeEventListener('scroll', place, true);
           removeEventListener('resize', place);

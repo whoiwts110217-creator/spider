@@ -60,7 +60,8 @@ export function knotWords(k, since, o = {}) {
     read: `read${k.n ? ' (page ' + k.n + ')' : ''}, ${k.chars} characters${o.via && k.via === 'browser' ? ', opened in Spider\'s window' : ''}`,
     failed: 'could not be read: ' + (k.why || '?'), refused: 'refused: ' + (k.why || '?') }[k.state] || k.state;
   const ch = changeWords(k, since);
-  return `${knotLabel(k, 60)} · ${k.final || k.url} · ${how}${o.more && k.more ? ` · ${k.more} more links not drawn` : ''}${ch ? ' · ' + ch : ''}`;
+  const found = k.found ? ` · ✦ what you looked for is here ${k.found === 1 ? 'once' : k.found + ' times'}${k.snip ? ': ' + k.snip : ''}` : '';   // 6.5.4
+  return `${knotLabel(k, 60)} · ${k.final || k.url} · ${how}${o.more && k.more ? ` · ${k.more} more links not drawn` : ''}${ch ? ' · ' + ch : ''}${found}`;
 }
 
 export class SiteWeb {
@@ -83,6 +84,7 @@ export class SiteWeb {
     this.pages = 0;                  // the most pages this read may read
     this.host = '';
     this.more = 0;                   // links counted, not drawn
+    this.find = [];                  // 6.5.4: what Read site looks for on every page (Look for), as you typed it
     this.readN = 0;
     this.status = '';                // '' while reading; DONE, STOPPED... when it ended
     this.events = 0;
@@ -99,7 +101,8 @@ export class SiteWeb {
     if (this.list.length >= this.most) return null;
     const k = { id: this.list.length, url, depth, parent: parent ? parent.id : -1, kids: [], more: 0,
       state: 'queued', title: '', final: '', chars: 0, via: '', why: '', n: 0,
-      change: '', addedN: 0, goneN: 0, first: '', titleWas: '' };
+      change: '', addedN: 0, goneN: 0, first: '', titleWas: '',
+      found: 0, snip: '' };                                                   // 6.5.4: what you looked for, how often on this page, and where
     this.nodes.set(url, k);
     this.list.push(k);
     if (parent) parent.kids.push(k.id);
@@ -127,6 +130,7 @@ export class SiteWeb {
       this.at = this.root ? this.root.id : -1;
       this.readers = Math.max(1, Math.min(16, Number(ev.readers) || 1));
       this.crew = Array.from({ length: this.readers }, () => ({ at: this.at }));      // every reader starts at the hub
+      this.find = Array.isArray(ev.find) ? ev.find.slice(0, 8).map((t) => String(t).slice(0, 80)) : [];   // 6.5.4
       return out;
     }
     if (!this.root) return out;                       // events of a read that started before we listened
@@ -163,6 +167,9 @@ export class SiteWeb {
       k.via = ev.via === 'browser' ? 'browser' : 'light';
       k.n = ++this.readN;
       this.changed(k, ev, out);
+      k.found = Math.max(0, Math.min(9999, Number(ev.found) || 0));             // 6.5.4: Look for: found here, how often
+      k.snip = k.found ? String(ev.snip || '').slice(0, 200) : '';
+      if (k.found) out.found = { id: k.id, n: k.found };
     } else if (ev.op === 'fail' || ev.op === 'skip') {
       if (!k) return out;
       k.state = ev.op === 'fail' ? 'failed' : 'refused';
@@ -227,6 +234,7 @@ export class SiteWeb {
   summary() {
     const c = this.counts();
     const parts = [`${c.read} read`];
+    if (this.find.length) parts.push(this.foundWords());                // 6.5.4
     if (c.reading) parts.push(`${c.reading} reading now`);
     if (c.waiting) parts.push(`${c.waiting} waiting`);
     if (c.failed) parts.push(`${c.failed} could not be read`);
@@ -234,6 +242,14 @@ export class SiteWeb {
     if (c.more) parts.push(`${c.more} more links not drawn`);
     if (this.readers > 1) parts.push(`${this.readers} readers`);       // 6.4: readers at once, each with its own spider
     return parts.join(' · ');
+  }
+
+  // 6.5.4: Look for: the pages drawn where it was found, in words ('found "lake" on 2 pages', or not yet).
+  foundPages() { return this.list.filter((k) => k.found > 0); }
+  foundWords() {
+    if (!this.find.length) return '';
+    const n = this.foundPages().length, what = this.find.map((t) => `"${t}"`).join(', ');
+    return n ? `${what} found on ${n} page${n === 1 ? '' : 's'}` : `${what} not found${this.status ? '' : ' yet'}`;
   }
 
   deepest() { let d = 0; for (const k of this.list) d = Math.max(d, k.depth); return d; }
@@ -298,7 +314,7 @@ export class SiteWeb {
     return { v: 1, most: this.most, depthMax: this.depthMax, pages: this.pages, host: this.host, more: this.more, readN: this.readN,
       status: this.status, at: this.at, walks: this.walks, events: this.events, cross: this.cross.slice(),
       readers: this.readers, crew: this.crew.map((c) => ({ at: c.at })),
-      since: this.since, remember: this.remember, afresh: this.afresh, ended: this.ended,
+      since: this.since, remember: this.remember, afresh: this.afresh, ended: this.ended, find: this.find.slice(),
       list: this.list.map((k) => Object.assign({}, k, { kids: k.kids.slice() })) };
   }
 
@@ -310,7 +326,8 @@ export class SiteWeb {
       status: s.status || '', at: s.at == null ? -1 : s.at, walks: s.walks || 0, events: s.events || 0,
       readers: Math.max(1, Math.min(16, Number(s.readers) || 1)),
       crew: Array.isArray(s.crew) && s.crew.length ? s.crew.map((c) => ({ at: Number(c && c.at) >= 0 ? Number(c.at) : -1 })) : [{ at: s.at == null ? -1 : s.at }],
-      since: s.since || '', remember: !!s.remember, afresh: !!s.afresh, ended: s.ended || null });
+      since: s.since || '', remember: !!s.remember, afresh: !!s.afresh, ended: s.ended || null,
+      find: Array.isArray(s.find) ? s.find.slice(0, 8).map(String) : [] });
     for (const k of s.list) {
       const c = Object.assign({}, k, { kids: (k.kids || []).slice() });
       this.list.push(c);

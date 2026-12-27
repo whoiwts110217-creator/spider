@@ -33,6 +33,20 @@ import { resolveControl } from './semantic-controls.js';
 const LIB = spiderCrawler('lib');
 // The steps the spider can walk ahead to, and how it stands at each (as act() sends it there).
 const AHEAD_HOW = { click: 'click', double_click: 'click', right_click: 'click', type: 'type', hover: 'hover', select: 'click' };
+// 6.5.4: while a task runs, Spider tells its spider this often that it is still there (well under the shortest
+// "Leaves a quiet page after", one minute), so a long wait for you or a slow step never counts as quiet.
+export const KEEP_MS = 20000;
+// 6.5.4: how long Spider really took, after the spider set off ahead, until it was ready for that step: the last few
+// of each kind ('chosen': the step the AI just chose; 'next': the next step of a plan), on this PC, for every task
+// and every spider of the swarm. A walk ahead keeping pace takes about that long, so it arrives as Spider is ready.
+export const GAPS = { chosen: [], next: [] };
+const GAP_KEEP = 5, GAP_MOST = 4000;
+export function gapOf(why) {
+  const g = GAPS[why];
+  if (!g || !g.length) return 0;
+  const s = g.slice().sort((a, b) => a - b);
+  return s[(s.length - 1) >> 1];                       // (the middle one, rounded down: a slow step now and then does not slow the walks)
+}
 
 export const Crawl = {
   // A task starts in this tab: from now on the spider follows its steps.
@@ -40,10 +54,39 @@ export const Crawl = {
     this.crawling = true;
     this.crawlAt = null;               // where it stands (screen pixels): a new page in the same task carries on from there
     this.crawlSaid = '';               // the last state it was told
+    this.crawlTabs = new Set();        // 6.5.4: the tabs this task's spider works in (the panel holds a spider's line only there)
+    // (this.crawlSeen, what the spider last said it is doing, is kept: a spider still on the page from the last task counts on)
+    this.crawlStats = { reports: 0, broken: 0, why: '', low: 0, mended: {} };   // 6.5.4: over this task (the self-test and Debug page read it)
+    this.crawlKeep();
   },
 
   // The task is over (its last state has already gone out): the spider is told nothing more.
-  crawlStop() { this.crawling = false; },
+  crawlStop() {
+    this.crawling = false;
+    clearInterval(this.crawlKeepT); this.crawlKeepT = 0;
+    if (this.crawlLoad) { try { chrome.tabs.onUpdated.removeListener(this.crawlLoad); } catch (e) { /* */ } this.crawlLoad = null; }
+  },
+
+  // 6.5.4: "still here" every KEEP_MS while the task runs (nothing on the page changes). While Spider waits for you,
+  // is paused or thinks, a page that loaded in the work tab meanwhile (you reloaded it or went elsewhere, or the
+  // browser reloaded it) gets its spider back at once, waiting there with Spider, instead of at Spider's next step.
+  crawlKeep() {
+    clearInterval(this.crawlKeepT);
+    this.crawlKeepT = setInterval(() => this.crawlHere(), KEEP_MS);
+    if (!this.crawlLoad && typeof chrome !== 'undefined' && chrome.tabs && chrome.tabs.onUpdated) {
+      this.crawlLoad = (id, info) => { if (info && info.status === 'complete' && this.work && id === this.work.id) setTimeout(() => this.crawlHere(), 250); };
+      try { chrome.tabs.onUpdated.addListener(this.crawlLoad); } catch (e) { this.crawlLoad = null; }
+    }
+  },
+  crawlHere() {
+    if (!this.crawling) { this.crawlStop(); return; }
+    if (!this.crawlOn() || !this.work) return;
+    const st = (this.live && this.live.state) || '';
+    this.crawlTell('here', { back: ['waiting', 'paused', 'thinking'].includes(st) });
+  },
+
+  // 6.5.4: does a task of this engine have its spider in this tab? (panel.js asks before it holds a spider's line)
+  crawlHas(tabId) { return !!(this.crawling && this.crawlTabs && this.crawlTabs.has(tabId)); },
 
   crawlOn() { return !!(this.crawling && this.settings && this.settings.pageSpider !== false); },
 
@@ -81,6 +124,7 @@ export const Crawl = {
     if (!this.crawlOn()) return null;
     const tab = o.tab || this.work;
     if (!tab) return null;
+    if (tab.id != null) (this.crawlTabs || (this.crawlTabs = new Set())).add(tab.id);
     const p = tab.crawl(op, Object.assign({}, a, { o: this.crawlOpts(o.as), at: this.crawlAt || null }))
       .then((r) => { this.crawlSaw(r, tab); return r; }, () => null);
     if (!o.wait) return null;
@@ -102,6 +146,27 @@ export const Crawl = {
     if (r && typeof r === 'object' && Number.isFinite(r.x) && Number.isFinite(r.y) && tab === this.work) {
       this.crawlAt = r.on === false ? null : { x: r.x, y: r.y, h: r.h, drop: !!r.drop };
     }
+    // 6.5.4: what it says it is doing, for the Debug page: a change of what it is, or anything it had to mend, is written down
+    if (r && typeof r === 'object' && r.seen) {
+      const was = this.crawlSeen;
+      const fixed = (f) => (f ? Object.keys(f).filter((k) => f[k]).map((k) => k + ' ' + f[k]).join(', ') : '');
+      const st = this.crawlStats || (this.crawlStats = { reports: 0, broken: 0, why: '', low: 0, mended: {} });
+      // what it mended over the whole task: each spider counts its own (a new page brings a new one), so add what is new
+      for (const [k, v] of Object.entries(r.fixes || {})) {
+        const before = was && was.uid === r.uid && was.fixes ? (was.fixes[k] || 0) : 0;
+        if (v > before) st.mended[k] = (st.mended[k] || 0) + (v - before);
+      }
+      this.crawlSeen = { seen: r.seen, why: r.why || '', top: !!r.top, line: !!r.line, drawnAgo: r.drawnAgo, fixes: r.fixes || {}, uid: r.uid || '',
+        mended: Object.assign({}, st.mended), at: Date.now(), tab: tab && tab.id };
+      st.reports++;
+      if (r.seen === 'broken') { st.broken++; st.why = r.why || ''; }
+      if (r.top === false && r.seen !== 'leaving') st.low++;               // (not above the page: a browser older than Chrome 114)
+      const odd = (v) => v === 'broken' || v === 'background';                // (moving and resting change all the time: not written)
+      const sig = (f) => fixed(f && Object.assign({}, f, { raised: f.raised ? 1 : 0 }));   // (raised above a pop-up: written the first time)
+      if (sig(was && was.fixes) !== sig(r.fixes) || (odd(r.seen) || odd(was && was.seen)) && (!was || was.seen !== r.seen)) {
+        debug('crawl', 'seen', { seen: r.seen, why: r.why || '', fixed: fixed(r.fixes) }, 1);   // (rare, and why it vanished: kept at the normal level)
+      }
+    }
   },
 
   // signal(): the spider takes the colour of what Spider does now, and waits, rests or
@@ -120,9 +185,16 @@ export const Crawl = {
   async crawlBefore(tab, r, action, how, so) {
     if (!r || !r.ok || !this.crawlOn()) return r;
     const t0 = Date.now();
+    // 6.5.4: the spider set off ahead to this very thing: how long Spider took since, for the next walk ahead of the kind
+    const A = this.crawlAheadAt;
+    this.crawlAheadAt = null;
+    const gap = A && A.id === action.id ? t0 - A.at : 0;
+    if (gap > 0 && gap < GAP_MOST && GAPS[A.why]) { GAPS[A.why].push(gap); GAPS[A.why].splice(0, Math.max(0, GAPS[A.why].length - GAP_KEEP)); }
     const res = await this.crawlTell('go', { x: r.x, y: r.y, how, box: r.w ? { w: r.w, h: r.h } : null, id: action.id },
       { wait: LIB.longestWalk(this.crawlOpts().speed) + 400 });
-    const said = { n: (this.crawlSeq = (this.crawlSeq || 0) + 1), how, ms: Date.now() - t0, walked: !!(res && (res.ms || res.ahead || res.pace)), ahead: !!(res && res.ahead), pace: !!(res && res.pace), calm: !!(res && res.calm), hidden: !!(res && res.hidden), at: Date.now() };   // (6.4: n counts every walk, so a reader can find the ones since a moment even when the log of 20 is full)
+    const said = { n: (this.crawlSeq = (this.crawlSeq || 0) + 1), how, ms: Date.now() - t0, walked: !!(res && (res.ms || res.ahead || res.pace)), ahead: !!(res && res.ahead), pace: !!(res && res.pace), calm: !!(res && res.calm), hidden: !!(res && res.hidden), at: Date.now(),
+      gap: gap || undefined, planned: A && A.id === action.id ? A.planned : undefined, why: A && A.id === action.id ? A.why : undefined,
+      left: res && Number.isFinite(res.left) ? res.left : undefined };   // (6.5.4: the walk ahead's time, what it planned, and what was left when Spider was ready)   // (6.4: n counts every walk, so a reader can find the ones since a moment even when the log of 20 is full)
     debug('crawl', 'walk', said);
     (this.crawlLog = (this.crawlLog || []).concat([said])).splice(0, Math.max(0, this.crawlLog.length - 20));   // the self-test reads it
     if (!res || !res.ms) return r;                      // it did not walk now (or it walked ahead and is there): nothing moved meanwhile
@@ -173,9 +245,14 @@ export const Crawl = {
   async crawlAheadId(tab, id, how, why) {
     const b = await tab.dom('box', { id }).catch(() => null);
     if (!b || !b.ok || this.stopped) return;            // (not on the screen: the step itself scrolls to it, and the spider walks then)
-    this.crawlTell('go', { x: b.x, y: b.y, how, box: { w: b.w, h: b.h }, id, ahead: true }, { tab });
+    // 6.5.4: keeping pace, it walks as long as Spider will take. (Already on its way to this very thing, the plan's next
+    // step that the AI now confirms: that first walk goes on, and the time counts from it.)
+    const on = this.crawlAheadAt && this.crawlAheadAt.id === id && Date.now() - this.crawlAheadAt.at < GAP_MOST ? this.crawlAheadAt : null;
+    const gap = on ? on.planned : this.crawlOpts().speed === 'pace' ? gapOf(why) : 0;
+    if (!on) this.crawlAheadAt = { id, why, at: Date.now(), planned: gap || 0 };
+    this.crawlTell('go', { x: b.x, y: b.y, how, box: { w: b.w, h: b.h }, id, ahead: true, gap }, { tab });
     this.crawlAheadN = (this.crawlAheadN || 0) + 1;
-    debug('crawl', 'ahead', { n: this.crawlAheadN, how, why });
+    debug('crawl', 'ahead', { n: this.crawlAheadN, how, why, gap });
   },
 
   // A tap on what Spider clicks: Spider clicks when the spider's leg strikes, so you see it.
@@ -220,7 +297,7 @@ export const Crawl = {
     if (!this.settings || this.settings.pageSpider === false) return { ok: false, n: 0, why: 'The page spider is switched off (Settings, Look and feel).' };
     const tab = new Tab(tabId);
     this.stopped = false;
-    this.crawling = true; this.crawlAt = null; this.crawlSaid = '';
+    this.crawling = true; this.crawlAt = null; this.crawlSaid = ''; this.crawlTabs = new Set();
     let n = 0, why = '';
     try {
       const obs = await tab.dom('observe', { part: 1, chars: 200, max: 80, screen: true }).catch(() => null);
