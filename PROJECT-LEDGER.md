@@ -470,9 +470,9 @@ Linux lab only.
 
 ## Verification evidence (Linux lab only; nothing has run on Windows)
 - 6.6.1 on `spider/6.6.1-proof`: `python -W default -m unittest tests.test_helper tests.test_spider2` = 164 run in
-  1232 s, OK, 3 skipped (no tkinter), on the final code (before it, the first full run failed test 24 once: Spider found
+  1217 s, OK, 3 skipped (no tkinter), on the final code (before it, the first full run failed test 24 once: Spider found
   no website tab right after the test opened one; the zip test found results cut at 400 characters and the demo's
-  pictures a wrong "Next" idea, both fixed; see WORKLOG). Lab evidence 6.6.1: 212 records (121 per piece: 110 passed, none
+  pictures a wrong "Next" idea and faint print colours, all fixed; see WORKLOG). Lab evidence 6.6.1: 212 records (121 per piece: 110 passed, none
   failed, 11 "not tested here"; 91 per Prove it check: 81 passed, 10 not run here). Node 238/238 in 21 files;
   stability 46 checks, 0 unmet; helper 39/39; promises 9/9; `make_lego.py --check` and `make_files.py --check` ok.
 - 6.6.0 on `spider/6.6-one-spider`: `python -W default -m unittest tests.test_helper tests.test_spider2` = 159 run

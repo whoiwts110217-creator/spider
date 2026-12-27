@@ -5575,7 +5575,11 @@ return true;
                 self.assertEqual((shown["reqs"], shown["proofs"], shown["key"], shown["button"]), ("none", "none", "none", "none"), shown)
                 self.assertNotEqual(shown["sheet"], "none", shown)
                 self.assertEqual(shown["bg"], "rgb(255, 255, 255)", shown)
+                # 6.6.1: every word dark on paper (the gold trial numbers and grey labels faded on white)
+                ink = pg.js("[['#trials .trial h3 .mono'], ['#sheetbuild td:first-child'], ['.top']].map(([q]) => getComputedStyle(document.querySelector(q)).color)")
+                self.assertEqual(ink, ["rgb(0, 0, 0)", "rgb(51, 51, 51)", "rgb(0, 0, 0)"], ink)
                 pg.js("document.body.dataset.print = 'list'; true")
+                self.assertEqual(pg.js("getComputedStyle(document.querySelector('.req .pid')).color"), "rgb(0, 0, 0)")
                 shown = pg.js("({ sheet: getComputedStyle(document.querySelector('#sheet')).display, reqs: getComputedStyle(document.querySelector('#reqs').closest('.card')).display })")
                 self.assertEqual((shown["sheet"], shown["reqs"] != "none"), ("none", True), shown)
             finally:

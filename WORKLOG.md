@@ -1744,6 +1744,12 @@ plan that moved here (IDEAS.md plan row 6.6.1): proof the owner can hold before 
   idea of the same version that had ranked last; and P16 idea 174 (planned for 7.0). Node tests: each partly-done idea's rest is its
   last 🔜; 48's shape ranks after a 7.0 idea and says "the rest planned for 9.5"; and no open idea, and no card, is
   planned for this version or an earlier one.
+- **Also found in the demo's pictures (and fixed):** on paper, the trial numbers ("Trial 487") and the requirements'
+  numbers (P00) kept their gold, and the build table's labels, the meters and the header their light grey: faint on
+  white. In print every word is now dark (black, or #333 for labels), the header is white, and a status, a piece's
+  dot and the bars print in their colours (the empty part of a bar light grey, not navy). Both print layouts looked
+  at again as pictures; 98zq checks the trial number, a requirement's number, the build labels and the header on
+  paper.
 - **Found by the zip test (and fixed before release):** the zip test runs lab tests from the unpacked zip, in a longer
   folder, and 98zl failed: the self-test kept 400 characters of each result, so Who am I's result lost the Auto
   Clicker's line (on a Windows PC, with longer folder names, it would have been cut earlier still). The lab's own copy
@@ -1759,8 +1765,9 @@ plan that moved here (IDEAS.md plan row 6.6.1): proof the owner can hold before 
     Third run: 164 run in 1250 s, OK, 3 skipped (no tkinter); then the zip test found the cut above. Fourth run: 164
     run in 1236 s, OK, 3 skipped (no tkinter); Who am I's result whole (502 characters, to its Clicker sentence). Then
     the demo's pictures found the checklist's "Next" wording above. Fifth run: 164 run in 1238 s, 1 error (98zq, the
-    reload above). Sixth run, on the final code: 164 run in 1232 s, OK, 3 skipped (no tkinter). The shipped
-    evidence is from it (none failed; the longest result 502 characters).
+    reload above). Sixth run: 164 run in 1232 s, OK, 3 skipped (no tkinter); then
+    the demo's pictures found the print colours above. Seventh run, on the final code: 164 run in 1217 s, OK, 3 skipped
+    (no tkinter). The shipped evidence is from it (none failed; the longest result 502 characters).
   - Lab evidence 6.6.1: 212 records. One per piece, from the whole run (121: 110 passed, none failed, 11 "not tested
     here": 9 Windows-only, plus DK-NOTE and DK-CONFIG), and, new, one per Prove it check, from the lab's own Prove it
     (91: 81 passed, 10 not run here: they need Windows). The self-test said: "Spider 6.6.1: 112 of 112 match 6.6.1's

@@ -27,7 +27,8 @@ where and on which version, and a sheet to fill in at the HP.
     trials) with your sign-off fields: job, date, build, helper, profile, operator, wanted, observed, missing
     evidence, next test, and PASS, FAIL or INCONCLUSIVE. Type into it on screen (kept on this PC until you clear it)
     or print it and fill it by hand. **Print the HP test sheet** prints only the sheet, **Print the checklist** only
-    the checklist; buttons never print.
+    the checklist; buttons never print. On paper every word is dark on white, and what a colour means (a status,
+    a piece's dot, the bars) keeps its colour.
   - What this version answers (its ideas from IDEAS.md), and a key and map at the bottom: what each status, colour
     and mark means, where each part of the page comes from, tips, and the sources.
 - **Each piece's code, line by line (MILLENNIUM's drawer).** "Where it lives" gives each piece's file, the name,
@@ -66,8 +67,9 @@ where and on which version, and a sheet to fill in at the HP.
 - **Nothing removed, no new limits:** no setting added, removed or changed (208 settings). `node tests/test_promises.mjs`
   passes.
 - **Checked (Linux lab only; nothing 6.x has run on Windows):** the full lab, `python -W default -m unittest
-  tests.test_helper tests.test_spider2`, 164 run in 1232 s, OK, 3 skipped (no tkinter), on the final code (before it,
-  test 24 failed once, the zip test found results cut short and the demo's pictures a wrong "Next": see WORKLOG). Lab evidence: 212 records: one per piece (121: 110 passed, none failed,
+  tests.test_helper tests.test_spider2`, 164 run in 1217 s, OK, 3 skipped (no tkinter), on the final code (before it,
+  test 24 failed once, the zip test found results cut short and the demo's pictures a wrong "Next" and faint print:
+  see WORKLOG). Lab evidence: 212 records: one per piece (121: 110 passed, none failed,
   11 not tested here: 9 Windows-only, plus DK-NOTE and DK-CONFIG) and, new, one per Prove it check (91: 81 passed, 10
   not run here: they need Windows). Node 238/238 in 21 files; `node tests/test_stability.mjs` 46 checks, 0 unmet;
   helper 39/39; `make_lego.py --check` and `make_files.py --check` ok; `node tests/test_promises.mjs` 9/9. Lab tests

@@ -109,4 +109,11 @@ td.cell .when { color: var(--muted); }
   .pmain { padding: 0; max-width: none; }
   .reqs { grid-template-columns: 1fr 1fr; }
   .req { break-inside: avoid; page-break-inside: avoid; }
+  /* 6.6.1: on paper every word is dark (the gold numbers and grey labels faded on white), and the colours that
+     mean something (a status, a piece's dot, the bars) print as they show */
+  .top { background: #fff !important; color: #000 !important; border-bottom: 1px solid #888 !important; }
+  .pid, .glyph, .trial h3 .mono { color: #000 !important; }
+  .brand small, table.kv td:first-child, .meter, .againsaid, td.cname .kind, td.cell .when, td.cell .none, .serial { color: #333 !important; }
+  .status, .dot, .meter .track, .meter .fill, .seg { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .meter .track { background: #e6e6e6 !important; border-color: #999 !important; }
 }
