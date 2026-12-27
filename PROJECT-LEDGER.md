@@ -131,8 +131,8 @@ see, Spider looks deeper at once and says so with a picture, and the next AI tak
 wait (new setting `readerMissed`: say, as it ships / use / off; 207 settings); each wait for the page after a step is
 a ripple at Page that snaps shut the moment the page settles; the owner's map blinks on each real message to the
 helper and each Mission Control check; the board shows Spider at rest before the first task; 6.5.4's duplicate
-self-test name fixed; see WORKLOG), the release commit and the notes commit after it; pushing it waits for the
-owner's yes. Install package Spider6.5.5.zip (from the release commit, tested unpacked) and a demo video: see WORKLOG.
+self-test name fixed; see WORKLOG), cf06f90 and the notes commit after it; pushing it waits for the owner's yes.
+Install package Spider6.5.5.zip (from cf06f90, tested unpacked) and a demo video (85 s): see WORKLOG.
 Before it: Spider 6.5.4 on branch `spider/6.5.4-natural` (6.5.3 + the page spider, natural: each foot stays where it lands, the
 body turns to face the thing before the tap, and at Pace each walk is timed to the step's real length; it no longer
 vanishes behind a page's pop-up, after Back and Forward, a reload, a tab change or sleep, and the Debug page says

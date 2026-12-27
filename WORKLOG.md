@@ -1506,3 +1506,20 @@ timed; the film started on this read's 14 moves and handed back to live when sto
     board at rest.
   - A slip: I changed the setting's help text while a lab subset (98zb, 98zc, 98zj) was running; the full lab ran
     afterwards on the final code.
+- Delivered (12-27): Spider6.5.5.zip (1,109,192 bytes, sha256 0c257361...0085a70d, `git archive` of cf06f90), tested
+  unpacked: the same files as the commit, version 6.5.5, Node 203/203, stability 0 unmet, LEGO check ok, helper
+  36/36, lab tests 01, 11, 47, 98t, 98zb, 98zc, 98zd, 98zh, 98zi and 98zj OK (342 s; in 98zh the first card came
+  5.5 s after the task started with "Say so", 2.1 s with "Use it"). Demo video Spider6.5.5-every-screen-demo.mp4
+  (85 s, sha256 b5af2f6d...2dcecfba), recorded from the unpacked zip (the lab's sample pages and fake AIs):
+  - a new panel: Spider at rest on the board, the soft blue glow, "Resting: no task";
+  - "Say so" (as Spider ships): the test AI Shadow answers in a shadow root; the 🔍 line with its picture, the eye at
+    AI and AI's words with the picture, the picture bigger, the ledger's SAW, AMBIGUOUS and BRAIN now planner lines,
+    then the planner's card and "The blue widget costs $19";
+  - "Use it": the test AI Closed answers in a closed shadow root; the answer is taken (GOT ... via=deep-shadow);
+  - the slow profile save (3 s on the sample server): the ripple at Page with its seconds, the snap, then "The page
+    settled 1× after a step, on average after 3.4 s";
+  - the owner's map: the workbench's two messages (Helper to Python and back), the Helper's words, the Debug page's
+    Mission Control check (the lab's page standing in) and its words.
+  The first recording kept the panel's size only until the first page window opened (Chrome resets a page's
+  emulated size when a new window takes focus); the recorder now sets it again every 0.8 s, and the video maker skips
+  the few frames taken before it does.
