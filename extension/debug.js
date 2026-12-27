@@ -186,6 +186,7 @@ async function runChecks() {
   if (cur.missionControlCheck === false || !cur.missionControlUrl) add('Mission Control', 'off', 'Not checked (Settings, Connected apps).');
   else {
     const r = await timedFetch(cur.missionControlUrl, 4000);
+    R.emit('check', { what: 'mc', ok: !!r.ok, status: r.status || 0, ms: r.ms || 0 });      // 6.5.5: the owner's bay map blinks
     add('Mission Control', r.ok ? 'good' : 'warn', r.ok ? `Answered ${r.status} in ${r.ms} ms${r.title ? ' · "' + r.title + '"' : ''} · ${cur.missionControlUrl}`
       : `No dashboard at ${cur.missionControlUrl} (${r.error || 'HTTP ' + r.status}). If it should be running, its own CHECK-HP-HOST.cmd tells you why.`);
   }

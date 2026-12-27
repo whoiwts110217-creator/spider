@@ -195,6 +195,19 @@ export class Engine {
   // 6.5: one move, for the pictures of everything Spider does (lib/moves.js, lib/moves-draw.js): the panel's
   // "Spider at work" board, SPHERE's card and the Debug page draw it. A swarm worker's moves carry its number.
   // A picture never breaks a task: anything wrong here is dropped.
+  // 6.5.5: Spider waits for the page to settle after a step (no fixed waits, since 4.3). The board shows the wait at
+  // Page and closes it the moment the page settles, early (the usual case) or at the longest wait. Spider itself only:
+  // a swarm worker's waits are its own.
+  settleShow(phase, o) {
+    try { if (this.ui && this.ui.settle && !(this.settings && this.settings.movesOn === false)) this.ui.settle(phase, o || {}); } catch (e) { /* only a picture */ }
+  }
+  async settleSeen(cap, wait) {
+    const t0 = Date.now();
+    let how = 'stopped';
+    this.settleShow('start', { cap });
+    try { how = await wait(); return how; } finally { this.settleShow('end', { how: how || 'done', ms: Date.now() - t0 }); }
+  }
+
   // 6.5.2: something left this PC that is counted, not drawn as a bead (MovesLog.pulse): what the SPHERE website is told.
   pulse(station, what) {
     try { if (this.ui && this.ui.pulse && !(this.settings && this.settings.movesOn === false)) this.ui.pulse(station, what); } catch (e) { /* the picture is only a picture */ }
@@ -468,8 +481,10 @@ export class Engine {
     await this.holdIfPaused(); this.check();
     if (sameRoute(cur.url, startUrl)) return;
     const from = Date.now();
-    await this.work.navigate(startUrl, this.loadMs());
-    await this.work.settle(9000, () => this.check(), this.settleOpts(from));
+    await this.settleSeen(this.loadMs() + 9000, async () => {
+      await this.work.navigate(startUrl, this.loadMs());
+      return this.work.settle(9000, () => this.check(), this.settleOpts(from));
+    });
     this.ui.log('🧭', `Opened the start page: ${startUrl}`);
     await this.silk.append('SPIDER', 'RESULT', `TASK ${this.tid} START PAGE ${clean(startUrl, 200)}`);
   }
@@ -1219,7 +1234,7 @@ export class Engine {
     const after = async (verb) => {
       const tS = Date.now();
       this.crawlAhead(tab, ctx, before);         // the spider walks to the next step's thing while the page settles (6.5.2)
-      const how = await tab.settle(9000, () => this.check(), so);
+      const how = await this.settleSeen(9000, () => tab.settle(9000, () => this.check(), so));
       this.settledAt = Date.now();
       debug('engine', 'settle', { action: action.action, ms: Date.now() - tS, how });
       const now = (await tab.info().catch(() => ({ url: before }))).url;
@@ -1348,7 +1363,7 @@ export class Engine {
         this.crawlTell('scroll', { dir: action.direction });   // it holds on while the page moves under it
         this.checkInput();
         const r = await tab.dom('scroll', { dir: action.direction });
-        if (so.quick) await tab.settle(1500, () => this.check(), Object.assign({}, so, { from: Date.now(), still: Math.min(so.still, 250) }));
+        if (so.quick) await this.settleSeen(1500, () => tab.settle(1500, () => this.check(), Object.assign({}, so, { from: Date.now(), still: Math.min(so.still, 250) })));
         else await sleep(400);
         return `Scrolled ${action.direction} (now ${r ? r.pct : '?'}% down the page).`;
       }
@@ -1369,8 +1384,10 @@ export class Engine {
           await tab.waitLoad(this.loadMs());
           return after(`That page was already open, so Spider reloaded it`);
         }
-        await tab.navigate(url, this.loadMs());
-        await tab.settle(9000, () => this.check(), so);
+        await this.settleSeen(this.loadMs() + 9000, async () => {
+          await tab.navigate(url, this.loadMs());
+          return tab.settle(9000, () => this.check(), so);
+        });
         this.settledAt = Date.now();
         const now = (await tab.info().catch(() => ({ url: before }))).url;
         if (sameRoute(now, before)) {

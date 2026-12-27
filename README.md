@@ -32,6 +32,23 @@ nothing at all.
   - "Don't look": the wait as before 6.5.5.
   - It is a new choice, not a new limit. As it ships, Spider only looks and says so, and it stops waiting early only
     where the reader could not have read an answer.
+- **Each wait for the page, on Spider at work.** Since 4.3 Spider waits no fixed time after a step: it goes on the
+  moment the page settles. Now you can see it. While Spider waits, a slow ripple spreads from Page (after 0.4 s, with
+  the seconds from 1 s on). The moment the page settles, the ripple snaps shut onto Page. When a page never settles
+  and Spider goes on at the longest wait, the ring fades amber at its widest. Click Page: "The page settled 4× after a
+  step, on average after 0.3 s (the longest 0.6 s): Spider went on as soon as it did, never after a fixed time". SPHERE
+  draws and counts the same. With Reduce motion, one still ring while Spider waits, gone when it ends.
+- **Spider at work shows from the moment the panel opens.** Before the first task, Spider rests in its web with a
+  soft blue glow behind it, and the light says "Resting: no task". It is drawn once and never moves; the first task
+  takes it away. SPHERE's board does the same. Switched off in Settings, the board stays hidden, here and now on
+  SPHERE too. (In 6.5 to 6.5.4 the board stayed hidden until the first move.)
+- **The owner's bay map is live.** The Helper blinks on each real message one of Spider's pages sends it (the panel,
+  the Python workbench or SPHERE): a dot runs along the panel's line to the Helper and on to Python, Windows, the
+  desktop note, the Clicker or your files, and back with the answer, red when the answer was a problem. Mission
+  Control blinks on each check from the Debug page, red when it did not answer. Click either for how many and the
+  last one ("Messages since this panel opened: 27 (the panel 25, the Python workbench 2) … Last: ping, answered in
+  5 ms"). Only the name of each message goes on Spider's own channel inside the browser, never what it carries. With
+  Reduce motion, the line is lit for a moment without moving.
 - **The page's Find test runs again in "Prove it on this PC".** 6.5.4 gave its new Look for check the name of the
   older "Find words anywhere on the page" check. A second check of the same name hides the first, so in 6.5.4 the
   older check did not run, and its piece (BR-FIND) was credited with the Look for result. The lab's own test of that

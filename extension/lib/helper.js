@@ -5,6 +5,7 @@
 // Spider works without it; those parts just say the helper is missing.
 
 import { debug } from './debug.js';
+import { emit } from './records.js';
 
 export const HOST = 'com.cavemanfocus.spider';
 
@@ -102,16 +103,26 @@ export class Helper {
       await this.connect();
       if (!this.ready) throw new Error(this.error || 'the helper is not set up on this PC');
     }
-    if (!this.trace) return this.send(op, args, ms);
     const t0 = Date.now();
+    this.tell(op, 'out', null, 0);
     try {
       const r = await this.send(op, args, ms);
-      debug('helper', op, { ms: Date.now() - t0, ok: true }, 1);
+      if (this.trace) debug('helper', op, { ms: Date.now() - t0, ok: true }, 1);
+      this.tell(op, 'in', true, Date.now() - t0);
       return r;
     } catch (e) {
-      debug('helper', op, { ms: Date.now() - t0, ok: false, error: String((e && e.message) || e).slice(0, 160) }, 0);
+      if (this.trace) debug('helper', op, { ms: Date.now() - t0, ok: false, error: String((e && e.message) || e).slice(0, 160) }, 0);
+      this.tell(op, 'in', false, Date.now() - t0);
       throw e;
     }
+  }
+
+  // 6.5.5: each real message to the helper, and each reply, said on Spider's own channel inside this browser (the
+  // owner's bay draws it: the Helper blinks on its map). Only the operation's name and how long it took: never what
+  // was sent or answered.
+  tell(op, dir, ok, ms) {
+    const page = typeof location === 'object' && location.pathname ? location.pathname.split('/').pop() : '';
+    emit('helper', { op: String(op).slice(0, 40), dir, ok, ms, page });
   }
 
   // Let go of the helper (it exits). The next call starts it again.

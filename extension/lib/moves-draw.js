@@ -29,6 +29,10 @@ const GOLD = '#f59f00';                      // the gold star of a learned step 
 const GATE_AT = 0.5;                         // where a refused command stops: halfway, at your settings' gate
 const FAN_MOST = 8, FACE_MOST = 12;          // dots around a station: a fan of threads, or the clock's face
 const TAU = Math.PI * 2;
+// 6.5.5: the wait for the page to settle after a step, at Page
+const SETTLE_SHOW_MS = 400;                  // a wait shorter than this only snaps a small ring shut
+const SETTLE_RIPPLE_MS = 1300;               // one slow ripple while Spider waits
+const SNAP_MS = 220, FADE_MS = 650;          // it settled: the ring snaps shut; it never did: the ring fades
 const ease = (f) => 1 - (1 - f) ** 3;
 // A page you are not looking at (another tab in front, a minimised window) animates nothing: its moves are
 // counted and drawn at rest, so coming back shows where things are, never old moves replayed as if live.
@@ -134,6 +138,9 @@ export class MovesView {
     this.ringsRun = 0;
     this.frozen = [];                        // 6.5.1: beads stopped where they were when STOP was pressed [{ m, f }]
     this.film = null;                        // 6.5.1: { log, list, i, timer, live, tid }: the last task played again
+    this.waitAt = null;                      // 6.5.5: { t0, cap }: Spider waits for the page to settle now
+    this.snaps = [];                         // 6.5.5: [{ t0, wide, early }]: waits that just ended
+    this.snapsRun = 0;
     this.raf = 0;
     this.w = 0; this.h = 0; this.dpr = 1;
     this.pos = null;
@@ -146,7 +153,7 @@ export class MovesView {
   }
 
   // Beads on their way finish at once (counted as finished: beadsDone always catches up with beadsRun).
-  cut() { this.beadsDone += this.beads.length; this.beads = []; this.rings = []; this.frozen = []; }
+  cut() { this.beadsDone += this.beads.length; this.beads = []; this.rings = []; this.frozen = []; this.snaps = []; }
 
   // Everything where it ends, at once (the page was hidden mid-move).
   rest() {
@@ -342,7 +349,72 @@ export class MovesView {
   }
 
   // ---------------------------------------------------------------- motion
-  busy() { return this.beads.length > 0 || this.rings.length > 0 || !!this.turn; }
+  busy() { return this.beads.length > 0 || this.rings.length > 0 || !!this.turn || this.snaps.length > 0 || (!!this.waitAt && !this.calm() && !hidden()); }
+
+  // 6.5.5: Spider waits for the page to settle after each step (no fixed waits, since 4.3). At Page: from 0.4 s on, a
+  // slow ripple, with the seconds from 1 s on. It snaps shut the moment the page settles (the usual case: proof that
+  // Spider waited no fixed time), or fades at its widest, amber, when Spider went on at the longest wait. A wait under
+  // 0.4 s snaps a small ring shut. With Reduce motion: one ring while it waits, gone when it ends.
+  settle(phase, o = {}) {
+    const r = (this.film ? this.film.live : this.log).settle(phase, o);
+    if (this.film) return r;
+    const now = performance.now();
+    if (phase === 'start') {
+      this.waitAt = { t0: now, cap: Number(o.cap) || 9000 };
+      if (this.calm() || hidden()) { clearTimeout(this.waitShow); this.waitShow = setTimeout(() => this.draw(), SETTLE_SHOW_MS + 20); }
+      else this.tick();
+      return r;
+    }
+    const w = this.waitAt;
+    this.waitAt = null;
+    clearTimeout(this.waitShow);
+    if (w && r && r.how !== 'stopped' && !this.calm() && !hidden()) {
+      this.snaps.push({ t0: now, wide: now - w.t0 >= SETTLE_SHOW_MS, early: r.early });
+      this.snapsRun++;
+      this.tick();
+    } else this.draw();
+    return r;
+  }
+
+  drawSettle(ctx, L, now, ink) {
+    const c = this.canvas, p = L.st.page, big = this.big, base = L.r + (big ? 5 : 3), wide = big ? 16 : 10;
+    const col = stationColor('page', c);
+    ctx.save();
+    const w = this.waitAt;
+    if (w && now - w.t0 >= SETTLE_SHOW_MS) {
+      const held = now - w.t0;
+      ctx.lineWidth = big ? 1.6 : 1.2;
+      if (this.calm()) {                     // still: one ring, drawn, not moving
+        ctx.strokeStyle = hexA(col, 0.55);
+        ctx.beginPath(); ctx.arc(p.x, p.y, base + wide * 0.6, 0, TAU); ctx.stroke();
+      } else {
+        for (const k of [0, 0.5]) {          // two rings, each widening and fading
+          const f = (((held - SETTLE_SHOW_MS) / SETTLE_RIPPLE_MS) + k) % 1;
+          ctx.strokeStyle = hexA(col, 0.6 * (1 - f));
+          ctx.beginPath(); ctx.arc(p.x, p.y, base + wide * f, 0, TAU); ctx.stroke();
+        }
+      }
+      if (held >= 1000) {                    // the seconds, beside the station
+        ctx.fillStyle = hexA(ink, 0.85);
+        ctx.font = `600 ${big ? 12 : 9.5}px system-ui, sans-serif`;
+        ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+        ctx.fillText(`${(held / 1000).toFixed(1)} s`, p.x + base + wide + 3, p.y);
+      }
+    }
+    for (const s of this.snaps) {
+      const f = Math.min(1, (now - s.t0) / (s.early ? SNAP_MS : FADE_MS));
+      ctx.lineWidth = big ? 2 : 1.5;
+      if (s.early) {                         // the page settled: the ring snaps shut onto the station
+        const from = s.wide ? base + wide : base + wide * 0.45;
+        ctx.strokeStyle = hexA(stateColor('done', c), 0.9 * (1 - f * 0.5));
+        ctx.beginPath(); ctx.arc(p.x, p.y, Math.max(L.r, from - (from - L.r) * ease(f)), 0, TAU); ctx.stroke();
+      } else {                               // it never settled: the ring fades at its widest
+        ctx.strokeStyle = hexA(stateColor('waiting', c), 0.85 * (1 - f));
+        ctx.beginPath(); ctx.arc(p.x, p.y, base + wide, 0, TAU); ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
 
   tick() {
     if (this.raf) return;
@@ -375,6 +447,7 @@ export class MovesView {
     }
     this.beads = left;
     this.rings = this.rings.filter((r) => now - r.t0 < RING_MS);
+    this.snaps = this.snaps.filter((s) => now - s.t0 < (s.early ? SNAP_MS : FADE_MS));
   }
 
   // ---------------------------------------------------------------- drawing
@@ -409,6 +482,8 @@ export class MovesView {
     for (const id of STATION_IDS) this.drawStation(ctx, id, L, now, ink, dim);
     // 6.5.3: a Boba loop's runs, a ring around the AI station that stays across each run's own task
     if (log.loop) this.drawLoop(ctx, L, dim);
+    // 6.5.5: the wait for the page to settle, at Page
+    if (this.waitAt || this.snaps.length) this.drawSettle(ctx, L, now, ink);
     // beads frozen by STOP, then the beads on their way
     for (const fz of this.frozen) this.drawFrozen(ctx, fz, L);
     for (const b of this.beads) this.drawBead(ctx, b, L, now);
@@ -420,6 +495,14 @@ export class MovesView {
       ctx.strokeStyle = hexA(moveColor(r.m || { color: r.color }, c), (1 - f) * 0.9);
       ctx.lineWidth = r.told ? (big ? 1.4 : 1) : big ? 2.5 : 1.8;                // (told: a thin ring, nothing travels)
       ctx.beginPath(); ctx.arc(p.x, p.y, base + (r.told ? (big ? 9 : 6) : big ? 16 : 10) * ease(f), 0, TAU); ctx.stroke();
+    }
+    // 6.5.5: no task yet ("Resting: no task"): a soft blue presence behind Spider, drawn once, never moving
+    if (!this.film && log.lightNow() === 'idle') {
+      const col = stateColor('idle', c), R2 = L.spider * 1.7;
+      const g = ctx.createRadialGradient(L.cx, L.cy, L.spider * 0.2, L.cx, L.cy, R2);
+      g.addColorStop(0, hexA(col, 0.22)); g.addColorStop(1, hexA(col, 0));
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(L.cx, L.cy, R2, 0, TAU); ctx.fill();
     }
     // Spider, facing where it works, in the colour of what it does
     const st = log.doing;
@@ -630,6 +713,8 @@ export class MovesView {
     return { size: { w: this.w, h: this.h }, hidden: hidden(), beads: this.beads.length, rings: this.rings.length, frames: this.frames,
       frozen: this.frozen.length, film: this.filmState(), filmOk: this.filmOk(),
       beadsRun: this.beadsRun, beadsDone: this.beadsDone, ringsRun: this.ringsRun, turning: !!this.turn,
+      settling: !!this.waitAt, snaps: this.snaps.length, snapsRun: this.snapsRun,                         // 6.5.5
+      resting: !this.film && this.log.lightNow() === 'idle', running: !!this.raf,                          // 6.5.5
       face: Math.round(((this.face * 180 / Math.PI) + 450) % 360), pick: this.pick, calm: !!this.calm(), log: this.log.state(),
       stations: this.pos ? Object.fromEntries(STATION_IDS.map((id) => [id, { x: Math.round(this.pos.st[id].x), y: Math.round(this.pos.st[id].y) }])) : null,
       spider: this.pos ? { x: Math.round(this.pos.cx), y: Math.round(this.pos.cy) } : null };

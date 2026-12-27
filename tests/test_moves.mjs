@@ -563,3 +563,79 @@ test('6.5.3 the ring is drawn: one part for each run, the runs to come faint, no
   assert.equal(new Set(ring.map((a) => a.col)).size, 2, 'run 1 lit, the three to come faint');
   assert.equal(pump(), 0, 'Less motion: nothing moves');
 });
+
+// ------------------------------------------------------------------ 6.5.5: the wait for the page to settle, at Page
+test('6.5.5: the waits for the page to settle are counted: early ones apart from the longest wait; STOP is not counted', () => {
+  const L = new MoveLog();
+  L.add(mv('', 'start', 'T-0007'));
+  assert.equal(L.settleLine(), '');
+  L.settle('start', { cap: 9000 }); assert.deepEqual(L.settle('end', { how: 'still', ms: 300 }), { ms: 300, how: 'still', cap: 9000, early: true });
+  L.settle('start', { cap: 9000 }); L.settle('end', { how: 'steady', ms: 900 });
+  L.settle('start', { cap: 9000 }); L.settle('end', { how: 'timeout', ms: 9050 });
+  L.settle('start', { cap: 9000 }); assert.equal(L.settle('end', { how: 'stopped', ms: 120 }).how, 'stopped');
+  assert.equal(L.settle('end', { how: 'still', ms: 5 }), null, 'an end with no start is nothing');
+  const s = L.state().settles;
+  assert.deepEqual([s.n, s.early, s.timeouts, s.avgEarly, s.open], [3, 2, 1, 600, false]);
+  assert.equal(L.settleLine(), 'The page settled 2× after a step, on average after 0.6 s (the longest 0.9 s): Spider went on as soon as it did, never after a fixed time; ' +
+    '1× the page did not settle, and Spider went on at the longest wait (9 s).');
+  assert.match(L.explain('page'), /The page settled 2× after a step/);
+  assert.doesNotMatch(L.explain('ai'), /settled/);
+  L.add(mv('', 'start', 'T-0008'));
+  assert.equal(L.state().settles.n, 0, 'a new task starts again');
+});
+
+test('6.5.5: the picture: a slow ripple at Page while Spider waits; it snaps shut when the page settles, then nothing moves', () => {
+  clock.frames.length = 0;
+  const v = new MovesView(fakeCanvas());
+  v.add(mv('', 'start', 'T-0009'));
+  pump();
+  const f0 = v.state().frames;
+  v.settle('start', { cap: 9000 });
+  assert.equal(v.state().settling, true);
+  pump(16, 60);                                   // about a second of waiting: it ripples (frames are drawn)
+  assert.ok(v.state().frames - f0 >= 50, 'it ripples while Spider waits');
+  v.settle('end', { how: 'still', ms: 1000 });
+  let s = v.state();
+  assert.deepEqual([s.settling, s.snaps, s.snapsRun], [false, 1, 1]);
+  const n = pump();
+  assert.ok(n >= 10 && n <= 20, 'the snap takes about a fifth of a second: ' + n);
+  assert.equal(v.state().snaps, 0);
+  assert.equal(pump(), 0, 'then nothing moves');
+  assert.equal(v.state().log.settles.early, 1);
+  // the longest wait: the ring fades at its widest (longer than a snap)
+  v.settle('start', { cap: 1500 }); pump(16, 30);
+  v.settle('end', { how: 'timeout', ms: 1500 });
+  const m = pump();
+  assert.ok(m >= 35 && m <= 45, 'the fade takes about two thirds of a second: ' + m);
+  assert.equal(v.state().log.settles.timeouts, 1);
+  // STOP during a wait: no snap, not counted
+  v.settle('start', { cap: 9000 }); pump(16, 5);
+  v.settle('end', { how: 'stopped', ms: 80 });
+  assert.equal(v.state().snapsRun, 2);
+  assert.equal(v.state().log.settles.n, 2);
+  pump();
+});
+
+test('6.5.5: with Less motion the wait is one still ring: no ripple, no snap, the same count', () => {
+  clock.frames.length = 0;
+  const v = new MovesView(fakeCanvas(), { calm: () => true });
+  v.add(mv('', 'start', 'T-0010'));
+  v.settle('start', { cap: 9000 });
+  assert.equal(pump(), 0, 'nothing moves while it waits');
+  v.settle('end', { how: 'still', ms: 700 });
+  assert.equal(pump(), 0, 'and nothing moves when it ends');
+  assert.deepEqual([v.state().snapsRun, v.state().log.settles.early], [0, 1]);
+});
+
+test('6.5.5: no task yet: a soft presence behind Spider, drawn once (nothing moves); gone when a task starts', () => {
+  clock.frames.length = 0;
+  const v = new MovesView(fakeCanvas());
+  assert.equal(v.state().resting, true);
+  assert.equal(v.log.light().word, 'Resting: no task');
+  assert.equal(pump(), 0, 'resting: nothing moves');
+  v.add(mv('', 'start', 'T-0011'));
+  assert.equal(v.state().resting, false);
+  pump();
+  v.add(mv('', 'end', 'Done', { status: 'DONE' }));
+  assert.equal(v.state().resting, false, 'after a task the picture shows how it ended, not rest');
+});

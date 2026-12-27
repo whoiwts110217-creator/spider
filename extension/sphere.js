@@ -952,11 +952,11 @@ function webHeard(m) {
 
 // 6.5: Spider at work, bigger. The panel sends each move; opened in the middle of a task (or after one),
 // this card asks the panel for the moves so far. Only real moves are drawn (lib/moves-draw.js).
-let mv = null, mvPick = null, mvAsked = 0, mvTotal = -1;
+let mv = null, mvPick = null, mvAsked = 0, mvTotal = -1, mvOn = true;   // (6.5.5: mvOn, the panel's Spider at work switch)
 // 6.5.1: when this page last heard from the panel, and how long without a word before the light says "Unknown"
 // (Settings, Look and feel: "Seconds without a word before SPHERE says Unknown"; the panel sends it).
 let mvHeardAt = null, mvQuiet = 20000, mvKnown = null;
-const FROM_PANEL = new Set(['move', 'moves', 'beat', 'state', 'web', 'record', 'waiting', 'ack', 'moves-known', 'pulse']);
+const FROM_PANEL = new Set(['move', 'moves', 'beat', 'state', 'web', 'record', 'waiting', 'ack', 'moves-known', 'pulse', 'settle']);
 const MV_HELP = 'Click a station, or Spider in the middle, to see what it is and its last move.';
 function mvMake() {
   if (mv) return mv;
@@ -982,9 +982,9 @@ function mvLight() {
 }
 function mvInfo() { $('#mvs_info').textContent = mvPick === null || mvPick === undefined || !mv ? MV_HELP : mv.log.explain(mvPick); }
 function mvShow() {
-  const on = !!(mv && mv.log.list.length);
+  const on = !!(mv && mvOn);                          // 6.5.5: before the first move, Spider resting (a soft blue glow, drawn once)
   $('#movescard').classList.toggle('hidden', !on);
-  mvLight();                                          // its words stay true even while the card waits for a first move
+  mvLight();                                          // its words stay true even while the card is hidden (switched off)
   if (!on) return;
   $('#mvs_sum').textContent = mv.log.summary();
   showMoves($('#mvs_list'), mv.log, 8);
@@ -997,8 +997,9 @@ function mvSync() {
 }
 function mvHeard(m) {
   if (m.type === 'moves-known') { mvKnow(m.known); return; }
-  if (m.type === 'moves') { if (m.quiet) mvQuiet = Math.max(5, Number(m.quiet)) * 1000; mvKnow(m.known); mvMake().load(m.list || []); if (m.told && typeof m.told === 'object') mvMake().log.told = m.told; mvTotal = Number(m.total) || 0; mvShow(); return; }
+  if (m.type === 'moves') { mvOn = m.on !== false; if (m.quiet) mvQuiet = Math.max(5, Number(m.quiet)) * 1000; mvKnow(m.known); mvMake().load(m.list || []); if (m.told && typeof m.told === 'object') mvMake().log.told = m.told; mvTotal = Number(m.total) || 0; mvShow(); return; }
   if (m.type === 'pulse') { mvMake().pulse(String(m.station || ''), m.what); mvShow(); return; }   // 6.5.2
+  if (m.type === 'settle') { mvMake().settle(m.phase, { cap: m.cap, how: m.how, ms: m.ms }); return; }   // 6.5.5: the wait for the page, at Page
   if (!m.m) return;
   if (mvTotal >= 0 && Number(m.total) === mvTotal + 1) { mvMake().add(m.m); mvTotal = Number(m.total); mvShow(); }
   else mvSync();                                       // joined late, or missed one: ask for the moves so far
@@ -1013,7 +1014,7 @@ R.listen((m) => {
   if (FROM_PANEL.has(m.type)) mvHeardAt = Date.now();                  // 6.5.1: the panel is there (the light's "Unknown" reads it)
   if (m.type === 'beat') { if (m.quiet) mvQuiet = Math.max(5, Number(m.quiet)) * 1000; if (mv && Number(m.total) !== mvTotal) mvSync(); return; }
   if (m.type === 'web') { webHeard(m); return; }
-  if (m.type === 'move' || m.type === 'moves' || m.type === 'moves-known' || m.type === 'pulse') { mvHeard(m); return; }
+  if (m.type === 'move' || m.type === 'moves' || m.type === 'moves-known' || m.type === 'pulse' || m.type === 'settle') { mvHeard(m); return; }
   if (m.type === 'state' && m.live) {
     if (m.live.worker) { seeWorker(m.live, m.ran); dirty = true; return; }      // a swarm worker: its own line (6.1)
     const prev = live;

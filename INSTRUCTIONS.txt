@@ -971,7 +971,7 @@ S34. (6.5.4) The page spider, natural, and Look for:
        «like this»; those pages sparkle on the web (and on SPHERE), and "Save text file" starts with
        LOOKED FOR. Then a word that is on none: "Read ... pages: not found".
 
-S35. (6.5.5) When the reader sees nothing:
+S35. (6.5.5) Every screen: when the reader sees nothing, each wait for the page, the live map, Spider at rest:
     a. Settings, AI brain, "When the reader sees nothing": three choices; leave it on "Say so, with a
        picture of the AI's page" (as Spider ships).
     b. "Prove it on this PC" (S30) includes the check "When the reader sees nothing": a test AI that
@@ -981,6 +981,14 @@ S35. (6.5.5) When the reader sees nothing:
        that says how many characters the page shows and where, with a small picture of the AI's page:
        click it to see it bigger, click again to close it. On Spider at work, AI has an eye; click AI
        for the same words and picture. The next AI takes over at once, instead of after 4 minutes.
+    d. Do S29's task and watch Page on Spider at work: after each step a ring snaps shut onto Page
+       the moment the page settles (on a slow page, a ripple with the seconds first). Click Page: "The
+       page settled ...× after a step, on average after ... s".
+    e. Owner's bay, Map and key: click Helper. Open the Python workbench (Workbench button): the
+       Helper blinks and a dot runs to Python; Helper's words count the messages. Open Debug: Mission
+       Control blinks (red if your dashboard is not running).
+    f. Close and open the panel: before any task, Spider at work shows Spider resting in its web
+       with a soft blue glow ("Resting: no task"); nothing moves until you give it a task.
 
 PART 11 - CONTROL SPIDER FROM YOUR PHONE (6.0, once, 5 minutes)
 ----------------------------------------------------------------

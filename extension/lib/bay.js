@@ -87,6 +87,7 @@ const TIPS = {
     'The page spider keeps pace as Spider ships: it sets off the moment Spider chooses a step, walks on to the next one while the page settles, and darts the rest of the way when Spider is ready, so Spider hardly waits for it (about 0.03 seconds a step). Settings, Look and feel: Quick, Normal or Slow walk the whole way, and Spider waits.',
     'Where did the page spider go? The Debug page says (The page spider): moving, waiting with Spider, in a tab you are not looking at, leaving, or broken with why, and what it mended this task (a pop-up drawn over it, Back and Forward, a reload, sleep).'],
   ask: ['Tick two or more AIs and choose who compares them: Spider cross-checks the answers for you.',
+    'If an AI answers where Spider\'s reader cannot see (inside a shadow root or a frame), Spider says so at once, with a picture of the AI\'s page (🔍 in the log, an eye at AI on Spider at work), and the next AI takes over. Settings, AI brain: "When the reader sees nothing" (say so, use it, or don\'t look).',
     'Spider shows you the plan first. Cancel costs nothing: nothing has been sent yet.'],
   research: ['Research searches, reads the best pages, then has your AIs answer from them with sources.',
     'You see the plan before anything opens. Fewer pages is faster; more pages is better sourced.',
@@ -111,6 +112,7 @@ const TIPS = {
     'Keep this panel in front during a swarm: under the board, a small live picture of each worker\'s page changes every few seconds. Click one to bring its window up.',
     'Settings, Swarm: how many run at once (each one is a browser window, so a 4 GB PC likes 2 or 3) and how many one swarm may hold.'],
   any: ['STOP stops everything at once. Pause waits for the next safe point; Resume carries on.',
+    'Map and key (below): the Helper blinks on each message Spider\'s pages send it, and a dot runs out to Python, Windows, the note, the Clicker or your files and back with the answer. Mission Control blinks on each check from the Debug page. Click either for how many and the last one.',
     'Evidence (on the task card) opens this task\'s lines in the silk ledger: every step, every yes and no.',
     'Alt+Shift+S opens Spider from anywhere in Chrome. Ctrl+Enter runs the task you typed.',
     'Practice mode (Debug page) lets you rehearse: Spider asks as usual but does nothing for real.',
@@ -246,7 +248,7 @@ const LIVE_EDGES = {
 
 let map = null;
 function fillMap(body) {
-  body.append(el('p', 'bay-p', 'Spider in the middle, the web on the left, this PC on the right, you at the top. Lines show how they talk; the line that moves is the one carrying the work right now. Click a part to read about it.'));
+  body.append(el('p', 'bay-p', 'Spider in the middle, the web on the left, this PC on the right, you at the top. Lines show how they talk; the line that moves is the one carrying the work right now. The Helper blinks on each message one of Spider\'s pages sends it (a dot runs out to Python, Windows, the note, the Clicker or your files, and back with the answer), and Mission Control on each check from the Debug page. Click a part to read about it.'));
   const wrap = el('div', 'bay-mapwrap');
   const cv = el('canvas', 'bay-map');
   cv.setAttribute('role', 'img');
@@ -259,7 +261,9 @@ function fillMap(body) {
   list.id = 'bay_maplist';
   body.append(el('h4', 'bay-h', 'Every part, in words'), list);
   body.append(el('h4', 'bay-h', 'The key'), keyBlock());
-  map = { cv, ctx: cv.getContext('2d'), sel: 'panel', hover: null, raf: 0, pos: {}, status: {}, t0: performance.now() };
+  map = { cv, ctx: cv.getContext('2d'), sel: 'panel', hover: null, raf: 0, pos: {}, status: {}, t0: performance.now(),
+    blinks: [], trail: [], said: { n: 0, bad: 0, last: null, pages: {} }, mc: null };
+  R.listen(heardOnMap);          // 6.5.5: each real message to the helper, each real check of Mission Control
   cv.addEventListener('mousemove', (e) => { const h = hitNode(e); if (h !== map.hover) { map.hover = h; cv.style.cursor = h ? 'pointer' : 'default'; drawMap(0); } });
   cv.addEventListener('mouseleave', () => { map.hover = null; drawMap(0); });
   cv.addEventListener('click', (e) => { const h = hitNode(e); if (h) { map.sel = h; showNode(h); drawMap(0); } });
@@ -294,7 +298,7 @@ function startMap() {
     const d = root.querySelector('details[data-sec="map"]');
     if (!d || !d.open || document.hidden) return;
     drawMap(t);
-    if (liveEdges().length && !calm()) map.raf = requestAnimationFrame(loop);
+    if ((liveEdges().length || blinking()) && !calm()) map.raf = requestAnimationFrame(loop);
   };
   if (!map.raf) map.raf = requestAnimationFrame(loop);
 }
@@ -355,7 +359,9 @@ async function refreshStatus() {
   set('moves', s.movesOn === false ? 'off' : (busy ? 'work' : 'good'), s.movesOn === false ? 'Switched off (Settings, Look and feel)'
     : (mv && mv.total ? `${mv.light ? mv.light + ' · ' : ''}${mv.summary}${s.reduceMotion === true ? ' · Less motion: drawn at rest' : ''}`
       : `On · draws every move · keeps ${Number(s.movesKeep) || 200} · ${Number(s.movesLines) || 6} lines under it${s.reduceMotion === true ? ' · Less motion: drawn at rest' : ''}`));
-  set('mc', s.missionControlCheck === false || !s.missionControlUrl ? 'off' : 'good', s.missionControlCheck === false || !s.missionControlUrl ? 'Not checked (Settings, Connected apps)' : 'Checked on the Debug page');
+  const mcOff = s.missionControlCheck === false || !s.missionControlUrl, mcLast = map && map.mc;        // 6.5.5: the last check, when there was one
+  set('mc', mcOff ? 'off' : (mcLast && !mcLast.ok ? 'warn' : 'good'), mcOff ? 'Not checked (Settings, Connected apps)'
+    : (mcLast ? (mcLast.ok ? `Answered the last check (${mcLast.ms} ms)` : 'No answer at the last check') : 'Checked on the Debug page'));
   const ready = !!(h && h.ready);
   set('helper', ready ? 'good' : 'warn', h ? h.summary() : 'Not started');
   set('python', ready && s.usePython !== false ? 'good' : 'off', s.usePython === false ? 'Switched off (Settings)' : (ready ? 'Python ' + (info.python || '?') : 'Needs the helper'));
@@ -373,6 +379,102 @@ async function refreshStatus() {
   }));
 }
 const STATUS_COLOR = { good: 'green', work: 'blue', warn: 'yellow', bad: 'red', off: 'gray', look: 'yellow' };
+// 6.5.5: the Helper blinks on each real message one of Spider's pages sends it, and again on the answer: a dot runs
+// along the panel's line to the Helper (when the panel sent it) and on along the line to the part of this PC the
+// message is for. Mission Control blinks on each real check from the Debug page. Nothing blinks without one.
+const BLINK_MS = 900;
+const PAGE_WORD = { 'panel.html': 'the panel', 'workbench.html': 'the Python workbench', 'sphere.html': 'SPHERE' };
+export function opPart(op) {
+  const o = String(op || '');
+  if (/^(python|scripts|runs|requirements)\./.test(o)) return 'python';
+  if (/^note\./.test(o)) return 'note';
+  if (/^clicker\./.test(o)) return 'clicker';
+  if (/^desktop\./.test(o)) return 'windows';
+  if (/^(files|skills|tools|evidence|image|report|log)\./.test(o)) return 'files';
+  return '';                                       // hello, ping, silk.verify, update, ... : the helper itself
+}
+function heardOnMap(m) {
+  if (!map || !m) return;
+  if (m.type === 'helper') {
+    const s = map.said;
+    if (m.dir === 'out') { s.n++; s.pages[m.page || '?'] = (s.pages[m.page || '?'] || 0) + 1; } else if (m.ok === false) s.bad++;
+    s.last = { op: m.op, dir: m.dir, ok: m.ok, ms: m.ms, page: m.page, at: m.at || Date.now() };
+    blink('helper', m);
+  } else if (m.type === 'check' && m.what === 'mc') {
+    map.mc = { ok: !!m.ok, status: m.status, ms: m.ms, at: m.at || Date.now() };
+    blink('mc', m);
+    refreshStatus().then(() => { if (map.sel === 'mc') showNode('mc'); if (mapShown() && calm()) drawMap(0); });   // its status says it at once
+  }
+}
+function blinkPath(id, m) {
+  if (id === 'mc') return [['pages2', 'mc'], ['mc', 'pages2']];        // the check went out and came back
+  const legs = [];
+  if (m.page === 'panel.html') legs.push(['panel', 'helper']);
+  const part = opPart(m.op);
+  if (part) legs.push(['helper', part]);
+  return m.dir === 'in' ? legs.reverse().map(([a, b]) => [b, a]) : legs;
+}
+function blink(id, m) {
+  const now = performance.now();
+  map.blinks = map.blinks.filter((b) => now - b.t0 < BLINK_MS).slice(-11);
+  const b = { id, ok: m.ok, t0: now, path: blinkPath(id, m) };
+  map.blinks.push(b);
+  map.blinked = (map.blinked || 0) + 1;
+  map.trail.push({ id, op: m.op || '', dir: m.dir || '', ok: m.ok, page: m.page || '', path: b.path.map((x) => x.join('>')).join(' ') });
+  if (map.trail.length > 30) map.trail.shift();
+  if (!mapShown()) return;
+  if (map.sel === id && (id === 'mc' || m.dir === 'in')) showNode(id);
+  if (calm()) { drawMap(0); clearTimeout(map.calmT); map.calmT = setTimeout(() => drawMap(0), BLINK_MS); }   // lit, then not: nothing moves
+  else startMap();
+}
+function blinking() { const now = performance.now(); return !!(map && map.blinks.some((b) => now - b.t0 < BLINK_MS)); }
+function legPoints(a, b) {
+  const e = EDGES.find(([x, y]) => (x === a && y === b) || (x === b && y === a));
+  if (!e) return null;
+  const pts = linePoints(e[0], e[1], e[2]);
+  return e[0] === a ? pts : pts.slice().reverse();
+}
+function drawBlinks(ctx, P, col, fs) {
+  const now = performance.now(), still = calm();
+  for (const b of map.blinks) {
+    const f = (now - b.t0) / BLINK_MS;
+    if (f >= 1) continue;
+    const c = b.ok === false ? col('red') : col('amber');
+    const fade = still ? 0.9 : 1 - f * 0.6;
+    const legs = b.path.map(([a, z]) => legPoints(a, z)).filter(Boolean);
+    const at = Math.min(legs.length - 1, Math.floor(f * legs.length));
+    ctx.save();
+    ctx.setLineDash([]);
+    legs.forEach((pts, i) => {
+      if (!still && i > at) return;                // the dot has not got there yet
+      ctx.strokeStyle = hexA(c, fade * (i === at || still ? 0.95 : 0.5));
+      ctx.lineWidth = 2.2;
+      ctx.beginPath(); ctx.moveTo(pts[0].x, pts[0].y);
+      if (pts.length === 3) ctx.quadraticCurveTo(pts[1].x, pts[1].y, pts[2].x, pts[2].y);
+      else for (const pt of pts.slice(1)) ctx.lineTo(pt.x, pt.y);
+      ctx.stroke();
+    });
+    if (!still && legs.length) {                   // the message itself, a dot on its way
+      const pt = along(legs[at], f * legs.length - at);
+      ctx.fillStyle = c;
+      ctx.beginPath(); ctx.arc(pt.x, pt.y, 3.6, 0, Math.PI * 2); ctx.fill();
+    }
+    // a ring around the part that got the message or made the check (still: drawn, not growing)
+    const n = NODES.find((x) => x.id === b.id), p = map.pos[b.id];
+    if (n && p) {
+      const bw = Math.min(map.w * 0.315, ctx.measureText(n.word).width + 24) + 6, bh = fs + 18, g = still ? 0 : 7 * f;
+      ctx.strokeStyle = hexA(c, still ? 0.9 : (1 - f) * 0.9);
+      ctx.lineWidth = 1.6;
+      roundRect(ctx, p.x - bw / 2 - g, p.y - bh / 2 - g, bw + 2 * g, bh + 2 * g, bh / 2 + g); ctx.stroke();
+    }
+    ctx.restore();
+  }
+}
+// What the map shows (for the lab and the Debug page): how many messages and checks it has drawn
+export function mapState() {
+  return map ? { blinked: map.blinked || 0, blinking: blinking(), said: JSON.parse(JSON.stringify(map.said)), mc: map.mc ? Object.assign({}, map.mc) : null,
+    trail: map.trail.map((x) => Object.assign({}, x)), at: { helper: map.pos.helper, mc: map.pos.mc } } : null;
+}
 function drawMap(t) {
   if (!map) return;
   const P = palette(document.body), ctx = map.ctx, w = map.w, h = map.h;
@@ -436,6 +538,7 @@ function drawMap(t) {
     ctx.fillStyle = P.ink;
     ctx.fillText(n.word, p.x + 5, p.y + 0.5);
   }
+  if (map.blinks.length) drawBlinks(ctx, P, col, fs);
 }
 // The points a line follows: a gentle curve between lanes; inside one lane, down a
 // spine at the lane's left edge (each kind of line on its own track).
@@ -480,6 +583,17 @@ function showNode(id) {
   box.append(h, el('p', '', n.what));
   const links = EDGES.filter((e) => e[0] === id || e[1] === id).map((e) => `${(NODES.find((x) => x.id === (e[0] === id ? e[1] : e[0])) || {}).word} (${KINDS[e[2]].word.split(' (')[0].toLowerCase()})`);
   if (links.length) box.append(el('p', 'bay-muted', 'Talks to: ' + links.join(', ') + '.'));
+  // 6.5.5: what blinked
+  const hhmm = (at) => new Date(at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  if (id === 'helper') {
+    const s = map.said, L = s.last;
+    const from = Object.entries(s.pages).map(([pg, k]) => `${PAGE_WORD[pg] || pg} ${k}`).join(', ');
+    box.append(el('p', 'bay-muted', s.n ? `Messages since this panel opened: ${s.n} (${from})${s.bad ? `, ${s.bad} with no good answer` : ''}. ` +
+      `Last: ${L.op}${L.dir === 'in' ? `, answered${L.ok === false ? ' with a problem' : ''} in ${L.ms} ms` : ', waiting for its answer'} (${hhmm(L.at)}).`
+      : 'No message to the helper since this panel opened: it blinks on each one.'));
+  }
+  if (id === 'mc') box.append(el('p', 'bay-muted', map.mc ? `Last check from the Debug page: ${map.mc.ok ? `answered ${map.mc.status} in ${map.mc.ms} ms` : 'no answer'} (${hhmm(map.mc.at)}).`
+    : 'Not checked since this panel opened: it blinks on each check from the Debug page.'));
   const row = el('div', 'row');
   const g = SET.GROUPS.find((x) => x.id === n.set);
   if (g) { const b = el('button', 'small', `Its settings: ${g.title}`); b.onclick = () => api.openOwnPage('settings.html#' + g.id); row.append(b); }
@@ -504,7 +618,8 @@ function keyBlock() {
   sec('What Spider is doing (the emblem, the line under the header, SPHERE)', Object.keys(STATE_WORD).map((s) => [dot('st-' + s), el('span', '', STATE_WORD[s])]));
   sec('Where a step goes (shown before it runs)', Object.entries(B.ROUTES).map(([r, x]) => [el('span', 'route ' + r, x.word), el('span', '', x.means)]));
   sec('MILLENNIUM: is it proven on this PC?', Object.entries(MEANING).map(([c, m]) => [el('span', 'bay-sq s-' + c), el('b', '', c + ' '), el('span', '', m)]));
-  sec('Lines on the map', Object.values(KINDS).map((x) => [el('span', 'bay-line c-' + x.color + (x.dash.length ? ' dashed' : '')), el('span', '', x.word)]));
+  sec('Lines on the map', Object.values(KINDS).map((x) => [el('span', 'bay-line c-' + x.color + (x.dash.length ? ' dashed' : '')), el('span', '', x.word)])
+    .concat([[el('span', 'bay-line c-amber'), el('span', '', 'Lit, with a dot running along it and a ring around the part: one real message to the helper (out, and back with the answer), or one check of Mission Control. Red: it did not get a good answer. With Reduce motion, lit for a moment without moving.')]]));
   sec('Badges', [
     [el('span', 'badge', 'AUTO'), el('span', '', 'Ordinary steps go ahead after the countdown (risky ones still wait).')],
     [el('span', 'badge practice', 'PRACTICE'), el('span', '', 'Spider plans and asks, but does nothing for real.')],
@@ -514,7 +629,7 @@ function keyBlock() {
   ]);
   const icons = [['→', 'Spider proposes a step'], ['✓', 'A step worked'], ['✗', 'A step failed'], ['⛔', 'Blocked by a setting or a site rule'], ['↷', 'You skipped it'],
     ['⏱', 'Auto-allowed after the countdown'], ['⏸', 'Paused'], ['■', 'Stopped'], ['▶', 'Started'], ['↻', 'Replaying saved steps or retrying'], ['✎', 'A setting changed'],
-    ['⚙', 'A note about your settings'], ['ℹ', 'Good to know'], ['⚠', 'Take care'], ['🔎', 'Checking something'], ['📚', 'Skills'], ['🎯', 'A guess (Spider keeps score)'], ['❓', 'Spider asks you']];
+    ['⚙', 'A note about your settings'], ['ℹ', 'Good to know'], ['⚠', 'Take care'], ['🔎', 'Checking something'], ['🔍', 'The reader saw nothing: what the AI\'s page shows, with a picture'], ['📚', 'Skills'], ['🎯', 'A guess (Spider keeps score)'], ['❓', 'Spider asks you']];
   sec('Icons in the log', icons.map(([i, w]) => [el('span', 'bay-ico', i), el('span', '', w)]));
   sec('Ledger kinds (Silk)', [['INTENT', 'What Spider is about to do'], ['DECISION', 'A yes, a no, a setting change: who decided'], ['RESULT', 'What happened'], ['NOTE', 'Something worth remembering'], ['SYSTEM', 'Start, stop, versions']]
     .map(([s, w]) => [el('span', 'silkk sk-' + s, s), el('span', '', w)]));

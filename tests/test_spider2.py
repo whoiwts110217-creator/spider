@@ -120,6 +120,8 @@ LAB_BLOCKS = {
     "test_98zf_read_site_looks_for_words_on_every_page": ["UI-FIND", "UI-WEB", "UI-SPHERE"],
     "test_98zg_the_page_spider_says_it_waits_at_every_speed_and_size_and_with_less_motion": ["UI-CRAWL", "BR-CARD"],
     "test_98zh_an_answer_the_reader_cannot_see_is_looked_for_with_a_picture": ["AI-SAW", "AI-FAILOVER", "UI-MOVES"],
+    "test_98zi_the_maps_helper_and_mission_control_blink_on_each_real_message": ["UI-BAY", "PY-HELPER"],
+    "test_98zj_the_board_shows_each_wait_for_the_page_and_closes_it_when_the_page_settles": ["UI-MOVES", "FAST-SETTLE"],
 }
 
 CHROME = shutil.which("google-chrome") or shutil.which("chromium") or find_browser()
@@ -4354,7 +4356,14 @@ class Spider2(unittest.TestCase):
         fresh = self.until(lambda: (lambda m: m if m and m["log"]["total"] == 0 else None)(sp.js("window.sphere.state().moves")), 15, "SPHERE to start again")
         self.assertEqual(fresh["lightKey"], "idle")
         self.assertEqual(fresh["light"], "Resting: no task")
-        self.assertFalse(fresh["shown"], "no moves yet: the card waits for the first move, as in 6.5")
+        # 6.5.5 (IDEAS 294): no moves yet: the card shows Spider resting, a soft blue glow drawn once (in 6.5 to 6.5.4 it waited, hidden)
+        fresh = self.until(lambda: (lambda m: m if m and m["shown"] else None)(sp.js("window.sphere.state().moves")), 10, "SPHERE's board at rest")
+        self.assertTrue(fresh["resting"])
+        self.assertEqual(sp.js("document.querySelector('#mvs_sum').textContent"), "Nothing yet: each move Spider makes is drawn here as it happens.")
+        rest = H.js("window.spider.moves()")
+        self.assertTrue(rest["shown"] and rest["resting"], rest)
+        self.assertIn("Resting: no task", H.js("document.querySelector('#mv_light').textContent"))
+        self.assertFalse(rest["running"], "resting: nothing runs")
         if self.until(lambda: H.js("!!window.spider.state().resume") or None, 10, "the cut-off task offered again"):
             H.js("document.querySelector('#resumeno').click(); true")
             self.until(lambda: H.js("!window.spider.state().resume") or None, 10, "the offer dismissed")
@@ -4878,6 +4887,113 @@ return true;
             self.assertEqual(saw, [])
         finally:
             H.settings()
+
+    def test_98zi_the_maps_helper_and_mission_control_blink_on_each_real_message(self):
+        # 6.5.5 (IDEAS 324, 325): the owner's bay map. The Helper blinks on each real message one of Spider's pages
+        # sends it, and on the answer, along the line to the part of this PC it is for; Mission Control blinks on
+        # each real check from the Debug page. Nothing blinks without one.
+        H.js("window.spiderBay.open('map'); document.querySelector('details[data-sec=\"map\"]').scrollIntoView(); true")
+        time.sleep(0.6)
+        m0 = H.js("window.spider.bayMap()")
+        self.assertIsNotNone(m0, "the map is open")
+        time.sleep(1.2)
+        self.assertFalse(H.js("window.spider.bayMap()")["blinking"], "nothing blinks without a message")
+        try:
+            # 1. the panel asks the helper: out along the panel's line, back with the answer
+            H.js("window.spider.engine.helper.call('ping', {}).then(() => true)")
+            H.js("window.spider.engine.helper.call('scripts.list', {}).then(() => true)")
+            m = H.js("window.spider.bayMap()")
+            self.assertTrue(m["blinking"])
+            new = m["trail"][-4:]
+            self.assertEqual([(x["op"], x["dir"], x["page"], x["path"]) for x in new], [
+                ("ping", "out", "panel.html", "panel>helper"), ("ping", "in", "panel.html", "helper>panel"),
+                ("scripts.list", "out", "panel.html", "panel>helper helper>python"), ("scripts.list", "in", "panel.html", "python>helper helper>panel")])
+            self.assertTrue(all(x["ok"] is not False for x in new))
+            self.assertEqual(m["blinked"] - m0["blinked"], 4)
+            self.assertEqual(m["said"]["last"]["op"], "scripts.list")
+            # an answer that went wrong blinks red
+            H.js("window.spider.engine.helper.call('no.such.thing', {}).then(() => true, () => true)")
+            bad = H.js("window.spider.bayMap()")["trail"][-1]
+            self.assertEqual((bad["op"], bad["dir"], bad["ok"]), ("no.such.thing", "in", False))
+            time.sleep(1.2)
+            self.assertFalse(H.js("window.spider.bayMap()")["blinking"], "a blink lasts under a second")
+            # 2. another page with its own line to the helper (the Python workbench): its messages blink too, without the panel's line
+            wb = H.own_page("workbench.html", ready="document.readyState === 'complete'")
+            try:
+                for _ in range(40):
+                    m = H.js("window.spider.bayMap()")
+                    if m["said"]["pages"].get("workbench.html", 0) >= 2:
+                        break
+                    time.sleep(0.25)
+                ws = [x for x in m["trail"] if x["page"] == "workbench.html"]
+                self.assertIn(("scripts.list", "out", "helper>python"), [(x["op"], x["dir"], x["path"]) for x in ws])
+                self.assertIn(("runs.list", "in", "python>helper"), [(x["op"], x["dir"], x["path"]) for x in ws])
+            finally:
+                wb.close()
+            # 3. Mission Control: a check that is answered (the lab's test site), then one that is not
+            for url, ok in ((H.base + "/", True), ("http://127.0.0.1:9/", False)):
+                H.settings(missionControlUrl=url, missionControlCheck=True)
+                n0 = H.js("window.spider.bayMap()")["blinked"]
+                dp = H.own_page("debug.html")
+                try:
+                    for _ in range(60):
+                        m = H.js("window.spider.bayMap()")
+                        if m["mc"] and m["blinked"] > n0 and m["trail"][-1]["id"] == "mc":
+                            break
+                        time.sleep(0.25)
+                    self.assertEqual(m["mc"]["ok"], ok, m["mc"])
+                    self.assertEqual(m["trail"][-1]["path"], "pages2>mc mc>pages2")
+                finally:
+                    dp.close()
+            # 4. the words: click the Helper, then Mission Control
+            H.js("window.spider.engine.helper.call('ping', {}).then(() => true)")
+            def click(at):
+                H.js("(() => { const c = document.querySelector('canvas.bay-map'), b = c.getBoundingClientRect();"
+                     " c.dispatchEvent(new MouseEvent('click', { clientX: b.left + %f, clientY: b.top + %f, bubbles: true })); return true; })()" % (at["x"], at["y"]))
+                return H.js("document.querySelector('#bay_mapinfo').innerText")
+            at = H.js("window.spider.bayMap()")["at"]
+            words = click(at["helper"])
+            self.assertRegex(words, r"Messages since this panel opened: \d+ \(the panel \d+, the Python workbench \d+\), \d+ with no good answer\. Last: ping, answered in \d+ ms \(")
+            words = click(at["mc"])
+            self.assertRegex(words, r"No answer at the last check")
+            self.assertRegex(words, r"Last check from the Debug page: no answer \(")
+            # the key says what a blink is
+            self.assertIn("one real message to the helper", H.js("document.querySelector('.bay-key').innerText"))
+        finally:
+            H.settings()
+
+    def test_98zj_the_board_shows_each_wait_for_the_page_and_closes_it_when_the_page_settles(self):
+        # 6.5.5 (IDEAS 326, 327): Spider waits for the page to settle after each step, never a fixed time (since 4.3).
+        # The board's Page shows each wait and snaps it shut the moment the page settles; SPHERE's board counts the same.
+        H.reset_settings()
+        H.settings(learn=False, replay=False)
+        sp = self.sphere_tab(open_one=True)
+        self.work("/store")
+        H.go("do", "Find the price of the blue widget")      # two clicks, each to a new page
+        H.wait_card("approve")
+        self.press_until_idle("Allow")
+        self.assertIn("$19", H.state()["result"]["text"])
+        M = H.js("window.spider.moves()")
+        S = M["log"]["settles"]
+        self.assertGreaterEqual(S["n"], 2, S)                 # each step waited for its page
+        self.assertEqual(S["timeouts"], 0, S)
+        self.assertFalse(S["open"])
+        self.assertLess(S["avgEarly"], 3000, S)
+        self.assertRegex(M["log"]["settleLine"], r"^The page settled \d+× after a step, on average after [\d.]+ s \(the longest [\d.]+ s\): "
+                         r"Spider went on as soon as it did, never after a fixed time\.$")
+        if not M["hidden"]:
+            self.assertGreaterEqual(M["snapsRun"], 1, "the ring snapped shut on the board")
+        self.assertFalse(M["settling"])
+        # click Page: its words say it
+        H.js("document.querySelector('#moves').scrollIntoView(); true")
+        time.sleep(0.4)
+        H.js("(() => { const c = document.querySelector('#mv_canvas'), b = c.getBoundingClientRect(), p = window.spider.moves().stations.page;"
+             " c.dispatchEvent(new MouseEvent('click', { clientX: b.left + p.x, clientY: b.top + p.y, bubbles: true })); return true; })()")
+        info = H.js("window.spider.moves()")["info"]
+        self.assertIn("The page settled %d× after a step" % S["early"], info)
+        # SPHERE's board counted the same waits
+        got = self.until(lambda: (lambda m: m if m and m["log"]["settles"]["n"] >= S["n"] else None)(sp.js("window.sphere.state().moves")), 10, "SPHERE's count")
+        self.assertEqual((got["log"]["settles"]["n"], got["log"]["settles"]["early"]), (S["n"], S["early"]))
 
     def test_98w_every_window_spider_opens_fits_the_screen(self):
         """6.0: the swarm's windows, Spider's AI window and the panel's own window are cut to the screen

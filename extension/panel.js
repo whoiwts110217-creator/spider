@@ -386,6 +386,7 @@ const ui = {
   web(ev) { webEvent(ev); },
   move(m) { onMove(m); },                    // 6.5: Spider at work
   pulse(station, what) { onPulse(station, what); },   // 6.5.2: counted at a station, rung once (what the SPHERE website is told)
+  settle(phase, o) { onSettle(phase, o); },            // 6.5.5: the wait for the page to settle, at Page
   // The swarm board (6.0): one row per task, in its worker's colour. Clicking a row shows its window.
   swarm(rows) {
     state.swarm = rows;
@@ -519,6 +520,18 @@ let movesView = null, movesPick = null;
 const MOVES_HELP = 'Click a station, or Spider in the middle, to see what it is and its last move.';
 function movesOn() { return !settings || settings.movesOn !== false; }
 function movesShow(on) { const b = $('#moves'); if (b) b.classList.toggle('hidden', !on); }
+// 6.5.5: Spider at work follows its switch; before the first task it shows Spider resting ("Resting: no task", a soft
+// blue glow behind Spider, drawn once). SPHERE is told the switch, so its board does the same.
+let movesRestOn = null;
+function movesRest() {
+  const on = movesOn();
+  movesShow(on);
+  if (on !== movesRestOn) { const told = movesRestOn !== null; movesRestOn = on; if (told) movesSend(); }
+  if (!on || movesLog.list.length) return;
+  const v = movesBoard();
+  if (v && !v.film) v.draw();
+  movesWords();
+}
 function movesBoard() {
   if (movesView) return movesView;
   const cv = $('#mv_canvas');
@@ -585,7 +598,7 @@ function movesTick() {
 }
 // The moves so far, to every SPHERE (it asked, or this panel has just opened and a cut-off task's moves are history).
 function movesSend() {
-  R.emit('moves', { list: movesLog.snapshot(80), total: movesLog.total, known: Object.fromEntries(movesLog.known), quiet: Number(settings.movesQuietSec) || 20, told: movesLog.told });
+  R.emit('moves', { list: movesLog.snapshot(80), total: movesLog.total, known: Object.fromEntries(movesLog.known), quiet: Number(settings.movesQuietSec) || 20, told: movesLog.told, on: movesOn() });
 }
 function movesBeat() {
   movesBeatAt = Date.now();
@@ -621,6 +634,15 @@ function onPulse(station, what) {
   if (v) v.pulse(station, what); else movesLog.pulse(station, what);
   R.emit('pulse', { station, what });
   debug('moves', 'pulse', { station }, 3);
+}
+// 6.5.5: Spider waits for the page to settle after a step: the board's Page shows it, and SPHERE's does too.
+function onSettle(phase, o = {}) {
+  if (!movesOn()) return;
+  const v = movesBoard();
+  const r = v ? v.settle(phase, o) : movesLog.settle(phase, o);
+  R.emit('settle', { phase, cap: o.cap || 0, how: o.how || '', ms: o.ms == null ? null : o.ms });
+  if (phase === 'end' && r && r.how !== 'stopped') debug('moves', 'settle', { ms: r.ms, how: r.how }, 3);
+  if (phase === 'end' && movesPick === 'page') movesInfo();
 }
 function onMove(m) {
   if (!m || !movesOn()) return;
@@ -831,7 +853,7 @@ async function applySettings() {
   if ($('#brain')) fillSelectors();
   if (remote) remote.poke();             // remote control follows its switches at once (lib/remote.js)
   wallRows(state.swarm || []);           // the live wall too (6.1): off clears it at once, on starts again
-  if (typeof movesShow === 'function') movesShow(movesOn() && movesLog.list.length > 0);   // 6.5: Spider at work follows its switch at once
+  if (typeof movesRest === 'function') movesRest();       // 6.5: Spider at work follows its switch at once (6.5.5: resting before the first task)
   if (settings.crawlWeb === false) {                   // Spider's web (6.2): off hides it at once, here and on SPHERE
     webShow(false);
     if (webView && webView.web.list.length) { webView.clear(); R.emit('web', { snap: null, seq: ++webSeq }); }
@@ -2173,8 +2195,9 @@ function openSheet(which, find) {
 
 // The owner's bay (lib/bay.js): the map and key, developer tools, every setting,
 // serial and fun. Optional: if lib/bay.js is left out of a build, the panel works the same.
+let bayMod = null;            // 6.5.5: the lab reads what the bay's map drew (window.spider.bayMap)
 function mountBay() {
-  import('./lib/bay.js').then((m) => m.mount($('#bay'), {
+  import('./lib/bay.js').then((m) => (bayMod = m).mount($('#bay'), {
     settings: () => settings, save: (patch) => saveSettings(patch, { where: "owner's bay" }),
     silk: () => silk, helper, engine: () => engine, desk: () => desk, state: () => state, mode: () => mode,
     toast, log, openView, openOwnPage, showEvidence, renderSilkSheet,
@@ -2196,6 +2219,7 @@ async function main() {
   await silk.init();
   movesKnow();                                               // 6.5.1: the clock's face on "Spider at work" (your schedules)
   movesSend();                                               // 6.5.1: a SPHERE already open starts again from this panel's moves (none yet)
+  movesRest();                                               // 6.5.5: Spider at work shows Spider resting until the first task
   listenForDebugPage();
   engine = new Engine({ silk, ui, settings, adapters, helper });
   syncSphere();
@@ -2425,6 +2449,7 @@ window.spider = {
   movesFilm: (o) => movesFilm(o),                          // 6.5.1: the film of the last task
   movesList: (n = 80) => movesLog.snapshot(n),
   pics: () => [...pics.entries()].map(([id, p]) => ({ id, title: p.title, size: p.url.length, jpeg: p.url.startsWith('data:image/jpeg;base64,/9j/') })),   // 6.5.5
+  bayMap: () => (bayMod && bayMod.mapState ? bayMod.mapState() : null),                                  // 6.5.5
   webView: () => webView,
   webMemory: {                                              // 6.3: what Spider remembers of each site (codes, never words)
     index: () => WM.memoryIndex(chrome.storage.local),

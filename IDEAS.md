@@ -429,7 +429,7 @@ picture will drive the panel, SPHERE, the SPHERE website and the phone, so each 
 everywhere.
 
 293. One event-to-picture map (engine event → what moves, where, in what colour), shared by every view. *SSM §5* ✅ 6.5 (panel and SPHERE: Spider at work; 6.5.3 every mode) / 🔜 6.5.5 (the SPHERE website and the phone)
-294. Idle: a soft blue presence; the page spider rests in its corner. *SSM §5* ✅ 5.2 (page spider idle) / 🟡 6.5.1 (the light says "Resting: no task"; a soft presence 🔜 6.5.5)
+294. Idle: a soft blue presence; the page spider rests in its corner. *SSM §5* ✅ 5.2 (page spider idle) / 🟡 6.5.1 (the light says "Resting: no task") / ✅ 6.5.5 (Spider at work shows from the panel's first moment: Spider resting with a soft blue glow, drawn once, never moving; the same on SPHERE)
 295. Researching: violet scanning across the sources being read. *SSM §5* 🟡 6.5.3 (each source a dot at Page, lit while it is read, then coloured by how it went; no scanning sweep: motion follows real events)
 296. Python running: a cyan pulse along the Python thread, with the script's name. *SSM §5* ✅ 6.5 (a cyan bead along the Python thread for each Python step, with its words)
 297. A tool or skill found: a new node appears where it was found. *SSM §5* ✅ 6.5.3 (a dot of its own at Tools for each tool found; SPHERE's web has had a node per tool since 2.3)
@@ -459,10 +459,10 @@ everywhere.
 321. A cut-off task offered after reopening: its web is drawn grey with a Resume knot. *DM* 🔜 6.6 (6.5.1: SPHERE starts again from the reopened panel and the panel offers the task, as before)
 322. Site memory: a page that changed since last read glows, new pages sprout, gone pages fade. *6.3* ✅ 6.3
 323. A dead site: its node stays dark with "could not be read", never the "unchanged" look. *C631* ✅ 6.4
-324. The helper: a small node that blinks on each real message. *DM* 🔜 6.5.5
-325. Mission Control: a node that blinks on each real check. *DM* 🔜 6.5.5
-326. A step waiting on a slow page: a slow ripple at the page's node, with the seconds. *DM* 🟡 6.5.1 (the light: "Working at Page · 12 s"; the ripple 🔜)
-327. A wait that ended early because the page settled: the ripple snaps shut (proof of quick settle). *D19 P02* 🔜 6.5.5
+324. The helper: a small node that blinks on each real message. *DM* ✅ 6.5.5 (the owner's bay map: the Helper blinks on each message from the panel, the workbench or SPHERE, with a dot out to Python, Windows, the note, the Clicker or the files and back; red on a problem; its words count them)
+325. Mission Control: a node that blinks on each real check. *DM* ✅ 6.5.5 (the bay map's Mission Control blinks on each Debug-page check, red when it did not answer; its status says the last check)
+326. A step waiting on a slow page: a slow ripple at the page's node, with the seconds. *DM* 🟡 6.5.1 (the light: "Working at Page · 12 s") / ✅ 6.5.5 (a slow ripple at Page while Spider waits for the page, with the seconds from 1 s on)
+327. A wait that ended early because the page settled: the ripple snaps shut (proof of quick settle). *D19 P02* ✅ 6.5.5 (the ring snaps shut onto Page the moment the page settles; amber at its widest when Spider went on at the longest wait; Page's words count them)
 328. Brains: each brain a small star; the one answering glows; a failed one dims with its error. *DM* 🔜 6.8
 329. Readers taking turns at one site: the turn passes visibly from spider to spider. *6.4* ✅ 6.5.1 (each reader a dot and thread of its own at the Page, lit while it reads)
 330. Robots rules: a refused page shows a small shut gate. *6.2* ✅ 6.2

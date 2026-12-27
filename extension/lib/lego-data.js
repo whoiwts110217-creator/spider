@@ -145,6 +145,7 @@ export const FILES = [
    "extension/lib/engine-research.js",
    "extension/lib/engine.js",
    "extension/lib/guess.js",
+   "extension/lib/helper.js",
    "extension/lib/notify.js",
    "extension/lib/selftest.js",
    "extension/lib/skills.js",
@@ -365,7 +366,7 @@ export const FILES = [
   "path": "extension/lib/engine.js",
   "name": "engine.js",
   "layer": "engine",
-  "lines": 1499,
+  "lines": 1516,
   "role": "The Web: Spider's kernel, inside your browser.",
   "snaps": [
    "extension/lib/ai.js",
@@ -719,10 +720,11 @@ export const FILES = [
   "path": "extension/lib/helper.js",
   "name": "helper.js",
   "layer": "helper",
-  "lines": 144,
+  "lines": 155,
   "role": "Talks to the Spider helper: a small Python program on this PC (helper/spider_helper.py) that the browser starts through its own channel for extensions (\"native messaging\").",
   "snaps": [
-   "extension/lib/debug.js"
+   "extension/lib/debug.js",
+   "extension/lib/records.js"
   ],
   "holds": [
    "extension/panel.js",
@@ -983,7 +985,7 @@ export const FILES = [
   "path": "extension/debug.js",
   "name": "debug.js",
   "layer": "controls",
-  "lines": 624,
+  "lines": 625,
   "role": "Debug.js (the page) -- health checks, the live debug trail, what Spider is doing right now, quick modes, page tools, the ledger and storage.",
   "snaps": [
    "extension/lib/brain.js",
@@ -1154,7 +1156,7 @@ export const FILES = [
   "path": "extension/lib/bay.js",
   "name": "bay.js",
   "layer": "look",
-  "lines": 1053,
+  "lines": 1168,
   "role": "The owner's bay at the bottom of the Spider panel (5.0).",
   "snaps": [
    "extension/lib/brain.js",
@@ -1250,7 +1252,7 @@ export const FILES = [
   "path": "extension/panel.js",
   "name": "panel.js",
   "layer": "views",
-  "lines": 2475,
+  "lines": 2500,
   "role": "The Spider panel: where you give jobs, say yes or no, and see everything Spider does.",
   "snaps": [
    "extension/lib/ai.js",
@@ -1332,7 +1334,7 @@ export const FILES = [
   "path": "extension/sphere.js",
   "name": "sphere.js",
   "layer": "views",
-  "lines": 1112,
+  "lines": 1113,
   "role": "SPHERE: the navigable map of Caveman Focus, drawn only from Spider's real records.",
   "snaps": [
    "extension/lib/ai.js",
@@ -1529,7 +1531,7 @@ export const FILES = [
   "path": "extension/lib/lego-data.js",
   "name": "lego-data.js",
   "layer": "views",
-  "lines": 1735,
+  "lines": 1737,
   "role": "Made by tools/make_lego.py from the real code.",
   "snaps": [],
   "holds": [

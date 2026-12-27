@@ -136,6 +136,8 @@ function oneLine(s, n) {
 
 // The moves so far, and what they add up to now: the station working now, the gate, pause, how each
 // station's moves went in this task. Kept to `keep` moves (Settings, Look and feel: "Moves kept").
+function freshSettles() { return { n: 0, early: 0, timeouts: 0, total: 0, most: 0, earlyTotal: 0, earlyMost: 0, cap: 0, last: null, open: null }; }
+
 export class MoveLog {
   constructor(o = {}) {
     this.keep = typeof o.keep === 'function' ? o.keep : () => (Number(o.keep) || 200);
@@ -175,6 +177,7 @@ export class MoveLog {
     this.keptFrom = new Map();      // 6.5.3: page (who) -> passages kept from it for the AIs, this task (Research)
     this.loop = null;               // 6.5.3: the Boba loop, kept across its runs' own tasks: { id, of, runs: [{ n, state, at }], ended, endAt }
     this.saws = [];                 // 6.5.5: each time an AI's reader saw nothing, this task: { who, chars, where, used, pic, at }
+    this.settles = freshSettles();  // 6.5.5: Spider's waits for the page to settle after a step, this task
   }
 
   // A new task: a fresh picture. A schedule that came due, a command from afar or Boba's answer just before it
@@ -186,7 +189,7 @@ export class MoveLog {
     this.per = new Map(); this.whos = new Map(); this.open = new Map(); this.stages = new Map();
     this.now = ''; this.nowMove = null; this.gate = false; this.gates = new Set(); this.paused = false; this.ended = null; this.stopping = false; this.lead = [];
     this.stopAt = 0; this.stopBy = ''; this.stopTook = null; this.guesses = { open: 0, right: 0, wrong: 0 }; this.reused = 0;
-    this.told = {}; this.keptFrom = new Map(); this.saws = [];
+    this.told = {}; this.keptFrom = new Map(); this.saws = []; this.settles = freshSettles();
     if (!m.loop) this.loop = null;  // (a task that is not one of a loop's runs: the loop's picture goes)
     this.active = true;
     for (const x of lead) { this.tally(x); this.clock(x); }
@@ -451,10 +454,40 @@ export class MoveLog {
     const toolsWords = station === 'tools' ? this.toolsLine() : '';
     const loopWords = station === 'ai' && this.loop ? ' ' + this.loopLine() : '';
     const sawWords = station === 'ai' && this.saws.length ? ' ' + this.sawLine() : '';
+    const settleWords = station === 'page' && this.settles.n ? ' ' + this.settleLine() : '';
     const known = this.known.get(station);
     const has = known && known.length ? ` There ${known.length === 1 ? 'is' : 'are'} ${known.length}: ${known.join(', ')}.` : '';
     const lastWords = n ? `${n} move${n === 1 ? '' : 's'} this task; the last: ${last.text}${/[.!?)"]$/.test(last.text) ? '' : '.'}` : 'No move there this task.';
-    return `${S.word}: ${S.means}. ${lastWords}${time}${extra}${keptWords}${toolsWords}${loopWords}${sawWords}${toldWords}${has}`.replace(/\s+$/, '');
+    return `${S.word}: ${S.means}. ${lastWords}${time}${extra}${keptWords}${settleWords}${toolsWords}${loopWords}${sawWords}${toldWords}${has}`.replace(/\s+$/, '');
+  }
+
+  // 6.5.5: Spider waits for the page to settle after each step (no fixed waits, since 4.3). 'start' opens a wait,
+  // 'end' closes it: how long it took, and whether the page settled before the longest wait (how: 'still' or
+  // 'steady') or Spider went on at the longest wait ('timeout'). STOP ('stopped') is not counted.
+  settle(phase, o = {}) {
+    const S = this.settles;
+    if (phase === 'start') { S.open = { at: Date.now(), cap: Math.max(1, Number(o.cap) || 9000) }; return S.open; }
+    const open = S.open;
+    S.open = null;
+    if (!open) return null;
+    const ms = Math.max(0, Number.isFinite(Number(o.ms)) && o.ms !== null && o.ms !== undefined ? Number(o.ms) : Date.now() - open.at);
+    const how = String(o.how || '');
+    const out = { ms, how, cap: open.cap, early: how !== 'timeout' };
+    if (how === 'stopped') return out;
+    S.n++; S.total += ms; S.most = Math.max(S.most, ms);
+    if (how === 'timeout') { S.timeouts++; S.cap = open.cap; } else { S.early++; S.earlyTotal += ms; S.earlyMost = Math.max(S.earlyMost, ms); }
+    S.last = out;
+    return out;
+  }
+
+  settleLine() {
+    const S = this.settles;
+    if (!S.n) return '';
+    const s1 = (ms) => `${Math.round(ms / 100) / 10} s`;
+    const parts = [];
+    if (S.early) parts.push(`The page settled ${S.early}× after a step, on average after ${s1(S.earlyTotal / S.early)} (the longest ${s1(S.earlyMost)}): Spider went on as soon as it did, never after a fixed time`);
+    if (S.timeouts) parts.push(`${S.timeouts}× the page did not settle, and Spider went on at the longest wait (${s1(S.cap)})`);
+    return parts.join('; ') + '.';
   }
 
   // 6.5.5: the times an AI's reader saw nothing this task, in words (the picture itself is in the panel's log).
@@ -495,7 +528,9 @@ export class MoveLog {
       light: this.light(), stages, stopTook: this.stopTook, guesses: Object.assign({}, this.guesses), reused: this.reused, whos,
       known: Object.fromEntries(this.known), told: JSON.parse(JSON.stringify(this.told)), keptFrom: Object.fromEntries(this.keptFrom),
       loop: this.loop ? { id: this.loop.id, of: this.loop.of, ended: this.loop.ended, runs: this.loop.runs.map((r) => `${r.n}:${r.state}`), line: this.loopLine() } : null,
-      saws: this.saws.map((x) => Object.assign({}, x)), sawLine: this.sawLine() };
+      saws: this.saws.map((x) => Object.assign({}, x)), sawLine: this.sawLine(),
+      settles: { n: this.settles.n, early: this.settles.early, timeouts: this.settles.timeouts, most: this.settles.most, open: !!this.settles.open,
+        avgEarly: this.settles.early ? Math.round(this.settles.earlyTotal / this.settles.early) : 0 }, settleLine: this.settleLine() };
   }
 }
 
