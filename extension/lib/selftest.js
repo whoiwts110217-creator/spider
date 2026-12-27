@@ -54,6 +54,7 @@ export const TESTS = [
   { id: 'silk', kind: 'auto', blocks: ['SK-CHAIN', 'SK-PYCOMPAT'], name: "Python re-checks every code in Spider's silk ledger" },
   { id: 'tamper', kind: 'auto', blocks: ['SK-TAMPER'], name: 'An edited silk line is caught (by the browser and by Python)' },
   { id: 'aichat', kind: 'auto', blocks: ['AI-CHAT'], name: "Send a message to a test AI in Spider's window and read the reply" },
+  { id: 'saw', kind: 'auto', blocks: ['AI-SAW'], name: "When the reader sees nothing: a test AI draws its answer inside a shadow root, which Spider's reader cannot see. As Spider ships, Spider looks there as soon as the site stops writing, takes a picture of the AI's page and says so, without taking the text; with \"Use it\", the answer is taken from a web component's closed shadow root" },
   { id: 'agent', kind: 'auto', blocks: ['AG-PLAN', 'AG-VERIFY', 'AG-MISSION', 'UI-ROUTE', 'UI-STEPS'], name: 'A whole task: the brain picks steps, Spider does them, the answer is right; each step said where it went and how it ended' },
   { id: 'boba', kind: 'auto', blocks: ['LOOP-BOBA'], name: 'A work loop: a test Boba hands out a task, Spider runs it and reports back' },
   { id: 'py-run', kind: 'auto', blocks: ['PY-RUN', 'PY-OUT'], name: 'Run a Python script; its output matches what the browser computes' },
@@ -81,7 +82,7 @@ export const TESTS = [
   { id: 'wall', kind: 'auto', blocks: ['UI-WALL'], name: "The live wall: a swarm of two (Spider's own brain, each waits a few seconds on its page), and the panel shows a live picture of each worker's page under the swarm board" },
   { id: 'live', kind: 'auto', blocks: ['RC-LIVE', 'RC-SCREEN'], name: "Live from afar: a short task's live feed and a picture of a test page go to a command topic (the helper's stand-in for ntfy.sh) as ntfy takes them, with no task words; from Spider's SPHERE page the phone-only commands are refused and the ledger says so" },
   { id: 'web', kind: 'auto', blocks: ['UI-WEB'], name: "Spider's web: Read site reads the lab's garden site and the panel draws it as it reads: a knot for each page in the colour of how it went (a page that is not there, one robots.txt keeps Spider off), the threads Spider followed, and the spider's walk to each page" },
-  { id: 'find', kind: 'auto', blocks: ['UI-FIND'], name: 'Look for words on a whole site: Read site reads the garden site looking for "lake, seed swap": exactly the pages that have them are listed with the words around them, sparkle on the web, and head the file; a word on no page says so' },
+  { id: 'lookfor', kind: 'auto', blocks: ['UI-FIND'], name: 'Look for words on a whole site: Read site reads the garden site looking for "lake, seed swap": exactly the pages that have them are listed with the words around them, sparkle on the web, and head the file; a word on no page says so' },
   { id: 'changes', kind: 'auto', blocks: ['UI-CHANGES', 'SCH-SITE'], name: "What changed: Read site reads the lab's garden site, the site changes (a new page, a changed page, a page gone), and the next read finds exactly those, on the web and in the file; then a scheduled re-read finds the way back and tells you. The lab's garden is forgotten afterwards" },
   { id: 'readers', kind: 'auto', blocks: ['AG-READERS'], name: "Several readers: Read site reads the lab's garden site with one reader, then with three at once: three spiders on the web, the same pages read, and the pause between pages held at the site (the readers take turns)" },
   { id: 'moves', kind: 'auto', blocks: ['UI-MOVES'], name: "Spider at work: Read site reads six pages of the lab's garden site; each page it starts and reads is a move, drawn in the panel with its words, from the start to the end" },
@@ -333,6 +334,30 @@ export class SelfTest {
       const r = await chat.send(`Self-test ${this.nonce}: what does the Blue Water Bridge connect?`);
       return [r.status === 'OK' && /Port Huron/.test(r.text), `${r.status}: ${String(r.text || r.error || '').slice(0, 90)}`];
     } finally { await chat.release(); }
+  }
+
+  // 6.5.5 (AI-SAW): the lab's test AIs "shadow" (the answer inside its own open shadow root) and "closed" (inside a web
+  // component's closed one). The reader sees nothing in both.
+  async t_saw() {
+    const ad = this.engine.adapters;
+    if (!ad.shadow || !ad.closed) return [null, 'needs the lab\'s test AIs'];
+    const ask = async (name, how) => {
+      const chat = new AIChat(name, ad[name], Object.assign(this.engine.env(), { readerMissed: how }));
+      try {
+        if (!(await chat.open())) return { status: 'NOPAGE', ms: 0 };
+        const t0 = Date.now();
+        const r = await chat.send(`Self-test ${this.nonce} ${how}: what does the Blue Water Bridge connect?`);
+        return Object.assign(r, { ms: Date.now() - t0 });
+      } finally { await chat.release(); }
+    };
+    const say = await ask('shadow', 'say');
+    const use = await ask('closed', 'use');
+    const okSay = say.status === 'AMBIGUOUS' && !!say.saw && say.saw.chars > 20 && say.saw.where === 'shadow' && !say.saw.used &&
+      !!(say.saw.pic && /^\/9j\//.test(say.saw.pic.b64)) && say.ms < 30000;
+    const okUse = use.status === 'OK' && /"action"/.test(use.text || '') && !!use.saw && use.saw.used === true && use.method === 'deep-shadow';
+    return [okSay && okUse, `as Spider ships: ${say.status}, ${say.saw ? `${say.saw.chars} characters ${say.saw.where === 'shadow' ? 'in a shadow root' : say.saw.where || 'nowhere'}, ` +
+      `picture ${say.saw.pic ? 'taken' : 'not taken'}` : 'nothing seen'} after ${Math.round(say.ms / 100) / 10} s (not taken); "Use it" on a closed root: ${use.status}` +
+      `${use.saw && use.saw.used ? `, took ${use.saw.chars} characters` : ''} after ${Math.round(use.ms / 100) / 10} s`];
   }
 
   async t_agent() {
@@ -1071,7 +1096,7 @@ export class SelfTest {
   // 6.5.4: Look for. The garden site, 16 pages: "lake" is on the start page (Lakeside, by the lake) and on the
   // Harvest supper page (its words are written by its own script, so Spider reads it in its window); "seed swap"
   // on the Events page and on Seed swap's own page. Then a word that is on no page.
-  async t_find() {
+  async t_lookfor() {           // 6.5.5: its own name (in 6.5.4 it was also called t_find, and hid the page's Find test)
     if (!this.hooks.web) return [null, 'needs the panel'];
     const e = this.engine;
     const was = e.settings;

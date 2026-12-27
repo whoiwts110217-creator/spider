@@ -55,6 +55,10 @@ export const BLOCKS = [
     ['lib/engine.js look', 'lib/ai.js attach', 'lib/dom.js marks, pasteImage'], ['AI-CHAT', 'BR-READ']),
   b('AI-SITES', 'brain', 'Your AI sites', 'Your real ChatGPT, Claude, Gemini... reachable and logged in (from "Check AIs").', ['lib/engine-research.js checkAIs', 'adapters.json'], ['AI-CHAT']),
   b('AI-FAILOVER', 'brain', 'Switch AIs when one fails', 'If one AI stalls or needs a login, the next one takes over with the full picture.', ['lib/engine.js think, nextBrain'], ['AI-CHAT']),
+  // 6.5.5
+  b('AI-SAW', 'brain', 'When the reader sees nothing (6.5.5)', "An AI website that draws its answer where Spider's reader does not look (inside a shadow root, or a frame) no longer leaves Spider waiting the whole longest wait for nothing. Spider looks there too (closed shadow roots on web components as well), takes a picture of the AI's page (kept in the panel only), says how much it found and where, and puts an eye at AI on Spider at work. Once the site's own 'still writing' sign has gone, it stops waiting. Settings, AI brain: 'When the reader sees nothing': say so (as it ships), use the text when it reads as a whole answer, or don't look (the wait as before).",
+    ['lib/saw.js newLines, sawPick, sawWhole, sawWords, sawBrief', 'lib/dom.js deepMark, deepNew', 'lib/ai.js lookDeeper, picture, sawNothing',
+      'lib/engine.js sawSay, think', 'lib/moves-draw.js eye', 'panel.js keepPic, showPic'], ['AI-CHAT', 'BR-SHADOW', 'AI-FAILOVER', 'UI-MOVES']),
   // 6.0: brains built into Spider
   b('AI-OWN', 'brain', "Spider's own brain (no AI)", 'Does the plain steps a task names (open a site, click or type into something named, search, choose, press a key, scroll, wait) without any AI, through the same approvals; hands the rest to the AI with what it did, or is the only brain and says why it stops.',
     ['lib/instinct.js', 'lib/engine.js ownBrain, ownHandoff'], ['BR-READ', 'POL-APPROVE']),

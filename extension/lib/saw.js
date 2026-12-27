@@ -49,8 +49,10 @@ export function sawPick(deep, light, prompt) {
     const all = lines.map((l) => String(l)).filter((l) => norm(l));
     const kept = all.filter((l) => !echo(l));
     const size = (ls) => ls.reduce((n, l) => n + norm(l).length, 0);
-    // a part that was mostly Spider's own message is its bubble (with a word or two around it, "You", "Edit"): all of it goes
-    if (!kept.length || size(kept) < 0.2 * size(all)) return;
+    // a part that was mostly Spider's own message is its bubble (with a word or two around it, "You", "Edit"): all of it goes.
+    // A word or two that came up on their own ("Stop", "Copy", "Regenerate") are the page's buttons, not an answer: new
+    // text counts from 20 characters in one place, and from 40 on the page itself, where buttons come and go most.
+    if (!kept.length || size(kept) < 0.2 * size(all) || size(kept) < (where === 'page' ? 40 : 20)) return;
     groups.push({ where, text: kept.join('\n').trim() });
   };
   for (const part of (deep && deep.parts) || []) add(part.where === 'frame' ? 'frame' : 'shadow', String(part.text || '').split('\n'));

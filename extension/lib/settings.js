@@ -271,6 +271,17 @@ export const SETTINGS = [
     label: 'Longest wait for an AI\'s answer', help: 'After this Spider stops waiting and tells you, without sending again.' },
   { key: 'noStartSecs', group: 'brain', kind: 'limit', type: 'number', min: 10, max: 3600, unit: 'seconds', default: 30,
     label: 'Give up if the AI has not started answering after', help: 'Some AI sites never start when they are overloaded. Spider then moves to your next AI. "Started" includes the site\'s own "still writing" sign, so a slow thinker is not cut off. (90 seconds before Spider 4.3.)' },
+  // 6.5.5: an AI website that draws its answer where Spider's reader does not look (inside a shadow root or a frame)
+  { key: 'readerMissed', group: 'brain', kind: 'choice', type: 'choice', default: 'say',
+    options: [
+      { value: 'say', label: 'Say so, with a picture of the AI\'s page (as Spider ships)', risk: 'safe' },
+      { value: 'use', label: 'Use the text the page shows there, when it reads as a whole answer', risk: 'safe' },
+      { value: 'off', label: 'Don\'t look: wait as before 6.5.5', risk: 'safe' },
+    ],
+    label: 'When the reader sees nothing',
+    help: 'Some AI websites draw their answer where Spider\'s reader does not look (inside a part of the page called a shadow root, or a frame). ' +
+      'Before 6.5.5 Spider then waited the whole "Longest wait" for nothing. Now it looks there too, takes a picture of the AI\'s page (kept in this window only) ' +
+      'and says what it found. Once the site\'s own "still writing" sign has gone, it stops waiting. "Use it" takes that text as the answer: for a step, only a whole action.' },
   { key: 'closeBrain', group: 'brain', kind: 'choice', type: 'toggle', default: false,
     label: 'Close the Spider window when a task ends', help: 'Off: Spider keeps one window for the AI and reuses it (faster, less memory).' },
   { key: 'dismissNotices', group: 'brain', kind: 'choice', type: 'toggle', default: true,

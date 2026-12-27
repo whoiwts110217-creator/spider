@@ -115,18 +115,53 @@ function toast(text, kind = 'good') {
   setTimeout(() => t.remove(), 3200);
 }
 
-function log(icon, text) {
+// 6.5.5: pictures of an AI's page, taken when its reader saw nothing (name -> data URL), the newest 8. Only here, in
+// this window: never saved, never sent anywhere.
+const pics = new Map();
+function keepPic(p) {
+  if (!p || !p.b64 || !p.id) return false;
+  pics.set(p.id, { url: `data:${p.mime || 'image/jpeg'};base64,${p.b64}`, title: p.title || 'A picture of the AI\'s page' });
+  while (pics.size > 8) pics.delete(pics.keys().next().value);
+  return true;
+}
+function picImg(id, cls) {
+  const p = pics.get(id);
+  if (!p) return null;
+  const im = document.createElement('img');
+  im.className = cls; im.src = p.url; im.alt = p.title; im.title = `${p.title} (click to see it bigger)`;
+  im.addEventListener('click', (e) => { e.stopPropagation(); showPic(id); });
+  return im;
+}
+function showPic(id) {
+  const p = pics.get(id);
+  if (!p) return;
+  const box = document.createElement('div');
+  box.className = 'lightbox'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', p.title); box.tabIndex = -1;
+  const im = document.createElement('img'); im.src = p.url; im.alt = p.title;
+  const cap = document.createElement('div'); cap.className = 'lightcap'; cap.textContent = `${p.title} · click anywhere or press Esc to close`;
+  box.append(im, cap);
+  const close = () => { box.remove(); document.removeEventListener('keydown', esc); };
+  const esc = (e) => { if (e.key === 'Escape') close(); };
+  box.addEventListener('click', close);
+  document.addEventListener('keydown', esc);
+  document.body.append(box);
+  box.focus();
+}
+
+function log(icon, text, o) {
   if (/^Learned: /.test(text)) toast('📚 New skill learned');
   else if (/^Guessing/.test(text)) toast('🎯 Taking an educated guess', 'info');
   else if (/^That guess was wrong/.test(text)) toast('🎯 Guess missed: Spider noted it', 'warn');
   else if (/^\d+ skills added: /.test(text)) toast('📚 ' + text.split(':')[0]);
   const t = new Date();
-  state.log.push({ icon, text, at: t.toISOString() });
+  const pic = o && o.pic && keepPic(o.pic) ? o.pic.id : '';         // 6.5.5: a picture with it (the AI's page)
+  state.log.push(Object.assign({ icon, text, at: t.toISOString() }, pic ? { pic } : {}));
   if (state.log.length > 300) state.log.shift();
   const li = document.createElement('li');
   const i = document.createElement('span'); i.className = 'i'; i.textContent = icon;
   const x = document.createElement('span'); x.textContent = text;
   const tm = document.createElement('span'); tm.className = 'tm'; tm.textContent = t.toTimeString().slice(0, 5);
+  if (pic) { const im = picImg(pic, 'logpic'); if (im) x.append(im); }
   li.append(i, x, tm);
   const ol = $('#log');
   ol.append(li);
@@ -497,7 +532,12 @@ function movesBoard() {
 function movesShown() { return movesView ? movesView.log : movesLog; }
 function movesInfo() {
   const box = $('#mv_info');
-  if (box) box.textContent = movesPick === null || movesPick === undefined ? MOVES_HELP : movesShown().explain(movesPick);
+  if (!box) return;
+  box.textContent = movesPick === null || movesPick === undefined ? MOVES_HELP : movesShown().explain(movesPick);
+  // 6.5.5: at AI, the newest picture of an AI's page when its reader saw nothing, this task
+  const id = movesPick === 'ai' && movesShown().sawPic ? movesShown().sawPic() : '';
+  const im = id ? picImg(id, 'mvpic') : null;
+  if (im) box.append(im);
 }
 // 6.5.1: the light (what Spider does now, for how long: never needs anything to move) and the film button.
 function movesLight() {
@@ -2384,6 +2424,7 @@ window.spider = {
   moves: () => movesState(),                               // Spider at work (6.5)
   movesFilm: (o) => movesFilm(o),                          // 6.5.1: the film of the last task
   movesList: (n = 80) => movesLog.snapshot(n),
+  pics: () => [...pics.entries()].map(([id, p]) => ({ id, title: p.title, size: p.url.length, jpeg: p.url.startsWith('data:image/jpeg;base64,/9j/') })),   // 6.5.5
   webView: () => webView,
   webMemory: {                                              // 6.3: what Spider remembers of each site (codes, never words)
     index: () => WM.memoryIndex(chrome.storage.local),

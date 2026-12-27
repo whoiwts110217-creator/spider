@@ -32,6 +32,7 @@ import { resolveControl, targetFrom } from './semantic-controls.js';
 import * as P from './policy.js';
 import { debug } from './debug.js';
 import { makeMove, stationOfRoute } from './moves.js';
+import { sawWords, sawBrief } from './saw.js';
 import { CHANNELS as FROM_AFAR } from './remote.js';
 
 const MODE_WORD = { ask: 'Question', research: 'Research', crawl: 'Read site', do: 'Task' };   // (6.5: the start and end moves)
@@ -286,7 +287,20 @@ export class Engine {
       quick: this.settings.quickFinish !== false,                      // Settings, AI brain: take a complete answer at once
       quickPage: this.settings.quickSettle !== false,                  // Settings, Limits and speed: quick page check
       stuck: (Number(this.settings.stuckSecs) || 45) * 1000,          // Settings, Advanced
+      readerMissed: this.settings.readerMissed || 'say',              // 6.5.5 Settings, AI brain: "When the reader sees nothing"
     };
+  }
+
+  // 6.5.5: an AI's reader saw nothing (lib/saw.js). Say what the AI's page showed, with its picture (the panel keeps the
+  // newest few, nothing is saved or sent), and give the short form a move carries, so "Spider at work" marks the AI.
+  sawSay(label, saw) {
+    if (!saw) return null;
+    const pic = saw.pic && saw.pic.b64 ? `saw-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}` : '';
+    try {
+      this.ui.log('🔍', sawWords(label, saw), pic ? { pic: { id: pic, b64: saw.pic.b64, mime: saw.pic.mime || 'image/jpeg', title: `${label}: the AI's page when the reader saw nothing` } } : undefined);
+    } catch (e) { /* the log is only words */ }
+    debug('ai', 'saw-nothing', { ai: label, chars: saw.chars, where: saw.where || '-', used: !!saw.used, picture: !!pic, why: saw.why || '' }, 0);
+    return sawBrief(saw, pic);
   }
 
   async closeWindow() {
@@ -489,12 +503,16 @@ export class Engine {
       ctx.image = null;                       // a picture goes with one message only
       if (r.status === 'OK') {
         const name = ctx.chat.label();
+        ctx.sawBrief = r.saw ? this.sawSay(name, r.saw) : null;    // 6.5.5: taken from where the reader does not look ("Use it")
         if (r.notes && r.notes.length) this.ui.log('ℹ', `${name}: ${r.notes.join('; ')}`);
         if (r.sentBy && !['button', 'enter', 'local'].includes(r.sentBy)) this.ui.log('ℹ', `${name} only took the message on a later try (${r.sentBy}).`);
         if (r.stuckBusy) this.ui.log('ℹ', `${name}'s "still writing" sign never went away, so Spider took the answer once it stopped changing.`);
         return r.text;
       }
       this.ui.log('⚠', `${ctx.chat.label()}: ${r.error || r.status}`);
+      // 6.5.5: no answer from this AI, drawn at its own thread (before, its question stayed lit until the task ended),
+      // with what the page showed when the reader saw nothing
+      this.move('ai', 'noanswer', `${ctx.chat.label()}: ${r.error || r.status}`, { who: ctx.chat.label(), saw: r.saw ? this.sawSay(ctx.chat.label(), r.saw) : null });
       if (r.status === 'NEEDS_YOU') {
         // A notice that may mean agreeing to something: only you click that.
         await ctx.chat.show();
@@ -765,7 +783,7 @@ export class Engine {
         await this.silk.append('SPIDER', 'INTENT', `STEP ${sid} PROPOSE ${clean(desc, 200)}${action.why ? ' :: ' + clean(action.why, 150) : ''}`);
         this.ui.log('→', desc + (action.why ? ' - ' + action.why : ''));
         this.signal({ next: desc, route: B.routeOf(action.action) });       // where it goes, before it runs
-        if (from === 'ai') this.move('ai', 'answer', `${ctx.chat ? ctx.chat.label() : 'The AI'}: ${desc}`, { who: ctx.chat ? ctx.chat.label() : '' });
+        if (from === 'ai') { this.move('ai', 'answer', `${ctx.chat ? ctx.chat.label() : 'The AI'}: ${desc}`, { who: ctx.chat ? ctx.chat.label() : '', saw: ctx.sawBrief || null }); ctx.sawBrief = null; }
         else if (from === 'skill') this.move('tools', 'replay', `A learned step: ${desc}`);
         else if (from === 'own') this.move('', 'own', `Spider's own brain: ${desc}`);   // 6.5.2: no AI asked, and you see it
         if (ctx.aiGuess && action.action !== 'done') {

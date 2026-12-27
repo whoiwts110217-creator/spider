@@ -377,15 +377,19 @@ export class AIChat {
       // or Spider may take an answer from where the reader does not look ("Use it"): look there now and then. The same
       // new text for a moment is what the AI wrote. Without the site's own "done", only a whole answer ends the wait
       // early, so a slow thinker's "Thinking..." is never taken for its answer, nor cut off.
-      if (deep && !text && !busy && Date.now() - t0 >= 3000 && Date.now() - peekAt >= (useDeep ? 1000 : 2000) &&
-          (sawBusy ? Date.now() - lastBusy >= 1500 : useDeep)) {
+      if (deep && !text && !busy && Date.now() - peekAt >= (useDeep ? (sawBusy ? 500 : 1000) : 2000) &&
+          (sawBusy ? Date.now() - lastBusy >= (useDeep ? 500 : 1500) : useDeep && Date.now() - t0 >= 3000)) {
         peekAt = Date.now();
         const seen = await this.lookDeeper(prompt, body0);
         if (!seen.text || seen.text !== peekText) { peekText = seen.text; peekSince = Date.now(); }
         else {
+          // a whole step the site has said it finished is taken as soon as it holds still (as the quick finish does);
+          // anything else must hold still for the stable time
           const whole = useDeep && sawWhole(seen.text, opts.complete);
-          if (Date.now() - peekSince >= (whole && typeof opts.complete === 'function' ? 900 : Math.max(stableNeed, 2000)) && (whole || sawBusy)) {
-            return this.sawNothing(fp, seen, opts, t0, method, `the site stopped writing ${Math.round((Date.now() - lastBusy) / 1000)}s ago`);
+          const need = whole && typeof opts.complete === 'function' ? (sawBusy ? 400 : 900) : Math.max(stableNeed, 2000);
+          if (Date.now() - peekSince >= need && (whole || sawBusy)) {
+            return this.sawNothing(fp, seen, opts, t0, { method, sentBy, notes }, sawBusy ? `the site stopped writing ${Math.round((Date.now() - lastBusy) / 1000)}s ago`
+              : `a whole answer held still ${Math.round((Date.now() - peekSince) / 100) / 10}s`);
           }
         }
       }
@@ -393,12 +397,12 @@ export class AIChat {
         const secs = Math.round((Date.now() - t0) / 1000);
         await silk.append('SPIDER', 'RESULT', `AMBIGUOUS fp=${fp} ai=${this.name} no answer started in ${secs}s; not resent`);
         const out = { status: 'AMBIGUOUS', fp, text: '', method, error: `${this.label()} did not start answering in ${secs}s` };
-        return deep ? this.sawNothing(fp, await this.lookDeeper(prompt, body0), opts, t0, method, `no answer started in ${secs}s`, out) : out;
+        return deep ? this.sawNothing(fp, await this.lookDeeper(prompt, body0), opts, t0, { method, sentBy, notes }, `no answer started in ${secs}s`, out) : out;
       }
       if (Date.now() - t0 > timeoutMs) {
         await silk.append('SPIDER', 'RESULT', `AMBIGUOUS fp=${fp} ai=${this.name} timeout after ${Math.round(timeoutMs / 1000)}s, partial ${last.length} chars; not resent`);
         const out = { status: 'AMBIGUOUS', fp, text: last, method, error: `${this.label()} took too long` };
-        return deep && !last ? this.sawNothing(fp, await this.lookDeeper(prompt, body0), opts, t0, method, `no text in ${Math.round(timeoutMs / 1000)}s`, out) : out;
+        return deep && !last ? this.sawNothing(fp, await this.lookDeeper(prompt, body0), opts, t0, { method, sentBy, notes }, `no text in ${Math.round(timeoutMs / 1000)}s`, out) : out;
       }
       // look more often once the answer is coming, or all along with the quick check on
       await sleep(quick && (started || this.env.quickPage !== false) ? Math.min(this.env.poll, quick && started && sawBusy ? 150 : 250) : this.env.poll);
@@ -433,7 +437,8 @@ export class AIChat {
   // not look (never the text itself), and either take that text as the answer ("Use it", when it reads as a whole
   // answer) or end as before: AMBIGUOUS, not sent again, with what was seen for the log, the board and the picture.
   // `out`: the result the wait already wrote in the ledger (no answer started, or no text by the longest wait).
-  async sawNothing(fp, seen, opts, t0, method, why, out = null) {
+  async sawNothing(fp, seen, opts, t0, how, why, out = null) {
+    const { method, sentBy, notes } = how;
     const { silk } = this.env;
     const secs = Math.round((Date.now() - t0) / 1000);
     const pic = await this.picture();
@@ -445,10 +450,11 @@ export class AIChat {
       const sha = (await sha256hex(seen.text)).slice(0, 16);
       await silk.append('SPIDER', 'RESULT', `GOT fp=${fp} ai=${this.name} chars=${seen.text.length} sha=${sha} secs=${secs} via=deep-${seen.where}` +
         ` (the reader saw nothing: ${why}; Keeper's setting readerMissed=use)`);
-      return { status: 'OK', fp, text: seen.text, method: 'deep-' + seen.where, sentBy: 'button', secs, saw, notes: [] };
+      return { status: 'OK', fp, text: seen.text, method: 'deep-' + seen.where, sentBy, secs, saw, notes };
     }
-    await silk.append('SPIDER', 'SYSTEM', `SAW fp=${fp} ai=${this.name} reader saw nothing (${why}): the page shows ${seen.chars} new chars` +
-      `${seen.where ? ' ' + seen.where : ''}${seen.places > 1 ? ` in ${seen.places} places` : ''}${seen.other ? `; ${seen.other} frame(s) from another site` : ''}; picture=${pic ? 'yes' : 'no'}`);
+    const at = { shadow: ' in a shadow root', frame: ' in a frame', page: ' on the page, away from the message' }[seen.where] || '';
+    await silk.append('SPIDER', 'SYSTEM', `SAW fp=${fp} ai=${this.name} reader saw nothing (${why}): the page shows ${seen.chars} new chars${at}` +
+      `${seen.places > 1 ? ` (new text in ${seen.places} places)` : ''}${seen.other ? `; ${seen.other} frame(s) from another site` : ''}; picture=${pic ? 'yes' : 'no'}`);
     if (out) return Object.assign(out, { saw });
     await silk.append('SPIDER', 'RESULT', `AMBIGUOUS fp=${fp} ai=${this.name} reader saw nothing ${secs}s after sending, ${why}; not resent`);
     return { status: 'AMBIGUOUS', fp, text: '', method, saw,

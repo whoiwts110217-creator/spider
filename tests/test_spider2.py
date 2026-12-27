@@ -119,6 +119,7 @@ LAB_BLOCKS = {
     "test_98ze_the_page_spider_walks_like_a_spider_and_in_time": ["UI-CRAWL"],
     "test_98zf_read_site_looks_for_words_on_every_page": ["UI-FIND", "UI-WEB", "UI-SPHERE"],
     "test_98zg_the_page_spider_says_it_waits_at_every_speed_and_size_and_with_less_motion": ["UI-CRAWL", "BR-CARD"],
+    "test_98zh_an_answer_the_reader_cannot_see_is_looked_for_with_a_picture": ["AI-SAW", "AI-FAILOVER", "UI-MOVES"],
 }
 
 CHROME = shutil.which("google-chrome") or shutil.which("chromium") or find_browser()
@@ -1246,7 +1247,8 @@ class Spider2(unittest.TestCase):
                   "UI-WEB",                                                                                             # 6.2
                   "UI-CHANGES", "SCH-SITE",                                                                             # 6.3
                   "AG-READERS",                                                                                         # 6.4
-                  "UI-MOVES"):                                                                                          # 6.5
+                  "UI-MOVES",                                                                                           # 6.5
+                  "BR-FIND", "UI-FIND", "AI-SAW"):              # 6.5.5 (the page's Find test runs again: in 6.5.4 it shared a name)
             self.assertIn(b, passed)
         desk = [x for x in r["records"] if x["block"].startswith("DK-") and x["block"] != "DK-NOTE"]
         self.assertTrue(desk and all(x["pass"] is None for x in desk), "off Windows the desktop pieces are 'not testable here', not passed")
@@ -4802,6 +4804,80 @@ return true;
                 H.wait_idle()
         finally:
             H.reset_settings()
+
+    def test_98zh_an_answer_the_reader_cannot_see_is_looked_for_with_a_picture(self):
+        # 6.5.5: an AI website that draws its answer inside a shadow root. The browser's innerText, which Spider's reader
+        # uses, leaves it out: before 6.5.5 Spider waited the whole longest wait for 0 characters (240 s as it ships).
+        def run(ai, how, timeout):
+            H.settings(ais=[ai, "planner"], brain=ai, learn=False, replay=False, readerMissed=how, answerTimeout=timeout)
+            n0 = len(H.silk_lines())
+            since = H.js("new Date().toISOString()")          # the panel keeps its last 300 log lines: pick by time
+            self.work("/store")
+            t0 = time.time()
+            H.go("do", "Find the price of the blue widget")
+            H.wait_card("approve", timeout=timeout + 60)
+            first = time.time() - t0
+            H.press("Allow + trust this task")
+            st = H.wait(lambda s: s["result"] is not None, 90, "result")
+            self.assertIn("$19", st["result"]["text"])
+            text = "\n".join(H.silk_lines()[n0:])
+            saw = [l for l in H.js("window.spider.state()")["log"] if l["icon"] == "🔍" and l["at"] >= since]
+            return first, text, saw
+
+        try:
+            # 1. As Spider ships ("Say so"): the site stops writing, Spider looks deeper at once, says how much the page
+            #    shows and where, with a picture, marks the AI on the board, and the next AI does the task.
+            first, text, saw = run("shadow", "say", 120)
+            self.assertLess(first, 40, "no longer the whole wait (120 s here)")
+            self.assertRegex(text, r"SAW fp=[0-9a-f]{16} ai=shadow reader saw nothing \(the site stopped writing \d+s ago\): the page shows \d+ new chars in a shadow root; picture=yes")
+            self.assertRegex(text, r"AMBIGUOUS fp=[0-9a-f]{16} ai=shadow reader saw nothing \d+s after sending, the site stopped writing \d+s ago; not resent")
+            self.assertIn("BRAIN now planner", text)
+            self.assertNotRegex(text, r"SAW [^\n]*action", "the ledger says how much, never the page's text")
+            self.assertEqual(len(saw), 1, saw)
+            self.assertRegex(saw[0]["text"], r'^Shadow: the reader saw nothing, but the page shows \d+ new characters inside a part of the page the reader does not look into \(a shadow root\): "[^"]*\{"action":')
+            pics = {p["id"]: p for p in H.js("window.spider.pics()")}
+            self.assertTrue(pics[saw[0]["pic"]]["jpeg"])
+            self.assertGreater(pics[saw[0]["pic"]]["size"], 5000)
+            # the picture in the log line, bigger on a click, gone on the next
+            self.assertTrue(H.js("!!document.querySelector('#log li:last-of-type img.logpic, #log li img.logpic')"))
+            H.js("[...document.querySelectorAll('#log li img.logpic')].pop().click(); true")
+            self.assertTrue(H.js("!!document.querySelector('.lightbox img')"))
+            H.js("document.querySelector('.lightbox').click(); true")
+            self.assertFalse(H.js("!!document.querySelector('.lightbox')"))
+            # the board: "no answer" from Shadow with the eye, the words at AI and the picture under them
+            mv = [m for m in H.js("window.spider.movesList(300)") if m.get("saw")]
+            self.assertEqual([(m["act"], m["who"], m["saw"]["where"], m["saw"]["used"], m["saw"]["pic"]) for m in mv[-1:]],
+                             [("noanswer", "Shadow", "shadow", False, saw[0]["pic"])])
+            M = H.js("window.spider.moves()")
+            self.assertRegex(M["log"]["sawLine"], r"^The reader saw nothing 1× this task \(Shadow: \d+ new characters in a shadow root, not taken, with a picture\)\.$")
+            self.assertIn("Shadow:noanswer", M["log"]["whos"]["ai"])
+            H.js("document.querySelector('#moves').scrollIntoView(); true")
+            time.sleep(0.4)
+            H.js("(() => { const c = document.querySelector('#mv_canvas'), b = c.getBoundingClientRect(), p = window.spider.moves().stations.ai;"
+                 " c.dispatchEvent(new MouseEvent('click', { clientX: b.left + p.x, clientY: b.top + p.y, bubbles: true })); return true; })()")
+            M = H.js("window.spider.moves()")
+            self.assertEqual(M["pick"], "ai")
+            self.assertIn("The reader saw nothing 1× this task", M["info"])
+            self.assertTrue(H.js("!!document.querySelector('#mv_info img.mvpic')"))
+
+            # 2. "Use it": the answer is taken from a web component's closed shadow root, and no other AI is needed
+            first, text, saw = run("closed", "use", 120)
+            self.assertLess(first, 30)
+            self.assertRegex(text, r"GOT fp=[0-9a-f]{16} ai=closed chars=\d+ sha=[0-9a-f]{16} secs=\d+ via=deep-shadow \(the reader saw nothing: the site stopped writing \d+s ago; Keeper's setting readerMissed=use\)")
+            self.assertNotIn("BRAIN now", text)
+            self.assertNotIn("AMBIGUOUS", text)
+            self.assertTrue(saw and all(re.match(r"^Closed: the reader saw nothing, so Spider took the \d+ characters the page shows inside a part of the page the reader does not look into \(a shadow root\)", l["text"]) for l in saw), saw)
+            mv = [m for m in H.js("window.spider.movesList(300)") if m.get("saw")]
+            self.assertEqual((mv[-1]["act"], mv[-1]["who"], mv[-1]["saw"]["used"]), ("answer", "Closed", True))
+
+            # 3. "Don't look": the wait as before 6.5.5, with no look and no picture
+            first, text, saw = run("shadow", "off", 12)
+            self.assertGreaterEqual(first, 12)
+            self.assertRegex(text, r"AMBIGUOUS fp=[0-9a-f]{16} ai=shadow timeout after 12s, partial 0 chars; not resent")
+            self.assertNotIn("SAW fp=", text)
+            self.assertEqual(saw, [])
+        finally:
+            H.settings()
 
     def test_98w_every_window_spider_opens_fits_the_screen(self):
         """6.0: the swarm's windows, Spider's AI window and the panel's own window are cut to the screen

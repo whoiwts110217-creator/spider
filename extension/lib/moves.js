@@ -111,8 +111,18 @@ export function makeMove(station, act, text, o = {}) {
     loop: o.loop ? oneLine(o.loop, 30) : '',
     run: Math.max(0, Math.floor(Number(o.run) || 0)),
     of: Math.max(0, Math.floor(Number(o.of) || 0)),
+    saw: sawOf(o.saw),            // 6.5.5: the AI's reader saw nothing (how much the page showed, where, its picture's name)
   };
 }
+
+// 6.5.5: the short form of "the reader saw nothing" a move may carry (lib/saw.js sawBrief): never the page's text.
+const SAW_PLACES = new Set(['shadow', 'frame', 'page']);
+function sawOf(x) {
+  if (!x || typeof x !== 'object') return null;
+  return { chars: Math.max(0, Math.floor(Number(x.chars) || 0)), where: SAW_PLACES.has(x.where) ? x.where : '', used: x.used === true,
+    pic: x.pic ? oneLine(x.pic, 40) : '' };
+}
+const SAW_SAY = { shadow: 'in a shadow root', frame: 'in a frame', page: 'away from Spider\'s message' };
 
 // 6.5.3: a Boba loop's runs, each as it went (the ring around the AI station, the light between runs)
 export const RUN_WORD = { asking: 'asking Boba', working: 'working', done: 'done', failed: 'did not finish', stopped: 'stopped',
@@ -164,6 +174,7 @@ export class MoveLog {
     this.reused = 0;                // learned steps used again this task (no AI asked)
     this.keptFrom = new Map();      // 6.5.3: page (who) -> passages kept from it for the AIs, this task (Research)
     this.loop = null;               // 6.5.3: the Boba loop, kept across its runs' own tasks: { id, of, runs: [{ n, state, at }], ended, endAt }
+    this.saws = [];                 // 6.5.5: each time an AI's reader saw nothing, this task: { who, chars, where, used, pic, at }
   }
 
   // A new task: a fresh picture. A schedule that came due, a command from afar or Boba's answer just before it
@@ -175,7 +186,7 @@ export class MoveLog {
     this.per = new Map(); this.whos = new Map(); this.open = new Map(); this.stages = new Map();
     this.now = ''; this.nowMove = null; this.gate = false; this.gates = new Set(); this.paused = false; this.ended = null; this.stopping = false; this.lead = [];
     this.stopAt = 0; this.stopBy = ''; this.stopTook = null; this.guesses = { open: 0, right: 0, wrong: 0 }; this.reused = 0;
-    this.told = {}; this.keptFrom = new Map();
+    this.told = {}; this.keptFrom = new Map(); this.saws = [];
     if (!m.loop) this.loop = null;  // (a task that is not one of a loop's runs: the loop's picture goes)
     this.active = true;
     for (const x of lead) { this.tally(x); this.clock(x); }
@@ -183,6 +194,7 @@ export class MoveLog {
 
   tally(m) {
     this.task.count++;
+    if (m.saw) { this.saws.push(Object.assign({ who: m.who || '', at: m.at }, m.saw)); if (this.saws.length > 50) this.saws.shift(); }
     if (!m.station) return;
     const p = this.per.get(m.station) || { count: 0, last: null, ok: 0, bad: 0 };
     p.count++; p.last = m;
@@ -438,10 +450,25 @@ export class MoveLog {
     const keptWords = station === 'page' && keptN ? ` Passages kept for the AIs: ${keptN} from ${this.keptFrom.size} page${this.keptFrom.size === 1 ? '' : 's'} (${[...this.keptFrom.keys()].slice(0, 6).join(', ')}).` : '';
     const toolsWords = station === 'tools' ? this.toolsLine() : '';
     const loopWords = station === 'ai' && this.loop ? ' ' + this.loopLine() : '';
+    const sawWords = station === 'ai' && this.saws.length ? ' ' + this.sawLine() : '';
     const known = this.known.get(station);
     const has = known && known.length ? ` There ${known.length === 1 ? 'is' : 'are'} ${known.length}: ${known.join(', ')}.` : '';
     const lastWords = n ? `${n} move${n === 1 ? '' : 's'} this task; the last: ${last.text}${/[.!?)"]$/.test(last.text) ? '' : '.'}` : 'No move there this task.';
-    return `${S.word}: ${S.means}. ${lastWords}${time}${extra}${keptWords}${toolsWords}${loopWords}${toldWords}${has}`.replace(/\s+$/, '');
+    return `${S.word}: ${S.means}. ${lastWords}${time}${extra}${keptWords}${toolsWords}${loopWords}${sawWords}${toldWords}${has}`.replace(/\s+$/, '');
+  }
+
+  // 6.5.5: the times an AI's reader saw nothing this task, in words (the picture itself is in the panel's log).
+  sawLine() {
+    if (!this.saws.length) return '';
+    const one = (x) => `${x.who || 'an AI'}: ${x.used ? `took ${x.chars} characters ${SAW_SAY[x.where] || ''} (your setting)` : x.chars
+      ? `${x.chars} new characters ${SAW_SAY[x.where] || ''}, not taken` : 'no new text on its page either'}${x.pic ? ', with a picture' : ''}`;
+    return `The reader saw nothing ${this.saws.length}× this task (${this.saws.slice(-4).map(one).join('; ')}).`;
+  }
+
+  // 6.5.5: the newest picture of an AI's page when its reader saw nothing, this task (its name: the panel keeps it).
+  sawPic() {
+    for (let i = this.saws.length - 1; i >= 0; i--) if (this.saws[i].pic) return this.saws[i].pic;
+    return '';
   }
 
   // 6.5.3: the tools this task found and checked (Find tools), each by its own last move: ready, needs something,
@@ -467,7 +494,8 @@ export class MoveLog {
       acts: this.list.slice(-40).map((m) => (m.station || 'spider') + ':' + m.act), summary: this.summary(),
       light: this.light(), stages, stopTook: this.stopTook, guesses: Object.assign({}, this.guesses), reused: this.reused, whos,
       known: Object.fromEntries(this.known), told: JSON.parse(JSON.stringify(this.told)), keptFrom: Object.fromEntries(this.keptFrom),
-      loop: this.loop ? { id: this.loop.id, of: this.loop.of, ended: this.loop.ended, runs: this.loop.runs.map((r) => `${r.n}:${r.state}`), line: this.loopLine() } : null };
+      loop: this.loop ? { id: this.loop.id, of: this.loop.of, ended: this.loop.ended, runs: this.loop.runs.map((r) => `${r.n}:${r.state}`), line: this.loopLine() } : null,
+      saws: this.saws.map((x) => Object.assign({}, x)), sawLine: this.sawLine() };
   }
 }
 

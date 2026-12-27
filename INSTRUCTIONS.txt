@@ -912,8 +912,8 @@ S29. (6.5) Click Do it and type a small task on a page you know, such as  Open e
     Settings, Look and feel: switch "Spider at work: a picture of every move" off: the picture
     goes. Switch it back on.
 S30. Click "Prove it on this PC" once more (it now also proves the 5.0, 5.2, 6.0, 6.1, 6.2, 6.3,
-    6.4, 6.5, 6.5.1 and 6.5.4 pieces; 6.5.2 and 6.5.3 add no new piece), then click "Report a problem",
-    type "6.5.4 checks", and send me the file (or tell me which step did not do what it says).
+    6.4, 6.5, 6.5.1, 6.5.4 and 6.5.5 pieces; 6.5.2 and 6.5.3 add no new piece), then click "Report a
+    problem", type "6.5.5 checks", and send me the file (or tell me which step did not do what it says).
 S31. (6.5.1) Do S29's task again and keep SPHERE open next to the panel. When the card asks for your
     yes, look at the line above "Spider at work" in both: "Waiting for you · 12 s", and the seconds
     count up while nothing moves. Click Allow until it is done: the line says "Done in ... s". Click
@@ -970,6 +970,17 @@ S34. (6.5.4) The page spider, natural, and Look for:
        result says "Found on ... of ... pages", each page with the words around it, the word marked
        «like this»; those pages sparkle on the web (and on SPHERE), and "Save text file" starts with
        LOOKED FOR. Then a word that is on none: "Read ... pages: not found".
+
+S35. (6.5.5) When the reader sees nothing:
+    a. Settings, AI brain, "When the reader sees nothing": three choices; leave it on "Say so, with a
+       picture of the AI's page" (as Spider ships).
+    b. "Prove it on this PC" (S30) includes the check "When the reader sees nothing": a test AI that
+       answers where Spider's reader cannot see. It passes when Spider says so within a few seconds,
+       with a picture, and, with "Use it", takes the answer.
+    c. If one of your AIs ever answers where Spider's reader cannot see, the log has a line with 🔍
+       that says how many characters the page shows and where, with a small picture of the AI's page:
+       click it to see it bigger, click again to close it. On Spider at work, AI has an eye; click AI
+       for the same words and picture. The next AI takes over at once, instead of after 4 minutes.
 
 PART 11 - CONTROL SPIDER FROM YOUR PHONE (6.0, once, 5 minutes)
 ----------------------------------------------------------------

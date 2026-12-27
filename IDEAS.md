@@ -361,7 +361,7 @@ value and its effect instead, and never lowers it.
 239. No unwanted account interactions during a long run. *D19 P15* ✅ (approvals; money and delete always ask)
 240. A safe failure: every failure ends with what was done, what was not, and what to try. *D19 P15* ✅ 5.x (result card)
 241. Time each stage separately: send confirmed, first response, completion detected, approval, helper run, verification. *FX, SH* 🟡 6.5.1 (the stage clock: each answer timed, out to a station and back, per station on average, the last and the longest; send, first response and completion apart 🔜)
-242. Check whether a response was visible in the browser while the reader reported nothing (the 240-second zero-character case). *FX, SH, OD* 🔜 6.5.5 (a "reader saw nothing" alarm with a picture)
+242. Check whether a response was visible in the browser while the reader reported nothing (the 240-second zero-character case). *FX, SH, OD* ✅ 6.5.5 (Spider looks where the reader does not: shadow roots, open and closed, and same-site frames; says how much and where, with a picture of the AI's page and an eye at AI; setting "When the reader sees nothing": say so, use it, or don't look)
 243. Trace the four-minute Windows Storage delay to its stage. *OD, SH* 🖥 HP (the stage clock above makes it visible)
 244. A reliability page: last 50 jobs, pass rate, slowest stage, most common failure. *D19 P15, P16* 🔜 9.5
 

@@ -81,7 +81,8 @@ export const Loop = {
       for (let attempt = 1; attempt <= 2; attempt++) {
         this.check();
         const r = await chat.send(msg);
-        if (r.status !== 'OK') throw new Error(`Boba did not answer (${r.error || r.status})`);
+        const saw = r.saw && this.sawSay ? this.sawSay('Boba', r.saw) : null;      // 6.5.5: the reader saw nothing on Boba's page
+        if (r.status !== 'OK') throw Object.assign(new Error(`Boba did not answer (${r.error || r.status})`), { saw });
         lastText = r.text;
         const p = B.parseBoba(r.text);
         if (p) return p;
@@ -138,7 +139,12 @@ export const Loop = {
         await this.holdIfPaused(); this.check();
         const lr = { loop: lid, run: n, of: runs };            // 6.5.3: each run drawn as a part of the loop's ring
         this.move?.('ai', 'ask', `Run ${n}: asked Boba for the next task`, Object.assign({ who: 'Boba' }, lr));
-        const reply = await this.checkInWithBoba(boba, { project, note, prev: n === 1 ? prev : null, last, n, runs, page, rules: this.rulesForBoba() });
+        let reply;
+        try { reply = await this.checkInWithBoba(boba, { project, note, prev: n === 1 ? prev : null, last, n, runs, page, rules: this.rulesForBoba() }); }
+        catch (e) {                                            // 6.5.5: Boba gave no answer: this run's part of the ring says so at once
+          if (!(e instanceof StopError)) this.move?.('ai', 'noanswer', `Boba: ${B.oneLine(String((e && e.message) || e), 160)}`, Object.assign({ who: 'Boba', saw: (e && e.saw) || null }, lr));
+          throw e;
+        }
         this.move?.('ai', reply && (reply.task || reply.none) ? 'answer' : 'noanswer', reply && reply.none ? `Boba: nothing to do right now${reply.reason ? ' (' + B.oneLine(reply.reason, 80) + ')' : ''}`
           : reply && reply.task ? `Boba: ${B.oneLine(reply.task, 160)}` : 'Boba gave no task', Object.assign({ who: 'Boba', status: reply && reply.none ? 'NONE' : '', color: reply && reply.none ? GREY : '' }, lr));
         await this.holdIfPaused(); this.check();

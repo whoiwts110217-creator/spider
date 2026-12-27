@@ -232,7 +232,7 @@ export const Swarm = {
     const mine = () => this.cardOn && this.cardOn.n === row.n;
     return {
       status: (text) => { row.words = text; this.showSwarm(); },
-      log: (icon, text) => main.log(icon, `${tag} ${text}`),
+      log: (icon, text, o) => main.log(icon, `${tag} ${text}`, o),        // (6.5.5: a picture with it)
       clearWaiting: () => {                       // the page's own card was answered: this one goes
         if (mine()) { const job = this.cardOn; main.clearWaiting(); this.endCard(job, job.stopValue); }
         this.cards = this.cards.filter((j) => { if (j.n !== row.n) return true; this.endCard(j, j.stopValue); return false; });

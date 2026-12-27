@@ -530,6 +530,15 @@ function submit() {
   const a = document.createElement('div');
   a.setAttribute('%%ATTR%%', '%%ATTRVAL%%'); a.className = '%%CLS%%';
   logEl.appendChild(a);
+  // 6.5.5: an AI site that draws its answer inside a shadow root: the answer's own (open), or a web component's in it
+  // (closed, as pages do). The browser's innerText, which Spider's reader uses, leaves both out: the reader sees nothing.
+  let out = a;
+  if (QUIRK === 'shadow') {
+    out = document.createElement('div'); out.className = 'inner'; a.attachShadow({mode: 'open'}).appendChild(out);
+  } else if (QUIRK === 'closed') {
+    const host = document.createElement('ai-answer'); a.appendChild(host);
+    out = document.createElement('div'); out.className = 'inner'; host.attachShadow({mode: 'closed'}).appendChild(out);
+  }
   stopBtn.classList.remove('hidden');
   if (MODE === 'hang') return;
   let base = ANSWERS['%%KEY%%'];
@@ -542,7 +551,7 @@ function submit() {
   const words = base.split(' '); let i = 0;
   setTimeout(() => {
     const t = setInterval(() => {
-      a.innerText += (i ? ' ' : '') + words[i++];
+      out.innerText += (i ? ' ' : '') + words[i++];
       if (i >= words.length) { clearInterval(t); if (QUIRK !== 'sticky') stopBtn.classList.add('hidden'); }
     }, WORD);
   }, FIRST);
@@ -570,6 +579,9 @@ KINDS = {
     "/ai/picky": dict(NAME="Picky", INPUT=TEXTAREA, MODE="planner", KEY="a", ATTR="data-message-author-role", ATTRVAL="assistant", CLS="msg", QUIRK="trusted"),
     "/ai/notice": dict(NAME="Notice", INPUT=EDITABLE, MODE="planner", KEY="a", ATTR="data-message-author-role", ATTRVAL="assistant", CLS="msg", QUIRK="notice"),
     "/ai/sticky": dict(NAME="Sticky", INPUT=TEXTAREA, MODE="planner", KEY="a", ATTR="data-message-author-role", ATTRVAL="assistant", CLS="msg", QUIRK="sticky"),
+    # 6.5.5: answers the reader cannot see (inside the answer's own shadow root, open or closed)
+    "/ai/shadow": dict(NAME="Shadow", INPUT=TEXTAREA, MODE="planner", KEY="a", ATTR="data-message-author-role", ATTRVAL="assistant", CLS="msg", QUIRK="shadow"),
+    "/ai/closed": dict(NAME="Closed", INPUT=TEXTAREA, MODE="planner", KEY="a", ATTR="data-message-author-role", ATTRVAL="assistant", CLS="msg", QUIRK="closed"),
 }
 
 
@@ -670,6 +682,10 @@ ADAPTERS = {
     "notice": {"label": "Notice", "url": "{base}/ai/notice", "input": ["div[contenteditable='true']"], "send": ["button[data-testid='send-button']"],
                "answer": ["[data-message-author-role='assistant']"], "busy": ["button[data-testid='stop-button']"]},
     "sticky": {"label": "Sticky", "url": "{base}/ai/sticky", "input": ["textarea"], "send": ["button[data-testid='send-button']"],
+               "answer": ["[data-message-author-role='assistant']"], "busy": ["button[data-testid='stop-button']"]},
+    "shadow": {"label": "Shadow", "url": "{base}/ai/shadow", "input": ["textarea"], "send": ["button[data-testid='send-button']"],
+               "answer": ["[data-message-author-role='assistant']"], "busy": ["button[data-testid='stop-button']"]},
+    "closed": {"label": "Closed", "url": "{base}/ai/closed", "input": ["textarea"], "send": ["button[data-testid='send-button']"],
                "answer": ["[data-message-author-role='assistant']"], "busy": ["button[data-testid='stop-button']"]},
 }
 

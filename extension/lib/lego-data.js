@@ -193,7 +193,7 @@ export const FILES = [
   "path": "extension/lib/dom.js",
   "name": "dom.js",
   "layer": "hands",
-  "lines": 708,
+  "lines": 780,
   "role": "Spider's eyes and fingers inside a page, including open Shadow DOMs.",
   "snaps": [],
   "holds": [
@@ -209,6 +209,7 @@ export const FILES = [
    "BR-POPUP",
    "POL-SECRET",
    "VIS-LOOK",
+   "AI-SAW",
    "TL-SKILLMD",
    "FAST-SETTLE",
    "FAST-EXPECT",
@@ -252,7 +253,7 @@ export const FILES = [
   "path": "extension/lib/ai.js",
   "name": "ai.js",
   "layer": "brains",
-  "lines": 397,
+  "lines": 472,
   "role": "Talking to web AIs (ChatGPT, Claude, Gemini, Copilot, Perplexity, DeepSeek, Grok, Mistral, or any site described in adapters.json) in YOUR browser, with YOUR logins.",
   "snaps": [
    "extension/lib/debug.js",
@@ -271,6 +272,7 @@ export const FILES = [
   "bricks": [
    "AI-CHAT",
    "VIS-LOOK",
+   "AI-SAW",
    "AI-LOCAL",
    "FAST-QUICK"
   ]
@@ -363,7 +365,7 @@ export const FILES = [
   "path": "extension/lib/engine.js",
   "name": "engine.js",
   "layer": "engine",
-  "lines": 1481,
+  "lines": 1499,
   "role": "The Web: Spider's kernel, inside your browser.",
   "snaps": [
    "extension/lib/ai.js",
@@ -401,6 +403,7 @@ export const FILES = [
    "POL-CODEGATE",
    "VIS-LOOK",
    "AI-FAILOVER",
+   "AI-SAW",
    "AI-OWN",
    "AG-PLAN",
    "AG-VERIFY",
@@ -471,7 +474,7 @@ export const FILES = [
   "path": "extension/lib/engine-loop.js",
   "name": "engine-loop.js",
   "layer": "engine",
-  "lines": 234,
+  "lines": 240,
   "role": "A brick of the Engine: The Boba work loop: check in with Boba for the next task, run it with the chosen brain, report back, and keep going.",
   "snaps": [
    "extension/lib/ai.js",
@@ -492,7 +495,7 @@ export const FILES = [
   "path": "extension/lib/engine-research.js",
   "name": "engine-research.js",
   "layer": "engine",
-  "lines": 643,
+  "lines": 644,
   "role": "A brick of the Engine: Ask AIs, Research and Read a site: the same question to several AIs, web research with sources, reading one site politely (robots.txt), and checking which AIs are ready.",
   "snaps": [
    "extension/lib/brain.js",
@@ -839,7 +842,7 @@ export const FILES = [
   "path": "extension/lib/settings.js",
   "name": "settings.js",
   "layer": "controls",
-  "lines": 1050,
+  "lines": 1061,
   "role": "Every setting Spider has, in one place.",
   "snaps": [],
   "holds": [
@@ -1005,7 +1008,7 @@ export const FILES = [
   "path": "extension/lib/selftest.js",
   "name": "selftest.js",
   "layer": "proof",
-  "lines": 1308,
+  "lines": 1333,
   "role": "\"Prove it on this PC\".",
   "snaps": [
    "extension/lib/ai.js",
@@ -1035,7 +1038,7 @@ export const FILES = [
   "path": "extension/lib/blocks.js",
   "name": "blocks.js",
   "layer": "proof",
-  "lines": 235,
+  "lines": 239,
   "role": "MILLENNIUM: Spider's capabilities as pieces you can inspect.",
   "snaps": [],
   "holds": [
@@ -1074,7 +1077,7 @@ export const FILES = [
   "path": "helper/selftest_fixtures.py",
   "name": "selftest_fixtures.py",
   "layer": "proof",
-  "lines": 1026,
+  "lines": 1042,
   "role": "A tiny fake internet for testing Spider 2, served on 127.0.0.1 only: - websites: a shop with a newsletter form, a store with products, a members login page, a hostile page that tries to trick and auto-approve Spider, a l",
   "snaps": [],
   "holds": [
@@ -1247,7 +1250,7 @@ export const FILES = [
   "path": "extension/panel.js",
   "name": "panel.js",
   "layer": "views",
-  "lines": 2434,
+  "lines": 2475,
   "role": "The Spider panel: where you give jobs, say yes or no, and see everything Spider does.",
   "snaps": [
    "extension/lib/ai.js",
@@ -1284,6 +1287,7 @@ export const FILES = [
   "bricks": [
    "BR-TAB",
    "POL-APPROVE",
+   "AI-SAW",
    "AG-SWARM",
    "AG-MISSION",
    "AG-RECOVER",
@@ -1525,7 +1529,7 @@ export const FILES = [
   "path": "extension/lib/lego-data.js",
   "name": "lego-data.js",
   "layer": "views",
-  "lines": 1731,
+  "lines": 1735,
   "role": "Made by tools/make_lego.py from the real code.",
   "snaps": [],
   "holds": [

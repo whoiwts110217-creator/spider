@@ -95,7 +95,11 @@ export function movesLegend(el) {
   const modes = doc.createElement('span');                              // 6.5.3
   modes.className = 'mvmarks';
   modes.textContent = 'Research: a dot at Page for the search and for each site it reads; a green bead back from Page: passages kept from that page for the AIs · Find tools: a dot at Tools for each tool found (in the Tools colour until it is checked), green when everything it needs is on this PC, amber when it needs something first · Boba loop: a ring around AI, one part for each run (lit while it runs, green done, red did not finish, a bar across where STOP stopped it, grey Boba had nothing to do, faint still to come).';
-  el.append(marks, more, left, modes);
+  const saw = doc.createElement('span');                                // 6.5.5
+  saw.className = 'mvmarks';
+  saw.textContent = 'An eye at AI: an AI\'s reader saw nothing on its page (red and crossed out: Spider did not take what the page shows ' +
+    'where the reader does not look; green: it took it, as your setting says). Click AI for the words; the picture is in the log.';
+  el.append(marks, more, left, modes, saw);
 }
 
 // 6.5.1: the light, in words and colour (L from MoveLog.light or MovesView.light): what Spider does now and for
@@ -479,6 +483,15 @@ export class MovesView {
     }
     // a learned step used again this task: a gold star at Tools (6.5.1)
     if (id === 'tools' && log.reused > 0) star(ctx, p.x - r * 0.72, p.y - r * 0.72, this.big ? 6 : 4, GOLD);
+    // 6.5.5: an AI's reader saw nothing this task: an eye at AI, red and crossed out, or green when its text was taken
+    if (id === 'ai' && log.saws && log.saws.length) {
+      const sw = log.saws[log.saws.length - 1], col2 = stateColor(sw.used ? 'done' : 'error', c);
+      eye(ctx, p.x - r * 0.72, p.y - r * 0.72, this.big ? 7 : 4.6, col2, !sw.used);
+      if (this.big) {
+        ctx.font = '600 10px system-ui, sans-serif'; ctx.fillStyle = col2; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+        ctx.fillText(sw.used ? 'read deeper' : `saw nothing${log.saws.length > 1 ? ' ×' + log.saws.length : ''}`, p.x - r * 0.72 - 10, p.y - r * 0.72);
+      }
+    }
     // its name, and how many moves went there this task
     ctx.font = `${this.big ? 600 : 600} ${this.big ? 13 : 10}px system-ui, sans-serif`;
     ctx.textAlign = 'center';
@@ -598,6 +611,8 @@ export class MovesView {
       if (how === 'lit') { ctx.shadowColor = col; ctx.shadowBlur = big ? 10 : 6; }
       ctx.beginPath(); ctx.arc(x, y, (big ? 4 : 2.6) * (how === 'lit' ? 1.15 : 1), 0, TAU); ctx.fill();
       ctx.shadowBlur = 0;
+      // 6.5.5: this AI's reader saw nothing (its last move): its own small eye, beyond the dot
+      if (m && m.saw && !face) eye(ctx, x + Math.cos(a) * (big ? 11 : 7), y + Math.sin(a) * (big ? 11 : 7), big ? 4.5 : 3, stateColor(m.saw.used ? 'done' : 'error', c), !m.saw.used);
       if (big && !face) {                                   // its name, beyond the dot (the clock's face has none: a click lists them)
         ctx.font = '600 10px system-ui, sans-serif';
         ctx.fillStyle = hexA(ink, how === 'idle' ? 0.5 : 0.85);
@@ -640,6 +655,20 @@ export function satellite(m) {
 }
 
 // A small four-point star (the gold of a learned step used again).
+// 6.5.5: an eye (an AI's reader), crossed out when it saw nothing and nothing was taken.
+function eye(ctx, x, y, s, col, crossed) {
+  ctx.save();
+  ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = Math.max(1, s * 0.24); ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(x - s, y);
+  ctx.quadraticCurveTo(x, y - s * 0.95, x + s, y);
+  ctx.quadraticCurveTo(x, y + s * 0.95, x - s, y);
+  ctx.closePath(); ctx.stroke();
+  ctx.beginPath(); ctx.arc(x, y, s * 0.32, 0, TAU); ctx.fill();
+  if (crossed) { ctx.beginPath(); ctx.moveTo(x - s * 0.95, y + s * 0.8); ctx.lineTo(x + s * 0.95, y - s * 0.8); ctx.stroke(); }
+  ctx.restore();
+}
+
 function star(ctx, x, y, s, col) {
   ctx.save();
   ctx.fillStyle = col;

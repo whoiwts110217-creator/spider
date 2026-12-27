@@ -2,6 +2,46 @@
 
 **To install it, read INSTRUCTIONS.txt.** This file is for anyone looking under the hood.
 
+## What's new in Spider 6.5.5: every screen
+
+The owner wants to see everything Spider does, and the fixed waits gone. 6.5.5 starts with the wait that showed
+nothing at all.
+
+- **When the reader sees nothing, Spider says so, with a picture.** Some AI websites draw their answer inside a part
+  of the page that the browser's page text leaves out (a shadow root, or a frame). Spider's reader saw 0 characters
+  and waited out the whole longest wait ("timeout after 240s, partial 0 chars" as Spider ships), then went on to the
+  next AI.
+  - Now, once the site's own "still writing" sign has gone (or no answer started in time, or the longest wait ran
+    out), Spider looks deeper: inside shadow roots (open ones, and the closed ones of web components) and inside
+    frames from the same site. It keeps only text that is new since Spider sent, and leaves out Spider's own message.
+  - It takes a picture of the AI's page, kept in the panel only (nothing leaves the PC), and the log says how many
+    new characters the page shows and where, with their first words and the picture. Click the picture to see it
+    bigger.
+  - On Spider at work, an eye at AI: red and crossed out when Spider did not use that text, green when it did. The AI
+    station's words say "The reader saw nothing 1× this task (…)", with the picture under them.
+  - The silk ledger says how much and where, never the page's words: "SAW fp=… reader saw nothing (the site stopped
+    writing 5s ago): the page shows 67 new chars in a shadow root; picture=yes".
+  - In the lab, a test AI that answers inside a shadow root: the next AI took over after LAB-PENDING s instead of
+    the whole wait (120 s in that test).
+- **A new setting, "When the reader sees nothing"** (Settings, AI brain; `readerMissed`):
+  - "Say so, with a picture of the AI's page" (as Spider ships). Spider does not use that text. It goes on as when an
+    AI does not answer: the next AI takes over with the full picture, and nothing is sent twice.
+  - "Use the text the page shows there, when it reads as a whole answer". Spider uses it as the answer; the ledger's
+    GOT line says via=deep-shadow and names the setting. In the lab, the answer was taken from a web component's
+    closed shadow root in 4 to 5 s.
+  - "Don't look": the wait as before 6.5.5.
+  - It is a new choice, not a new limit. As it ships, Spider only looks and says so, and it stops waiting early only
+    where the reader could not have read an answer.
+- **The page's Find test runs again in "Prove it on this PC".** 6.5.4 gave its new Look for check the name of the
+  older "Find words anywhere on the page" check. A second check of the same name hides the first, so in 6.5.4 the
+  older check did not run, and its piece (BR-FIND) was credited with the Look for result. The lab's own test of that
+  piece (test_21) still ran and passed. The Look for check is now called `lookfor`, and a new Node test fails if two
+  self-test checks ever share a name (it fails on 6.5.4's file).
+- **New on the Lego map:** AI-SAW (when the reader sees nothing). New self-test check: `saw`. The helper's lab pages
+  gain two test AIs, /ai/shadow and /ai/closed; they come with the zip as always.
+- **Nothing removed, no new limits:** one new setting (207 settings), whose default only looks and says so; no other
+  setting, choice, default or range changed. `node tests/test_promises.mjs` passes.
+
 ## What's new in Spider 6.5.4: the page spider, natural
 
 The owner watched the page spider move, click and draw its web. They liked the web on each click and the climb

@@ -15,6 +15,10 @@
   "pageSpiderAhead": {
    "kind": "choice",
    "why": "6.5.2: the page spider walks to the next step's thing while the page settles, so it no longer slows Spider down (the 6.5.1 fit check measured about 1 second more per two-step task). A switch for how it looks, on by default; nothing is clicked or typed early."
+  },
+  "readerMissed": {
+   "kind": "choice",
+   "why": "6.5.5: an AI website that draws its answer where the reader does not look (a shadow root, a frame) made Spider wait the whole longest wait for 0 characters. Spider now looks there, takes a picture of the AI's page and says so; \"Use it\" takes the text as the answer when it reads as a whole one, and \"Don't look\" keeps the old wait. As it ships it only reports, so no answer is taken that was not taken before."
   }
  },
  "defaults": {

@@ -104,7 +104,8 @@ export const Research = {
         if (pick === 'again') r = await chat.send(prompt);
       }
       this.ui.log(r.status === 'OK' ? '✓' : '⚠', `${chat.label()}: ${r.status === 'OK' ? `answered (${r.text.length} characters)` : (r.error || r.status)}`);
-      this.move?.('ai', r.status === 'OK' ? 'answer' : 'noanswer', `${chat.label()}: ${r.status === 'OK' ? `answered (${r.text.length} characters)` : (r.error || r.status)}`, { who: chat.label() });
+      const saw = r.saw && this.sawSay ? this.sawSay(chat.label(), r.saw) : null;     // 6.5.5: what the page showed when the reader saw nothing
+      this.move?.('ai', r.status === 'OK' ? 'answer' : 'noanswer', `${chat.label()}: ${r.status === 'OK' ? `answered (${r.text.length} characters)` : (r.error || r.status)}`, { who: chat.label(), saw });
       return Object.assign({ ai: name, label: chat.label() }, r);
     } finally {
       await chat.release();
