@@ -204,7 +204,7 @@ The tests that prove each piece works, and the rules that turn results into colo
 - `extension/lib/proof.js` (70 lines): 6.6.1 "Proof you can hold": each piece traced to its code and to what proves it, in words.
   - snaps onto: `checks.js`, `proof-data.js`
   - capabilities: UI-SOURCE
-- `extension/lib/checklist.js` (183 lines): 6.6.1: the owner checklist P00-P16 (the owner's priority review of Dec 19, "D19"), each requirement filled from evidence and never typed in: the MILLENNIUM pieces that prove it (their colours in one environment) and the 
+- `extension/lib/checklist.js` (187 lines): 6.6.1: the owner checklist P00-P16 (the owner's priority review of Dec 19, "D19"), each requirement filled from evidence and never typed in: the MILLENNIUM pieces that prove it (their colours in one environment) and the 
   - snaps onto: `blocks.js`, `checks.js`, `proof-data.js`
   - capabilities: UI-PROOF
 - `extension/lib/again.js` (23 lines): 6.6.1: ask the Spider panel to prove some pieces or checks again (MILLENNIUM's drawer and the Proof page).
@@ -280,7 +280,7 @@ The panel you work in, and the map, the board, the Python workbench and this Leg
 - `extension/owner-proof.html` (74 lines): The page: Proof you can hold - Spider
   - snaps onto: `owner-proof.js`
   - capabilities: UI-PROOF
-- `extension/owner-proof.js` (438 lines): 6.6.1 "Proof you can hold": the owner checklist P00-P16 filled from evidence (never typed in), every Prove it check's last proof in each environment (the HP column), and a printable HP test sheet with this build's number
+- `extension/owner-proof.js` (439 lines): 6.6.1 "Proof you can hold": the owner checklist P00-P16 filled from evidence (never typed in), every Prove it check's last proof in each environment (the HP column), and a printable HP test sheet with this build's number
   - snaps onto: `again.js`, `blocks.js`, `checklist.js`, `checks.js`, `debug.js`, `records.js`, `status.js`
   - capabilities: UI-PROOF
 

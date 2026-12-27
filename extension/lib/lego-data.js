@@ -1148,7 +1148,7 @@ export const FILES = [
   "path": "extension/lib/checklist.js",
   "name": "checklist.js",
   "layer": "proof",
-  "lines": 183,
+  "lines": 187,
   "role": "6.6.1: the owner checklist P00-P16 (the owner's priority review of Dec 19, \"D19\"), each requirement filled from evidence and never typed in: the MILLENNIUM pieces that prove it (their colours in one environment) and the ",
   "snaps": [
    "extension/lib/blocks.js",
@@ -1701,7 +1701,7 @@ export const FILES = [
   "path": "extension/owner-proof.js",
   "name": "owner-proof.js",
   "layer": "views",
-  "lines": 438,
+  "lines": 439,
   "role": "6.6.1 \"Proof you can hold\": the owner checklist P00-P16 filled from evidence (never typed in), every Prove it check's last proof in each environment (the HP column), and a printable HP test sheet with this build's number",
   "snaps": [
    "extension/lib/again.js",

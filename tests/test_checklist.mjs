@@ -12,7 +12,14 @@ const { BLOCKS, byId } = await import(path.join(ROOT, 'extension/lib/blocks.js')
 const { TESTS } = await import(path.join(ROOT, 'extension/lib/checks.js'));
 
 const green = (ids) => Object.fromEntries(ids.map((id) => [id, { color: 'GREEN', why: 'passed', rec: { at: '2026-12-27T10:00:00Z', version: '6.6.1', test: 't' } }]));
-const idea = (n, s, v = '') => ({ n, t: `Idea ${n}.`, src: 'D19 P02', s, v, at: s });
+const idea = (n, s, v = '', r = '') => Object.assign({ n, t: `Idea ${n}.`, src: 'D19 P02', s, v, at: s }, s === 'partial' ? { r } : {});
+// "6.6.1" < "6.6.2" < "6.7" < "7.x" < "8.5"
+const cmpVer = (a, b) => {
+  const p = (v) => String(v).split('.').map((x) => (x === 'x' ? 0.5 : Number(x)));
+  const [x, y] = [p(a), p(b)];
+  for (let i = 0; i < Math.max(x.length, y.length); i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) - (y[i] || 0);
+  return 0;
+};
 
 test('the checklist names P00 to P16 in order, each with pieces that exist and ideas from IDEAS.md', () => {
   assert.deepEqual(CL.REQS.map((r) => r.id), Array.from({ length: 17 }, (_, i) => 'P' + String(i).padStart(2, '0')));
@@ -43,6 +50,11 @@ test('the ideas are read from IDEAS.md as they stand: every one, its source and 
   for (const r of CL.REQS) {
     const cite = Object.entries(lines).filter(([, l]) => { const m = /\s\*([^*]+)\*/.exec(l); return m && new RegExp(`\\b${r.id}\\b`).test(m[1]); }).map(([n]) => Number(n));
     assert.deepEqual(CL.ideasOf(r.id).map((x) => x.n), cite, r.id);
+  }
+  // 6.6.1: a partly-done idea's rest is planned for its last 🔜, wherever it is written
+  for (const x of Object.values(CL.IDEAS).filter((i) => i.s === 'partial')) {
+    const rest = [...x.at.matchAll(/🔜\s*(\d+\.[\dx]+(?:\.\d+)?)/gu)].map((m) => m[1]);
+    assert.equal(x.r, rest.length ? rest[rest.length - 1] : '', `idea ${x.n}: ${x.at}`);
   }
   const z = md.split('\n## Z. ')[1].split('\n## ')[0];
   assert.deepEqual(CL.HPRUNS, [...z.matchAll(/^(\d+)\. /gm)].map((m) => Number(m[1])));
@@ -94,7 +106,13 @@ test('the next idea is the soonest planned version, then the lowest number', () 
   const pick = (xs) => CL.nextIdea(xs).n;
   assert.equal(pick([idea(9, 'planned', '8.5'), idea(8, 'planned', '7.x'), idea(7, 'planned', '7.0')]), 7);
   assert.equal(pick([idea(9, 'planned', '7.x'), idea(8, 'planned', '8.5')]), 9);
-  assert.equal(pick([idea(3, 'planned'), idea(4, 'partial', '6.7')]), 4, 'an idea with no version comes last');
+  assert.equal(pick([idea(3, 'planned'), idea(4, 'partial', '', '6.7')]), 4, 'an idea with no version comes last');
+  // 6.6.1: a partly-done idea is ranked by the plan for its rest, not by the version that did a part of it
+  assert.equal(pick([idea(48, 'partial', '6.6.1', '9.5'), idea(50, 'planned', '7.0')]), 50);
+  assert.equal(pick([idea(61, 'partial', '', '6.7'), idea(50, 'planned', '7.0')]), 61, 'written "🟡 (… 🔜 6.7)": planned for 6.7');
+  const req = { id: 'P16', title: 'x', what: 'y', pieces: ['UI-PROOF'] };
+  assert.equal(CL.judge(req, green(req.pieces), {}, [idea(1, 'done'), idea(48, 'partial', '6.6.1', '9.5')]).why,
+    '1 of 1 pieces proved here; 1 of 2 ideas in Spider. Next: idea 48, Idea 48 (the rest planned for 9.5).');
   assert.equal(CL.nextIdea([idea(5, 'hp'), idea(6, 'owner')]), null, 'only planned and partial ideas are built next');
 });
 
@@ -166,4 +184,14 @@ test('the Proof page is reachable from the panel, the bay, the Debug page and MI
   assert.match(read('debug.html'), /href="owner-proof\.html"/);
   assert.match(read('millennium.html'), /href="owner-proof\.html"/);
   assert.equal(BLOCKS.filter((b) => b.id === 'UI-PROOF').length, 1);
+});
+
+test('6.6.1: no open idea is planned for this version or an earlier one, and no card says so', () => {
+  const now = JSON.parse(fs.readFileSync(path.join(ROOT, 'extension/manifest.json'), 'utf8')).version;
+  const stale = Object.values(CL.IDEAS).filter((x) => CL.planOf(x) && cmpVer(CL.planOf(x), now) <= 0).map((x) => `${x.n} (${CL.planOf(x)})`);
+  assert.deepEqual(stale, [], `ideas planned for ${now} or earlier: move them on in IDEAS.md`);
+  for (const r of CL.checklist({}, {})) {
+    const m = /planned for (\d+\.[\dx]+(?:\.\d+)?)\)/.exec(r.why);
+    if (m) assert.ok(cmpVer(m[1], now) > 0, `${r.id}: ${r.why}`);
+  }
 });

@@ -5558,8 +5558,11 @@ return true;
             self.until(lambda: H.js("chrome.storage.local.get('hpSheetDraft').then((s) => s.hpSheetDraft && s.hpSheetDraft['488'] || null)"), 10, "the sheet kept")
             kept = H.js("chrome.storage.local.get('hpSheetDraft').then((s) => s.hpSheetDraft['488'])")
             self.assertEqual(kept, {"Observed": "Typed in Notepad, window found", "verdict": "INCONCLUSIVE"})
-            soft_js(pg, "location.reload(); true")              # (a look while the page reloads finds no page: that is no answer yet)
-            self.until(lambda: soft_js(pg, "document.body.dataset.ready === '1' && !!document.querySelector('#trials .trial[data-n=\"488\"]')"), 20, "the page again")
+            # (a look while the page reloads finds no page: that is no answer yet; and the old page, marked, is not the new one:
+            # a first look can still reach it, ready, an instant before the reload takes it away)
+            soft_js(pg, "window.__oldPage = true; location.reload(); true")
+            self.until(lambda: soft_js(pg, "!window.__oldPage && document.body.dataset.ready === '1' && !!document.querySelector('#trials .trial[data-n=\"488\"]')"),
+                       20, "the page again")
             self.assertEqual(pg.js("document.querySelector('#trials .trial[data-n=\"488\"] [data-field=\"Observed\"]').value"), "Typed in Notepad, window found")
             self.assertTrue(pg.js("document.querySelector('#trials .trial[data-n=\"488\"] input[value=\"INCONCLUSIVE\"]').checked"))
             # 5. printing the sheet prints only the sheet, and no button

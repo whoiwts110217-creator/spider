@@ -108,7 +108,8 @@ function ideaLine(x) {
   const li = el('li', 'idea s-' + x.s);
   li.dataset.n = String(x.n);
   li.append(el('span', 'mk', MARK[x.s] || ''), el('b', '', String(x.n)), document.createTextNode(' ' + x.t + ' '));
-  li.append(el('span', 'muted', `${CL.STATE_WORDS[x.s]}${x.v ? ' · ' + x.v : ''} · ${x.src}`));
+  const when = x.s === 'partial' ? `${x.v ? ' in ' + x.v : ''}${x.r ? ' · the rest planned for ' + x.r : ''}` : x.v ? ' · ' + x.v : '';   // 6.6.1
+  li.append(el('span', 'muted', `${CL.STATE_WORDS[x.s]}${when} · ${x.src}`));
   li.title = 'Where it stands: ' + x.at;
   return li;
 }

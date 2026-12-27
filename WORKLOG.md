@@ -1729,8 +1729,21 @@ plan that moved here (IDEAS.md plan row 6.6.1): proof the owner can hold before 
   list, so a new environment appearing (the HP's first Prove it is sorted first) could switch the page to another
   one; it now keeps it by its id, and a slower reload of the evidence never overwrites a newer one (results land in
   bursts during Prove it). 98zq checks it. 98zq also errored once in eight runs: its wait through a page reload
-  asked the page while it was gone; that wait now treats "no page yet" as no answer yet.
+  asked the page while it was gone; that wait now treats "no page yet" as no answer yet. In a later full run it erred
+  once more at the same step: its first look could still reach the old page, ready, an instant before the reload took
+  it away, and the next read met the new page half drawn. It now marks the old page and waits for an unmarked one
+  (OK three times alone, then in the last full run).
 - Also: two lab tests (98zl, 98zq) read Chrome's Preferences without closing the file (a ResourceWarning only).
+- **Found in the demo's pictures (and fixed before release):** the P16 card said "Next: idea 48, … (the rest planned
+  for 6.6.1)". Idea 48 is partly there in 6.6.1 and the rest is planned for 9.5: the card read the version written
+  after 🟡 as the plan for the rest. And 39 of the 41 partly-done ideas are written "🟡 (… 🔜 6.7)", with their plan
+  inside the brackets, so they had no version and were ranked last. `tools/make_lego.py` now records each partly-done
+  idea's plan for the rest (`r`: its last 🔜), and the card ranks and words it by that (`planOf` in lib/checklist.js);
+  the idea lists say "partly there in 6.6.1 · the rest planned for 9.5". Eight cards now name another next idea: P05 and P11
+  a sooner one (planned for 6.7 and 6.6.2, where they named 7.x and 6.9); P03, P07, P08, P09 and P13 a partly-done
+  idea of the same version that had ranked last; and P16 idea 174 (planned for 7.0). Node tests: each partly-done idea's rest is its
+  last 🔜; 48's shape ranks after a 7.0 idea and says "the rest planned for 9.5"; and no open idea, and no card, is
+  planned for this version or an earlier one.
 - **Found by the zip test (and fixed before release):** the zip test runs lab tests from the unpacked zip, in a longer
   folder, and 98zl failed: the self-test kept 400 characters of each result, so Who am I's result lost the Auto
   Clicker's line (on a Windows PC, with longer folder names, it would have been cut earlier still). The lab's own copy
@@ -1743,9 +1756,11 @@ plan that moved here (IDEAS.md plan row 6.6.1): proof the owner can hold before 
 - Verification (Linux lab only; nothing has run on Windows):
   - `python -W default -m unittest tests.test_helper tests.test_spider2`, first run: 164 run in 1326 s, 1 failure (test
     24, above), 3 skipped. A second run was stopped after 4 minutes when the review above found the Proof page bug.
-    Third run: 164 run in 1250 s, OK, 3 skipped (no tkinter); then the zip test found the cut above. Fourth run, on
-    the final code: 164 run in 1236 s, OK, 3 skipped (no tkinter). The shipped evidence is from it: Who am I's
-    result ships whole (502 characters, to its Clicker sentence); the longest result is 502 characters.
+    Third run: 164 run in 1250 s, OK, 3 skipped (no tkinter); then the zip test found the cut above. Fourth run: 164
+    run in 1236 s, OK, 3 skipped (no tkinter); Who am I's result whole (502 characters, to its Clicker sentence). Then
+    the demo's pictures found the checklist's "Next" wording above. Fifth run: 164 run in 1238 s, 1 error (98zq, the
+    reload above). Sixth run, on the final code: 164 run in 1232 s, OK, 3 skipped (no tkinter). The shipped
+    evidence is from it (none failed; the longest result 502 characters).
   - Lab evidence 6.6.1: 212 records. One per piece, from the whole run (121: 110 passed, none failed, 11 "not tested
     here": 9 Windows-only, plus DK-NOTE and DK-CONFIG), and, new, one per Prove it check, from the lab's own Prove it
     (91: 81 passed, 10 not run here: they need Windows). The self-test said: "Spider 6.6.1: 112 of 112 match 6.6.1's
@@ -1755,7 +1770,7 @@ plan that moved here (IDEAS.md plan row 6.6.1): proof the owner can hold before 
     trials, 160 fields, build lines Spider 6.6.1, helper 3.3.0".
   - Before it: lab tests 98zo, 98zp, 98zq and 98zl together (14.5 s), OK; 98zq ten times before the fix (one error, nine
     OK) and twice after it (OK); tests 18-25 in order and 24 alone, OK.
-  - Node 237/237 in 21 files (test_checklist 9 and test_proof 8 new; test_whoami and test_names extended); `node
+  - Node 238/238 in 21 files (test_checklist 9 and test_proof 8 new; test_whoami and test_names extended); `node
     tests/test_stability.mjs` 46 checks, 0 unmet; helper 39/39 (`WhoAmIReadBackTests` new); `node
     tests/test_promises.mjs` 9/9 (no setting added, removed or changed); `make_lego.py --check` and `make_files.py
     --check` ok.

@@ -1062,9 +1062,10 @@ S36. (6.6) One Spider:
 S37. (6.6.1) Proof you can hold:
     a. Debug, Health, "Who am I": "Loaded from" names the folder Edge loaded Spider from (C:\Spider2
        ...), "loaded unpacked", and its profile folder ("Default", or "Profile 1" if you use a second
-       Edge profile). "In this browser" says whether another Spider is loaded in Edge. "Auto Clicker"
-       says "Paired ... answering" when the Clicker runs with "Enable Spider direct" on; otherwise it
-       says what to do.
+       Edge profile). "In this browser" appears only when another Spider is loaded in Edge, and says
+       whether it is switched on (turn one off in edge://extensions). "Auto Clicker" says "Paired
+       ... answering" when the Clicker runs with "Enable Spider direct" on; otherwise it says what
+       to do.
     b. In the panel, click "✓ Proof" (beside Prove it). "This build" shows Spider 6.6.1, helper 3.3.0,
        the extension ID and the folder. Under it, your checklist: 17 cards, P00 to P16, each with its
        status and why. At the top, choose your PC's environment (after S30's Prove it): the cards and

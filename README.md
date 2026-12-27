@@ -15,7 +15,8 @@ where and on which version, and a sheet to fill in at the HP.
     test there, or what is left needs your HP or you); NOT APPLICABLE only when you press it (kept on this PC;
     "Count it" undoes it). Each card has its pieces in their colours (each opens its MILLENNIUM drawer), two bars
     (pieces proved here, ideas in Spider), the date and version of its newest test, its source (P03 in the review),
-    the ideas still open and the next one to build, and **Prove P03 again**: only its pieces' checks run, after the
+    the ideas still open and the next one to build (the soonest planned; for an idea already partly there, when
+    the rest is planned), and **Prove P03 again**: only its pieces' checks run, after the
     panel shows the plan. The ideas come from IDEAS.md, read into the extension by `tools/make_lego.py` when the
     version is made; a Node test holds every idea to its line there.
   - **Every check's last proof, in each environment** (the HP column): a row for each of Prove it's 59 checks and a
@@ -65,10 +66,10 @@ where and on which version, and a sheet to fill in at the HP.
 - **Nothing removed, no new limits:** no setting added, removed or changed (208 settings). `node tests/test_promises.mjs`
   passes.
 - **Checked (Linux lab only; nothing 6.x has run on Windows):** the full lab, `python -W default -m unittest
-  tests.test_helper tests.test_spider2`, 164 run in 1236 s, OK, 3 skipped (no tkinter), on the final code (the first
-  full run failed test 24 once, and the zip test found results cut short: see WORKLOG). Lab evidence: 212 records: one per piece (121: 110 passed, none failed,
+  tests.test_helper tests.test_spider2`, 164 run in 1232 s, OK, 3 skipped (no tkinter), on the final code (before it,
+  test 24 failed once, the zip test found results cut short and the demo's pictures a wrong "Next": see WORKLOG). Lab evidence: 212 records: one per piece (121: 110 passed, none failed,
   11 not tested here: 9 Windows-only, plus DK-NOTE and DK-CONFIG) and, new, one per Prove it check (91: 81 passed, 10
-  not run here: they need Windows). Node 237/237 in 21 files; `node tests/test_stability.mjs` 46 checks, 0 unmet;
+  not run here: they need Windows). Node 238/238 in 21 files; `node tests/test_stability.mjs` 46 checks, 0 unmet;
   helper 39/39; `make_lego.py --check` and `make_files.py --check` ok; `node tests/test_promises.mjs` 9/9. Lab tests
   98zo (prove one piece again), 98zp (each piece's code) and 98zq (Proof you can hold) are new; 98zl (Who am I) now
   reads the profile and the Clicker's pairing. The zip is tested unpacked before it is sent (see WORKLOG).

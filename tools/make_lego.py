@@ -564,6 +564,9 @@ def owner_items():
         state, ver = idea_state(tail)
         totals[state] = totals.get(state, 0) + 1
         idea = {"n": n, "t": words, "src": src, "s": state, "v": ver, "at": tail}
+        if state == "partial":   # 6.6.1: "v" is when part of it came (if written); "r" when the rest is planned (its last 🔜)
+            rest = re.findall(r"🔜\s*(\d+\.[\dx]+(?:\.\d+)?)", tail)
+            idea["r"] = rest[-1] if rest else ""
         ps = sorted(set(re.findall(r"\bP(\d\d)\b", src)))
         for x in ps:
             owner.setdefault("P" + x, []).append(n)

@@ -70,10 +70,13 @@ function verRank(v) {
 
 export function ideasOf(id) { return (OWNER[id] || []).map((n) => IDEAS[n]).filter(Boolean); }
 
+// when an open idea is planned: a planned one's version; a partly-done one's rest (6.6.1: not the version that did a part)
+export const planOf = (x) => (x.s === 'partial' ? x.r || '' : x.s === 'planned' ? x.v || '' : '');
+
 // the next idea to build: the soonest planned version, then the lowest number
 export function nextIdea(open) {
   const todo = open.filter((x) => x.s === 'planned' || x.s === 'partial');
-  return todo.slice().sort((a, b) => verRank(a.v) - verRank(b.v) || a.n - b.n)[0] || null;
+  return todo.slice().sort((a, b) => verRank(planOf(a)) - verRank(planOf(b)) || a.n - b.n)[0] || null;
 }
 
 const few = (list, n = 3) => list.length <= n ? list.join(', ') : `${list.slice(0, n).join(', ')} and ${list.length - n} more`;
@@ -94,7 +97,8 @@ export function judge(req, bd, na = {}, ideas = ideasOf(req.id)) {
   const newest = pieces.filter((p) => p.at).sort((a, b) => String(a.at).localeCompare(String(b.at))).pop() || null;
   const out = { id: req.id, title: req.title, what: req.what, pieces, ideas, open, done, next, hp, you,
     proved: green.length, of: pieces.length, at: newest ? newest.at : '', atVersion: newest ? newest.version : '' };
-  const nextWords = next ? ` Next: idea ${next.n}, ${next.t.replace(/\.$/, '')}${next.v ? ` (${next.s === 'partial' ? 'the rest ' : ''}planned for ${next.v})` : ''}.` : '';
+  const plan = next ? planOf(next) : '';
+  const nextWords = next ? ` Next: idea ${next.n}, ${next.t.replace(/\.$/, '')}${plan ? ` (${next.s === 'partial' ? 'the rest ' : ''}planned for ${plan})` : ''}.` : '';
   if (na[req.id]) return Object.assign(out, { status: 'NOT APPLICABLE', why: 'You marked it not applicable (kept on this PC). Press "Count it" to count it again.' });
   if (red.length) {
     return Object.assign(out, { status: 'BLOCKED', why: `${red.map((p) => p.id).join(', ')} failed ${red.length === 1 ? 'its' : 'their'} latest test here: ${red[0].why}`.replace(/\s+$/, '') });
