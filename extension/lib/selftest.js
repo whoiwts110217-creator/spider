@@ -18,6 +18,7 @@ import * as G from './guess.js';
 import * as B2 from './blocks.js';
 import * as SET from './settings.js';
 import * as P from './policy.js';
+import * as WHO from './whoami.js';
 import * as RM from './remote.js';
 import { LiveFeed } from './live.js';
 import { LocalChat } from './local-ai.js';
@@ -53,6 +54,7 @@ export const TESTS = [
   { id: 'policy', kind: 'auto', blocks: ['POL-RISKY', 'POL-CODEGATE'], name: 'Risky steps and Python always ask, even with auto-allow on (as shipped)' },
   { id: 'silk', kind: 'auto', blocks: ['SK-CHAIN', 'SK-PYCOMPAT'], name: "Python re-checks every code in Spider's silk ledger" },
   { id: 'tamper', kind: 'auto', blocks: ['SK-TAMPER'], name: 'An edited silk line is caught (by the browser and by Python)' },
+  { id: 'files', kind: 'auto', blocks: ['DBG-WHOAMI'], name: 'Who am I: every file Chrome loaded is as this version shipped it (FILES.json), and so are the helper\'s files' },
   { id: 'aichat', kind: 'auto', blocks: ['AI-CHAT'], name: "Send a message to a test AI in Spider's window and read the reply" },
   { id: 'saw', kind: 'auto', blocks: ['AI-SAW'], name: "When the reader sees nothing: a test AI draws its answer inside a shadow root, which Spider's reader cannot see. As Spider ships, Spider looks there as soon as the site stops writing, takes a picture of the AI's page and says so, without taking the text; with \"Use it\", the answer is taken from a web component's closed shadow root" },
   { id: 'agent', kind: 'auto', blocks: ['AG-PLAN', 'AG-VERIFY', 'AG-MISSION', 'UI-ROUTE', 'UI-STEPS'], name: 'A whole task: the brain picks steps, Spider does them, the answer is right; each step said where it went and how it ended' },
@@ -109,6 +111,8 @@ export class SelfTest {
 
   rec(block, test, pass, detail, ms) {
     this.records.push({ block, test, pass, detail: String(detail || '').slice(0, 400), ms: ms || 0 });
+    // 6.6: MILLENNIUM colours the piece now, as each result comes in (the saved evidence follows at the end)
+    if (this.live) R.emit('prove', { phase: 'rec', nonce: this.nonce, env: this.live.env, block, test, pass, detail: String(detail || '').slice(0, 400), ms: ms || 0 });
   }
 
   async newTab(path) {
@@ -338,6 +342,18 @@ export class SelfTest {
 
   // 6.5.5 (AI-SAW): the lab's test AIs "shadow" (the answer inside its own open shadow root) and "closed" (inside a web
   // component's closed one). The reader sees nothing in both.
+  // 6.6: Who am I (lib/whoami.js): a half-updated or edited folder is named file by file
+  async t_files() {
+    if (!this.hooks.whoAmI) return [null, 'not available here'];
+    const w = await this.hooks.whoAmI();
+    const r = w.report, f = r.files, h = r.helper || {};
+    const helperOk = h.state !== 'ready' || (h.files && !h.files.noList && !h.files.differ.length && !h.files.missing.length);
+    const ok = !f.noList && !f.differ.length && !f.missing.length && helperOk;
+    const hw = h.state === 'ready' ? ` The helper ${h.version}: ${h.files ? WHO.filesWords(h.files, 'Spider ' + (r.spider.list || '')) : 'its files were not checked.'}` :
+      ' The helper was not read.';
+    return [ok, `Spider ${r.spider.manifest}: ${WHO.filesWords(f, r.spider.list)}${hw}`];
+  }
+
   async t_saw() {
     const ad = this.engine.adapters;
     if (!ad.shadow || !ad.closed) return [null, 'needs the lab\'s test AIs'];
@@ -1290,9 +1306,15 @@ export class SelfTest {
     this.approveTask = `Find the price of the blue widget (self-test ${this.nonce})`;
     const map = { 'py-run': 't_pyrun', 'py-err': 't_pyerr', 'py-file': 't_pyfile', 'py-timeout': 't_pytimeout', 'py-save': 't_pysave', 'py-agent': 't_pyagent' };
     const t00 = Date.now();
+    // 6.6: MILLENNIUM follows the run live: which test runs now, and each result as it comes in
+    const plan = TESTS.filter((t) => !only || only.includes(t.id));
+    this.live = { env: env.id, of: plan.length, i: 0 };
+    R.emit('prove', { phase: 'start', nonce: this.nonce, env, of: plan.length, tests: plan.map((t) => ({ id: t.id, name: t.name, blocks: t.blocks })) });
     try {
       for (const t of TESTS) {
         if (only && !only.includes(t.id)) continue;
+        this.live.i++;
+        R.emit('prove', { phase: 'now', nonce: this.nonce, env: env.id, test: t.id, name: t.name, blocks: t.blocks, i: this.live.i, of: plan.length });
         if (t.kind === 'click' && !interactive) { for (const b of t.blocks) this.rec(b, t.id, null, 'needs your click; not run this time'); continue; }
         if (t.kind === 'desktop') { if (desktop) await this.desktop(); else for (const b of t.blocks) this.rec(b, 'desktop', null, 'not run this time'); continue; }
         if (e.stopped) throw new StopError();
@@ -1325,6 +1347,9 @@ export class SelfTest {
         await R.addEvidence(env, this.records.map((r) => Object.assign({ selftest: this.nonce }, r)));
         this.helper.call('evidence.save', { env: env.id, data: { env, version: R.VERSION, at: new Date().toISOString(), records: this.records } }, 10000).catch(() => {});
       }
+      const k = (v) => this.records.filter((r) => r.pass === v).length;
+      R.emit('prove', { phase: 'end', nonce: this.nonce, env: env.id, passed: k(true), failed: k(false), open: k(null), stopped: !!e.stopped, saved: this.records.length > 0 });
+      this.live = null;
     }
     const n = (v) => this.records.filter((r) => r.pass === v).length;
     return { env, records: this.records, passed: n(true), failed: n(false), open: n(null), seconds: Math.round((Date.now() - t00) / 1000) };

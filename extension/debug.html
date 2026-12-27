@@ -29,6 +29,13 @@
 
 <main class="dmain">
   <section class="card tab" id="t-health">
+    <div id="whoami" class="who" aria-live="polite">
+      <h2>Who am I</h2>
+      <p class="muted">Which Spider this really is, read back from its own files instead of a label: the version, this copy's ID, every file checked against the list it shipped with, and the helper with the Spider copies that call it. Nothing leaves the PC; nothing is changed.</p>
+      <p id="who_verdict" class="who-verdict">Reading back…</p>
+      <table class="checks who-lines"><tbody id="who_lines"></tbody></table>
+      <div class="row"><button id="who_again">Check again</button><span id="who_at" class="muted"></span></div>
+    </div>
     <h2>Health checks</h2>
     <p class="muted">Each check says what it found, in words. Nothing here changes anything.</p>
     <div class="row"><button id="runchecks" class="go">Run all checks again</button><span id="checkedat" class="muted"></span></div>

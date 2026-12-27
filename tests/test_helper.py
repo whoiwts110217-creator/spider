@@ -783,6 +783,37 @@ class DesktopLinkTests(unittest.TestCase):
             self.assertEqual(posted, [(4242, sd.WM_KEYS_SETTING)])
             self.assertIn("keys are off", app.keys_note)
 
+    def test_who_am_i_keeps_each_spider_that_calls_and_checks_its_own_files(self):
+        """6.6: each Spider's hello is kept with its version (callers.list), and files.check fingerprints the
+        helper's own files exactly as tools/make_files.py does (Who am I compares them with FILES.json)."""
+        ws = tempfile.mkdtemp()
+        try:
+            a = Channel(ws)
+            try:
+                h = a.call("hello", spider="6.6")
+                self.assertTrue(h["ok"])
+                self.assertEqual(h["caller"], "abcdefghijklmnopabcdefghijklmnop")
+                self.assertIn("whoami", h["features"])
+                a.call("hello", spider="6.6")
+                c = a.call("callers.list")
+                self.assertEqual(c["me"], "abcdefghijklmnopabcdefghijklmnop")
+                self.assertEqual([(x["id"], x["version"], x["n"]) for x in c["callers"]], [("abcdefghijklmnopabcdefghijklmnop", "6.6", 2)])
+                self.assertLessEqual(c["callers"][0]["first"], c["callers"][0]["last"])
+                a.call("hello", spider="6.6<script>")               # only a version's letters are kept
+                self.assertEqual(a.call("callers.list")["callers"][0]["version"], "6.6script")
+                f = a.call("files.check")
+                with open(os.path.join(ROOT, "extension", "FILES.json"), encoding="utf-8") as fh:
+                    listed = json.load(fh)
+                self.assertEqual(f["files"], listed["helperFiles"], "run python tools/make_files.py after the last edit")
+                self.assertEqual(f["version"], listed["helper"])
+                self.assertEqual(os.path.normcase(f["dir"]), os.path.normcase(os.path.join(ROOT, "helper")))
+            finally:
+                a.close()
+            with open(os.path.join(ws, "callers.json"), encoding="utf-8") as fh:
+                self.assertEqual(list(json.load(fh)), ["abcdefghijklmnopabcdefghijklmnop"])
+        finally:
+            shutil.rmtree(ws, ignore_errors=True)
+
     def test_note_ops_say_plainly_what_is_missing(self):
         ch = Channel(self.ws)
         try:

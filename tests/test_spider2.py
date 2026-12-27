@@ -122,6 +122,10 @@ LAB_BLOCKS = {
     "test_98zh_an_answer_the_reader_cannot_see_is_looked_for_with_a_picture": ["AI-SAW", "AI-FAILOVER", "UI-MOVES"],
     "test_98zi_the_maps_helper_and_mission_control_blink_on_each_real_message": ["UI-BAY", "PY-HELPER"],
     "test_98zj_the_board_shows_each_wait_for_the_page_and_closes_it_when_the_page_settles": ["UI-MOVES", "FAST-SETTLE"],
+    "test_98zk_one_swarm_task_stops_on_its_own_row_and_the_others_carry_on": ["AG-SWARM"],
+    "test_98zl_who_am_i_reads_this_spider_back_from_its_files_and_names_a_changed_one": ["DBG-WHOAMI"],
+    "test_98zm_one_spider_shows_every_part_and_blinks_only_the_ones_that_really_talk": ["UI-ONE"],
+    "test_98zn_millennium_colours_each_piece_as_prove_it_runs_and_says_what_needs_work": ["UI-NEEDS"],
 }
 
 CHROME = shutil.which("google-chrome") or shutil.which("chromium") or find_browser()
@@ -4996,6 +5000,305 @@ return true;
         # SPHERE's board counted the same waits
         got = self.until(lambda: (lambda m: m if m and m["log"]["settles"]["n"] >= S["n"] else None)(sp.js("window.sphere.state().moves")), 10, "SPHERE's count")
         self.assertEqual((got["log"]["settles"]["n"], got["log"]["settles"]["early"]), (S["n"], S["early"]))
+
+    def test_98zk_one_swarm_task_stops_on_its_own_row_and_the_others_carry_on(self):
+        """6.6: the ■ on a swarm task's row stops only that task, or skips it before it starts; the
+        other tasks carry on, its turn goes to the next task, and the swarm ends done, saying which
+        tasks you stopped (STOP still stops them all: test 98s)."""
+        auto = {"approve" + k: "auto" for k in ("Ordinary", "Send", "Money", "Agree")}
+        H.reset_settings(learn=False, replay=False, swarmMax=2, **auto)
+        sp = self.sphere_tab(open_one=True)
+        self.work("/shop")
+        n0 = len(H.silk_lines())
+        H.go("swarm", "wait 40 seconds\nwait 40 seconds\nopen %s/store?sw=8, then click Products\nwait 40 seconds" % H.base)
+        H.wait(lambda s: sum(1 for r in (s.get("swarm") or []) if r.get("tid")) >= 2, 60, "two workers going")
+        rows = H.state().get("swarm") or []
+        btn = lambda n: "document.querySelector('#sw_rows .swstop[data-n=\"%d\"]')" % n
+        try:
+            # the fourth waits for a free worker: skip it
+            self.assertEqual(rows[3]["state"], "queued", rows[3])
+            self.assertEqual(H.js("%s.title" % btn(4)), "Skip #4: it will not start; the other tasks carry on")
+            H.js("%s.click(); true" % btn(4))
+            H.wait(lambda s: "Skipped" in ((s.get("swarm") or [{}] * 4)[3].get("cap") or ""), 10, "the fourth to be skipped")
+            # stop the first while it waits: the second carries on, the third takes the first's turn
+            self.assertEqual(H.js("%s.title" % btn(1)), "Stop only #1; the other tasks carry on")
+            t0 = time.time()
+            H.js("%s.click(); true" % btn(1))
+            st = H.wait(lambda s: (s.get("swarm") or [{}])[0].get("status") == "STOPPED", 15, "the first to stop")
+            self.assertLess(time.time() - t0, 12)
+            rows = st["swarm"]
+            self.assertFalse(rows[1].get("status"), "the second carries on: %r" % rows[1])
+            self.assertTrue(H.busy())
+            st = H.wait(lambda s: (s.get("swarm") or [{}] * 3)[2].get("status") == "DONE", 60, "the third to run in the first one's place")
+            self.assertFalse(st["swarm"][1].get("status"), "the second still carries on: %r" % st["swarm"][1])
+            # from afar: "stop 9" and "stop 3" stop nothing (no such task; already done)...
+            cmd = lambda t: H.js("window.spider.remoteCommand(%s, 'page')" % json.dumps(t))
+            self.assertEqual(cmd("stop 9"), "The swarm has no task #9 (it has 4); nothing was stopped (stop alone stops them all).")
+            self.assertEqual(cmd("stop 3"), "Task #3 of the swarm has already finished; nothing else was stopped (stop alone stops them all).")
+            self.assertTrue(H.busy())
+            # ...and the ■ on SPHERE's line for worker #2 ("stop 2" from Spider's SPHERE page) stops only the second
+            wb = "document.querySelector('#m_workers .wstop[data-n=\"2\"]')"
+            self.until(lambda: sp.js("!!%s" % wb), 15, "SPHERE's stop button for worker #2")
+            self.assertEqual(sp.js("%s.title" % wb), "Stop only #2; the other tasks carry on")
+            self.assertFalse(sp.js("!!document.querySelector('#m_workers .wstop[data-n=\"1\"]')"), "worker #1 has ended: no button")
+            sp.js("%s.click(); true" % wb)
+            self.until(lambda: sp.js("document.querySelector('#m_reply').textContent").startswith("Stopping only"), 10, "SPHERE's answer")
+            self.assertEqual(sp.js("document.querySelector('#m_reply').textContent"),
+                             "Stopping only task #2 of the swarm; the other tasks carry on (stop alone stops them all).")
+            st = H.wait(lambda s: s["result"] is not None, 30, "the swarm to end")
+            H.wait_idle(30)
+            rows = st.get("swarm") or []
+            self.assertEqual(st["result"]["title"], "Swarm done (3 stopped by you)", st["result"])
+            self.assertEqual([r["status"] for r in rows], ["STOPPED", "STOPPED", "DONE", "STOPPED"], rows)
+            self.assertEqual(rows[0]["result"]["title"], "Stopped by you")
+            self.assertIn("stopped by you before it started", rows[3]["result"]["text"])
+            self.assertFalse(rows[3].get("tid"), "the fourth never started")
+            text = "\n".join(H.silk_lines()[n0:])
+            sid = re.search(r"\|SWARM (S-\d+) START n=4 at_once=2\b", text).group(1)
+            self.assertRegex(text, r"\|KEEPER\|DECISION\|SWARM %s #4 STOP_ONE by=you before_start :: the other tasks carry on" % sid)
+            self.assertRegex(text, r"\|KEEPER\|DECISION\|SWARM %s #1 T-\d+ STOP_ONE by=you :: the other tasks carry on" % sid)
+            self.assertRegex(text, r"\|KEEPER\|DECISION\|SWARM %s #2 T-\d+ STOP_ONE by=Spider's_SPHERE_page :: the other tasks carry on" % sid)
+            self.assertRegex(text, r"\|SWARM %s END done=1 failed=0 stopped=3 by_you=3 :: #1 T-\d+ STOPPED, #2 T-\d+ STOPPED, "
+                                   r"#3 T-\d+ DONE, #4 - STOPPED" % sid)
+            log = "\n".join(e["text"] for e in st["log"])
+            self.assertIn("#4 skipped: stopped by you before it started. The other tasks carry on.", log)
+            self.assertIn("#1 stopped by you. The other tasks carry on.", log)
+            self.assertEqual(H.js("document.querySelectorAll('#sw_rows .swstop').length"), 0, "no ■ once the swarm has ended")
+        finally:
+            self.close_swarm_windows(rows)
+        H.reset_settings()
+
+    def test_98zl_who_am_i_reads_this_spider_back_from_its_files_and_names_a_changed_one(self):
+        """6.6: the Debug page's Who am I reads back which Spider this is from its files, not a label:
+        the version (manifest and file list), this copy's ID and how it was loaded, every file Chrome
+        loaded against FILES.json, the helper's version, folder and own files, and the Spider copies
+        that called it. A changed or missing file is named, another copy is seen, and the self-test
+        "files" proves it."""
+        from tests.test_helper import Channel
+        H.reset_settings()
+        man = H.js("chrome.runtime.getManifest().version")
+        ext_id = H.js("chrome.runtime.id")
+        with open(os.path.join(EXT, "FILES.json"), encoding="utf-8") as f:
+            listed = json.load(f)
+        n, nh = listed["count"], len(listed["helperFiles"])
+        dp = H.own_page("debug.html")
+        try:
+            got = lambda: dp.js("(() => { const w = window.spiderDebug && window.spiderDebug.who(); "
+                                "return w && w.report.helper && w.report.helper.state !== 'off' ? w : null; })()")
+            w = self.until(got, 40, "Who am I on the Debug page")
+            lines = dict((k, v) for k, v in w["lines"][:3])
+            self.assertEqual(w["verdict"]["tone"], "good", w["verdict"])
+            self.assertEqual(w["verdict"]["line"], "This is Spider %s, whole: every file as it shipped, with helper %s." % (man, listed["helper"]))
+            self.assertEqual(lines["Version"], "%s (manifest.json and the file list agree)" % man)
+            self.assertEqual(lines["This copy"].split(" · ")[:2], ["Extension ID %s" % ext_id, "loaded unpacked (Load unpacked: a folder on this PC)"])
+            self.assertRegex(lines["Its files"], r"^%d of %d match %s's list\. \(checked in [\d.]+ s\)$" % (n, n, re.escape(man)))
+            rest = w["lines"][3:]
+            self.assertEqual([k for k, v in rest], ["The helper", "Its files", "Spider copies"])
+            self.assertRegex(rest[0][1], r"^Version %s · Python 3\.[\d.]+ · its folder .*helper$" % re.escape(listed["helper"]))
+            self.assertEqual(rest[1][1], "%d of %d match Spider %s's list." % (nh, nh, man))
+            self.assertEqual(rest[2][1], "Only this one has called the helper in the last 7 days (another copy is seen here only when it talks to the helper).")
+            self.assertEqual(dp.js("document.querySelector('#who_verdict').className"), "who-verdict good")
+            self.assertEqual(dp.js("document.querySelectorAll('#who_lines tr').length"), 6)
+            # another Spider copy says hello to the helper (an older one, which does not say its version)
+            other = Channel(H.ws)
+            try:
+                other.call("hello")
+            finally:
+                other.close()
+            dp.js("document.querySelector('#who_again').click(); true")
+            w = self.until(lambda: (lambda x: x if x and x["report"]["others"] else None)(got()), 30, "the other copy")
+            self.assertEqual(w["verdict"]["tone"], "warn")
+            self.assertEqual(w["verdict"]["line"], "Spider %s, with helper %s, but another Spider copy called the helper lately." % (man, listed["helper"]))
+            self.assertRegex(w["lines"][5][1], r"^It answers this one \(%s\) and another one called it lately: abcdefghijklmnopabcdefghijklmnop "
+                                               r"\(before 6\.6: its version unknown\), last \d+ s ago\. Two Spiders loaded at once" % ext_id)
+            # a changed file and a missing one are named (a stand-in list: nothing on disk is touched)
+            bent = json.loads(json.dumps(listed))
+            bent["files"]["lib/util.js"] = "0" * 16
+            bent["files"]["lib/not-here.js"] = "1" * 16
+            bent["count"] = n + 1
+            r = H.js("window.spider.whoAmI({ list: %s }).then((w) => ({ v: w.verdict, files: w.lines[2][1], f: w.report.files }))" % json.dumps(bent))
+            self.assertEqual(r["v"]["tone"], "bad")
+            self.assertTrue(r["v"]["line"].startswith("Mixed: 2 of its %d files are not as %s shipped them" % (n + 1, man)), r["v"])
+            self.assertTrue(r["files"].startswith("%d of %d match %s's list; 1 differ (an older, newer or edited copy): lib/util.js; 1 missing: lib/not-here.js."
+                                                  % (n - 1, n + 1, man)), r["files"])
+            # the self-test "files" proves it (in a full lab run "Prove it" runs it with every other self-test)
+            st = H.js("window.spider.selftest({ only: ['files'], interactive: false })", timeout=120)
+            rec = [x for x in st["records"] if x.get("block") == "DBG-WHOAMI"]
+            self.assertTrue(rec and rec[0].get("pass") is True, st["records"] if not rec else rec)
+            self.assertIn("Spider %s: %d of %d match %s's list. The helper %s: %d of %d match Spider %s's list." % (man, n, n, man, listed["helper"], nh, nh, man),
+                          rec[0]["detail"])
+        finally:
+            dp.close()
+            try:
+                os.remove(os.path.join(H.ws, "callers.json"))
+            except OSError:
+                pass
+
+    def test_98zm_one_spider_shows_every_part_and_blinks_only_the_ones_that_really_talk(self):
+        """6.6: the owner's bay, One Spider: every part of Caveman Focus around Spider on three rings (in
+        Spider, talks to Spider, not joined yet), each with what proves it and the next step, and where its
+        facts come from; a part blinks only when it really sends or answers; the owner's order of assembly
+        is kept on this PC."""
+        def info():   # the part's heading is one line, whatever the layout does to innerText
+            return re.sub(r"\s*\n\s*·", " ·", H.js("document.querySelector('#one_info').innerText"))
+        H.js("chrome.storage.local.remove('oneSpiderNext').then(() => true)")
+        H.js("window.spiderBay.open('one'); document.querySelector('details[data-sec=\"one\"]').scrollIntoView(); true")
+        st = self.until(lambda: (lambda x: x if x and x["drawn"] > 0 else None)(H.js("window.spiderBay.one()")), 10, "the board drawn")
+        try:
+            self.assertEqual(st["parts"], 23)
+            time.sleep(1.0)
+            st = H.js("window.spiderBay.one()")
+            # only a part that really sent or answered blinks (the panel's own checks of Spider Desktop are real messages)
+            self.assertTrue(set(st["blinking"]) <= set(st["heard"]), st)
+            self.assertFalse(set(st["heard"]) - {"helper", "desknote", "clicker"}, "only the helper's parts talked so far: %r" % st["heard"])
+            words = H.js("document.querySelector('#one_words').innerText")
+            self.assertIn("23 parts of Caveman Focus: 5 in Spider, 5 talking to Spider, 1 held, 4 separate, 4 listed to join, 2 candidates, 2 missing.", words)
+            self.assertEqual(H.js("[...document.querySelectorAll('#one_words .one-ring')].map((h) => h.textContent)"), ["In Spider", "Talks to Spider", "Not joined yet"])
+            self.assertEqual(H.js("document.querySelectorAll('#one_words li').length"), 23)
+            # a tap on the board picks a part: Mission Control, with what is known and where it comes from
+            at = st["at"]["mc"]
+            H.js("(() => { const c = document.querySelector('canvas.one-board'), b = c.getBoundingClientRect();"
+                 " c.dispatchEvent(new MouseEvent('click', { clientX: b.left + %d, clientY: b.top + %d, bubbles: true })); return true; })()" % (at["x"], at["y"]))
+            self.assertEqual(H.js("window.spiderBay.one()")["sel"], "mc")
+            words_ = info()
+            self.assertIn("Mission Control · Talks to Spider · host 0.56.0; the register says 0.54.0 (your notes, Dec 22)", words_)
+            self.assertIn("Where this comes from: Your notes (Drive): Spider has not checked this itself.", words_)
+            self.assertIn("Last heard: Not since this panel opened.", words_)
+            self.assertIn("Next step: Make the register and the host agree (0.54.0 or 0.56.0)", words_)
+            self.assertIn("Its settings: Connected apps", words_)
+            # real traffic: the helper, the Auto Clicker through it, then the Debug page's check of Mission Control
+            H.js("window.spider.engine.helper.call('ping', {}).then(() => true)")
+            st = H.js("window.spiderBay.one()")
+            self.assertIn("helper", st["blinking"])
+            self.assertRegex(st["heard"]["helper"]["words"], r"^ping answered in \d+ ms$")
+            H.js("window.spider.engine.helper.call('clicker.status', {}).then(() => true, () => true)")
+            st = H.js("window.spiderBay.one()")
+            self.assertRegex(st["heard"]["clicker"]["words"], r"^clicker\.status(: no good answer \(\d+ ms\)| answered in \d+ ms)$")
+            H.settings(missionControlUrl=H.base + "/", missionControlCheck=True)
+            dp = H.own_page("debug.html")
+            try:
+                st = self.until(lambda: (lambda x: x if "mc" in x["heard"] else None)(H.js("window.spiderBay.one()")), 20, "Mission Control heard")
+                self.assertRegex(st["heard"]["mc"]["words"], r"^answered 200 in \d+ ms$")
+            finally:
+                dp.close()
+            self.assertRegex(info(), r"Last heard: answered 200 in \d+ ms · \d+ s ago")
+            time.sleep(1.2)
+            self.assertNotIn("mc", H.js("window.spiderBay.one()")["blinking"], "a blink lasts under a second")
+            # a part only the owner's notes know, and the owner's order of assembly (on this PC only)
+            H.js("window.spiderBay.onePick('unified'); true")
+            words_ = info()
+            self.assertIn('Spider Unified · Separate · 1.3.0 "Whole-PC Eyes + Hands"; its map says 1.2.2 (a version conflict)', words_)
+            self.assertNotIn("Last heard", words_, "a part that does not talk to Spider has no 'last heard'")
+            H.js("document.querySelector('#one_info button[data-act=\"next\"]').click(); true")
+            time.sleep(0.2)
+            H.js("window.spiderBay.onePick('mc'); document.querySelector('#one_info button[data-act=\"next\"]').click(); true")
+            time.sleep(0.3)
+            st = H.js("window.spiderBay.one()")
+            self.assertEqual(st["next"], ["unified", "mc"])
+            self.assertTrue(st["words"].endswith("You chose to join next: Spider Unified, then Mission Control."), st["words"])
+            self.assertEqual(H.js("chrome.storage.local.get('oneSpiderNext').then((g) => g.oneSpiderNext)"), ["unified", "mc"])
+            self.assertIn("★ Joins next (#2): tap to take it off", info())
+            self.assertIn("Spider Unified · Separate · 1.3.0", H.js("document.querySelector('#one_words li[data-part=\"unified\"]').innerText"))
+            self.assertIn("★ joins next (#1)", H.js("document.querySelector('#one_words li[data-part=\"unified\"]').innerText"))
+        finally:
+            H.js("chrome.storage.local.remove('oneSpiderNext').then(() => true)")
+            H.reset_settings()
+
+    def test_98zn_millennium_colours_each_piece_as_prove_it_runs_and_says_what_needs_work(self):
+        """6.6 (IDEAS 385, 399, 400, 434): during Prove it, MILLENNIUM colours each piece as its own result comes
+        in, outlines the piece being tested and says which test runs; "Spider, which parts of you aren't
+        working?" opens its Needs work view instead of a task; each red piece carries its next repair; a
+        link to one piece opens it."""
+        mill = H.b.new_tab("chrome-extension://%s/millennium.html" % H.ext)
+        nonce = None
+        try:
+            self.until(lambda: mill.js("!!(window.millennium && window.millennium.state().envs.length)"), 15, "MILLENNIUM")
+            # 1. Prove it, two tests: one runs (Who am I), one needs a click and is not run this time
+            r = H.js("window.spider.selftest({only: ['files', 'replay'], interactive: false})", timeout=180)
+            self.assertEqual((r["passed"], r["failed"], r["open"]), (1, 0, 1), r)
+            lv = self.until(lambda: (lambda x: x if x and x["ended"] and x["saved"] else None)(mill.js("window.millennium.live()")), 20, "the run ended in MILLENNIUM")
+            nonce = lv["nonce"]
+            self.assertEqual((lv["env"], lv["of"], lv["passed"], lv["failed"], lv["open"]), ("lab", 2, 1, 0, 1))
+            self.assertRegex(lv["words"], r"^Prove it finished on Lab: .*: 1 passed, 0 failed, 1 not run\. The colours below are saved\.")
+            log = mill.js("window.millennium.liveLog()")
+            steps = [(x["phase"], x.get("test"), x.get("block")) for x in log if x["phase"] in ("now", "rec")]
+            self.assertEqual(steps[-4:], [("now", "files", None), ("rec", "files", "DBG-WHOAMI"), ("now", "replay", None), ("rec", "replay", "SKL-REPLAY")])
+            now1, rec1, now2, rec2 = [x for x in log if x["phase"] in ("now", "rec")][-4:]
+            self.assertEqual(now1["testing"], ["DBG-WHOAMI"], "the piece being tested is outlined")
+            self.assertRegex(now1["words"], r"^Proving it on Lab: .*: test 1 of 2, now Who am I: .* \(DBG-WHOAMI\)\. So far: 0 passed, 0 failed\.")
+            self.assertEqual((rec1["color"], rec1["tile"], rec1["testing"]), ("GREEN", "GREEN", []), "green the moment its result came in, before anything was saved")
+            self.assertLess(rec1["at"], rec2["at"])
+            self.assertEqual((rec2["color"], rec2["tile"]), ("YELLOW", "YELLOW"))
+            self.assertEqual(now2["testing"], ["SKL-REPLAY"])
+            st = mill.js("window.millennium.state()")
+            self.assertEqual((st["env"]["id"], st["status"]["DBG-WHOAMI"], st["status"]["SKL-REPLAY"]), ("lab", "GREEN", "YELLOW"))
+            mill.js("window.millennium.select('SKL-REPLAY'); true")
+            self.assertIn("Next repair: Prove it on this PC and stay to click when it asks: its test needs your click.", mill.js("window.millennium.detailText()"))
+            # 2. the question, in the panel: answered here, never a task; MILLENNIUM (the tab already open) shows what needs work
+            tabs0 = len(H.b._http("/json/list"))
+            starts0 = sum(" START " in l for l in H.silk_lines())
+            H.go("do", "Spider, which parts of you aren't working?")
+            nw = self.until(lambda: H.js("window.spider.state().needsWork"), 10, "the answer")
+            self.assertRegex(nw["words"], r"^On Lab: .*(fail|not proven here yet).*\. First: [A-Z0-9-]+ \(")
+            self.assertFalse(H.busy(), "no task started")
+            self.assertEqual(sum(" START " in l for l in H.silk_lines()), starts0, "nothing new in the ledger: it was never a task")
+            last = H.js("window.spider.state().log.slice(-1)[0]")
+            self.assertEqual(last["icon"], "🧩")
+            self.assertTrue(last["text"].startswith(nw["words"]) and last["text"].endswith("MILLENNIUM shows every one, each with its next repair."), last)
+            self.until(lambda: mill.js("window.millennium.filter() === 'work'"), 10, "the Needs work view")
+            self.assertLessEqual(len(H.b._http("/json/list")), tabs0, "the open MILLENNIUM tab was used, no new one")
+            self.assertEqual(mill.js("location.hash"), "#needs-work")
+            # 3. a red piece and its next repair (a made-up environment: three failures, one under another)
+            H.js("""window.spider.records.addEvidence({id: 'needs-work-test', label: 'Needs work test', os: 'Test'}, [
+                {block: 'UI-MILL', test: 'x', pass: false, detail: 'error: the board never drew'},
+                {block: 'UI-LEGO', test: 'x', pass: false, detail: 'error: no bricks'},
+                {block: 'PY-RUN', test: 'x', pass: false, detail: 'The helper is not set up.'}]).then(() => true)""")
+            self.until(lambda: "needs-work-test" in mill.js("window.millennium.state()")["envs"], 10, "the test environment")
+            self.assertTrue(mill.js("window.millennium.setEnv('needs-work-test')"))
+            work = mill.js("window.millennium.work()")
+            self.assertEqual(sorted(x["id"] for x in work if x["color"] == "RED"), ["PY-RUN", "UI-LEGO", "UI-MILL"])
+            self.assertEqual([x["color"] for x in work[:3]], ["RED"] * 3, "failing first")
+            byid = {x["id"]: x for x in work}
+            self.assertEqual(byid["UI-LEGO"]["repair"], "First repair UI-MILL (MILLENNIUM evidence): it fails here too, and this piece stands on it.")
+            self.assertEqual(byid["PY-RUN"]["repair"], "Set up the helper (Settings, Python helper: Install), then Prove it on this PC again.")
+            words = mill.js("window.millennium.workWords()")
+            self.assertRegex(words, r"^On Needs work test: 3 pieces fail \(red\) and \d+ are not proven here yet \(yellow\)\. First: ")
+            self.assertIn("UI-LEGO", words)
+            self.assertIn("→ First repair UI-MILL", mill.js("window.millennium.tileText('UI-LEGO')"), "the next repair is written on the red piece")
+            mill.js("window.millennium.setFilter('all'); true")
+            self.assertIn("→ Set up the helper", mill.js("window.millennium.tileText('PY-RUN')"), "on a red piece in every view")
+            self.assertNotIn("→", mill.js("window.millennium.tileText('AG-PLAN')"), "a yellow piece carries it only in the Needs work view")
+            # 4. a link to one piece (the One Spider board's "Its piece in MILLENNIUM")
+            H.js("window.spiderBay.open('one'); true")
+            self.until(lambda: H.js("window.spiderBay.one()"), 10, "the board")
+            H.js("window.spiderBay.onePick('mc'); [...document.querySelectorAll('#one_info button')].find((b) => /Its piece in MILLENNIUM/.test(b.textContent)).click(); true")
+            self.until(lambda: mill.js("location.hash") == "#piece=DBG-PAGE", 10, "the link")
+            self.until(lambda: "DBG-PAGE" in mill.js("window.millennium.detailText()"), 10, "the piece picked")
+            self.assertIn("Debug page", mill.js("window.millennium.detailText()"))
+            # 5. with no MILLENNIUM open, the question opens one, already showing what needs work
+            mill.close()
+            mill = None
+            H.go("do", "which parts of your system need work?")
+            fresh = None
+            for _ in range(60):
+                for tg in H.b._http("/json/list"):
+                    if tg.get("type") == "page" and tg.get("url", "").startswith("chrome-extension://%s/millennium.html#needs-work" % H.ext):
+                        fresh = Page(H.b, tg)
+                if fresh:
+                    break
+                time.sleep(0.25)
+            self.assertIsNotNone(fresh, "a MILLENNIUM tab opened")
+            mill = fresh
+            self.until(lambda: mill.js("!!(window.millennium && window.millennium.filter() === 'work')"), 15, "the Needs work view, from the start")
+            self.assertRegex(mill.js("window.millennium.workWords()"), r"^On .+: (every built piece is green|\d+ pieces? (fails?|is|are))")
+        finally:
+            # leave the lab's own evidence as it was: this run's records, and the made-up environment, go
+            H.js("""chrome.storage.local.get('evidence').then((g) => { const all = g.evidence || {}; delete all['needs-work-test'];
+                if (all.lab && %s) all.lab.records = all.lab.records.filter((r) => r.selftest !== %s);
+                return chrome.storage.local.set({ evidence: all }); }).then(() => true)""" % (json.dumps(bool(nonce)), json.dumps(nonce or "")))
+            H.js("document.querySelector('#result') && document.querySelector('#result').classList.add('hidden'); true")
+            if mill:
+                mill.close()
 
     def test_98w_every_window_spider_opens_fits_the_screen(self):
         """6.0: the swarm's windows, Spider's AI window and the panel's own window are cut to the screen

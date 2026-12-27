@@ -21,6 +21,7 @@ import { STATE_WORD, drawSpider, hexA } from './emblem.js';
 import { palette } from './look.js';
 import { CHANNEL as DEBUG_CHANNEL, trail } from './debug.js';
 import { MEANING } from './status.js';
+import { OneBoard, STATUS as ONE_STATUS } from './one-spider.js';
 
 let api = null;
 let root = null;
@@ -35,6 +36,7 @@ function calm() { return document.body.classList.contains('calm') || (typeof mat
 // ---------------------------------------------------------------- the bay itself
 const SECTIONS = [
   { id: 'map', title: 'Map and key', sub: 'Every part of Spider and around it, live', badge: 'MAP', fill: fillMap },
+  { id: 'one', title: 'One Spider', sub: 'Every part of Caveman Focus: joined, talking, or not yet', badge: 'ONE', fill: fillOne },
   { id: 'set', title: 'Every setting', sub: '', badge: 'ALL', fill: fillSettings },
   { id: 'chk', title: 'Quick checks', sub: 'One click each, said in words', badge: 'CHECK', fill: fillChecks },
   { id: 'dev', title: 'Developer tools', sub: 'Extension, page spider, storage, tabs, channels, CDP', badge: 'DEV', fill: fillDev },
@@ -247,6 +249,44 @@ const LIVE_EDGES = {
 };
 
 let map = null;
+// ================================================================ ONE SPIDER (6.6)
+// Every part of Caveman Focus that belongs with Spider, on one board (lib/one-spider.js): what is in Spider, what
+// talks to it (blinking when it really does), and what has not joined yet, each with its proof and next step.
+let one = null;
+function oneShown() { const d = root.querySelector('details[data-sec="one"]'); return !!(d && d.open) && !document.hidden; }
+function fillOne(body) {
+  body.append(el('p', 'bay-p', 'Spider in the middle. The first ring is what is in Spider now, proved in the lab; the second, the programs Spider talks to (each blinks when it really sends or answers); the outer ring, the parts your notes name that have not joined yet. Tap a part for what is known, what proves it and the next step. A label alone never counts as joined.'));
+  const wrap = el('div', 'bay-mapwrap one-wrap');
+  const cv = el('canvas', 'one-board');
+  cv.setAttribute('role', 'img');
+  cv.setAttribute('aria-label', 'One Spider: every part of Caveman Focus around Spider. The list below says the same in words.');
+  wrap.append(cv);
+  const info = el('div', 'one-info');
+  info.id = 'one_info';
+  const list = el('div', 'one-words');
+  list.id = 'one_words';
+  const key = el('div', 'one-key');
+  key.id = 'one_key';
+  for (const [id, st] of Object.entries(ONE_STATUS)) {
+    const k = el('span', 'one-keyitem');
+    k.dataset.status = id;
+    k.title = st.means;
+    const dot = el('span', 'one-dot' + (st.dash ? ' dash' : '')); dot.style.setProperty('--c', st.color);
+    k.append(dot, document.createTextNode(st.word));
+    key.append(k);
+  }
+  key.append(el('span', 'one-keynote', 'A thread lights up only when that part really sends or answers. Dashed: not a working part of Spider yet. ★: the order you chose to join them in.'));
+  body.append(wrap, key, info, el('h4', 'bay-h', 'Every part, in words'), list);
+  one = new OneBoard(cv, info, list, {
+    calm, shown: oneShown, open: (page) => api.openOwnPage(page), settings: () => api.settings(),
+    groupOf: (key) => { const d = SET.SETTINGS.find((x) => x.key === key); const g = SET.GROUPS.find((x) => x.id === (d ? d.group : key)); return g ? { id: g.id, title: g.title } : null; },
+    listen: (fn) => R.listen(fn),
+  });
+  if (typeof ResizeObserver === 'function') new ResizeObserver(() => one && one.size()).observe(wrap);
+  const d = body.closest('details');
+  if (d) d.addEventListener('toggle', () => { if (d.open && one) { one.size(); one.kick(); } });
+}
+
 function fillMap(body) {
   body.append(el('p', 'bay-p', 'Spider in the middle, the web on the left, this PC on the right, you at the top. Lines show how they talk; the line that moves is the one carrying the work right now. The Helper blinks on each message one of Spider\'s pages sends it (a dot runs out to Python, Windows, the note, the Clicker or your files, and back with the answer), and Mission Control on each check from the Debug page. Click a part to read about it.'));
   const wrap = el('div', 'bay-mapwrap');
@@ -1038,6 +1078,7 @@ function fillDev(body) {
 
 // ================================================================ SERIAL AND FUN
 const HISTORY = [
+  ['6.6', 'One Spider: every part of Caveman Focus on one board in the owner\'s bay, Spider in the middle (what is in Spider, what talks to it, blinking only when it really does, and what has not joined yet, each with its proof and next step; you choose which joins next). A swarm task stops on its own row (■), from the panel, SPHERE or your phone ("stop 2"), while the others carry on. Who am I, on the Debug page: the files Chrome loaded checked against the list this version shipped, the helper\'s too, and any other Spider copy that called the helper. MILLENNIUM says what needs work, each piece with its next repair (ask Spider "which parts of you aren\'t working?"), and colours each piece the moment its own test finishes during Prove it. No one\'s name is in Spider\'s files any more: your own credits line stays on this PC.'],
   ['6.5.5', 'Every screen: when an AI answers where Spider\'s reader cannot see (inside a shadow root or a frame), Spider looks deeper at once, says so with a picture of the AI\'s page and an eye on the board, and the next AI takes over instead of after the whole wait (a new setting can use that text); each wait for the page after a step is a ripple at Page that snaps shut the moment the page settles; the owner\'s map blinks on each real message to the helper and each Mission Control check; before the first task Spider rests on the board with a soft blue glow. The page\'s Find test runs again in Prove it.'],
   ['6.5.4', 'The page spider, natural: each foot stays where it lands, the body turns to face the thing before the tap, and at Pace each walk is timed to how long that step really takes; it no longer vanishes behind a page\'s pop-up, after Back and Forward, a reload, a tab change or sleep, and the Debug page says what it is doing and what it mended. Read site can look for words on every page (Look for), with sparkles on the web.'],
   ['6.5.3', 'Every mode on the board: Research site by site (a dot per site, green read, grey a rule said no or too little text, red could not read, and the passages kept drawn back from their page); Find tools tool by tool (green ready to run, amber needs something first); the Boba loop run by run (a ring around AI that stays across the runs, a bar where STOP stopped it, and the light says where the loop is between runs); the AI\'s plan ahead in the step list and on SPHERE (a stopped step stays struck through, with why); a command from afar as four moves told apart (heard, written in the ledger, started, answered). No setting changed.'],
@@ -1117,8 +1158,12 @@ function fillFun(body) {
   body.append(q, more);
   body.append(el('h4', 'bay-h', 'Credits'));
   const cr = el('div', 'bay-credits');
-  cr.append(el('p', '', 'Caveman Focus (CF-0). Owner: David Smith.'), el('p', '', 'Kiara Lynn Rose Smith as designated owner and generational beneficiary.'),
-    el('p', 'bay-muted', 'Spider · SPHERE · MILLENNIUM · LEGO · Boba · Mission Control · Auto Clicker'),
+  // 6.6: no one's name in Spider's files (its repository is public); the owner's own line comes from Settings, on this PC only
+  const own = String((api.settings() || {}).creditsLine || '').trim();
+  cr.append(el('p', '', 'Caveman Focus (CF-0).'));
+  if (own) cr.append(el('p', 'bay-own', own));
+  else cr.append(el('p', 'bay-muted', 'Your own line here: Settings, Look and feel, "Your own line in the credits" (kept on this PC only).'));
+  cr.append(el('p', 'bay-muted', 'Spider · SPHERE · MILLENNIUM · LEGO · Boba · Mission Control · Auto Clicker'),
     el('p', 'bay-muted', 'Built for the HP: Windows 10, 4 GB of RAM, one 1366×768 screen, $0 a month. Fonts that Windows already has; nothing downloaded.'));
   body.append(cr);
 }
@@ -1164,5 +1209,5 @@ async function counters(facts) {
 }
 
 // For tests and curious Keepers: window.spiderBay
-if (typeof window !== 'undefined') window.spiderBay = { open: openSection, sections: () => SECTIONS.map((s) => s.id), nodes: () => NODES.map((n) => n.id), status: () => (map ? map.status : null) };
+if (typeof window !== 'undefined') window.spiderBay = { one: () => (one ? one.state() : null), onePick: (id) => one && one.pick(id), open: openSection, sections: () => SECTIONS.map((s) => s.id), nodes: () => NODES.map((n) => n.id), status: () => (map ? map.status : null) };
 export { NODES, EDGES, KINDS, SECTIONS, TIPS, HISTORY, serialOf };

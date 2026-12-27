@@ -619,6 +619,9 @@ export const SETTINGS = [
   { key: 'pageSpiderTourCount', group: 'look', kind: 'limit', type: 'number', min: 1, max: 40, step: 1, unit: 'things', default: 4,
     label: 'How many things the developer bay\'s Test walk visits',
     help: 'The Test walk (Debug, developer bay) shows the spider on the page you are looking at: it walks to this many links, buttons or boxes and taps the air above them. Nothing is clicked.' },
+  { key: 'creditsLine', group: 'look', kind: 'choice', type: 'text', default: '',
+    label: 'Your own line in the credits',
+    help: 'A line of your own for the credits at the bottom of the owner\'s bay (Serial and fun), such as your name. It stays in this browser on this PC: it is never in Spider\'s files, its zip or its GitHub repository. Empty: the credits name no one.' },
 
   // ------------------------------------------------------------ debug
   { key: 'practiceMode', group: 'debug', kind: 'choice', type: 'toggle', default: false,

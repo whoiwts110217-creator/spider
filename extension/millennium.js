@@ -16,6 +16,9 @@ const $ = (s) => document.querySelector(s);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const SVG = 'http://www.w3.org/2000/svg';
 let envs = [], cur = 0, boards = [], filter = 'all', selected = null, assembly = {}, peeked = null, emblem = null;
+// 6.6: a Prove it run, followed live: { env, nonce, of, i, name, now: [pieces being tested], recs, passed, failed, open, ended }
+let live = null;
+const liveLog = [];               // each result as it came in, and the colour its piece showed then (for the lab)
 const users = Object.fromEntries(BLOCKS.map((b) => [b.id, ST.usersOf(b.id)]));
 const shown = new Map();          // "env|piece" -> the colour last shown, so a change can be marked once
 const COLORS = ['GREEN', 'YELLOW', 'RED', 'GRAY'];
@@ -28,13 +31,17 @@ const blockers = (id, bd = boards[cur]) => ST.blockersOf(id, bd);
 // ------------------------------------------------------------------ loading
 async function load() {
   envs = await environments();
+  if (live && !live.ended && !envs.some((e) => e.env.id === live.env.id)) envs.unshift({ env: live.env, records: [], source: 'this PC' });   // 6.6: a run with nothing saved yet
   if (!envs.length) envs = [{ env: { id: 'none', label: 'No tests recorded yet: click "Prove it on this PC"' }, records: [], source: '' }];
-  boards = envs.map((e) => board(e.records));
+  boards = envs.map((e) => board(liveRecords(e)));
   try { assembly = (await chrome.storage.local.get('assembly')).assembly || {}; } catch (e) { assembly = {}; }
   if (cur >= envs.length) cur = 0;
   render();
   if (selected) showDetail(selected);
 }
+
+// the records to colour an environment by: what is saved, plus what a live run has sent since it started
+function liveRecords(e) { return live && !live.saved && e.env.id === live.env.id ? e.records.concat(live.recs) : e.records; }
 
 function when(iso) {
   if (!iso) return '';
@@ -94,6 +101,8 @@ function render() {
   $('#summary').replaceChildren(
     el('span', 'sumtext', `${envs[cur].env.label}: ${c.GREEN} of ${BLOCKS.length} pieces proven here, ${c.RED} failing, ${c.YELLOW} not proven here yet, ${c.GRAY} not built.`),
     meter(c, BLOCKS.length, 'big'));
+  renderLive();
+  renderWork(bd);
   // the chain of the picked piece, so the tiles can say where they stand in it
   const ch = selected ? chainOf(selected) : null;
   const near = ch ? {
@@ -119,13 +128,108 @@ function render() {
   requestAnimationFrame(drawLinks);
 }
 
+// 6.6: what needs work here, failing first, then what the most pieces stand on; each with its next repair
+function renderWork(bd) {
+  const box = $('#worklist');
+  box.classList.toggle('hidden', filter !== 'work');
+  if (filter !== 'work') { box.replaceChildren(); return; }
+  const list = ST.needsWork(bd);
+  const head = el('p', 'wsum', ST.needsWorkWords(bd, envs[cur].env.label));
+  const rows = list.slice(0, 40).map((x) => {
+    const r = el('button', 'wrow');
+    r.dataset.id = x.id;
+    r.append(el('span', 'dot bg-' + x.color), el('b', 'mono', x.id), el('span', 'wname', x.name),
+      el('span', 'wholds', x.holds ? `${x.holds} stand on it` : ''), el('span', 'wfix', x.repair));
+    r.onclick = () => select(x.id);
+    return r;
+  });
+  box.replaceChildren(head, ...rows, ...(list.length > 40 ? [el('p', 'muted', `and ${list.length - 40} more, all on the board below.`)] : []));
+}
+
+// 6.6: a Prove it run, as it happens (the colours below change with each result; the evidence is saved at the end)
+function renderLive() {
+  const bar = $('#live');
+  if (!live) { bar.classList.add('hidden'); bar.replaceChildren(); return; }
+  bar.classList.remove('hidden');
+  bar.classList.toggle('ended', !!live.ended);
+  const here = live.env.id === envs[cur].env.id;
+  const so = `${live.passed} passed, ${live.failed} failed${live.open ? `, ${live.open} not run` : ''}`;
+  const words = live.ended
+    ? `Prove it finished on ${live.env.label}: ${so}${live.stopped ? ' (stopped)' : ''}. ${live.saved ? 'The colours below are saved.' : 'Nothing was saved.'}`
+    : `Proving it on ${live.env.label}: test ${live.i} of ${live.of}${live.name ? `, now ${live.name}` : ''}${live.now && live.now.length ? ` (${live.now.join(', ')})` : ''}. So far: ${so}.${here ? '' : ' (It runs on another environment: pick it above to watch.)'}`;
+  const m = el('div', 'meter thin livemeter');
+  const done = el('span', 'seg bg-GREEN'); done.style.flexGrow = String(Math.max(0, live.ended ? live.of : live.i - 1));
+  const left = el('span', 'seg'); left.style.flexGrow = String(Math.max(0, live.ended ? 0 : live.of - live.i + 1));
+  m.append(done, left);
+  bar.replaceChildren(el('span', 'livewords', words), m);
+}
+
+function onProve(m) {
+  if (m.phase === 'start') {
+    live = { env: m.env, nonce: m.nonce, of: m.of, i: 0, name: '', now: [], recs: [], passed: 0, failed: 0, open: 0, ended: false, saved: false };
+    let i = envs.findIndex((e) => e.env.id === m.env.id);
+    if (i < 0) {
+      if (envs.length === 1 && envs[0].env.id === 'none') envs = [];
+      envs.unshift({ env: m.env, records: [], source: 'this PC' });
+      boards.unshift(board([]));
+      i = 0;
+    }
+    cur = i;                                   // you asked to prove it here: watch it here
+    boards[cur] = board(liveRecords(envs[cur]));
+    render();
+    return;
+  }
+  if (!live || m.nonce !== live.nonce) return;
+  const i = envs.findIndex((e) => e.env.id === live.env.id);
+  if (m.phase === 'now') {
+    live.i = m.i; live.name = m.name; live.now = m.blocks || [];
+    render();
+    liveLog.push({ phase: 'now', test: m.test, i: m.i, of: m.of, testing: outlined(), words: $('#live').innerText, at: Date.now() });
+    return;
+  }
+  if (m.phase === 'rec') {
+    live.recs.push({ block: m.block, test: m.test, pass: m.pass, detail: m.detail, ms: m.ms, at: new Date().toISOString(), version: VERSION, env: live.env.id, selftest: live.nonce });
+    if (m.pass === true) live.passed++; else if (m.pass === false) live.failed++; else live.open++;
+    if (i >= 0) boards[i] = board(liveRecords(envs[i]));
+    live.now = (live.now || []).filter((x) => x !== m.block);
+    render();
+    liveLog.push({ phase: 'rec', block: m.block, test: m.test, pass: m.pass, color: i >= 0 ? boards[i][m.block].color : '', tile: tileColor(m.block), testing: outlined(), at: Date.now() });
+    if (liveLog.length > 400) liveLog.shift();
+    if (selected === m.block) showDetail(selected);
+    return;
+  }
+  if (m.phase === 'end') {
+    Object.assign(live, { ended: true, now: [], stopped: m.stopped, saved: m.saved, passed: m.passed, failed: m.failed, open: m.open });
+    render();                                  // it says so at once
+    load();                                    // then the saved evidence: the colours from storage, as they will stay
+  }
+}
+
+const outlined = () => [...document.querySelectorAll('.tile[data-testing]')].map((t) => t.dataset.id);
+const tileColor = (id) => { const t = document.querySelector(`.tile[data-id="${id}"]`); return t ? t.dataset.color : ''; };
+
+function setFilter(f) {
+  filter = f;
+  for (const g of document.querySelectorAll('.filters button')) g.classList.toggle('on', g.dataset.f === f);
+  render();
+}
+
+// #needs-work: the Needs work view (Spider, "which parts of you aren't working?"); #piece=ID: that piece, picked
+function followHash() {
+  const h = decodeURIComponent(location.hash.replace(/^#/, ''));
+  if (h === 'needs-work') setFilter('work');
+  const pm = /^piece=([A-Z0-9-]+)$/.exec(h);
+  if (pm && byId[pm[1]]) select(pm[1]);
+}
+
 function tile(b, s, near) {
   const t = el('button', 'tile' + (b.composite ? ' comp' : ''));
   t.dataset.id = b.id;
   t.dataset.color = s.color;
   t.style.setProperty('--st', `var(--${s.color.toLowerCase()})`);
   const nIn = b.deps.length, nOut = (users[b.id] || []).length;
-  t.title = `${b.name}: ${s.color} - ${s.why || ''}\nNeeds ${nIn} piece(s); ${nOut} piece(s) need it.`;
+  const fix = s.color === 'RED' || s.color === 'YELLOW' ? ST.repairFor(b.id, boards[cur]) : '';
+  t.title = `${b.name}: ${s.color} - ${s.why || ''}${fix ? '\nNext repair: ' + fix : ''}\nNeeds ${nIn} piece(s); ${nOut} piece(s) need it.`;
   const st = el('div', 'st');
   st.append(el('span', 's-' + s.color, s.color));
   const dots = el('span', 'envdots');
@@ -136,10 +240,13 @@ function tile(b, s, near) {
   ports.title = `It needs ${nIn} piece(s); ${nOut} piece(s) need it`;
   ports.append(el('b', 'pin' + (nIn ? '' : ' none'), String(nIn)), el('i', '', '▸'), el('b', 'pout' + (nOut ? '' : ' none'), String(nOut)));
   top.append(el('span', 'id', b.id), ports);
-  t.append(top, el('span', 'nm', b.name), el('span', 'acc', '◆ in my assembly'), st);
+  t.append(top, el('span', 'nm', b.name), el('span', 'acc', '◆ in my assembly'));
+  if (s.color === 'RED' || (filter === 'work' && fix)) t.append(el('span', 'fix', '→ ' + fix));     // 6.6: the next repair, on the piece
+  t.append(st);
+  if (live && !live.ended && live.env.id === envs[cur].env.id && (live.now || []).includes(b.id)) { t.classList.add('testing'); t.dataset.testing = '1'; }
   const a = assembly[b.id];
   if (a && a.accepted) t.classList.add('accepted');
-  const show = filter === 'all' || (filter === 'accepted' ? a && a.accepted : s.color === filter);
+  const show = filter === 'all' || (filter === 'accepted' ? a && a.accepted : filter === 'work' ? s.color === 'RED' || s.color === 'YELLOW' : s.color === filter);
   if (!show) t.classList.add('faded');
   if (selected) {
     if (b.id === selected) t.classList.add('sel');
@@ -314,9 +421,10 @@ function showDetail(id) {
   if (b.src.length) { const pre = add(el('pre', 'code')); pre.textContent = b.src.join('\n'); } else add(el('div', 'muted', 'No code yet.'));
   add(el('h4', '', 'What it needs'));
   add(el('p', '', s.color === 'GREEN' ? 'Nothing: it passed here on this version.'
-    : s.color === 'RED' ? `It failed here: ${s.why}. After a fix, run "Prove it on this PC" again.${s.blockedBy.length ? ' It also depends on failing pieces: ' + s.blockedBy.join(', ') + '.' : ''}`
+    : s.color === 'RED' ? `It failed here: ${s.why}.${s.blockedBy.length ? ' It also depends on failing pieces: ' + s.blockedBy.join(', ') + '.' : ''}`
       : s.color === 'GRAY' ? b.gray
         : (b.realOnly ? `Proof from real use: ${b.realOnly}.` : 'A passing test here: click "Prove it on this PC" in the Spider panel.')));
+  if (s.color === 'RED' || s.color === 'YELLOW') { const nx = add(el('p', 'nextfix')); nx.append(el('b', '', 'Next repair: '), ST.repairFor(id, boards[cur])); }
   // owner assembly
   add(el('h4', '', 'Your assembly (your decision, never Spider\'s)'));
   const a = assembly[id] || {};
@@ -351,9 +459,8 @@ function depBtn(id) {
 function closeDetail() { $('#detail').classList.add('hidden'); selected = null; render(); }
 
 // ------------------------------------------------------------------ wiring
-for (const f of document.querySelectorAll('.filters button')) {
-  f.onclick = () => { filter = f.dataset.f; for (const g of document.querySelectorAll('.filters button')) g.classList.toggle('on', g === f); render(); };
-}
+for (const f of document.querySelectorAll('.filters button')) f.onclick = () => setFilter(f.dataset.f);
+addEventListener('hashchange', followHash);
 $('#closedetail').onclick = closeDetail;
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && selected) closeDetail(); });
 $('#prove').onclick = () => {
@@ -364,6 +471,7 @@ $('#prove').onclick = () => {
 };
 addEventListener('resize', () => requestAnimationFrame(drawLinks));
 listen((m) => {
+  if (m.type === 'prove') { onProve(m); return; }
   if (m.type === 'record' && ['evidence', 'aichecks'].includes(m.kind)) load();
   if (m.type === 'state' && m.live && emblem) emblem.set(m.live.state);    // the emblem shows what Spider is doing now
 });
@@ -378,6 +486,14 @@ window.millennium = {
   chain: (id) => { const c = chainOf(id); return { up: c.up.map((x) => x.id), down: c.down.map((x) => x.id) }; },
   blockers: (id) => blockers(id).map((x) => ({ id: x.id, color: x.color, depth: x.depth })),
   links: () => [...document.querySelectorAll('#links path')].map((p) => p.getAttribute('class')),
+  // 6.6: what needs work, and a Prove it run followed live
+  filter: () => filter, setFilter,
+  work: () => ST.needsWork(boards[cur]).map((x) => ({ id: x.id, color: x.color, repair: x.repair, holds: x.holds })),
+  workWords: () => $('#worklist').innerText,
+  live: () => (live ? { nonce: live.nonce, env: live.env.id, of: live.of, i: live.i, name: live.name, now: (live.now || []).slice(), passed: live.passed, failed: live.failed, open: live.open,
+    ended: live.ended, saved: live.saved, words: $('#live').innerText, testing: outlined() } : null),
+  liveLog: () => liveLog.slice(),
+  tileText: (id) => { const t = document.querySelector(`.tile[data-id="${id}"]`); return t ? t.innerText : null; },
 };
 const PROBE = new URLSearchParams(location.search).get('probe');
 if (PROBE) {
@@ -400,4 +516,4 @@ LOOK.start().catch(() => {});
 const ec = $('#emblem');
 if (ec) emblem = new Emblem(ec, { size: 22, calm: () => LOOK.calm() });
 LOOK.onLook(() => { if (emblem) emblem.kick(); if (boards.length) { render(); if (selected) showDetail(selected); } });
-load().then(() => { if (PROBE) emit('probe-ready', { nonce: PROBE }); });
+load().then(() => { followHash(); if (PROBE) emit('probe-ready', { nonce: PROBE }); });

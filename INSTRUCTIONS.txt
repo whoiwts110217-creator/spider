@@ -1,9 +1,28 @@
-SPIDER 6.5 - START HERE
+SPIDER 6.6 - START HERE
 =======================
 
-Spider 6.5.5 lives inside your web browser (Microsoft Edge or Google Chrome) and uses the logins
+Spider 6.6.0 lives inside your web browser (Microsoft Edge or Google Chrome) and uses the logins
 you already have. A small helper program on your PC lets it run Python and use the Windows
 desktop. Spider can prove what works on your PC, and it learns skills as it goes.
+
+WHAT'S NEW IN 6.6: ONE SPIDER
+ - Owner's bay, "One Spider": every part of Caveman Focus on one board, Spider in the middle. The
+   first ring is what is in Spider now, the second the programs it talks to (Mission Control, the
+   SPHERE website, the Auto Clicker, Boba, a local AI, your phone), the outer ring the parts your
+   notes name that have not joined yet. Tap a part: what it is, what proves it, where that comes
+   from, and the next step. A part blinks only when it really talks to Spider. "Join next" lets
+   you choose which part joins first (kept on this PC).
+ - A swarm task can stop on its own: each row has a small square (■) that stops only that task;
+   the others carry on. From your phone, "stop 2" stops only task 2. STOP still stops them all.
+ - Debug page, Health, "Who am I": which Spider this is, whether every file is as this version
+   shipped it (and the helper's files too), and whether another Spider copy is using the helper.
+ - Ask the panel "Spider, which parts of you aren't working?": it answers in one line and opens
+   MILLENNIUM on "Needs work", each piece with its next repair. During "Prove it on this PC",
+   MILLENNIUM colours each piece the moment its test finishes.
+ - No one's name is in Spider's files any more. Settings, Look and feel, "Your own line in the
+   credits" puts your own line at the bottom of the owner's bay, kept on this PC only.
+ - 208 settings: the credits line above, empty as Spider ships. Nothing was taken away and no limit
+   was tightened. The helper is 3.2.0 (it keeps the list of Spider copies that call it).
 
 WHAT'S NEW IN 6.5.5: EVERY SCREEN, AND NO MORE SILENT WAIT FOR AN AI
  - Some AI websites write their answer where Spider's reader cannot see it. Spider used to wait
@@ -380,15 +399,15 @@ ALREADY HAVE SPIDER 2.3 TO 4.3? UPDATE IT (5 minutes, keeps your silk, skills an
 ------------------------------------------------------------------------------------------------
 From 2.4 on, Spider offers new versions itself (see "UPDATES FROM NOW ON" below), but only when
 the bottom of Spider says "Helper ready". If it says "set up for another copy", update by hand
-with U1-U5, then do PART 5 again. You don't need any version in between: go straight to 6.5.
+with U1-U5, then do PART 5 again. You don't need any version in between: go straight to 6.6.
 COMING FROM 6.3 OR EARLIER, UPDATE BY HAND WITH U0-U7 BELOW, not with the green "Install update"
 bar: the helper you have now (3.1.1) can leave a mix of old and new files if Windows is still using
-one of them. 6.4 and 6.5 bring helper 3.1.2, which checks every file first and puts everything back
-if something goes wrong, so once you have 6.4 or 6.5 the green bar is safe again. (Coming from 6.4,
-the green bar is fine; U0 is still a good idea.)
+one of them. 6.4 and later bring a helper (3.1.2, and 3.2.0 in 6.6) that checks every file first and
+puts everything back if something goes wrong, so once you have 6.4 or later the green bar is safe
+again. (Coming from 6.4 or later, the green bar is fine; U0 is still a good idea.)
 U0. Keep a copy of the Spider you have now (for "GOING BACK" at the end of this file): in File
-    Explorer, right-click C:\Spider2, Copy, then Paste in C:\ and rename the copy  Spider2-before-6.5
-U1. Right-click Spider6.5.5.zip and choose "Extract All...". Type   C:\   and click Extract.
+    Explorer, right-click C:\Spider2, Copy, then Paste in C:\ and rename the copy  Spider2-before-6.6
+U1. Right-click Spider6.6.0.zip and choose "Extract All...". Type   C:\   and click Extract.
 U2. Windows says files already exist: choose "Replace the files in the destination". If Windows
     says a file is in use, close the Spider panel and the note on your desktop (right-click the
     little spider, Exit), then click Try Again. Never click Skip: that leaves old and new files mixed.
@@ -396,13 +415,13 @@ U3. In Edge, go to   edge://extensions , find Spider, and click its round Reload
     (Edge may say Spider wants new permissions, for notifications and timers. That's expected.)
 U4. Close the Spider panel and open it again (click the orange spider). The log may say
     "Your settings moved to the Spider 4 list": nothing you set was lost.
-U5. Coming from 3.x: do PART 5 again (the helper is 3.1.2 in 6.5; U1 put it in place). Coming from 4.x:
+U5. Coming from 3.x: do PART 5 again (the helper is 3.2.0 in 6.6; U1 put it in place). Coming from 4.x:
     you don't need to; the helper starts by itself when the panel opens. An update never overwrites
     your helper set-up (unless you switch that off in Settings, Updates). Coming from 4.3.0 or
     earlier: the note on your desktop has the 4.3.1 fixes (it stays where you drag it; Desktop keys
     OFF lets go of the keys); it gets them the next time the note starts.
 U6. Click the green "Prove it on this PC" button (PART 6).
-U7. Do the quick checks in PART 10. They are how we know 6.5 works on YOUR PC.
+U7. Do the quick checks in PART 10. They are how we know 6.6 works on YOUR PC.
 
 UPDATES FROM NOW ON: when you download a newer Spider zip into your Downloads folder, Spider
 shows a green bar: "Spider 2.x is in your Downloads... Install update". Click it. Spider checks
@@ -534,7 +553,7 @@ HELP AND UPDATES
 
 PART 1 - PUT THE FOLDER IN PLACE (1 minute)
 -------------------------------------------
-1. Right-click the file Spider6.5.5.zip and choose "Extract All...".
+1. Right-click the file Spider6.6.0.zip and choose "Extract All...".
 2. In the box that shows where to extract, delete what's there and type:   C:\
    (that's C, colon, backslash). Click "Extract".
 3. You now have a folder called C:\Spider2 with the folders "extension" and "helper" inside.
@@ -662,8 +681,8 @@ D2. Open the Spider panel (click the orange spider). Within a few seconds:
      - a small spider appears to the right of the note
      - the Spider panel's log says: "Spider is on your desktop: Spider Desktop 1.2.3 answered in ... ms"
 D3. Read the four lines at the top of the note. They only say Connected when it is true:
-       Desktop connection   Connected to the Spider helper 3.1.2
-       Browser connection   Connected: Spider 6.5.5 panel, heard 2s ago
+       Desktop connection   Connected to the Spider helper 3.2.0
+       Browser connection   Connected: Spider 6.6.0 panel, heard 2s ago
        Spider's brain       ChatGPT (chosen in Spider's settings)
        Current task         None
 D4. THE TEST: click in the box at the bottom of the note, type
@@ -798,7 +817,7 @@ Open it: click "Debug" at the bottom of Spider (or the DEBUG link on the Setting
  - The red STOP at the top right stops everything, like the one in the panel.
 
 
-PART 10 - CHECK 6.5.5 ON YOUR PC (about 50 minutes; this is how we know it works on the HP)
+PART 10 - CHECK 6.6 ON YOUR PC (about 55 minutes; this is how we know it works on the HP)
 ------------------------------------------------------------------------------------------
 S1. Click "Settings" at the bottom of Spider. The top should say
        "Every protection is at its safest".
@@ -927,8 +946,9 @@ S29. (6.5) Click Do it and type a small task on a page you know, such as  Open e
     Settings, Look and feel: switch "Spider at work: a picture of every move" off: the picture
     goes. Switch it back on.
 S30. Click "Prove it on this PC" once more (it now also proves the 5.0, 5.2, 6.0, 6.1, 6.2, 6.3,
-    6.4, 6.5, 6.5.1, 6.5.4 and 6.5.5 pieces; 6.5.2 and 6.5.3 add no new piece), then click "Report a
-    problem", type "6.5.5 checks", and send me the file (or tell me which step did not do what it says).
+    6.4, 6.5, 6.5.1, 6.5.4, 6.5.5 and 6.6 pieces; 6.5.2 and 6.5.3 add no new piece), then click
+    "Report a problem", type "6.6 checks", and send me the file (or tell me which step did not do
+    what it says).
 S31. (6.5.1) Do S29's task again and keep SPHERE open next to the panel. When the card asks for your
     yes, look at the line above "Spider at work" in both: "Waiting for you · 12 s", and the seconds
     count up while nothing moves. Click Allow until it is done: the line says "Done in ... s". Click
@@ -1004,6 +1024,25 @@ S35. (6.5.5) Every screen: when the reader sees nothing, each wait for the page,
        Control blinks (red if your dashboard is not running).
     f. Close and open the panel: before any task, Spider at work shows Spider resting in its web
        with a soft blue glow ("Resting: no task"); nothing moves until you give it a task.
+S36. (6.6) One Spider:
+    a. Debug (the Debug button), Health: the top card, "Who am I", says "This is Spider 6.6.0, whole:
+       every file as it shipped, with helper 3.2.0." If it says "Mixed", it names the files that are
+       not as they shipped: tell me which. If it says another Spider copy called the helper, keep only
+       one Spider switched on in edge://extensions.
+    b. Owner's bay (the bottom of the panel), "One Spider": tap Mission Control. It shows the two
+       versions your notes give and says they come from your notes. Open Debug again: Mission
+       Control blinks on the board. Tap the part you want joined first and click "Join next".
+    c. Run S18's swarm with three small tasks. While they work, click the small square (■) on the
+       second row: only that task stops ("Stopped by you"); the others finish, and the end says
+       "Swarm done (1 stopped by you)". After PART 11, "stop 2" from your phone does the same.
+    d. Type in the panel:  Spider, which parts of you aren't working?  and click Go. The log answers
+       in one line (🧩) and MILLENNIUM opens on "Needs work", each piece with its next repair. No
+       task starts.
+    e. Keep MILLENNIUM open next to the panel and click "Prove it on this PC": each piece changes
+       colour the moment its test finishes, the piece being tested has a blue outline, and a strip
+       says which test runs and how many passed so far.
+    f. Settings, Look and feel, "Your own line in the credits": type a line of your own. Owner's bay,
+       Serial and fun: it is at the bottom of the credits. It stays on this PC only.
 
 PART 11 - CONTROL SPIDER FROM YOUR PHONE (6.0, once, 5 minutes)
 ----------------------------------------------------------------

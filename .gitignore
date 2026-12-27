@@ -5,3 +5,5 @@ helper/com.cavemanfocus.spider.json
 helper/spider_helper.bat
 helper/spider_helper.sh
 helper/allowed_extra_ids.json
+# each PC's own list of names and account words that must never be in Spider's files (tests/test_one.mjs reads it)
+tests/private-words.txt

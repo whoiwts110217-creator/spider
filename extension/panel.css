@@ -256,7 +256,10 @@ button.k-trust { background: color-mix(in srgb, var(--cf-green) 16%, transparent
 #swarm .sw.go:hover { background: color-mix(in srgb, var(--sc, var(--cf-blue)) 14%, transparent); }
 #swarm .swbadge { flex: 0 0 auto; width: 1.45rem; height: 1.45rem; border-radius: 50%; display: grid; place-items: center;
   font: 800 .78rem var(--cf-font-mono); color: #111; background: var(--c); box-shadow: 0 0 0 2px color-mix(in srgb, var(--c) 35%, transparent); }
-#swarm .swbody { display: grid; min-width: 0; }
+#swarm .swbody { display: grid; min-width: 0; flex: 1 1 auto; }
+#swarm .swstop { flex: 0 0 auto; margin-left: auto; min-width: 1.7rem; padding: .1rem .35rem; font-size: .7rem; line-height: 1.2;
+  color: var(--cf-red, #ff6b6b); border-color: color-mix(in srgb, var(--cf-red, #ff6b6b) 45%, transparent); background: transparent; }
+#swarm .swstop:hover:not(:disabled) { background: color-mix(in srgb, var(--cf-red, #ff6b6b) 14%, transparent); }
 #swarm .swtask { font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #swarm .swcap { color: var(--cf-ink-2); font-size: .78rem; overflow-wrap: anywhere; }
 #swarm .sw.end-done .swcap { color: var(--cf-green); }

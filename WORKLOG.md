@@ -320,7 +320,7 @@ Owner (2026-12-18): "proceed with construction of the new massive update" (the "
 webcrawler spider overhaul"), after asking for an owner's section in the panel: a map and key "ON
 EVERYTHING", every setting switchable and explained, developer tools and debug menus that a final version
 can drop, "serial and fun stuff" at the bottom, and tips under each tab. Drive checked again first: the
-notes "01 • What David asked for" set the bar (one place to ask, see the current step, stop it and find the
+notes "01 • What the owner asked for" set the bar (one place to ask, see the current step, stop it and find the
 evidence; every SPHERE bubble leads to an action, a setup step or what is missing; say where a step goes
 before it runs; say why a job waits). No rule, card or protection changed.
 - Built (details in README, "What's new in Spider 5.0"): `theme.css` + `lib/look.js` (one look; Daylight
@@ -1523,3 +1523,75 @@ timed; the film started on this read's 14 moves and handed back to live when sto
   The first recording kept the panel's size only until the first page window opened (Chrome resets a page's
   emulated size when a new window takes focus); the recorder now sets it again every 0.8 s, and the video maker skips
   the few frames taken before it does.
+
+# Spider 6.6 (2026-12-27, branch spider/6.6-one-spider on top of spider/6.5.5-every-screen = eaeeffb): one Spider
+
+The owner's Christmas request asked for "singularity integration" and visuals of everything Spider does. I read
+"singularity" as one Spider that every Caveman Focus part joins, shown honestly: what is joined, what only talks to
+Spider, and what is only named in the owner's notes. That reading waits for the owner's word; if they meant something
+else, 6.7 follows it.
+
+- **A. No one's name in Spider's files.** The repository is public. Since 5.0 (commit d822458) the credits at the
+  bottom of the owner's bay named the owner and a family member, and four notes (IDEAS, PROJECT-LEDGER, README,
+  WORKLOG) quoted a Drive document's title with the owner's name; STABILITY-6.3.1.md named them too. All gone from
+  6.6's files: the notes say "the owner". A new setting, "Your own line in the credits" (`creditsLine`, Look and
+  feel, empty as it ships), puts a line of the owner's own in the credits, kept in this browser only.
+  - **The older commits still have them.** Every version from 5.0 to 6.5.5 in the repository's history (and any copy
+    or fork made of it) still shows those lines. Only the owner can decide what to do: leave it; make the repository
+    private (GitHub, Settings, Danger zone); or rewrite the history without those lines, which needs a force-push of
+    every branch and breaks every copy made before it. I have not done any of these.
+  - **Caught before the commit:** the first draft of the One Spider test listed the very names and account words it
+    guards against, which would have put them back in the public repository. It now checks the parts for any email
+    address, and for the words of a private list each PC keeps in `tests/private-words.txt`, which git leaves out; the
+    test names no one, and when it fails it says how many words matched, not which.
+- **B. Stop one task of a swarm.** `engine-swarm.js`: `stopOne(n, by)` stops one worker (or skips a task still
+  waiting: it never starts), answers its cards stop, and writes a KEEPER line (`STOP_ONE by=you`, `before_start`);
+  `byYouEnd` marks its row "Stopped by you". The summary counts them: "Swarm done (1 stopped by you)", and the END
+  line gains `by_you=N`. The panel's rows and SPHERE's lines have a ■; `remote.js` takes "stop 2" ("stop #2", "stop
+  task 2"), and anything else after stop still stops everything. Lab test 98zk.
+- **C. Who am I.** `tools/make_files.py` writes `extension/FILES.json`: the first 16 hex digits of each shipped
+  file's SHA-256 (text files with CRLF read as LF), the extension's and the helper's; `--check` names the files that
+  differ. `lib/whoami.js` checks the loaded files against it in the browser (the same fingerprints, a Node test proves
+  they agree with the Python ones for every file), reads this copy (`chrome.management.getSelf`, no new permission),
+  and puts it in words. The helper is 3.2.0: `hello` now says which Spider called it (`callers.json`, 30 days, at
+  most 20), `callers.list` and `files.check` are new. The Debug page's Health tab starts with the Who am I card; the
+  panel warns once when another copy called the helper in the last 15 minutes. New self-test check `files`
+  (DBG-WHOAMI). Lab test 98zl, helper test `test_who_am_i_keeps_each_spider_that_calls_and_checks_its_own_files`.
+- **D. One Spider** (`lib/one-spider.js`, the bay's new section after Map and key). 23 parts from the owner's
+  notes (the Dec 22 workboard, P12, the SSM brief) and Spider's own lab, each with its ring, status, version, what
+  it is, what proves it, where the facts come from, the next step, its setting and its piece. Rules a Node test
+  holds: a part "In Spider" must come from Spider's own lab with a piece in MILLENNIUM; a part that has not joined
+  says its next step; nothing private in it. A part blinks only for real traffic (`heardParts`: a helper message,
+  and the Clicker or the note behind it; the Debug page's Mission Control check, which now also passes the version
+  its page names; a Boba loop's moves; the phone; a command from the SPHERE website). The owner's order of assembly
+  (★ Join next) is kept in `chrome.storage.local` only. The names: each takes the first clear spot around its dot
+  (outward, under, over, left, right, then a short name), inner rings first; the rings are ovals in a narrow panel;
+  a name with no room waits for a tap or a pointer. A Node test checks every width from 220 to 1200 px: no name off
+  the board or on another name or dot, and from 330 px every name fits. Lab test 98zm.
+- **E. MILLENNIUM, what needs work, live.** `lib/status.js`: `repairFor` (the next repair: a failing piece that
+  stands on another failing piece points at the one furthest down; otherwise from what its test said: the helper,
+  Python's tkinter, out of time, refused, or the test's own words; for yellow, why it is yellow), `needsWork` (red
+  first, then the most pieces standing on it) and `needsWorkWords`; `isNeedsWorkAsk` catches only questions about
+  Spider's own parts. The panel answers such a question in one line and opens `millennium.html#needs-work` (never a
+  task). MILLENNIUM: the Needs work view and its list, the repair on each red piece and in the drawer, `#piece=ID`.
+  The self-test now says each step on Spider's channel (start, the test running now, each result, the end), and
+  MILLENNIUM colours each piece from the same rules as the saved evidence the moment its result comes in, outlines
+  the piece being tested, and shows a strip; the saved evidence follows at the end as before. Lab test 98zn.
+- Also: README (what's new in 6.6), INSTRUCTIONS.txt (what's new, the update steps, S30, S36 a-f), the bay's
+  history, IDEAS.md statuses, the version (manifest, records.js). LEGO: UI-ONE, UI-NEEDS and DBG-WHOAMI (128
+  pieces).
+- Verification (Linux lab only; nothing has run on Windows):
+  - `python -W default -m unittest tests.test_helper tests.test_spider2` = 159 run in 1240 s, OK, 3 skipped (no
+    tkinter), on the release code (version 6.6.0), the first time.
+  - Lab evidence 6.6.0: 118 records, 107 passed, none failed, 11 "not tested here" (9 Windows-only, plus DK-NOTE and
+    DK-CONFIG). DBG-WHOAMI from the self-test: "Spider 6.6.0: 104 of 104 match 6.6.0's list. The helper 3.2.0: 9 of 9
+    match Spider 6.6.0's list."
+  - Before it, lab tests on the changed parts: 98zk (twice) and 98s; 98zl; 98zm (several runs while the names were laid
+    out); 98zn (3.0 s, with the fresh open of MILLENNIUM): OK.
+  - Node 219/219 in 19 files (test_one 6, test_needswork 5 and test_whoami 5 new; test_remote 10); `node
+    tests/test_stability.mjs`: 46 checks, 0 unmet; helper 37/37 (the Who am I test new); `make_lego.py --check` and
+    `make_files.py --check` ok; `node tests/test_promises.mjs` 9/9 (creditsLine in changes.json and the README).
+  - Pictures looked at (diag pictures, not shipped): One Spider at 320 px, 460 px and full width (the first ones showed
+    names on top of each other and cut off at the edges: the layout above came from them); MILLENNIUM's Needs work,
+    wide and narrow, the live strip, and the drawer's next repair.
+

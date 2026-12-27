@@ -47,7 +47,7 @@ import uuid
 import zipfile
 from pathlib import Path
 
-VERSION = "3.1.2"
+VERSION = "3.2.0"
 HOST = "com.cavemanfocus.spider"
 HERE = Path(__file__).resolve().parent
 WIN = os.name == "nt"
@@ -877,7 +877,65 @@ class Host:
         self.send(out)
 
     # ---- basics
+    # ---- 6.6: "Who am I": which Spider copies call this helper, and its own files as shipped
+    CALLER_KEEP_DAYS = 30
+
+    def caller_id(self):
+        origin = next((x for x in sys.argv[1:] if x.startswith("chrome-extension://")), "")
+        return origin.split("/")[2] if origin.count("/") >= 3 else ""
+
+    def note_caller(self, version):
+        """Each Spider says hello with its version; the helper keeps who called and when (callers.json in its workspace)."""
+        cid = self.caller_id()
+        if not cid:
+            return
+        path = self.ws / "callers.json"
+        try:
+            got = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+        except (OSError, ValueError):
+            got = {}
+        t = int(time.time() * 1000)
+        keep = {k: v for k, v in (got if isinstance(got, dict) else {}).items()
+                if isinstance(v, dict) and t - int(v.get("last") or 0) <= self.CALLER_KEEP_DAYS * 86400000}
+        c = keep.get(cid) or {"first": t, "n": 0}
+        c.update({"last": t, "n": int(c.get("n") or 0) + 1, "version": re.sub(r"[^0-9A-Za-z.\-]", "", str(version or ""))[:20]})
+        keep[cid] = c
+        try:
+            tmp = path.with_name("callers.json.tmp%d" % os.getpid())
+            tmp.write_text(json.dumps(dict(sorted(keep.items(), key=lambda kv: -kv[1]["last"])[:20]), indent=1), encoding="utf-8")
+            os.replace(tmp, path)
+        except OSError:
+            pass
+
+    def op_callers_list(self, a):
+        try:
+            got = json.loads((self.ws / "callers.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            got = {}
+        out = [dict(v, id=k) for k, v in (got if isinstance(got, dict) else {}).items() if isinstance(v, dict)]
+        return {"me": self.caller_id(), "callers": sorted(out, key=lambda c: -int(c.get("last") or 0))}
+
+    def op_files_check(self, a):
+        """The helper's own files, fingerprinted the way tools/make_files.py does (Spider compares them with FILES.json)."""
+        text = {".py", ".pyw", ".bat", ".sh", ".json", ".txt", ".md"}
+        files = {}
+        for p in sorted(HERE.iterdir()):
+            if not p.is_file() or p.suffix.lower() not in (".py", ".pyw", ".bat", ".sh"):
+                continue
+            if p.name in ("com.cavemanfocus.spider.json", "allowed_extra_ids.json"):
+                continue
+            try:
+                b = p.read_bytes()
+            except OSError:
+                continue
+            if p.suffix.lower() in text:
+                b = b.replace(b"\r\n", b"\n")
+            files[p.name] = hashlib.sha256(b).hexdigest()[:16]
+        return {"dir": str(HERE), "files": files, "version": VERSION}
+
     def op_hello(self, a):
+        if a.get("spider") is not None or self.caller_id():
+            self.note_caller(a.get("spider") or "")
         d = Desktop() if self.desk is None else self.desk
         self.desk = d
         tk = importlib.util.find_spec("tkinter") is not None
@@ -887,7 +945,9 @@ class Host:
                 "desktop": d.ok, "desktop_why": d.why, "tkinter": tk, "helper": str(Path(__file__).resolve()),
                 "root": str(install_root()), "powershell": bool(WIN and shutil.which("powershell.exe")),
                 "desknote": (HERE / "spider_desktop.py").exists() and tk,
-                "features": ["python", "tools", "desktop", "uia", "ocr", "shots", "skills", "update", "report", "shadow-dom", "key-combos", "silk-inspector", "desknote"]}
+                "caller": self.caller_id(),
+                "features": ["python", "tools", "desktop", "uia", "ocr", "shots", "skills", "update", "report", "shadow-dom", "key-combos", "silk-inspector", "desknote",
+                             "whoami"]}
 
     def op_ping(self, a):
         return {"pong": True, "at": now()}

@@ -809,6 +809,22 @@ function renderWorkers() {
     const st = el('span', 'state ' + (w.state || 'idle'), w.state || 'idle');
     st.title = STATE_WORD[w.state] || '';
     li.append(el('span', 'swn', String(n)), el('b', '', w.tid || '-'), document.createTextNode(w.step ? ` · step ${w.step}` : ''), st);
+    // 6.6: stop only this worker's task; the others carry on (it goes to the panel as "stop 2", like Stop above)
+    if (!ENDED.has(w.state)) {
+      const x = el('button', 'wstop', '■');
+      x.title = `Stop only #${n}; the other tasks carry on`;
+      x.setAttribute('aria-label', x.title);
+      x.dataset.n = String(n);
+      x.onclick = async (ev) => {
+        ev.stopPropagation();
+        x.disabled = true;
+        const out = $('#m_reply');
+        let r = null;
+        try { r = await chrome.runtime.sendMessage({ type: 'sphere-command', command: 'stop ' + n }); } catch (e) { r = null; }
+        if (out) out.textContent = r ? String(r.text || '') : 'Spider\'s panel is not open, so nothing heard that.';
+      };
+      li.append(x);
+    }
     const sub = ENDED.has(w.state) ? (w.result || w.cap || '') : (w.next || w.cap || '');
     if (sub) li.append(el('div', 'sub', clean(sub, 140)));
     li.title = `Worker #${n}: ${clean(w.task || '', 200)}`;

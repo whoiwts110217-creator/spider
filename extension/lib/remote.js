@@ -24,7 +24,7 @@ import { clean } from './util.js';
 export const COMMANDS = [
   { cmd: 'help', cls: 'watch', words: ['help', 'commands', 'h'], use: 'help', says: 'this list' },
   { cmd: 'status', cls: 'watch', words: ['status', 'state', '?', 'where', 'what'], use: 'status', says: 'what Spider is doing now' },
-  { cmd: 'stop', cls: 'brake', words: ['stop', 'halt', 'abort', 'cancel', 'kill', 'enough'], use: 'stop', says: 'stops everything (every swarm worker too)' },
+  { cmd: 'stop', cls: 'brake', words: ['stop', 'halt', 'abort', 'cancel', 'kill', 'enough'], arg: 'number', use: 'stop', says: 'stops everything (every swarm worker too); "stop 2" stops only task #2 of a swarm (6.6)' },
   { cmd: 'pause', cls: 'brake', words: ['pause', 'hold'], use: 'pause', says: 'pauses at the next safe point' },
   { cmd: 'resume', cls: 'control', words: ['resume', 'continue', 'unpause'], use: 'resume', says: 'carries on after a pause' },
   { cmd: 'allow', cls: 'answer', words: ['allow', 'yes', 'ok', 'okay', 'approve', 'y'], use: 'allow', says: 'Allow (or Run) on the card that waits' },
@@ -68,7 +68,10 @@ export function parseCommand(text, pin = '') {
   let c = BY_WORD.get(word);
   if (word === 'run') c = BY_WORD.get(arg ? 'do' : 'allow');          // "run" alone: Run the plan; "run <task>": a task
   if (!c) return { cmd: null, word: hm[1] || t, arg, pinGiven, pinOk };
-  return { cmd: c.cmd, cls: classOf({ cmd: c.cmd, arg }), word, arg: c.arg ? arg : '', pinGiven, pinOk };
+  // 6.6: "stop 2" (or "stop #2", "stop task 2") names one task of a swarm; any other words after stop are dropped,
+  // so "stop now please" still stops everything
+  const num = c.arg === 'number' ? (/^(?:task|number|no\.?)?\s*#?\s*(\d{1,2})$/i.exec(arg) || [])[1] || '' : null;
+  return { cmd: c.cmd, cls: classOf({ cmd: c.cmd, arg }), word, arg: num != null ? num : c.arg ? arg : '', pinGiven, pinOk };
 }
 
 export function classOf(c) {

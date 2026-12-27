@@ -111,3 +111,71 @@ export function chainEdges(id) {
 }
 
 export { BLOCKS, byId };
+
+// ---- 6.6: what needs work (MILLENNIUM's "Needs work" view, and "Spider, which parts of you aren't working?")
+// The next repair for a piece that is not green, in words: what to do first. A failing piece that stands on
+// another failing piece points at the one furthest down that fails on its own (fix it first); otherwise the
+// words come from what its own test said.
+const clip = (s, n) => { const t = String(s || '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
+export function rootsUnder(id, bd) {
+  const red = chainOf(id).up.filter((x) => bd[x.id] && bd[x.id].color === 'RED');
+  const roots = red.filter((x) => !chainOf(x.id).up.some((y) => bd[y.id] && bd[y.id].color === 'RED'));
+  return roots.sort((a, b) => a.depth - b.depth || a.id.localeCompare(b.id)).map((x) => x.id);
+}
+export function repairFor(id, bd) {
+  const b = byId[id], s = bd && bd[id];
+  if (!b || !s || s.color === 'GREEN') return '';
+  if (s.color === 'GRAY') return `Not built yet: ${b.gray}`;
+  const why = String(s.why || '');
+  if (s.color === 'RED') {
+    const roots = rootsUnder(id, bd);
+    if (roots.length) return `First repair ${roots[0]} (${byId[roots[0]].name}): it fails here too, and this piece stands on it.${roots.length > 1 ? ` Then ${roots.slice(1, 3).join(', ')}.` : ''}`;
+    if (/tkinter|tcl\/tk/i.test(why)) return 'Repair Python: re-run its installer, choose Modify, tick "tcl/tk and IDLE", then Prove it on this PC again.';
+    if (/helper/i.test(why) && /not set up|not connected|no answer|not reached|could not reach|isn'?t running|is not running|not installed|disconnected/i.test(why)) {
+      return 'Set up the helper (Settings, Python helper: Install), then Prove it on this PC again.';
+    }
+    if (/timed? ?out|timeout|ran out of time/i.test(why)) return 'It ran out of time: close other busy tabs and Prove it on this PC again; if it times out twice, Report a problem sends its details.';
+    if (/not allowed|denied|permission|refused|blocked/i.test(why)) return `Something refused it ("${clip(why, 90)}"): check the setting or permission it names, then Prove it on this PC again.`;
+    return `Its test said: "${clip(why, 120)}". Fix that, then Prove it on this PC again (Report a problem sends the details if it keeps failing).`;
+  }
+  if (/^last tested on Spider/.test(why)) return 'Prove it on this PC again: its last test was on an older Spider.';
+  if (/needs your click/i.test(why)) return 'Prove it on this PC and stay to click when it asks: its test needs your click.';
+  if (/^its own test passed, but it depends on/.test(why)) {
+    const weak = (s.deps || []).filter((d) => d.color !== 'GREEN').map((d) => d.id);
+    return `Its own test passed; make ${weak.slice(0, 3).join(', ')} green first.`;
+  }
+  if (b.realOnly) return `Proof from real use: ${b.realOnly}.`;
+  return 'Prove it on this PC (the Spider panel) to test it here.';
+}
+
+// Every piece that fails (RED) or is not proven here yet (YELLOW), failing first, then the ones the most
+// pieces stand on: [{ id, name, color, why, repair, holds }].
+export function needsWork(bd) {
+  if (!bd) return [];
+  return BLOCKS.filter((b) => bd[b.id] && (bd[b.id].color === 'RED' || bd[b.id].color === 'YELLOW'))
+    .map((b) => ({ id: b.id, name: b.name, color: bd[b.id].color, why: bd[b.id].why || '', repair: repairFor(b.id, bd), holds: chainOf(b.id).down.length }))
+    .sort((a, b) => RANK[a.color] - RANK[b.color] || b.holds - a.holds || a.id.localeCompare(b.id));
+}
+
+export function needsWorkWords(bd, where) {
+  const list = needsWork(bd);
+  const red = list.filter((x) => x.color === 'RED'), yellow = list.filter((x) => x.color === 'YELLOW');
+  const at = where ? `On ${where}: ` : '';
+  if (!list.length) return `${at}every built piece is green: nothing needs work.`;
+  const parts = [];
+  if (red.length) parts.push(`${red.length} piece${red.length === 1 ? '' : 's'} fail${red.length === 1 ? 's' : ''} (red)`);
+  if (yellow.length) parts.push(`${yellow.length} ${yellow.length === 1 ? 'is' : 'are'} not proven here yet (yellow)`);
+  const first = list[0];
+  return `${at}${parts.join(' and ')}. First: ${first.id} (${first.name}${first.holds ? `, ${first.holds} piece${first.holds === 1 ? '' : 's'} stand on it` : ''}). ${first.repair}`;
+}
+
+// "Spider, which parts of you aren't working?", "Which parts of your system need work?", "what's broken in
+// you": a question about Spider's own parts, answered on this PC (MILLENNIUM, filtered), never sent as a task.
+// Narrow on purpose: the parts must be Spider's ("of you", "your parts", "your system", "in Spider").
+const MINE = /\b(?:parts?|pieces?|bits?|components?)\s+(?:of\s+)?(?:you|yourself|yours|spider)(?![\w-])|\b(?:your|spider'?s)\s+(?:own\s+)?(?:parts?|pieces?|system|components?|bits?|self)\b|\b(?:in|with|on|inside)\s+(?:you|yourself|spider)(?![\w-])/i;
+const NOT_OK = /\b(?:aren'?t|are\s+not|isn'?t|is\s+not|not)\s+working\b|\bbroken\b|\bfail(?:ing|ed|s)?\b|\bneeds?\s+(?:work|fixing|repair|attention)\b|\bwrong\b|\b(?:red|yellow)\b|\bnot\s+proven\b/i;
+export function isNeedsWorkAsk(text) {
+  const t = String(text || '').trim();
+  if (!t || t.length > 160 || /\n/.test(t) || /https?:\/\/|www\./i.test(t)) return false;
+  return MINE.test(t) && NOT_OK.test(t);
+}

@@ -19,6 +19,14 @@ test('commands: words, aliases, a PIN first, and words Spider does not know', ()
   }
   assert.deepEqual(P('do find the price of milk on example.com'), { cmd: 'do', cls: 'start', word: 'do', arg: 'find the price of milk on example.com', pinGiven: false, pinOk: false });
   assert.equal(P('stop now please').arg, '', 'a command without words takes none');
+  // 6.6: "stop 2" names one task of a swarm; any other words after stop are dropped (stop still stops everything)
+  for (const [t, n] of [['stop 2', '2'], ['stop #3', '3'], ['Spider, stop task 4', '4'], ['halt number 12', '12'], ['stop no. 5', '5'],
+    ['stop', ''], ['stop!', ''], ['stop it', ''], ['stop 2 and 3', ''], ['stop 123', ''], ['stop everything now', '']]) {
+    const c = P(t);
+    assert.deepEqual([c.cmd, c.cls, c.arg], ['stop', 'brake', n], t);
+  }
+  assert.deepEqual([P('1234 stop 2', '1234').cmd, P('1234 stop 2', '1234').arg, P('1234 stop 2', '1234').pinOk], ['stop', '2', true]);
+  assert.match(RM.COMMANDS.find((c) => c.cmd === 'stop').says, /"stop 2" stops only task #2 of a swarm/);
   assert.equal(P('answer blue sky').arg, 'blue sky');
   assert.equal(P('swarm\nfind a\nfind b').arg, 'find a\nfind b');
   assert.deepEqual(RM.swarmLines('find a ; find b\nfind c'), ['find a', 'find b', 'find c']);

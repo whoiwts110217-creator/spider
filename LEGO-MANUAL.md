@@ -5,7 +5,7 @@ Made by `tools/make_lego.py` from the code itself. Inside Spider, the **LEGO** b
 Three kinds of bricks:
 
 - **Code bricks** are the files. Each has one job and snaps onto the files it uses.
-- **Capability bricks** are the 125 things Spider can do. MILLENNIUM colours them by proof.
+- **Capability bricks** are the 128 things Spider can do. MILLENNIUM colours them by proof.
 - **Skill bricks** are procedures Spider learned or was given. They snap onto each other with `uses:`.
 
 ## One task, start to finish
@@ -105,7 +105,7 @@ The worker. It runs a task step by step: look, ask the AI, ask you, act, write i
 - `extension/lib/engine-crawl.js` (331 lines): A brick of the Engine: the spider you can watch on the page.
   - snaps onto: `crawler.js`, `debug.js`, `emblem.js`, `look.js`, `semantic-controls.js`, `tab.js`, `util.js`
   - capabilities: UI-CRAWL
-- `extension/lib/engine-swarm.js` (298 lines): A brick of the Engine: the swarm (6.0), several tasks at once.
+- `extension/lib/engine-swarm.js` (348 lines): A brick of the Engine: the swarm (6.0), several tasks at once.
   - snaps onto: `debug.js`, `settings.js`, `util.js`
   - capabilities: AG-SWARM
 
@@ -134,7 +134,7 @@ Schedules, page watchers and notifications. The browser wakes Spider at the righ
 - `extension/sw.js` (121 lines): Background. Tiny on purpose: the real work happens in the Spider panel, so nothing runs (or uses memory) when you are not using Spider.
   - snaps onto: `schedule.js`, `util.js`
   - capabilities: SCH-RUN
-- `extension/lib/remote.js` (385 lines): Remote control (6.0): your phone, any message, and the SPHERE website.
+- `extension/lib/remote.js` (388 lines): Remote control (6.0): your phone, any message, and the SPHERE website.
   - snaps onto: `util.js`
   - capabilities: RC-REMOTE, RC-LIVE, RC-SCREEN, UI-FIND
 - `extension/lib/live.js` (206 lines): The live feed (6.1): what Spider does, sent to your phone as it happens.
@@ -148,7 +148,7 @@ A small Python program the browser starts: Python runs, files, and the Windows d
 - `extension/lib/helper.js` (155 lines): Talks to the Spider helper: a small Python program on this PC (helper/spider_helper.py) that the browser starts through its own channel for extensions ("native messaging").
   - snaps onto: `debug.js`, `records.js`
   - capabilities: PY-HELPER
-- `helper/spider_helper.py` (1802 lines): Spider helper -- the part of Spider that runs on your PC.
+- `helper/spider_helper.py` (1862 lines): Spider helper -- the part of Spider that runs on your PC.
   - snaps onto: `selftest_fixtures.py`, `spider_desktop.py`, `winui.py`
   - capabilities: PY-HELPER, PY-ENV, PY-RUN, PY-OUT, PY-ERR, PY-FILE, PY-TIMEOUT, PY-SAVE, TL-REQ, DK-WINDOWS, DK-FOCUS, DK-CURSOR, DK-MOUSE, DK-KEYS, DK-OPEN, DK-READ, DK-NOTE, SK-PYCOMPAT, SEC-SWITCH
 - `helper/winui.py` (364 lines): Windows desktop, the way Spider sees web pages.
@@ -165,7 +165,7 @@ A small Python program the browser starts: Python runs, files, and the Windows d
 
 Every setting, limit and security check in one list, each with a switch; the rules that decide what may happen by itself; and the pages where you see and change them.
 
-- `extension/lib/settings.js` (1061 lines): Every setting Spider has, in one place.
+- `extension/lib/settings.js` (1064 lines): Every setting Spider has, in one place.
   - capabilities: SET-CENTER, SET-CONFIRM, SET-PRESET, SEC-SWITCH, SET-AUTONOMOUS
 - `extension/lib/policy.js` (169 lines): What Spider may do by itself, decided only by YOUR settings.
   - snaps onto: `brain.js`
@@ -180,22 +180,23 @@ Every setting, limit and security check in one list, each with a switch; the rul
 - `extension/settings.js` (549 lines): Settings.js (the page) -- every Spider setting and limit, each with a switch.
   - snaps onto: `ai.js`, `debug.js`, `settings-store.js`, `settings.js`
   - capabilities: SET-CENTER, SET-CONFIRM, SET-PRESET, SET-AUTONOMOUS
-- `extension/debug.html` (108 lines): The page: Debug - Spider
+- `extension/debug.html` (115 lines): The page: Debug - Spider
   - snaps onto: `debug.js`
-- `extension/debug.js` (625 lines): Debug.js (the page) -- health checks, the live debug trail, what Spider is doing right now, quick modes, page tools, the ledger and storage.
+- `extension/debug.js` (653 lines): Debug.js (the page) -- health checks, the live debug trail, what Spider is doing right now, quick modes, page tools, the ledger and storage.
   - snaps onto: `brain.js`, `debug.js`, `local-ai.js`, `records.js`, `remote.js`, `settings-store.js`, `settings.js`, `tab.js`, `web-memory.js`
-  - capabilities: DBG-PAGE, UI-CRAWL
+  - capabilities: DBG-PAGE, DBG-WHOAMI, UI-CRAWL
 
 ### Proof
 
 The tests that prove each piece works, and the rules that turn results into colours.
 
-- `extension/lib/selftest.js` (1333 lines): "Prove it on this PC".
+- `extension/lib/selftest.js` (1358 lines): "Prove it on this PC".
   - snaps onto: `ai.js`, `blocks.js`, `brain.js`, `guess.js`, `lego-data.js`, `live.js`, `local-ai.js`, `policy.js`, `records.js`, `remote.js`, `schedule.js`, `settings.js`, `silk.js`, `skills.js`, `tab.js`, `util.js`, `web-memory.js`
-- `extension/lib/blocks.js` (239 lines): MILLENNIUM: Spider's capabilities as pieces you can inspect.
-- `extension/lib/status.js` (114 lines): Turns recorded evidence into MILLENNIUM colours.
+  - capabilities: UI-NEEDS
+- `extension/lib/blocks.js` (245 lines): MILLENNIUM: Spider's capabilities as pieces you can inspect.
+- `extension/lib/status.js` (182 lines): Turns recorded evidence into MILLENNIUM colours.
   - snaps onto: `blocks.js`, `records.js`
-  - capabilities: UI-MILL, UI-CHAIN
+  - capabilities: UI-MILL, UI-NEEDS, UI-CHAIN
 - `helper/selftest_fixtures.py` (1042 lines): A tiny fake internet for testing Spider 2, served on 127.0.0.1 only: - websites: a shop with a newsletter form, a store with products, a members login page, a hostile page that tries to trick and auto-approve Spider, a l
 - `extension/evidence/lab.json` (data): The test results from the lab that ship with this version (MILLENNIUM shows them).
 
@@ -209,9 +210,9 @@ One look on every page: the colours and type, the light theme and calm mode, the
   - capabilities: UI-LOOK
 - `extension/lib/steps.js` (64 lines): The mission card's timeline (5.0): one line per step, built from the engine's live signals (engine.signal).
   - capabilities: AG-MISSION, UI-STEPS
-- `extension/lib/bay.js` (1169 lines): The owner's bay at the bottom of the Spider panel (5.0).
+- `extension/lib/bay.js` (1214 lines): The owner's bay at the bottom of the Spider panel (5.0).
   - snaps onto: `brain.js`, `debug.js`, `emblem.js`, `look.js`, `records.js`, `settings.js`, `status.js`
-  - capabilities: UI-BAY
+  - capabilities: UI-BAY, UI-ONE
 - `extension/lib/web.js` (341 lines): Spider's web (6.2): the site "Read site" reads, drawn as an orb web that grows while Spider reads it.
   - snaps onto: `web-memory.js`
   - capabilities: AG-READERS, UI-WEB, UI-CHANGES, UI-FIND
@@ -228,12 +229,12 @@ The panel you work in, and the map, the board, the Python workbench and this Leg
 
 - `extension/panel.html` (235 lines): The page: Spider
   - snaps onto: `panel.js`
-- `extension/panel.js` (2500 lines): The Spider panel: where you give jobs, say yes or no, and see everything Spider does.
+- `extension/panel.js` (2581 lines): The Spider panel: where you give jobs, say yes or no, and see everything Spider does.
   - snaps onto: `ai.js`, `bay.js`, `brain.js`, `debug.js`, `desktop.js`, `dom.js`, `emblem.js`, `engine-swarm.js`, `engine.js`, `guess.js`, `helper.js`, `live.js`, `look.js`, `notify.js`, `records.js`, `remote.js`, `schedule.js`, `selftest.js`, `settings.js`, `silk.js`, `skills.js`, `status.js`, `steps.js`, `util.js`, `web-draw.js`, `web-memory.js`, `web.js`
-  - capabilities: BR-TAB, POL-APPROVE, AI-SAW, AG-SWARM, AG-MISSION, AG-RECOVER, TL-GITHUB, SKL-REPO, SCH-RUN, SCH-WATCH, SCH-SITE, RC-REMOTE, RC-LIVE, UI-WALL, RC-SCREEN, REP-BUNDLE, UPD-APPLY, UI-SILK, SET-LEDGER, DBG-PAGE, SEC-LEDGERCHECK, UI-ROUTE, UI-STEPS, UI-WHY, UI-EVIDENCE, UI-DOHERE, UI-WEB, UI-FIND, UI-MOVES
+  - capabilities: BR-TAB, POL-APPROVE, AI-SAW, AG-SWARM, AG-MISSION, AG-RECOVER, TL-GITHUB, SKL-REPO, SCH-RUN, SCH-WATCH, SCH-SITE, RC-REMOTE, RC-LIVE, UI-WALL, RC-SCREEN, REP-BUNDLE, UPD-APPLY, UI-NEEDS, UI-SILK, SET-LEDGER, DBG-PAGE, DBG-WHOAMI, SEC-LEDGERCHECK, UI-ROUTE, UI-STEPS, UI-WHY, UI-EVIDENCE, UI-DOHERE, UI-WEB, UI-FIND, UI-MOVES
 - `extension/sphere.html` (101 lines): The page: SPHERE - Caveman Focus
   - snaps onto: `sphere.js`
-- `extension/sphere.js` (1113 lines): SPHERE: the navigable map of Caveman Focus, drawn only from Spider's real records.
+- `extension/sphere.js` (1129 lines): SPHERE: the navigable map of Caveman Focus, drawn only from Spider's real records.
   - snaps onto: `ai.js`, `blocks.js`, `brain.js`, `emblem.js`, `engine-swarm.js`, `graph.js`, `helper.js`, `live.js`, `look.js`, `records.js`, `schedule.js`, `settings.js`, `silk.js`, `skills.js`, `spin.js`, `status.js`, `util.js`, `web-draw.js`, `web.js`
   - capabilities: AG-MISSION, RC-REMOTE, UI-SPHERE, UI-TRAIL, UI-EVIDENCE, UI-DOHERE, UI-WEB, UI-MOVES
 - `extension/lib/graph.js` (222 lines): Builds SPHERE's map from Spider's real records: the silk ledger (tasks, loops, steps, sites, AIs, Python runs), the helper's scripts and runs, tool records, MILLENNIUM evidence and the live state.
@@ -244,11 +245,11 @@ The panel you work in, and the map, the board, the Python workbench and this Leg
 - `site/index.html` (49 lines): The page: SPHERE website - Caveman Focus
   - snaps onto: `site.js`
 - `site/site.js` (216 lines): The SPHERE website: a sphere you can spin, and the same spin as Spider's SPHERE page.
-- `extension/millennium.html` (41 lines): The page: MILLENNIUM - Spider's capabilities
+- `extension/millennium.html` (43 lines): The page: MILLENNIUM - Spider's capabilities
   - snaps onto: `millennium.js`
-- `extension/millennium.js` (404 lines): The capability board.
+- `extension/millennium.js` (520 lines): The capability board.
   - snaps onto: `blocks.js`, `emblem.js`, `look.js`, `records.js`, `status.js`
-  - capabilities: UI-MILL, UI-CHAIN
+  - capabilities: UI-MILL, UI-NEEDS, UI-CHAIN
 - `extension/workbench.html` (28 lines): The page: Python workbench - Spider
   - snaps onto: `workbench.js`
 - `extension/workbench.js` (90 lines): The Python workbench: every script Spider saved, every run, the exact code, what it printed, its errors and the files it made.
@@ -258,13 +259,13 @@ The panel you work in, and the map, the board, the Python workbench and this Leg
 - `extension/lego.js` (323 lines): LEGO: Spider, brick by brick.
   - snaps onto: `blocks.js`, `lego-data.js`, `look.js`, `skills.js`, `status.js`
   - capabilities: UI-LEGO
-- `extension/lib/lego-data.js` (1737 lines): Made by tools/make_lego.py from the real code.
+- `extension/lib/lego-data.js` (1745 lines): Made by tools/make_lego.py from the real code.
 - `extension/welcome.html` (69 lines): The page: Spider 5.0 is installed
   - snaps onto: `welcome.js`
 - `extension/welcome.js` (13 lines): The welcome page: opens Spider in its own window.
   - snaps onto: `look.js`, `util.js`
 
-## What it can do (125 capability bricks)
+## What it can do (128 capability bricks)
 
 ### Browser
 
@@ -305,7 +306,7 @@ The panel you work in, and the map, the board, the Python workbench and this Leg
 
 - **AG-PLAN Task planning**: The brain picks one action at a time from the real page; replies are parsed and repaired. *Snaps onto:* AI-CHAT, BR-READ. *Holds up:* BR-OPERATE, AG-REPAIR, AG-SWARM, AG-VERIFY, AG-MISSION, LOOP-BOBA, PY-EXEC, SKL-USE, SKL-LEARN, SCH-RUN, FAST-QUICK, FAST-PLAN, FAST-EXPECT.
 - **AG-REPAIR Tolerant JSON action repair**: Automatically rescues trailing commas and multi-line raw strings (such as Python code) in AI JSON replies without wasting retries. *Snaps onto:* AG-PLAN.
-- **AG-SWARM Swarm: several tasks at once**: Each task in its own window with its own numbered spider and its own AI chat tab; the same approvals, one card at a time; one STOP stops them all; every task in the ledger. *Snaps onto:* AG-PLAN, POL-APPROVE, UI-CRAWL. *Holds up:* UI-WALL, UI-TRAIL.
+- **AG-SWARM Swarm: several tasks at once**: Each task in its own window with its own numbered spider and its own AI chat tab; the same approvals, one card at a time; one STOP stops them all; every task in the ledger. 6.6: the ■ on a task's row stops only that task, or skips it before it starts; the others carry on, its turn goes to the next task, and the swarm ends done when every other task is ("Swarm done (1 stopped by you)"), with a KEEPER line for each task you stopped. *Snaps onto:* AG-PLAN, POL-APPROVE, UI-CRAWL. *Holds up:* UI-WALL, UI-TRAIL.
 - **AG-READERS Several readers on one site (6.4)**: Read site can read several pages at once (Settings, Research: "Readers at once", 1 to 16; 1 as Spider ships), each reader with its own spider on the web in its own colour. They take turns at each website, so a site never gets a page sooner than the pause between pages allows; robots.txt is fetched once per site and Spider's window reads one page at a time. Pages being read count against the page budget, Pause holds before the next page, Stop lets each reader finish its page, and the result lists pages in the order they were started. *Snaps onto:* UI-WEB.
 - **AG-VERIFY Result verification**: Each step is checked (page changed, click landed, text typed, Python output expected). *Snaps onto:* AG-PLAN.
 - **AG-MISSION Mission view**: Goal, step, part in use, next action and last result, live in the panel and SPHERE. 6.5.3: the AI's plan ahead (the steps it planned in one reply, not done yet; a stopped one stays struck through, with why) in the step list and SPHERE's "The AI's plan ahead". *Snaps onto:* AG-PLAN. *Holds up:* UI-ROUTE, UI-STEPS, UI-MOVES.
@@ -394,8 +395,9 @@ The panel you work in, and the map, the board, the Python workbench and this Leg
 
 - **UI-SPHERE SPHERE navigation**: Selecting a node opens the real record behind it (task, script, tool, block...). *Snaps onto:* SK-CHAIN. *Holds up:* UI-TRAIL, UI-EVIDENCE, UI-DOHERE, UI-WEB.
 - **UI-TRAIL SPHERE: the swarm and the newest steps (6.1)**: On SPHERE, a swarm's workers each on a line of their own in their colours (the "Spider now" card stays the swarm instead of flipping between workers), and "Recent steps": the newest steps of the main task and every worker, newest first. With "Show what Spider is doing on the SPHERE website" on, the website hears the swarm in numbers only: working, waiting for you, finished. *Snaps onto:* UI-SPHERE, AG-SWARM.
-- **UI-MILL MILLENNIUM evidence**: Each piece shows the recorded test result for each environment, never an assumed one. *Holds up:* UI-LEGO, UI-CHAIN.
+- **UI-MILL MILLENNIUM evidence**: Each piece shows the recorded test result for each environment, never an assumed one. *Holds up:* UI-LEGO, UI-NEEDS, UI-CHAIN.
 - **UI-LEGO LEGO manual**: Every piece of Spider as a brick: its job, its file, what it snaps onto and what it holds up, and one task traced through them. Made from the real code, so it cannot drift. *Snaps onto:* UI-MILL.
+- **UI-NEEDS What needs work, live (6.6)**: MILLENNIUM's Needs work view: the red and yellow pieces of one environment, failing first, then the ones the most pieces stand on, each with its next repair (a failing piece that stands on another failing piece points at the one furthest down; otherwise the words come from what its test said). The next repair is also written on each red piece and in its drawer. "Spider, which parts of you aren't working?" in the panel opens it, never sent as a task. During Prove it, each piece changes colour as its own result comes in, the piece being tested is outlined, and a strip says which test runs and how many passed so far; the saved evidence follows at the end. *Snaps onto:* UI-MILL.
 - **UI-SILK Silk Ledger Inspector**: Search, filter, and cryptographically verify the hash-chained silk ledger right inside the Spider panel (in browser or via Python). *Snaps onto:* SK-CHAIN. *Holds up:* UI-EVIDENCE.
 
 ### Settings and debug (4.0)
@@ -409,7 +411,8 @@ The panel you work in, and the map, the board, the Python workbench and this Leg
 - **SET-ABILITY Switch whole abilities off**: Python, desktop control, the Clicker, skills, tools and screenshots: off means not offered to the AI and refused if asked. *Snaps onto:* SET-POLICY.
 - **SET-PRACTICE Practice mode**: Spider plans and asks as usual, but no step is carried out; the ledger says PRACTICE. *Snaps onto:* SET-POLICY.
 - **SET-STEP Step by step**: Every single step asks, even reading, until you turn it off. *Snaps onto:* SET-POLICY.
-- **DBG-PAGE Debug page**: Health checks in words (panel, helper, note, ledger, protections, storage, Mission Control, Clicker, AIs), what Spider is doing now, page tools, storage and the report. *Snaps onto:* SET-CENTER. *Holds up:* UI-BAY.
+- **DBG-PAGE Debug page**: Health checks in words (panel, helper, note, ledger, protections, storage, Mission Control, Clicker, AIs), what Spider is doing now, page tools, storage and the report. *Snaps onto:* SET-CENTER. *Holds up:* DBG-WHOAMI, UI-BAY.
+- **DBG-WHOAMI Who am I (6.6)**: The Debug page reads back which Spider this really is, from its files and not from a label: the version (manifest.json and the file list), the extension ID and how it was loaded, every file Chrome loaded checked against FILES.json (the first 16 hex digits of each file's SHA-256, made by tools/make_files.py), and the helper: its version, its folder, its own files against the same list, and the Spider copies that called it in the last 7 days. A half-updated or edited folder is named file by file; another Spider copy talking to the helper is said in the panel once. Nothing leaves the PC; nothing is changed. *Snaps onto:* DBG-PAGE.
 - **DBG-TRAIL Debug trail**: Timings and decisions (never page text or secrets) for finding problems, kept and shown live; how much follows your setting.
 - **SEC-SWITCH Every security check has a switch**: The seven checks that had no switch in 4.0 are settings, on as shipped: real clicks only, other extensions on the helper, the note's key, messages as you, saved script versions, updates inside the folder and the ledger check, plus asking before loosening. *Snaps onto:* SET-CENTER. *Holds up:* SEC-PAGECLICK, SET-AUTONOMOUS, SEC-LEDGERCHECK.
 - **SEC-PAGECLICK A page can press Allow only if you let it**: With "Only real clicks count" switched off, the card opens to the page and a script's click counts; the ledger says a script pressed it. *Snaps onto:* BR-CARD, SEC-SWITCH.
@@ -425,7 +428,8 @@ The panel you work in, and the map, the board, the Python workbench and this Leg
 - **UI-EVIDENCE Evidence one click away**: From the mission box, Evidence opens the ledger at this task's lines and See it in SPHERE opens the task on the map. *Snaps onto:* UI-SILK, UI-SPHERE.
 - **UI-DOHERE Every SPHERE bubble leads somewhere**: Each node on the SPHERE map says what you can do there with a working button, the setup step it needs first, or what is missing. Buttons that need the panel say so when it is closed. *Snaps onto:* UI-SPHERE.
 - **UI-CHAIN What blocks a piece**: MILLENNIUM traces every piece a capability stands on and every piece that stands on it, draws the chain, and lists the pieces that are not green yet, worst first. *Snaps onto:* UI-MILL.
-- **UI-BAY Owner's bay**: At the bottom of the panel: a map and key of every part of Spider and the pieces around it, every setting with what it does and what off means, quick checks, developer tools and the serial plate. Since 6.5.5 the map is live: the Helper blinks on each real message one of Spider's pages sends it, toward the part of this PC it is for, and Mission Control on each real check from the Debug page. *Snaps onto:* SET-CENTER, DBG-PAGE.
+- **UI-BAY Owner's bay**: At the bottom of the panel: a map and key of every part of Spider and the pieces around it, every setting with what it does and what off means, quick checks, developer tools and the serial plate. Since 6.5.5 the map is live: the Helper blinks on each real message one of Spider's pages sends it, toward the part of this PC it is for, and Mission Control on each real check from the Debug page. *Snaps onto:* SET-CENTER, DBG-PAGE. *Holds up:* UI-ONE.
+- **UI-ONE One Spider (6.6)**: In the owner's bay: every part of Caveman Focus on one board, Spider in the middle. The first ring is what is in Spider now, proved in the lab; the second, the programs Spider talks to (the helper, Spider Desktop, the Auto Clicker, Mission Control, Boba, a local AI, your phone, the SPHERE website), each blinking only when it really sends or answers; the outer ring, the parts the owner's notes name that have not joined yet (separate, listed to join, candidates, missing). Tap a part: what it is, what proves it, where the facts come from (Spider's own lab, or the owner's notes that Spider has not checked), when it was last heard, the next step, its settings and its piece. The owner chooses which part joins next, kept on this PC only. *Snaps onto:* UI-BAY.
 - **UI-LOOK One look, light or dark, calm or moving**: Every page shares one set of colours and type, follows the light theme, the text size and calm mode, and the Spider emblem shows what Spider is doing.
 - **UI-CRAWL The spider on the page (5.2 to 6.5.4)**: While Spider works in a tab, a spider on the page walks to each link, button or box before Spider uses it, taps what Spider clicks, waits beside what Spider asks you about, and climbs away at the end. Clicks pass through it, the quick page check leaves it out, and the AI's screenshots never show it. 6.5.4: it walks like a spider (each foot stays where it lands, the body turns to face the thing before the tap, and it dashes when it must keep pace), timed to the step's real length at Pace; it stays on the screen over a page's pop-up, after Back and Forward, a reload, a tab change and sleep; and the Debug page says what it is doing (moving, waiting with Spider, in a tab you are not looking at, leaving, or broken, with why) and each thing it mended this task. *Snaps onto:* BR-CLICK, BR-CARD, BR-POPUP. *Holds up:* BR-POPUP, AG-SWARM.
 - **UI-WEB Spider's web (6.2)**: While Read site works, the panel draws the site as an orb web: the start page in the middle, a ring for each link depth, a knot for each page in the colour of how it went (read; read in Spider's window; could not be read; refused by robots.txt or your lists) and a thread for each link. The spider walks the real threads to each page as Spider starts reading it (with Less motion it is simply there). SPHERE draws it bigger and catches up mid-read. Click a knot to see its page. Past the most knots drawn, links are counted on their page instead of drawn. A switch in Settings, Research. *Snaps onto:* UI-SPHERE, SET-SITES. *Holds up:* AG-READERS, UI-CHANGES, UI-FIND, UI-MOVES.

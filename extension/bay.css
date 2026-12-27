@@ -128,3 +128,25 @@ kbd { font: 700 .74rem var(--cf-font-mono); padding: .05rem .4rem; border-radius
 .bay-history li.now { color: var(--cf-ink); }
 .bay-quote { margin: .3rem 0 .5rem; padding: .5rem .75rem; border-left: 3px solid var(--cf-violet); background: color-mix(in srgb, var(--cf-violet) 8%, transparent); border-radius: 0 var(--cf-radius-s) var(--cf-radius-s) 0; font-style: italic; }
 .bay-credits p { margin: .2rem 0; font-size: .84rem; }
+
+/* 6.6: One Spider, every part of Caveman Focus on one board */
+.one-board { display: block; width: 100%; }
+.one-info { margin: .4rem 0 .2rem; padding: .45rem .6rem; border: 1px solid var(--cf-line); border-radius: var(--cf-radius-s, 8px); font-size: .84rem; background: var(--cf-surface-1, transparent); }
+.one-head { margin-bottom: .2rem; line-height: 1.35; }
+.one-head b { white-space: nowrap; }
+.one-st { color: var(--cf-ink-2); }
+.one-row { margin: .15rem 0; overflow-wrap: anywhere; }
+.one-k { color: var(--cf-ink-2); font-weight: 600; }
+.one-btns { display: flex; flex-wrap: wrap; gap: .3rem; margin-top: .35rem; }
+.one-btns button.on { border-color: #ffd166; color: #ffd166; }
+.one-dot { display: inline-block; width: .62rem; height: .62rem; border-radius: 50%; background: var(--c); flex: 0 0 auto; margin-right: .3rem; }
+.one-dot.dash { background: transparent; border: 1.5px dashed var(--c); }
+.one-sum { font-size: .84rem; color: var(--cf-ink-2); margin: .2rem 0 .4rem; }
+.one-ring { margin: .5rem 0 .2rem; font-size: .76rem; letter-spacing: .06em; text-transform: uppercase; color: var(--cf-ink-2); }
+.one-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .2rem; font-size: .82rem; }
+.one-list li { cursor: pointer; padding: .15rem .3rem; border-radius: 6px; }
+.one-list li:hover { background: color-mix(in srgb, var(--cf-blue, #4cc9f0) 10%, transparent); }
+.one-next { color: var(--cf-ink-2); font-size: .76rem; margin-left: 1rem; }
+.one-key { display: flex; flex-wrap: wrap; gap: .25rem .7rem; align-items: center; margin: .35rem 0 .1rem; font-size: .78rem; }
+.one-keyitem { display: inline-flex; align-items: center; cursor: help; }
+.one-keynote { flex-basis: 100%; color: var(--cf-ink-2); font-size: .74rem; }

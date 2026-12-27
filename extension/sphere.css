@@ -28,6 +28,9 @@ body.cf { overflow: hidden; display: flex; flex-direction: column; height: 100vh
 #m_workers, #m_trail { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; font-size: 12px; }
 #m_workers li { padding: 3px 6px; border-radius: 6px; border-left: 3px solid var(--c, var(--cf-line)); background: var(--cf-surface-1); cursor: pointer; }
 #m_workers li.ended { opacity: .7; }
+#m_workers .wstop { float: right; font-size: 10px; line-height: 1.3; padding: 0 5px; margin: 0 0 0 6px; color: var(--cf-red, #ff6b6b);
+  background: transparent; border: 1px solid color-mix(in srgb, var(--cf-red, #ff6b6b) 45%, transparent); border-radius: 4px; cursor: pointer; }
+#m_workers .wstop:hover:not(:disabled) { background: color-mix(in srgb, var(--cf-red, #ff6b6b) 14%, transparent); }
 #m_workers .sub { color: var(--cf-ink-2); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #m_workers .state { font-size: 10px; padding: 0 6px; margin: 0 0 0 4px; letter-spacing: .04em; }
 .swn { display: inline-grid; place-items: center; width: 16px; height: 16px; margin-right: 4px; border-radius: 50%; background: var(--c, var(--cf-blue)); color: #111; font-size: 10px; font-weight: 800; vertical-align: 1px; }

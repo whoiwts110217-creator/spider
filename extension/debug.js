@@ -15,6 +15,7 @@ import { Tab } from './lib/tab.js';
 import { LocalChat, localTarget } from './lib/local-ai.js';
 import { topicUrl } from './lib/remote.js';
 import * as WM from './lib/web-memory.js';
+import * as WHO from './lib/whoami.js';
 
 const $ = (s) => document.querySelector(s);
 const store = new SettingsStore();
@@ -186,7 +187,8 @@ async function runChecks() {
   if (cur.missionControlCheck === false || !cur.missionControlUrl) add('Mission Control', 'off', 'Not checked (Settings, Connected apps).');
   else {
     const r = await timedFetch(cur.missionControlUrl, 4000);
-    R.emit('check', { what: 'mc', ok: !!r.ok, status: r.status || 0, ms: r.ms || 0 });      // 6.5.5: the owner's bay map blinks
+    // 6.5.5: the owner's bay map blinks; 6.6: One Spider shows the version Mission Control's page names, if it names one
+    R.emit('check', { what: 'mc', ok: !!r.ok, status: r.status || 0, ms: r.ms || 0, ver: (/\b(\d+\.\d+\.\d+)\b/.exec(r.title || '') || [])[1] || '' });
     add('Mission Control', r.ok ? 'good' : 'warn', r.ok ? `Answered ${r.status} in ${r.ms} ms${r.title ? ' · "' + r.title + '"' : ''} · ${cur.missionControlUrl}`
       : `No dashboard at ${cur.missionControlUrl} (${r.error || 'HTTP ' + r.status}). If it should be running, its own CHECK-HP-HOST.cmd tells you why.`);
   }
@@ -208,6 +210,29 @@ async function runChecks() {
   }));
   $('#checkedat').textContent = 'Checked at ' + new Date().toTimeString().slice(0, 8);
   document.body.dataset.checked = String(Date.now());
+}
+
+// ---------------------------------------------------------------- who am I (6.6)
+// Read through the panel when it is open (it holds the helper); otherwise this page reads Spider's own part.
+let who = null;
+async function whoAmI(o = {}) {
+  $('#who_verdict').textContent = 'Reading back…';
+  $('#who_verdict').className = 'who-verdict';
+  const r = o.local ? null : await ask({ t: 'cmd', cmd: 'whoami' }, 30000);
+  let report = r && r.ok && r.report ? r.report : null;
+  if (!report) {
+    report = await WHO.readSelf(o.list ? { list: o.list } : {});
+    report.helper = { state: 'off', why: 'Read through the Spider panel: open it to read back the helper and the other Spider copies.' };
+    report.others = [];
+  }
+  const verdict = WHO.verdict(report), lines = WHO.whoLines(report);
+  $('#who_verdict').textContent = verdict.line;
+  $('#who_verdict').className = 'who-verdict ' + verdict.tone;
+  $('#who_lines').replaceChildren(...lines.map(([k, v]) => { const tr = el('tr'); tr.append(el('td', '', k), el('td', '', v)); return tr; }));
+  $('#who_at').textContent = 'Read back at ' + new Date().toTimeString().slice(0, 8);
+  who = { report, verdict, lines };
+  document.body.dataset.who = String(Date.now());
+  return who;
 }
 
 // ---------------------------------------------------------------- live log
@@ -616,8 +641,11 @@ async function main() {
   setInterval(() => { if (!$('#t-now').classList.contains('hidden') && !document.hidden) renderNow(); }, 2000);
   const first = (location.hash || '#health').slice(1);
   showTab(['health', 'live', 'now', 'modes', 'page', 'ledger', 'storage', 'report'].includes(first) ? first : 'health');
+  $('#who_again').addEventListener('click', () => whoAmI());
+  whoAmI().catch((e) => { $('#who_verdict').textContent = 'Could not read back: ' + String((e && e.message) || e); });
   await runChecks();
-  window.spiderDebug = { runChecks, events: () => events.slice(), ask, setMode, renderLedger, observeTab, testSelector, renderNow };     // for the tests
+  window.spiderDebug = { runChecks, events: () => events.slice(), ask, setMode, renderLedger, observeTab, testSelector, renderNow,     // for the tests
+    whoAmI, who: () => who };
   document.body.dataset.ready = '1';
 }
 

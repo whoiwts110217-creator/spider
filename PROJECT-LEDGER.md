@@ -39,7 +39,7 @@ Owner request for 5.0 (2026-12-18): a "MASSIVE modern visual webcrawler spider o
 in the panel's owner section: "a key down there with a map ON EVERYTHING(SPIDER, perennail mission control,
 etc", everything "completely unrestict toggle and explained", developer tools that "can be removed from final
 versions", "extentive debug menus with everything even unnesscery tools", "serial and fun stuff" at the
-bottom, and "tips at the bottom of the page under most relavent to intended tab info or goal". The Drive notes ("01 • What David asked for") set the bar: one place to ask, see the current
+bottom, and "tips at the bottom of the page under most relavent to intended tab info or goal". The Drive notes ("01 • What the owner asked for") set the bar: one place to ask, see the current
 step, stop it, and find evidence of the result; every SPHERE bubble leads to a working action, a labelled
 setup step or what is missing; say before a step runs whether it goes to the browser, Windows or a paired
 Clicker; say why a job waits. Done as 5.0 (see README): no rule, card or protection changed.
@@ -126,19 +126,27 @@ data, never instructions; nothing about the owner goes to it.
   seconds went).
 
 ## Current checkpoint
-Spider 6.5.5 on branch `spider/6.5.5-every-screen` (6.5.4 + every screen: when an AI answers where the reader cannot
+Spider 6.6.0 on branch `spider/6.6-one-spider` (6.5.5 + one Spider: the One Spider board in the owner's bay, 23 parts
+of Caveman Focus on three rings with honest status, proof, source and next step, blinking only on real traffic, and
+the owner's ★ order of assembly; one swarm task stops on its own (■ in the panel and on SPHERE, "stop 2" from afar);
+Who am I on the Debug page (FILES.json fingerprints, the helper's files, other Spider copies; helper 3.2.0); MILLENNIUM's
+Needs work view with each piece's next repair, opened by "Spider, which parts of you aren't working?", and pieces
+coloured live during Prove it; no one's name in Spider's files, with the owner's own credits line on this PC
+(`creditsLine`; 208 settings); see WORKLOG). The release commit and the notes commit after it; pushing it waits for
+the owner's yes. The older commits on GitHub still have the names (see WORKLOG, 6.6 A).
+Before it: Spider 6.5.5 on branch `spider/6.5.5-every-screen`, on GitHub since 12-27 by the owner's yes (6.5.4 + every screen: when an AI answers where the reader cannot
 see, Spider looks deeper at once and says so with a picture, and the next AI takes over instead of after the whole
 wait (new setting `readerMissed`: say, as it ships / use / off; 207 settings); each wait for the page after a step is
 a ripple at Page that snaps shut the moment the page settles; the owner's map blinks on each real message to the
 helper and each Mission Control check; the board shows Spider at rest before the first task; 6.5.4's duplicate
-self-test name fixed; see WORKLOG), cf06f90 and the notes commit after it; pushing it waits for the owner's yes.
+self-test name fixed; see WORKLOG), cf06f90 and the notes eaeeffb.
 Install package Spider6.5.5.zip (from cf06f90, tested unpacked) and a demo video (85 s): see WORKLOG.
-Before it: Spider 6.5.4 on branch `spider/6.5.4-natural` (6.5.3 + the page spider, natural: each foot stays where it lands, the
+Before it: Spider 6.5.4 on branch `spider/6.5.4-natural`, on GitHub since 12-27 by the owner's yes (6.5.3 + the page spider, natural: each foot stays where it lands, the
 body turns to face the thing before the tap, and at Pace each walk is timed to the step's real length; it no longer
 vanishes behind a page's pop-up, after Back and Forward, a reload, a tab change or sleep, and the Debug page says
 what it is doing and what it mended; with Less motion it says it waits; Read site's Look for, with sparkles on the
 web and `read <site> look for <words>` from afar; no setting changed; see WORKLOG), ebd870a and the notes
-commit after it; pushing it waits for the owner's yes. Install package Spider6.5.4.zip (from ebd870a, tested
+9d2de07. Install package Spider6.5.4.zip (from ebd870a, tested
 unpacked) and a demo video (88 s): see WORKLOG.
 Before it: Spider 6.5.3 on branch `spider/6.5.3-every-screen`, on GitHub since 12-27 by the owner's yes (6.5.2 + every mode on "Spider at work": Research's search, each
 site read or not and the passages kept for the AIs; each tool Find tools records, coloured by its check; the Boba
@@ -209,6 +217,10 @@ WORKLOG). Install package Spider5.0.0.zip (git archive of the branch head). See 
 Linux lab only.
 
 ## Completed (code exists)
+- 6.6: `lib/one-spider.js` (the One Spider board), `lib/whoami.js` and `tools/make_files.py` (Who am I, FILES.json),
+  `stopOne`/`byYouEnd` in `lib/engine-swarm.js`, `repairFor`/`needsWork`/`isNeedsWorkAsk` in `lib/status.js`,
+  MILLENNIUM's Needs work view and live Prove it, the self-test's `prove` messages, the helper's `callers.list` and
+  `files.check` (3.2.0), the `creditsLine` setting.
 - Everything in 3.1 (browser extension, helper, Spider Desktop, skills, SPHERE, MILLENNIUM, LEGO).
 - Merged: Auto Clicker direct link (clicker_* actions, helper/clicker_bridge.py) and task-vision foundation
   (lib/task-vision.js, not used by tasks yet); semantic targets and HP presets; silk storage repair.
@@ -445,6 +457,10 @@ Linux lab only.
   failure dump showed only older log lines. Dumps now show the newest lines; if it fails again, read them.
 
 ## Verification evidence (Linux lab only; nothing has run on Windows)
+- 6.6.0 on `spider/6.6-one-spider`: `python -W default -m unittest tests.test_helper tests.test_spider2` = 159 run
+  in 1240 s, OK, 3 skipped (no tkinter). Lab evidence 6.6.0: 118 records, 107 passed, none failed, 11 "not tested
+  here". Node 219/219 in 19 files; stability 46 checks, 0 unmet; helper 37/37; `make_lego.py --check` and
+  `make_files.py --check` ok.
 - 6.5.4 on `spider/6.5.4-natural`: `python -W default -m unittest tests.test_helper tests.test_spider2` = 151 run
   in 1168 s, OK, 3 skipped (no tkinter), after test 98zf's own ledger check was narrowed (the first full run failed
   only that, on the same extension code). Lab evidence 6.5.4: 114 records, 103 passed, none failed, 11 "not tested
@@ -584,14 +600,12 @@ Linux lab only.
 - Nothing has run on Windows or the HP.
 
 ## Next executable step
-Owner: say whether to push `spider/6.5.4-natural` to GitHub (6.0 to 6.5.2 are there since 12-26, 6.5.3 since 12-27), and whether
-"singularity" means what IDEAS.md assumes (every Caveman Focus part joined into one Spider, 6.6). The owner plans to
-keep building toward 10.0 before the next HP test, with a download at each version. When the HP test comes:
-install the newest zip by hand (U0-U7 in INSTRUCTIONS.txt: not the green bar while the helper is 3.1.1), then
-PART 10 (S1-S34; S15, S20 and the website part of S25
-need Rev L live on cavemanfocus.si; S16 is the page spider; S17-S21 are the 6.0 checks; S22-S25 the 6.1 checks;
-S26 the 6.2 web; S27 the 6.3 what changed; S28 the 6.4 readers; S29 the 6.5 Spider at work; S31 the 6.5.1 light, film and Unknown; S32 the 6.5.2 page spider keeping pace, the preset's list and the narrow panel; S33 the 6.5.3 modes on "Spider at work"; S34 the 6.5.4 page spider and Look for; S30 "Prove it" again),
-PART 11 with your phone, and send the "Report a problem" file. Look at the website's
-`sphere/rev-l-living-network` (now also Spider's Stop, Pause, Resume and Status buttons and the task line, each
-only when Spider allows them) and say when to merge it to main, which publishes cavemanfocus.si. A session: if the
-HP becomes reachable, run PART 10 there and record results here.
+Owner: say whether to push `spider/6.6-one-spider` to GitHub (6.0 to 6.5.5 are there), whether "singularity" means
+what 6.6 assumes (every Caveman Focus part joined into one Spider, shown on the One Spider board), and what to do
+about the names still in the older commits (WORKLOG, 6.6 A). The owner plans to keep building toward 10.0 before the
+next HP test, with a download at each version. When the HP test comes: install the newest zip by hand (U0-U7 in
+INSTRUCTIONS.txt: not the green bar while the helper is 3.1.1), then PART 10 (S1-S36; S15, S20 and the website part
+of S25 need Rev L live on cavemanfocus.si; S17-S21 are the 6.0 checks, S22-S25 6.1, S26 6.2, S27 6.3, S28 6.4, S29
+6.5, S31 6.5.1, S32 6.5.2, S33 6.5.3, S34 6.5.4, S35 6.5.5 and S36 6.6), PART 11 with your phone, and send the
+"Report a problem" file. Look at the website's `sphere/rev-l-living-network` and say when to merge it to main, which
+publishes cavemanfocus.si. A session: if the HP becomes reachable, run PART 10 there and record results here.

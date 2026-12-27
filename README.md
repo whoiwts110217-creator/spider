@@ -1,6 +1,85 @@
-# Spider 6.5.5: the browser extension, the helper, Spider Desktop, skills, SPHERE, MILLENNIUM, LEGO, Settings and Debug
+# Spider 6.6: the browser extension, the helper, Spider Desktop, skills, SPHERE, MILLENNIUM, LEGO, Settings and Debug
 
 **To install it, read INSTRUCTIONS.txt.** This file is for anyone looking under the hood.
+
+## What's new in Spider 6.6: one Spider
+
+The owner wants one Spider that everything joins, and one place to ask, see the step, stop it and find the evidence.
+
+- **Stop one task of a swarm; the others carry on.** Each task's row in the panel's swarm board has a ■. On a task
+  that is working it stops only that task (its cards answer stop too); its turn goes to the next task. On a task still
+  waiting for a free worker it skips it, so it never starts. STOP still stops them all.
+  - SPHERE's swarm lines have the same ■, and from your phone or the SPHERE website "stop 2" stops only task #2 (it
+    goes through the same rules as stop, so it never needs your PIN). "stop" alone still stops everything, and any
+    other words after stop ("stop now please") still stop everything. "stop 9" when there is no task #9, or "stop 3"
+    when #3 has already finished, stops nothing and says so.
+  - A task you stopped is not a problem: the swarm ends "Swarm done (1 stopped by you)" when every other task is done,
+    and each row says "Stopped by you". The ledger has a KEEPER line for each task you stopped, with who stopped it
+    and whether it had started, and the swarm's END line counts them (by_you=1).
+- **No one's name in Spider's files.** Spider's GitHub repository is public. Since 5.0 the credits at the bottom of
+  the owner's bay named the owner and a family member, and four notes quoted a Drive document's title with the
+  owner's name. Those are gone from 6.6's files. The older versions in the repository's history still have them
+  (see WORKLOG for what the owner can do about that).
+  - A new setting, **"Your own line in the credits"** (Settings, Look and feel; `creditsLine`), puts a line of your
+    own there, such as your name. It stays in this browser on this PC: never in Spider's files, its zip or its
+    repository. Empty as it ships, so the credits name no one.
+- **Who am I (the Debug page, Health).** One card says which Spider this is, in words: "This is Spider 6.6.0, whole:
+  every file as it shipped, with helper 3.2.0." Six lines under it: the version, this copy (its ID, how it was
+  loaded, the browser), its files, the helper, the helper's files, and other Spider copies.
+  - **Its files:** each file Chrome loaded is checked against FILES.json, the list of fingerprints this version
+    shipped with (`python tools/make_files.py` writes it, and `--check` says which files differ). A file that
+    changed or is missing is named: "Mixed: 2 of its 102 files are not as 6.6.0 shipped them (lib/util.js changed,
+    lib/not-here.js missing)".
+  - **The helper's files** are checked the same way, by the helper itself (a new message, `files.check`), and its
+    version is compared with the one this Spider shipped with.
+  - **Other Spider copies:** the helper now keeps a short list of each Spider that called it (its ID, version, first
+    and last call; on this PC only, 30 days). When another copy called within 15 minutes, the panel says so once
+    ("Two Spiders loaded at once both act on your pages: keep one on in chrome://extensions"), and so does the card.
+  - New self-test check `files`; it passes only when every file and every helper file matches.
+- **One Spider (the owner's bay, under Map and key).** Every part of Caveman Focus that belongs with Spider, on one
+  board: Spider in the middle, the parts already in Spider on the first ring (the helper, Spider Desktop, the silk
+  ledger, SPHERE, MILLENNIUM), the programs Spider talks to on the second (Mission Control, the SPHERE website, the
+  Auto Clicker, Boba, a local AI, your phone), and the parts the owner's notes name that have not joined yet on the
+  outer ring (Spider Unified, Brain Manager, the Always-On Engine, Link Vault, CF-200 records, Skill Foundry and
+  Cartographer, Conversation Vault, Spider Forge, Perennial, Buddy and Dot, Life Bringer). 23 parts.
+  - Tap a part for what it is, what proves it, where the facts come from (Spider's own lab, or the owner's notes,
+    which Spider has not checked: it says so), when it was last heard, the next step, its settings and its piece in
+    MILLENNIUM. Conflicts in the notes are shown as conflicts (Mission Control: host 0.56.0, the register 0.54.0;
+    Spider Unified: 1.3.0, its map 1.2.2). Boba shows as held (BOBA-004).
+  - A label alone never counts as joined: "In Spider" needs a piece proved in the lab, and a Node test holds every
+    part to that.
+  - A part blinks, with a bead along its thread to Spider, only when it really sends or answers: the helper and the
+    parts it reaches (the Clicker, the desktop note), Mission Control on each check, a Boba loop, your phone, a
+    command from the SPHERE website. Never for show. With Reduce motion, the thread lights without the bead.
+  - **★ Join next:** you choose which part joins next, and in what order; it is kept on this PC only.
+  - The names stay readable at any panel width: each takes the first clear spot around its dot, a short name when
+    the panel is narrow, and in a very narrow panel a name with no room waits until you tap or point at its dot.
+    A key under the board says what each colour, the dashes and the stars mean, and the list under it says
+    everything in words.
+- **MILLENNIUM says what needs work.** A new view, **Needs work**: the red and yellow pieces, failing first, then
+  the ones the most pieces stand on, each with its next repair. Ask the panel "Spider, which parts of you aren't
+  working?" (or "which parts of your system need work?") and it answers in one line and opens this view; it is
+  never sent as a task. Only questions about Spider's own parts are caught ("parts of you", "your system"), so
+  "which parts of the car aren't working" is still a task.
+  - **The next repair** is written on each red piece and in its drawer. A failing piece that stands on another
+    failing piece says to repair the one furthest down first; otherwise the words come from what its test said
+    (set up the helper, repair Python's tkinter, it ran out of time, something refused it, or the test's own words).
+- **MILLENNIUM, live during Prove it.** Each piece changes colour the moment its own test finishes, not at the end.
+  The piece being tested is outlined, and a strip says which test runs ("test 12 of 57, now Python runs (PY-RUN)")
+  and how many passed so far. The saved evidence follows at the end, as before, and the strip says when it is saved.
+  `millennium.html#needs-work` opens the Needs work view and `millennium.html#piece=UI-ONE` one piece (the One
+  Spider board links to each part's piece this way).
+- **New on the Lego map:** UI-ONE (One Spider), UI-NEEDS (what needs work, live), DBG-WHOAMI (Who am I). New
+  self-test check: `files`. 128 pieces, 57 self-test checks.
+- **Nothing removed, no new limits:** one new setting (208 settings), the credits line, empty as it ships; no other
+  setting, choice, default or range changed. `node tests/test_promises.mjs` passes.
+- **Checked (Linux lab only; nothing 6.x has run on Windows):** the full lab, `python -W default -m unittest
+  tests.test_helper tests.test_spider2`, 159 run in 1240 s, OK, 3 skipped (no tkinter). Lab evidence: 118 records, 107
+  passed, none failed, 11 not tested here (9 Windows-only, plus DK-NOTE and DK-CONFIG). Node 219/219 in 19 files;
+  `node tests/test_stability.mjs` 46 checks, 0 unmet; helper 37/37; `make_lego.py --check` and `make_files.py --check`
+  ok. Lab tests 98zk (stop one task), 98zl (Who am I), 98zm (One Spider) and 98zn (needs work, live) are new.
+- Versions: Spider 6.6.0; the helper 3.2.0 (new: it keeps the list of Spider copies that call it, `callers.list`,
+  and checks its own files, `files.check`); Spider Desktop 1.2.3 as in 6.5.
 
 ## What's new in Spider 6.5.5: every screen
 
@@ -1006,7 +1085,7 @@ that can say what Spider is doing. 5.1 is the Spider half of that, and it is off
 
 ## What's new in Spider 5.0: one place to ask, see the step, stop it and find the evidence
 
-The owner's ask, from the Drive notes ("01 • What David asked for"): one place to ask, see the current
+The owner's ask, from the Drive notes ("01 • What the owner asked for"): one place to ask, see the current
 step, stop it and find evidence of the result. Every SPHERE bubble leads to a working action, a clearly
 labelled setup step or an explanation of what is missing. Before a command runs, show whether it goes to the
 browser, Windows or a paired Clicker. Keep pause and stop, and say why a job is waiting. And in the panel:

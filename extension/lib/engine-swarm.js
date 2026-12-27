@@ -51,6 +51,7 @@ export function tileFor(i, n, scr, reserve = 0) {
 }
 
 const WORD = { DONE: 'Done', FAILED: 'Problem', STOPPED: 'Stopped', LIMIT: 'Step limit', ASK: 'Needs an answer' };
+const BY_YOU = 'Stopped by you';                  // 6.6: one task stopped on its own row; the others carried on
 
 // The board in numbers: finished, waiting for you, still queued, and working (the rest).
 export function swarmCounts(rows) {
@@ -92,7 +93,8 @@ export const Swarm = {
       });
       this.tid = sid;
       this.ui.log('🕸', `Swarm ${sid}: ${tasks.length} task${tasks.length === 1 ? '' : 's'}, ${lanes.length} at once. Each works in its own ` +
-        `${st.swarmWindows === 'tabs' ? 'tab' : 'window'} with its own numbered spider; cards wait their turn here; STOP stops them all.`);
+        `${st.swarmWindows === 'tabs' ? 'tab' : 'window'} with its own numbered spider; cards wait their turn here; STOP stops them all, ` +
+        `the ■ on a task's row stops only that one.`);
       debug('swarm', 'start', { sid, tasks: tasks.length, atOnce: lanes.length, where: st.swarmWindows || 'tile' }, 1);
       this.move?.('', 'start', `Swarm ${sid}: ${tasks.length} task${tasks.length === 1 ? '' : 's'}, ${lanes.length} at once (each worker's moves carry its number)`);
       this.signal({ state: 'thinking', tid: sid, task: `Swarm: ${tasks.length} tasks`, step: 0, cap: `Swarm: ${tasks.length} tasks, ${lanes.length} at once`,
@@ -120,24 +122,55 @@ export const Swarm = {
       });
       const count = (s) => results.filter((r) => r.status === s).length;
       const done = count('DONE'), failed = results.length - done - count('STOPPED');
+      // 6.6: a task you stopped on its own row is not a problem: the swarm is done when every other task is
+      const byYou = results.filter((r) => r.status === 'STOPPED' && r.byYou).length;
       if (sid) {
-        await this.silk.append('SPIDER', 'RESULT', `SWARM ${sid} END done=${done} failed=${failed} stopped=${count('STOPPED')} :: ` +
+        await this.silk.append('SPIDER', 'RESULT', `SWARM ${sid} END done=${done} failed=${failed} stopped=${count('STOPPED')}` +
+          `${byYou ? ' by_you=' + byYou : ''} :: ` +
           clean(results.map((r) => `#${r.n} ${r.tid || '-'} ${r.status}`).join(', '), 400)).catch(() => {});
       }
       this.releaseSwarm?.();
       this.releaseSwarm = null;
       const all = done === results.length;
-      const title = this.stopped ? 'Swarm stopped' : (all ? 'Swarm done' : 'Swarm finished with problems');
-      this.ui.result({ title, text: results.map((r) => `#${r.n}${r.tid ? ' ' + r.tid : ''} ${WORD[r.status] || r.status}: ${clean(r.note || '', 160)}`).join('\n') });
-      this.signal({ state: this.stopped ? 'idle' : (all ? 'done' : 'error'), cap: title, result: `${done} of ${results.length} done`, next: '', route: '' });
-      if (sid) this.move?.('', 'end', `Swarm ${sid}: ${done} of ${results.length} done${count('STOPPED') ? `, ${count('STOPPED')} stopped` : ''}`, { status: this.stopped ? 'STOPPED' : (all ? 'DONE' : 'FAILED') });
+      const fine = !all && byYou > 0 && done + byYou === results.length;
+      const title = this.stopped ? 'Swarm stopped' : (all ? 'Swarm done' : fine ? (done ? `Swarm done (${byYou} stopped by you)` :
+        'Swarm stopped (you stopped each task)') : 'Swarm finished with problems');
+      this.ui.result({ title, text: results.map((r) => `#${r.n}${r.tid ? ' ' + r.tid : ''} ${r.byYou ? BY_YOU : (WORD[r.status] || r.status)}: ` +
+        `${clean(r.note || '', 160)}`).join('\n') });
+      this.signal({ state: this.stopped ? 'idle' : (all || (fine && done) ? 'done' : fine ? 'idle' : 'error'), cap: title,
+        result: `${done} of ${results.length} done${byYou ? `, ${byYou} stopped by you` : ''}`, next: '', route: '' });
+      if (sid) this.move?.('', 'end', `Swarm ${sid}: ${done} of ${results.length} done${count('STOPPED') ? `, ${count('STOPPED')} stopped` : ''}` +
+        `${byYou ? ` (${byYou} by you)` : ''}`, { status: this.stopped ? 'STOPPED' : (all || (fine && done) ? 'DONE' : fine ? 'STOPPED' : 'FAILED') });
       debug('swarm', 'end', { sid, done, failed, stopped: count('STOPPED') }, 1);
       this.showSwarm();
       this.workers = [];
       this.busy = false;
-      this.finish(this.stopped ? 'STOPPED' : (all ? 'DONE' : 'FAILED'));
+      this.finish(this.stopped ? 'STOPPED' : (all || (fine && done) ? 'DONE' : fine ? 'STOPPED' : 'FAILED'));
     }
-    return { status: this.stopped ? 'STOPPED' : (results.every((r) => r.status === 'DONE') ? 'DONE' : 'FAILED'), sid, results };
+    const ok = (r) => r.status === 'DONE' || (r.status === 'STOPPED' && r.byYou);
+    return { status: this.stopped ? 'STOPPED' : (results.every(ok) && results.some((r) => r.status === 'DONE') ? 'DONE' :
+      results.every(ok) ? 'STOPPED' : 'FAILED'), sid, results };
+  },
+
+  // 6.6: stop one task of a swarm from its row (■ in the panel); the others carry on. A task that has not started
+  // yet is skipped: its turn goes to the next one. STOP still stops them all. Says so in the log and the ledger.
+  stopOne(n, by = 'you') {
+    const row = (this.swarmRows || []).find((r) => r.n === Number(n));
+    if (!row || row.status || row.byYou || this.stopped || !this.swarmOn()) return false;
+    row.byYou = true;
+    const w = (this.workers || []).find((x) => x.badge && x.badge.n === row.n);
+    const before = !w && row.state === 'queued';
+    if (before) { row.state = 'idle'; row.cap = 'Skipped: stopped by you before it started'; }
+    else row.cap = 'Stopping: stopped by you (the other tasks carry on)';
+    if (w) w.stop();                                // its cards answer "stop" too (its ui.cancelWaiting)
+    this.cancelCards(row.n);
+    this.silk.append('KEEPER', 'DECISION', `SWARM ${this.tid} #${row.n}${row.tid ? ' ' + row.tid : ''} STOP_ONE by=${clean(by, 20).replace(/\s+/g, '_')}` +
+      `${before ? ' before_start' : ''} :: the other tasks carry on`).catch(() => {});
+    this.ui.log('■', `#${row.n} ${before ? 'skipped: stopped by you before it started' : 'stopped by you'}. The other tasks carry on.`);
+    debug('swarm', 'stop-one', { sid: this.tid, n: row.n, before, by }, 1);
+    this.showSwarm();
+    this.swarmLive();
+    return true;
   },
 
   async nextSwarmId() {
@@ -151,8 +184,9 @@ export const Swarm = {
 
   // One task, start to end, by a worker of its own.
   async swarmOne(sid, t, row, lane, opts) {
-    while (this.paused && !this.stopped) await sleep(250);                     // paused: a new task waits too
+    while (this.paused && !this.stopped && !row.byYou) await sleep(250);       // paused: a new task waits too
     if (this.stopped) return { n: row.n, tid: '', status: 'STOPPED', note: 'not started' };
+    if (row.byYou) return this.byYouEnd(row, { n: row.n, tid: '', status: 'STOPPED', note: 'stopped by you before it started (the other tasks carried on)' });
     const slot = { tab: null };
     const w = new this.constructor({ silk: this.silk, ui: this.workerUi(row), settings: this.settings, adapters: this.adapters, helper: this.helper,
       worker: { n: row.n, color: row.color, host: () => this.swarmHost(slot) } });
@@ -167,8 +201,8 @@ export const Swarm = {
     let r;
     try {
       const tab = await this.swarmTab(lane);
-      while (this.paused && !this.stopped) await sleep(50);
-      if (this.stopped || w.stopped) throw new StopError();
+      while (this.paused && !this.stopped && !row.byYou) await sleep(50);
+      if (this.stopped || w.stopped || row.byYou) throw new StopError();
       row.win = lane.win;
       row.tab = tab.id;
       debug('swarm', 'worker', { sid, n: row.n, tab: tab.id, lane: lane.i }, 1);
@@ -182,9 +216,25 @@ export const Swarm = {
       if (slot.tab != null) chrome.tabs.remove(slot.tab).catch(() => {});      // its AI chat tab in the Spider window
     }
     row.tid = w.tid || row.tid;
+    if (row.byYou && r.status === 'STOPPED') {
+      return this.byYouEnd(row, { n: row.n, tid: w.tid || '', status: 'STOPPED', note: 'stopped by you (the other tasks carried on)' +
+        (r.note && !/^stopped\b/i.test(r.note) ? `: ${r.note}` : '') });
+    }
     row.status = r.status;
     if (!row.result) row.result = { title: WORD[r.status] || r.status, text: r.note || '' };
     return { n: row.n, tid: w.tid || '', status: r.status, note: r.note || '' };
+  },
+
+  // 6.6: a swarm is running now (its rows stay on show after it ends, and a task may run after it)
+  swarmOn() { return !!(this.busy && this.releaseSwarm && this.swarmRows && this.swarmRows.length); },
+
+  // 6.6: the end of a task you stopped on its own row (or skipped before it started)
+  byYouEnd(row, res) {
+    row.status = 'STOPPED';
+    row.state = 'idle';
+    row.cap = res.tid ? 'Stopped by you' : 'Skipped: stopped by you before it started';
+    row.result = { title: BY_YOU, text: res.note };
+    return Object.assign(res, { byYou: true });
   },
 
   // A worker's tab: one window per lane, tiled over the screen (or a tab), reused by the lane's next task.

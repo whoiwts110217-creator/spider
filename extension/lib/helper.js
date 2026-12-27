@@ -5,7 +5,7 @@
 // Spider works without it; those parts just say the helper is missing.
 
 import { debug } from './debug.js';
-import { emit } from './records.js';
+import { emit, VERSION } from './records.js';
 
 export const HOST = 'com.cavemanfocus.spider';
 
@@ -69,7 +69,7 @@ export class Helper {
         this.emit();
       });
       try {
-        this.info = await this.send('hello', {}, 20000);
+        this.info = await this.send('hello', { spider: VERSION }, 20000);     // 6.6: the helper keeps which Spider copies call it (Who am I)
         this.state = 'ready';
         this.error = '';
       } catch (e) {

@@ -73,11 +73,11 @@ Run the browser suite in a disposable environment with a working browser. The tw
 
 ## Proposed threshold for resuming the roadmap
 
-David has not set a final threshold. Keep the freeze until he reviews the following evidence.
+The owner has not set a final threshold. Keep the freeze until they review the following evidence.
 
 1. All applicable suites pass on the packaged build, including the two desktop-link checks. Zero unresolved cases of wrong-target input, work after STOP, duplicate sends, false success or lost recovery data.
 2. Prove the first upgrade, file-lock rollback and restart on an isolated Windows copy. Confirm that held work stays held. Test power interruption and a full disk. A failed rollback must identify exactly what needs restoring.
-3. On the 4 GB HP, type “David Rules!” exactly once in a fresh Notepad document and open Storage without changing it. Repeat after restarting the owner interface. Log the profile, worker, elapsed time, peak memory, model calls, replay ID and observed effect. Compare one and three workers.
+3. On the 4 GB HP, type “Spider Rules!” exactly once in a fresh Notepad document and open Storage without changing it. Repeat after restarting the owner interface. Log the profile, worker, elapsed time, peak memory, model calls, replay ID and observed effect. Compare one and three workers.
 4. Reorder duplicate controls after observation and before a write. Pause, change focus, minimize, disconnect and reopen a second panel. Prove no wrong input or duplicate retry. The current recovery store still has a single current-task slot. Simultaneous independent panels and ambiguous confirmations need live checks.
 5. Run a 24-hour offline Buddy simulation with delayed replies, restarts and a hard cutoff. Require zero duplicate messages, zero actions after STOP and matching results across the panel, ledger, phone status and Mission Control. Keep costs at zero and live messaging off. Longer unattended use needs separate evidence.
 

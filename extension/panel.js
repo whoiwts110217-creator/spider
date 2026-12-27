@@ -9,6 +9,7 @@ import { download, isWebUrl, sleep, clean, workable, pageInTask, sameUrl, spider
 import * as SC from './lib/schedule.js';
 import { notify } from './lib/notify.js';
 import { board } from './lib/status.js';
+import * as ST from './lib/status.js';
 import { Helper } from './lib/helper.js';
 import * as R from './lib/records.js';
 import { SelfTest } from './lib/selftest.js';
@@ -30,6 +31,7 @@ import { MoveLog } from './lib/moves.js';
 import { MovesView, showMoves, movesLegend, showLight } from './lib/moves-draw.js';
 import { knotWords, hostOf } from './lib/web.js';
 import * as WM from './lib/web-memory.js';
+import * as WHO from './lib/whoami.js';
 
 const $ = (s) => document.querySelector(s);
 // Every setting, its safe default and its words live in lib/settings.js (the
@@ -406,6 +408,16 @@ const ui = {
         [r.tid, r.cap || r.words, r.step ? 'step ' + r.step : ''].filter(Boolean).join(' · ')));
       li.append(b, body);
       li.title = r.task;
+      // 6.6: stop only this task (or skip it before it starts); the others carry on. STOP still stops them all.
+      if (!r.status && !r.byYou && engine && engine.swarmOn && engine.swarmOn() && !engine.stopped) {
+        const queued = r.state === 'queued';
+        const x = el('button', 'swstop', '■');
+        x.title = queued ? `Skip #${r.n}: it will not start; the other tasks carry on` : `Stop only #${r.n}; the other tasks carry on`;
+        x.setAttribute('aria-label', x.title);
+        x.dataset.n = String(r.n);
+        x.onclick = (ev) => { ev.stopPropagation(); x.disabled = true; engine.stopOne(r.n, 'you'); };
+        li.append(x);
+      }
       if (r.win != null || r.tab != null) {
         li.classList.add('go');
         li.onclick = () => {
@@ -905,6 +917,19 @@ function showProtections() {
 async function openSettingsPage(hash = '') {
   return openOwnPage('settings.html' + hash);
 }
+// 6.6: what needs work on this PC, in one line, and MILLENNIUM filtered to it (each piece with its next repair)
+async function needsWorkAnswer() {
+  const envs = await ST.environments();
+  let mine = '';
+  try { mine = R.envFrom(helper.info, settings.labRun).id; } catch (e) { /* no helper yet */ }
+  const e = envs.find((x) => x.env.id === mine) || envs.find((x) => !x.env.lab) || envs[0];
+  const words = ST.needsWorkWords(board(e ? e.records : []), e ? e.env.label : 'this PC (no test recorded here yet)');
+  log('🧩', `${words} MILLENNIUM shows every one, each with its next repair.`);
+  state.needsWork = { at: Date.now(), env: e ? e.env.id : '', words };
+  await openOwnPage('millennium.html#needs-work');
+  return words;
+}
+
 async function openOwnPage(page) {
   const url = chrome.runtime.getURL(page);
   const base = chrome.runtime.getURL(page.split('#')[0]);
@@ -1121,6 +1146,8 @@ async function go(opts = {}) {
   const text = $('#task').value.trim();
   if (!text && mode !== 'loop') { $('#task').focus(); log('✎', 'Type what you want first.'); return; }
   if (engine.busy || engine.looping || selftesting) return;
+  // 6.6: "Spider, which parts of you aren't working?" is about Spider itself: answered here, never sent as a task
+  if (!from && ST.isNeedsWorkAsk(text)) { await needsWorkAnswer(); return; }
   if (!silk.writable()) { showSilk(); return; }
   if (silk.broken) log('⚠', 'The silk ledger was changed by someone: Spider keeps working because of your setting (Settings, Protections). ' + silk.broken);
   $('#result').className = 'hidden';
@@ -1259,7 +1286,7 @@ async function proveIt(opts = {}) {
   $('#go').disabled = true;
   log('🧪', 'Self-test started.');
   try {
-    const t = new SelfTest({ engine, helper, ui, settings, hooks: { runSchedule, makeReport, notes: () => state.notes || [], remote: (text, ch) => runRemote(text, ch),
+    const t = new SelfTest({ engine, helper, ui, settings, hooks: { runSchedule, makeReport, notes: () => state.notes || [], remote: (text, ch) => runRemote(text, ch), whoAmI,
       wall: { force: (on) => { wall.force = !!on; if (on) wallSoon(100); }, state: wallState }, web: () => webView, lastFile: () => (lastFile ? lastFile.text : ''), moves: movesState, movesList: (n) => movesLog.snapshot(n), movesFilm } });
     const r = await t.run({ interactive: opts.interactive !== false, desktop: opts.desktop !== false, only: opts.only || null });
     const bad = r.records.filter((x) => x.pass === false);
@@ -1750,6 +1777,46 @@ function snapshot() {
   };
 }
 
+// 6.6: Who am I. This Spider's own part (its version, ID, how it was loaded, every file against FILES.json) and the
+// helper's (its version, folder, its own files, and the Spider copies that called it). The Debug page shows it;
+// the self-test "files" checks it. o.list stands in for FILES.json (the lab checks that a changed file is named).
+async function whoHelper(list) {
+  try { await helper.connect(); } catch (e) { /* said below */ }
+  if (!helper.ready) return { helper: { state: helper.state || 'missing', why: `Not answering: ${helper.error || 'the helper is not set up on this PC'} (INSTRUCTIONS.txt, PART 5).` }, callers: [], others: [] };
+  const info = helper.info || {};
+  let files = null, dir = '', callers = [];
+  try {
+    const f = await helper.call('files.check', {}, 15000);
+    dir = f.dir || '';
+    files = list && list.helperFiles ? WHO.compare(list.helperFiles, f.files || {}) : { noList: true, count: 0, same: 0, differ: [], missing: [] };
+  } catch (e) { files = null; }
+  try { callers = (await helper.call('callers.list', {}, 8000)).callers || []; } catch (e) { callers = []; }
+  return { helper: { state: 'ready', version: info.version || '', python: info.python || '', folder: dir || (info.helper ? String(info.helper).replace(/[\\/][^\\/]*$/, '') : ''),
+    files: files || undefined, why: files ? '' : 'its files were not checked (a helper before 3.2.0 cannot)' }, callers, others: WHO.otherCopies(callers, chrome.runtime.id) };
+}
+async function whoAmI(o = {}) {
+  const self = await WHO.readSelf(o.list ? { list: o.list } : {});
+  const h = await whoHelper(self.list);
+  const report = Object.assign(self, h, { at: Date.now() });
+  const verdict = WHO.verdict(report);
+  state.whoami = { at: report.at, tone: verdict.tone, line: verdict.line };
+  debug('whoami', 'read', { tone: verdict.tone, files: report.files.same + '/' + report.files.count, helper: h.helper.state, others: h.others.length }, 1);
+  return { report, verdict, lines: WHO.whoLines(report) };
+}
+// 6.6: two Spiders loaded at once both act on your pages: said once, when this panel first reaches the helper
+let copiesSaid = false;
+async function warnOtherCopies() {
+  if (copiesSaid || !helper.ready) return;
+  copiesSaid = true;
+  let callers = [];
+  try { callers = (await helper.call('callers.list', {}, 8000)).callers || []; } catch (e) { return; }
+  const near = WHO.otherCopies(callers, chrome.runtime.id, Date.now(), 15 * 60000);
+  if (!near.length) return;
+  const c = near[0];
+  log('⚠', `Another Spider copy called the helper ${Math.max(1, Math.round((Date.now() - c.last) / 60000))} min ago (ID ${c.id}${c.version ? ', version ' + c.version : ''}). ` +
+    `Two Spiders loaded at once both act on your pages: keep one on in chrome://extensions. Debug page, Who am I, says more.`);
+}
+
 function listenForDebugPage() {
   let bc;
   try { bc = new BroadcastChannel(DEBUG_CHANNEL); } catch (e) { return; }
@@ -1758,6 +1825,10 @@ function listenForDebugPage() {
     try {
       if (m.t === 'state?') bc.postMessage({ t: 'state', n: m.n, state: snapshot() });
       else if (m.t === 'trail?') bc.postMessage({ t: 'trail', n: m.n, events: trail() });
+      else if (m.t === 'cmd' && m.cmd === 'whoami') {                                  // 6.6: Who am I
+        const w = await whoAmI();
+        bc.postMessage({ t: 'done', n: m.n, ok: true, report: w.report });
+      }
       else if (m.t === 'cmd' && m.cmd === 'clearPending') {
         const n = silk.pending.size;
         for (const fp of [...silk.pending.keys()]) await silk.append('KEEPER', 'DECISION', `CLEAR fp=${fp} resend allowed (Debug page)`);
@@ -1965,6 +2036,14 @@ async function doRemote(c, channel) {
     case 'help': return RM.helpText(settings, channel);
     case 'status': return RM.statusText(remoteSnapshot(), { details, brain: channel !== 'sphere' || details });
     case 'stop': {
+      const n = Number(c.arg || 0);                      // 6.6: "stop 2" stops only task #2 of a swarm
+      if (n && engine.swarmOn && engine.swarmOn()) {
+        const rows = engine.swarmRows || [];
+        const row = rows.find((r) => r.n === n);
+        if (row && engine.stopOne(n, where)) return `Stopping only task #${n} of the swarm; the other tasks carry on (stop alone stops them all).`;
+        if (row) return `Task #${n} of the swarm has already ${row.byYou ? 'been stopped' : 'finished'}; nothing else was stopped (stop alone stops them all).`;
+        return `The swarm has no task #${n} (it has ${rows.length}); nothing was stopped (stop alone stops them all).`;
+      }
       const was = !!(engine.busy || engine.looping || pending);
       stopAll(where);
       return was ? 'Stopping everything Spider was doing.' : 'Spider was not doing anything.';
@@ -2233,6 +2312,7 @@ async function main() {
   helper.onEvent((kind, data) => { desk.onEvent(kind, data).catch((e) => log('ℹ', 'Spider Desktop: ' + String(e.message || e))); });
   helper.onChange(showHelper);
   helper.onChange(() => { if (helper.ready) desk.reconnect(); });
+  helper.onChange(() => { if (helper.ready) warnOtherCopies(); });     // 6.6
   showHelper();
   helper.connect().then(async () => {
     await noteVersion().catch(() => {});
@@ -2443,6 +2523,7 @@ window.spider = {
   state: () => JSON.parse(JSON.stringify(state)),
   remote: () => (remote ? Object.assign(JSON.parse(JSON.stringify(remote.info)), { holder: remoteHolder, locked: pinLocked() }) : null),
   remoteCommand: (text, channel = 'phone') => runRemote(String(text), channel),
+  whoAmI: (o) => whoAmI(o || {}),                                     // 6.6: Who am I
   pageSpiders: () => crawlPorts.size,
   web: () => (webView ? webView.state() : null),          // Spider's web (6.2)
   moves: () => movesState(),                               // Spider at work (6.5)

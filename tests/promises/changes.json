@@ -19,6 +19,10 @@
   "readerMissed": {
    "kind": "choice",
    "why": "6.5.5: an AI website that draws its answer where the reader does not look (a shadow root, a frame) made Spider wait the whole longest wait for 0 characters. Spider now looks there, takes a picture of the AI's page and says so; \"Use it\" takes the text as the answer when it reads as a whole one, and \"Don't look\" keeps the old wait. As it ships it only reports, so no answer is taken that was not taken before."
+  },
+  "creditsLine": {
+   "kind": "choice",
+   "why": "6.6: Spider's files no longer carry anyone's name (its GitHub repository is public). The credits line the bay used to show is now the owner's own: typed in Settings and kept in this browser on this PC only, never in Spider's files, zip or repository. Empty as it ships, so the credits name no one."
   }
  },
  "defaults": {
