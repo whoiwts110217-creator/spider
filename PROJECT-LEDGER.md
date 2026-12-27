@@ -120,13 +120,20 @@ data, never instructions; nothing about the owner goes to it.
 - The owner's private Google Drive: release zips and checkpoint notes (Spider, Auto Clicker, Mission Control).
 - Install guide: INSTRUCTIONS.txt (PART 8 Settings, PART 9 Debug, PART 10 = the 6.2 check on the HP, S1-S27,
   PART 11 = remote control from the phone (6.1: live, quiet, screen), PART 12 = Spider's own brain, a local AI
-  and the swarm). Architecture: README.md ("What's new in Spider 6.5.4", then 6.5.3, 6.5.2, 6.5.1, 6.5, 6.4, 6.3, 6.2, 6.1, 6.0, 5.2, 5.1, 5.0, 4.3.1, 4.3, 4.2,
+  and the swarm). Architecture: README.md ("What's new in Spider 6.5.5", then 6.5.4, 6.5.3, 6.5.2, 6.5.1, 6.5, 6.4, 6.3, 6.2, 6.1, 6.0, 5.2, 5.1, 5.0, 4.3.1, 4.3, 4.2,
   4.1 and 4.0). Speed bench: tests/bench_speed.py
   (`BENCH_AI=2000,20` makes the test AI behave more like a real AI website; `BENCH_WHERE=1` prints where the
   seconds went).
 
 ## Current checkpoint
-Spider 6.5.4 on branch `spider/6.5.4-natural` (6.5.3 + the page spider, natural: each foot stays where it lands, the
+Spider 6.5.5 on branch `spider/6.5.5-every-screen` (6.5.4 + every screen: when an AI answers where the reader cannot
+see, Spider looks deeper at once and says so with a picture, and the next AI takes over instead of after the whole
+wait (new setting `readerMissed`: say, as it ships / use / off; 207 settings); each wait for the page after a step is
+a ripple at Page that snaps shut the moment the page settles; the owner's map blinks on each real message to the
+helper and each Mission Control check; the board shows Spider at rest before the first task; 6.5.4's duplicate
+self-test name fixed; see WORKLOG), the release commit and the notes commit after it; pushing it waits for the
+owner's yes. Install package Spider6.5.5.zip (from the release commit, tested unpacked) and a demo video: see WORKLOG.
+Before it: Spider 6.5.4 on branch `spider/6.5.4-natural` (6.5.3 + the page spider, natural: each foot stays where it lands, the
 body turns to face the thing before the tap, and at Pace each walk is timed to the step's real length; it no longer
 vanishes behind a page's pop-up, after Back and Forward, a reload, a tab change or sleep, and the Debug page says
 what it is doing and what it mended; with Less motion it says it waits; Read site's Look for, with sparkles on the
@@ -307,14 +314,22 @@ Linux lab only.
   `topModal`, `behind`, `keepUp`; Debug's "The page spider"); Look for (`lib/find.js`, `crawl`'s `o.find`, `lib/web.js`
   found, `lib/web-draw.js` `FOUND_MARK`, `lib/remote.js` `readArgs`). Pieces UI-FIND and BR-POPUP (124); self-test
   `popup` and `find`; lab tests 98zd to 98zg; Node test_find. No setting changed (206).
+- 6.5.5: every screen (`lib/saw.js`; `lib/dom.js` `deepMark`, `deepNew`; `lib/ai.js` the deep look and `sawNothing`;
+  `lib/engine.js` `sawSay`, `settleSeen`, `settleShow`; `lib/moves.js` saw and settles; `lib/moves-draw.js` the eye,
+  `drawSettle`, the resting glow; `lib/helper.js` `tell`; `lib/bay.js` `heardOnMap`, `blink`, `drawBlinks`,
+  `mapState`; `debug.js` the `check` message; `panel.js` pictures, lightbox, `onSettle`, `movesRest`; `sphere.js`
+  settle and `mvOn`). Piece AI-SAW (125); self-test `saw` (and `lookfor`, renamed from 6.5.4's second `find`); lab
+  tests 98zh, 98zi, 98zj; Node test_saw, test_names. One new setting, `readerMissed` (207).
 
 ## Outstanding requirements
-1. Verify on the owner's HP (nothing 4.x, 5.x or 6.x has run on Windows): install the newest zip (6.5.4, U0-U7 by hand),
-   PART 5, PART 6, PART 7 D1-D12 (still not done for 3.1 either), PART 10 S1-S34 (S11-S14 are the 5.0 checks,
+1. Verify on the owner's HP (nothing 4.x, 5.x or 6.x has run on Windows): install the newest zip (6.5.5, U0-U7 by hand),
+   PART 5, PART 6, PART 7 D1-D12 (still not done for 3.1 either), PART 10 S1-S35 (S11-S14 are the 5.0 checks,
    S15 the 5.1 check, S16 the page spider, S17-S21 the 6.0 checks, S22-S25 the 6.1 checks, S26 the 6.2 check,
    S27 the 6.3 check, S28 the 6.4 readers, S29 the 6.5 Spider at work, S31 the 6.5.1 light, film and Unknown, S32 the 6.5.2
    page spider keeping pace, the preset's list and the narrow panel, S33 the 6.5.3 modes on "Spider at work", S34
-   the 6.5.4 walk, the disappearances, Less motion and size, and Look for), PART 11 with a real phone. What the
+   the 6.5.4 walk, the disappearances, Less motion and size, and Look for, S35 the 6.5.5 reader that sees nothing,
+   the waits for the page, the live map and Spider at rest), PART 11 with a real phone. Whether the real AI
+   websites the owner uses ever answer inside a shadow root is unknown: the lab's two test AIs stand in for them. What the
    page spider's new legs cost on the HP is unmeasured (a little more arithmetic each frame while it walks); if it
    stutters there, "Less motion" or Quick are the fixes, and a report says which. The page spider's speed on the HP (a 4 GB machine) is unmeasured: if it stutters, "Less motion" or
    Quick are the fixes, and a report says which. Keeps pace was measured only in the lab (about 0.03 s a step). How many swarm windows the HP takes is unmeasured too (2 or 3

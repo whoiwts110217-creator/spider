@@ -1156,7 +1156,7 @@ export const FILES = [
   "path": "extension/lib/bay.js",
   "name": "bay.js",
   "layer": "look",
-  "lines": 1168,
+  "lines": 1169,
   "role": "The owner's bay at the bottom of the Spider panel (5.0).",
   "snaps": [
    "extension/lib/brain.js",

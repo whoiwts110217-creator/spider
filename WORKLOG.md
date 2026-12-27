@@ -1424,3 +1424,85 @@ timed; the film started on this read's 14 moves and handed back to live when sto
     sparkles and stars on the web, "Found on 4 of 16 pages".
   The first recording had no panel frames (the panel's tab was not the active one in its window); the recorder now
   makes it active first, as 6.5.3's did, and the second recording is the one in the video.
+
+# Spider 6.5.5 (2026-12-27, branch spider/6.5.5-every-screen on top of spider/6.5.4-natural = 9d2de07): every screen
+
+- Why: the owner's direction to keep going toward 10.0 with a download link now and then, "I want visuals of
+  everything spider does", and the IDEAS list (from the owner's Drive notes, read as data): 242 (the reader that
+  sees nothing), 294 (idle: a soft blue presence), 324 and 325 (the helper and Mission Control blink on each real
+  message or check), 326 and 327 (a wait on a slow page as a ripple; a wait that ended early snaps shut).
+- A. When the reader sees nothing (IDEAS 242). Some AI websites draw their answer inside a shadow root or a frame;
+  `innerText`, which the reader uses, leaves that out, so Spider waited the whole longest wait for 0 characters.
+  - `lib/dom.js` `deepMark`, `deepNew`: text inside open shadow roots, the closed roots of web components (only
+    elements whose name has a dash are asked: 14 ms instead of 45 ms on a 20,039-element page, measured with
+    deepcost.py; open roots only: 10 ms) and same-site frames, new since Spider sent, Spider's own message left out.
+    `chrome.dom.openOrClosedShadowRoot` works in the content script's isolated world (seen in the try-out).
+  - New `lib/saw.js` (pure): `newLines`, `sawPick`, `sawWhole`, `sawWords`, `sawBrief`.
+  - `lib/ai.js`: the deep look runs once the site's "still writing" sign has gone (0.5 s after with "use", 1.5 s
+    with "say"; with "use" also when no answer started in 3 s; and when the wait ran out), at most every 0.5 to
+    2 s; a whole answer must hold still 0.4 to 0.9 s (2 s or more where the site gives no sign it finished). `sawNothing` takes
+    `{ method, sentBy, notes }` (the "use" result had said sentBy 'button' whatever sent it: fixed). The ledger's
+    SAW line: how many characters and where, `picture=yes`, never the words.
+  - A picture of the AI's page (JPEG, kept in the panel: `window.spider.pics()`), in the log line (🔍), bigger on
+    a click (lightbox); on the board an eye at AI (red, crossed out: not used; green: used) and the AI's words with
+    the picture (`moves.js` `sawLine`, `sawPic`; `moves-draw.js`).
+  - The engine (`sawSay`, `think()`, the noanswer move with `saw`; research, loop and swarm pass it through).
+  - New setting `readerMissed` (Settings, AI brain): say (as Spider ships) / use / off. 207 settings;
+    `tests/promises/changes.json` added.readerMissed.
+  - The helper's lab pages: QUIRK 'shadow' (the answer in an open shadow root) and 'closed' (an `ai-answer` web
+    component with a closed root), /ai/shadow and /ai/closed, adapters "shadow" and "closed".
+  - Try-out (sawtry.py): say, the first card after 7.3 s (SAW, AMBIGUOUS, BRAIN now planner); use and closed, GOT
+    via=deep-shadow in 4 to 5 s; off, the timeout after the whole 40 s wait.
+- Found on the way: 6.5.4's self-test had two checks named `find` (and two `t_find` methods): the second hid the
+  first, so the page Find check did not run in 6.5.4 and BR-FIND was credited with Look for's result. Look for's
+  check is now `lookfor` (`t_lookfor`); new `tests/test_names.mjs` (3 tests) fails on 6.5.4's file. Test 47's list
+  gains BR-FIND, UI-FIND and AI-SAW.
+- B. The owner's bay map is live (IDEAS 324, 325). `lib/helper.js` times every call and emits `helper`
+  { op (its name, 40 letters at most), dir, ok, ms, page } on Spider's own BroadcastChannel, never the arguments
+  or the answer; `debug.js` emits `check` { what: 'mc', ok, status, ms } after each Mission Control check.
+  `lib/bay.js`: `heardOnMap`, `blink` (a dot along each leg, out and back, amber, red on a problem; a ring that
+  grows and fades at the part; 900 ms; still with Less motion), `blinkPath`, `opPart` (python/scripts/runs/
+  requirements → Python, note, clicker, desktop → Windows, files/skills/tools/evidence/image/report/log → files),
+  `drawBlinks`, `mapState` (`window.spider.bayMap()`); the Helper's and Mission Control's words count them; the
+  status follows the last check; the key and two tips.
+- C. Each wait for the page (IDEAS 326, 327). `lib/engine.js` `settleSeen` wraps four waits (opening the start
+  page, after each step, the scroll's quick settle, goto) and `settleShow` tells the panel (`ui.settle`), which
+  emits `settle` for SPHERE. `lib/moves.js` counts them (early, at the longest wait, STOP not counted; `settleLine`,
+  Page's words). `lib/moves-draw.js`: a slow ripple at Page from 0.4 s, the seconds from 1 s, a ring that snaps shut
+  onto Page in 220 ms when the page settled, an amber ring fading at its widest in 650 ms when Spider went on at the
+  longest wait; with Less motion one still ring.
+- D. Spider at rest (IDEAS 294). The board shows from the panel's first moment while "Spider at work" is on: before
+  the first task, a soft blue glow behind Spider (`stateColor('idle')`), drawn once, no frame loop. The panel tells
+  SPHERE the switch (`on` in its `moves` message), so SPHERE's board shows at rest too and hides when switched off
+  (before, SPHERE kept showing the last moves after the switch went off). In 6.5 to 6.5.4 the board stayed hidden
+  until the first move.
+- Proof: piece AI-SAW (new, 125 pieces), UI-BAY and UI-MOVES say what 6.5.5 changed; self-test check `saw`; Node
+  `tests/test_saw.mjs` (6), `tests/test_names.mjs` (3), `tests/test_moves.mjs` 26 to 29; lab tests 98zh (the
+  reader that sees nothing, three ways), 98zi (the map's blinks), 98zj (the waits for the page, in the panel and on
+  SPHERE); 98zc checks Spider at rest in a new panel and on SPHERE.
+- Found on the way: 98zh first failed (its log lines picked by index; the panel keeps its last 300 lines: now by
+  time). 98zi first failed twice: the lab's helper has real failures (note.open with no display, clicker.status),
+  so "1 with no good answer" became any number; the Mission Control chip waited for the 4 s refresh: it now follows
+  each check. 98zj first used the newsletter task: typing does not wait for the page (one wait only), and sending
+  the form is a risky step that always asks; it now does the store task (two clicks to new pages).
+- Also: README (what's new in 6.5.5), INSTRUCTIONS.txt S35 a-f, IDEAS.md statuses, the bay's history, the version
+  (manifest, records.js), the setting's help for "Spider at work".
+- Verification (Linux lab only; nothing has run on Windows):
+  - `python -W default -m unittest tests.test_helper tests.test_spider2` = 154 run in 1208 s, OK, 3 skipped (no
+    tkinter), on the release code (version 6.5.5).
+  - Lab evidence 6.5.5: 115 records, 104 passed, none failed, 11 "not tested here" (9 Windows-only, plus DK-NOTE and
+    DK-CONFIG). AI-SAW from the self-test: "as Spider ships: AMBIGUOUS, 55 characters in a shadow root, picture taken
+    after 3.9 s (not taken); "Use it" on a closed root: OK, took 55 characters after 3.3 s". BR-FIND is credited from
+    the page Find check again ("found 1 time(s)"), UI-FIND from `lookfor`.
+  - 98zh in that run: the first card 5.5 s after the task started with "Say so" (the whole wait in that test: 120 s),
+    2.2 s with "Use it".
+  - Before it, lab tests on the changed parts: 06, 07, 47 and 98zh; 98zh again (33 s, after its fix); 98zi (after its
+    fixes); 98zh, 98zi, 98zb and 98zj; 98zj (after its fixes); 98zb, 98zc and 98zj with Spider at rest: OK.
+  - Node 203/203 in 16 files (test_saw 6 and test_names 3 new; test_moves 29); `node tests/test_stability.mjs`: 46
+    checks, 0 unmet; helper 36/36; `make_lego.py --check` ok; `node tests/test_promises.mjs` 9/9 (readerMissed in
+    changes.json and the README).
+  - Pictures looked at (diag pictures, not shipped): the map blinking on a helper message and on a Mission Control
+    check; SPHERE's ripple at 1.6 s and its snap (a settle message sent by hand, for the picture only); a new panel's
+    board at rest.
+  - A slip: I changed the setting's help text while a lab subset (98zb, 98zc, 98zj) was running; the full lab ran
+    afterwards on the final code.

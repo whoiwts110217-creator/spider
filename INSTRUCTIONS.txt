@@ -1,9 +1,24 @@
 SPIDER 6.5 - START HERE
 =======================
 
-Spider 6.5.4 lives inside your web browser (Microsoft Edge or Google Chrome) and uses the logins
+Spider 6.5.5 lives inside your web browser (Microsoft Edge or Google Chrome) and uses the logins
 you already have. A small helper program on your PC lets it run Python and use the Windows
 desktop. Spider can prove what works on your PC, and it learns skills as it goes.
+
+WHAT'S NEW IN 6.5.5: EVERY SCREEN, AND NO MORE SILENT WAIT FOR AN AI
+ - Some AI websites write their answer where Spider's reader cannot see it. Spider used to wait
+   the whole longest wait (4 minutes as it ships) for nothing. Now it looks deeper as soon as the
+   site stops writing, says so in the log with a small picture of the AI's page (click it to see
+   it bigger), and the next AI takes over at once. A new setting (Settings, AI brain, "When the
+   reader sees nothing") can also let Spider use that text, or not look at all.
+ - "Spider at work" shows each wait for the page after a step: a ripple at Page that snaps shut
+   the moment the page settles. Spider never waits a fixed time; now you can see it.
+ - "Spider at work" is there from the moment the panel opens: before the first task Spider rests
+   in its web with a soft blue glow.
+ - Owner's bay, Map and key: the Helper blinks on each real message to it, and Mission Control on
+   each check from the Debug page.
+ - 207 settings: the new one above, which as it ships only looks and says so. Nothing was taken
+   away and no limit was tightened.
 
 WHAT'S NEW IN 6.5.4: THE PAGE SPIDER WALKS LIKE A SPIDER, AND READ SITE CAN LOOK FOR WORDS
  - The spider on the page now walks like a real one: each foot stays where it lands, and it turns
@@ -373,7 +388,7 @@ if something goes wrong, so once you have 6.4 or 6.5 the green bar is safe again
 the green bar is fine; U0 is still a good idea.)
 U0. Keep a copy of the Spider you have now (for "GOING BACK" at the end of this file): in File
     Explorer, right-click C:\Spider2, Copy, then Paste in C:\ and rename the copy  Spider2-before-6.5
-U1. Right-click Spider6.5.4.zip and choose "Extract All...". Type   C:\   and click Extract.
+U1. Right-click Spider6.5.5.zip and choose "Extract All...". Type   C:\   and click Extract.
 U2. Windows says files already exist: choose "Replace the files in the destination". If Windows
     says a file is in use, close the Spider panel and the note on your desktop (right-click the
     little spider, Exit), then click Try Again. Never click Skip: that leaves old and new files mixed.
@@ -519,7 +534,7 @@ HELP AND UPDATES
 
 PART 1 - PUT THE FOLDER IN PLACE (1 minute)
 -------------------------------------------
-1. Right-click the file Spider6.5.4.zip and choose "Extract All...".
+1. Right-click the file Spider6.5.5.zip and choose "Extract All...".
 2. In the box that shows where to extract, delete what's there and type:   C:\
    (that's C, colon, backslash). Click "Extract".
 3. You now have a folder called C:\Spider2 with the folders "extension" and "helper" inside.
@@ -648,7 +663,7 @@ D2. Open the Spider panel (click the orange spider). Within a few seconds:
      - the Spider panel's log says: "Spider is on your desktop: Spider Desktop 1.2.3 answered in ... ms"
 D3. Read the four lines at the top of the note. They only say Connected when it is true:
        Desktop connection   Connected to the Spider helper 3.1.2
-       Browser connection   Connected: Spider 6.5.4 panel, heard 2s ago
+       Browser connection   Connected: Spider 6.5.5 panel, heard 2s ago
        Spider's brain       ChatGPT (chosen in Spider's settings)
        Current task         None
 D4. THE TEST: click in the box at the bottom of the note, type
@@ -783,7 +798,7 @@ Open it: click "Debug" at the bottom of Spider (or the DEBUG link on the Setting
  - The red STOP at the top right stops everything, like the one in the panel.
 
 
-PART 10 - CHECK 6.5.4 ON YOUR PC (about 45 minutes; this is how we know it works on the HP)
+PART 10 - CHECK 6.5.5 ON YOUR PC (about 50 minutes; this is how we know it works on the HP)
 ------------------------------------------------------------------------------------------
 S1. Click "Settings" at the bottom of Spider. The top should say
        "Every protection is at its safest".

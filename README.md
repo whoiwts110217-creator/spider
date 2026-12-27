@@ -1,4 +1,4 @@
-# Spider 6.5.4: the browser extension, the helper, Spider Desktop, skills, SPHERE, MILLENNIUM, LEGO, Settings and Debug
+# Spider 6.5.5: the browser extension, the helper, Spider Desktop, skills, SPHERE, MILLENNIUM, LEGO, Settings and Debug
 
 **To install it, read INSTRUCTIONS.txt.** This file is for anyone looking under the hood.
 
@@ -21,8 +21,8 @@ nothing at all.
     station's words say "The reader saw nothing 1× this task (…)", with the picture under them.
   - The silk ledger says how much and where, never the page's words: "SAW fp=… reader saw nothing (the site stopped
     writing 5s ago): the page shows 67 new chars in a shadow root; picture=yes".
-  - In the lab, a test AI that answers inside a shadow root: the next AI took over after LAB-PENDING s instead of
-    the whole wait (120 s in that test).
+  - In the lab, a test AI that answers inside a shadow root: the next AI had taken over and planned the first step
+    5.5 s after the task started, instead of after the whole wait (120 s in that test).
 - **A new setting, "When the reader sees nothing"** (Settings, AI brain; `readerMissed`):
   - "Say so, with a picture of the AI's page" (as Spider ships). Spider does not use that text. It goes on as when an
     AI does not answer: the next AI takes over with the full picture, and nothing is sent twice.
@@ -58,6 +58,13 @@ nothing at all.
   gain two test AIs, /ai/shadow and /ai/closed; they come with the zip as always.
 - **Nothing removed, no new limits:** one new setting (207 settings), whose default only looks and says so; no other
   setting, choice, default or range changed. `node tests/test_promises.mjs` passes.
+- **Checked (Linux lab only; nothing 6.x has run on Windows):** the full lab, `python -W default -m unittest
+  tests.test_helper tests.test_spider2`, 154 run in 1208 s, OK, 3 skipped (no tkinter). Lab evidence: 115 records, 104
+  passed, none failed, 11 not tested here (9 Windows-only, plus DK-NOTE and DK-CONFIG). Node 203/203 in 16 files;
+  `node tests/test_stability.mjs` 46 checks, 0 unmet; helper 36/36; `make_lego.py --check` ok. Lab tests 98zh, 98zi
+  and 98zj are new, and 98zc checks Spider at rest in a new panel and on SPHERE. In 98zh the first card came 5.5 s
+  after the task started with "Say so", and 2.2 s with "Use it".
+- Versions: Spider 6.5.5; the helper (3.1.2) and Spider Desktop (1.2.3) are as in 6.5.
 
 ## What's new in Spider 6.5.4: the page spider, natural
 

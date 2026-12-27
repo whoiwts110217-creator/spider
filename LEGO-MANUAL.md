@@ -209,7 +209,7 @@ One look on every page: the colours and type, the light theme and calm mode, the
   - capabilities: UI-LOOK
 - `extension/lib/steps.js` (64 lines): The mission card's timeline (5.0): one line per step, built from the engine's live signals (engine.signal).
   - capabilities: AG-MISSION, UI-STEPS
-- `extension/lib/bay.js` (1168 lines): The owner's bay at the bottom of the Spider panel (5.0).
+- `extension/lib/bay.js` (1169 lines): The owner's bay at the bottom of the Spider panel (5.0).
   - snaps onto: `brain.js`, `debug.js`, `emblem.js`, `look.js`, `records.js`, `settings.js`, `status.js`
   - capabilities: UI-BAY
 - `extension/lib/web.js` (341 lines): Spider's web (6.2): the site "Read site" reads, drawn as an orb web that grows while Spider reads it.

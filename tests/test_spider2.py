@@ -4837,6 +4837,7 @@ return true;
             # 1. As Spider ships ("Say so"): the site stops writing, Spider looks deeper at once, says how much the page
             #    shows and where, with a picture, marks the AI on the board, and the next AI does the task.
             first, text, saw = run("shadow", "say", 120)
+            sys.stderr.write("\n  [98zh] Say so: the first card came %.1f s after the task started (the whole wait: 120 s)\n" % first)
             self.assertLess(first, 40, "no longer the whole wait (120 s here)")
             self.assertRegex(text, r"SAW fp=[0-9a-f]{16} ai=shadow reader saw nothing \(the site stopped writing \d+s ago\): the page shows \d+ new chars in a shadow root; picture=yes")
             self.assertRegex(text, r"AMBIGUOUS fp=[0-9a-f]{16} ai=shadow reader saw nothing \d+s after sending, the site stopped writing \d+s ago; not resent")
@@ -4871,6 +4872,7 @@ return true;
 
             # 2. "Use it": the answer is taken from a web component's closed shadow root, and no other AI is needed
             first, text, saw = run("closed", "use", 120)
+            sys.stderr.write("\n  [98zh] Use it: the first card came %.1f s after the task started\n" % first)
             self.assertLess(first, 30)
             self.assertRegex(text, r"GOT fp=[0-9a-f]{16} ai=closed chars=\d+ sha=[0-9a-f]{16} secs=\d+ via=deep-shadow \(the reader saw nothing: the site stopped writing \d+s ago; Keeper's setting readerMissed=use\)")
             self.assertNotIn("BRAIN now", text)
