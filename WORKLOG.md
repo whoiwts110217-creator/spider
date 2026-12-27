@@ -1292,3 +1292,24 @@ timed; the film started on this read's 14 moves and handed back to live when sto
     test fixes, above), 98t: OK.
   - Node 184/184 in 13 files; `node tests/test_stability.mjs`: 46 checks, 0 unmet; helper 36/36;
     `make_lego.py --check` ok.
+- Delivered (12-27): Spider6.5.3.zip (1,038,188 bytes, sha256 e76e6aac...fad470fb, `git archive` of 6fbb71a), tested
+  unpacked: the same files as the commit, version 6.5.3, Node 184/184, stability 0 unmet, LEGO check ok, helper
+  36/36, lab tests 01, 10, 32, 36, 43, 47, 87, 98t and 98zb OK (276 s). Demo video Spider6.5.3-every-mode-demo.mp4
+  (84 s), recorded from the unpacked zip (the lab's sample pages, fake AIs, fake Boba and stand-in for ntfy.sh):
+  - Research on the panel's board: the search ("found 4 results"), each result read, too short (grey) or kept
+    out by robots.txt, then "Kept 1 passage from … for the AIs" and each AI asked "with 1 passage from 1 page";
+  - Find tools: "csv-count" remembered, checked (AVAILABLE, green) and run after a yes;
+  - the plan ahead: the address form's six planned steps (four dimmed, then "and 1 more planned", each leaving
+    as it is done), then the shifty page's stopped step, struck through in the panel and in SPHERE's box;
+  - the Boba loop on SPHERE, twice as fast: the ring (run 1 green, run 2 lit, run 3 faint), run 2's red
+    Subscribe step held at the gate until a click at the PC, then green, green, grey and "Boba loop done · 2
+    runs, 2 done, then Boba had nothing to do";
+  - the phone: "status" without the PIN, refused at the gate, still written in the ledger and answered; then a
+    task with the PIN (masked in the video): heard, written, answered, "Task T-0007 (from your phone)", done.
+
+  Making it took four takes, none of them a fault in Spider: the recorder did not press Allow on the loop's red
+  step (red steps never go ahead by themselves), the lab helper's own defaults undid "Ordinary steps: just do it"
+  for the phone scene, and SPHERE's window opened 1600 pixels wide, so SPHERE kept its wide layout and the
+  recorder scrolled the wrong thing. SPHERE is now recorded at 780 pixels, where its cards stack. The first
+  caption for the loop was wrong too (it said both runs signed up for the newsletter; run 1 found a price),
+  caught from the recorded moves before the video was made.

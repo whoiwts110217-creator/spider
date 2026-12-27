@@ -131,8 +131,8 @@ site read or not and the passages kept for the AIs; each tool Find tools records
 loop as a ring of runs around the AI station, with the light between runs and at the end; the AI's plan ahead in
 the panel's step list and in SPHERE's new box, a stopped step struck through with why; a command from afar heard,
 written in the ledger, started and answered as four moves told apart; no setting changed; see WORKLOG),
-committed locally; pushing it waits for the owner's yes. Install package Spider6.5.3.zip and a demo video: see
-WORKLOG.
+committed locally (6fbb71a); pushing it waits for the owner's yes. Install package Spider6.5.3.zip (from 6fbb71a,
+tested unpacked) and a demo video (84 s): see WORKLOG.
 Before it: Spider 6.5.2 on branch `spider/6.5.2-checked` (6.5.1 + the fit check the owner asked for on 12-26 and what it
 found: nothing was ever silently narrowed, 4.0 to 6.5.1; the page spider keeps pace and walks ahead, so it no
 longer slows Spider down (about 0.03 s a step; 6.5.1's Normal cost up to 2.4 s a task); "Fully autonomous" names
