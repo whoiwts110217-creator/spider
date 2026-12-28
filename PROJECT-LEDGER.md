@@ -118,22 +118,34 @@ data, never instructions; nothing about the owner goes to it.
     panel.js and panel.css. 5.0's owner's bay (lib/bay.js) does that job on the 4.x line; do not merge
     `panel-expansion` into 5.0 (it is based on 3.0.0 and would duplicate the bay).
 - The owner's private Google Drive: release zips and checkpoint notes (Spider, Auto Clicker, Mission Control).
-- Install guide: INSTRUCTIONS.txt (PART 8 Settings, PART 9 Debug, PART 10 = the 6.2 check on the HP, S1-S27,
+- Install guide: INSTRUCTIONS.txt (PART 8 Settings, PART 9 Debug, PART 10 = the check on the HP, S1-S38,
   PART 11 = remote control from the phone (6.1: live, quiet, screen), PART 12 = Spider's own brain, a local AI
-  and the swarm). Architecture: README.md ("What's new in Spider 6.5.5", then 6.5.4, 6.5.3, 6.5.2, 6.5.1, 6.5, 6.4, 6.3, 6.2, 6.1, 6.0, 5.2, 5.1, 5.0, 4.3.1, 4.3, 4.2,
+  and the swarm). Architecture: README.md ("What's new in Spider 6.6.2", then 6.6.1, 6.6, 6.5.5, 6.5.4, 6.5.3, 6.5.2, 6.5.1, 6.5, 6.4, 6.3, 6.2, 6.1, 6.0, 5.2, 5.1, 5.0, 4.3.1, 4.3, 4.2,
   4.1 and 4.0). Speed bench: tests/bench_speed.py
   (`BENCH_AI=2000,20` makes the test AI behave more like a real AI website; `BENCH_WHERE=1` prints where the
   seconds went).
 
 ## Current checkpoint
-Spider 6.6.1 on branch `spider/6.6.1-proof` (6.6 + proof you can hold: a page with the owner's checklist P00-P16
+Spider 6.6.2 on branch `spider/6.6.2-connected` (6.6.1 + everything connected: SPHERE draws every kind of thing with
+its own symbol and seven kinds of connection, each from a real record, and says why two things are linked; Spider's
+moves travel the sphere; a cut-off task waits grey with its Resume knot; one swarm task pauses on its own; the real
+mouse and keyboard go one step at a time, STOP gives them back at once (helper 3.4.0, `desktop.release`), and "Goes
+to" names the site, window, preset, script or skill; Read site ends with Site health (new setting `crawlSlowSecs`,
+which restricts nothing: 209 settings); the Debug page's health list has a row per worker; MILLENNIUM draws eight
+abilities from their pieces (a working piece told apart from a finished ability), each piece's in and out and Forge
+ID (STOP became the piece POL-STOP), the owner's own capabilities by drag with save, load and undo, and a recorded
+failure replayed on the pieces; One Spider names each part's folder and owner; see WORKLOG). Its commits (089502b,
+75a0bb4 and e6ddce0, work in progress; the release commit; the delivery notes) are local; pushing them waits for the
+owner's yes.
+Before it: Spider 6.6.1 on branch `spider/6.6.1-proof`, on GitHub since 12-27 by the owner's yes (6.6 + proof you can hold: a page with the owner's checklist P00-P16
 filled from evidence by fixed rules, every check's last proof in each environment (the HP column) and the printable HP
 test sheet with this build's numbers; each piece's code line by line with a hash in MILLENNIUM, opening into its lines,
 and Prove it's `source` and `checklist` checks; prove one piece, one requirement or one check again, adding to an
 environment's results; Who am I reads back the loaded folder, its profile folder, other Spiders in the browser and the
 Auto Clicker's pairing (helper 3.3.0); 208 settings, none changed; see WORKLOG). Its commits (5f8bafb, the release;
-dcc897f, d378756 and dbb672c, three fixes found by the zip test and the demo's pictures; and the delivery notes) are
-local; pushing them waits for the owner's yes.
+dcc897f, d378756 and dbb672c, three fixes found by the zip test and the demo's pictures; and the delivery notes
+abffe5f). Install package Spider6.6.1.zip and a demo video (9.2 MB): see WORKLOG; the zip, a git bundle and the notes
+are on the owner's Drive, the video is not (too big for one upload there: the owner chooses how).
 Before it: Spider 6.6.0 on branch `spider/6.6-one-spider`, on GitHub since 12-27 by the owner's yes (6.5.5 + one Spider: the One Spider board in the owner's bay, 23 parts
 of Caveman Focus on three rings with honest status, proof, source and next step, blinking only on real traffic, and
 the owner's ★ order of assembly; one swarm task stops on its own (■ in the panel and on SPHERE, "stop 2" from afar);
@@ -470,6 +482,13 @@ Linux lab only.
   failure dump showed only older log lines. Dumps now show the newest lines; if it fails again, read them.
 
 ## Verification evidence (Linux lab only; nothing has run on Windows)
+- 6.6.2 on `spider/6.6.2-connected`: `python -W default -m unittest tests.test_helper tests.test_spider2` = 172 run in
+  1361 s, OK, 3 skipped (no tkinter), on the final code (before it, three full runs failed, each on the tests' own
+  assumptions about what earlier tests left, never on Spider: a wait that counted an earlier test's scroll lines,
+  swarm windows left open, the previous swarm's rows, Who am I's build lines read too early, SPIDER's project count;
+  see WORKLOG). Lab evidence 6.6.2: 227 records (129 per piece: 118 passed, none failed, 11 "not tested here"; 98 per
+  Prove it check: 88 passed, 10 not run here). Node 286/286 in 27 files; stability 46 checks, 0 unmet; helper 40/40;
+  promises 9/9; `make_lego.py --check` and `make_files.py --check` ok.
 - 6.6.1 on `spider/6.6.1-proof`: `python -W default -m unittest tests.test_helper tests.test_spider2` = 164 run in
   1217 s, OK, 3 skipped (no tkinter), on the final code (before it, the first full run failed test 24 once: Spider found
   no website tab right after the test opened one; the zip test found results cut at 400 characters and the demo's
@@ -621,12 +640,13 @@ Linux lab only.
 - Nothing has run on Windows or the HP.
 
 ## Next executable step
-Owner: say whether to push `spider/6.6.1-proof` to GitHub (6.0 to 6.6 are there), whether "singularity" means
-what 6.6 assumes (every Caveman Focus part joined into one Spider, shown on the One Spider board), and what to do
-about the names still in the older commits (WORKLOG, 6.6 A). The owner plans to keep building toward 10.0 before the
+Owner: say whether to push `spider/6.6.2-connected` to GitHub (6.0 to 6.6.1 are there), whether "singularity" means
+what 6.6 assumes (every Caveman Focus part joined into one Spider, shown on the One Spider board and, in 6.6.2, on
+SPHERE's map of everything), what to do about the names still in the older commits (WORKLOG, 6.6 A), and how to put
+the 6.6.1 demo video on Drive (9.2 MB: one upload there takes about 7.5 MB; two parts, a smaller copy, or by hand). The owner plans to keep building toward 10.0 before the
 next HP test, with a download at each version. When the HP test comes: install the newest zip by hand (U0-U7 in
-INSTRUCTIONS.txt: not the green bar while the helper is 3.1.1), then PART 10 (S1-S37; S15, S20 and the website part
+INSTRUCTIONS.txt: not the green bar while the helper is 3.1.1), then PART 10 (S1-S38; S15, S20 and the website part
 of S25 need Rev L live on cavemanfocus.si; S17-S21 are the 6.0 checks, S22-S25 6.1, S26 6.2, S27 6.3, S28 6.4, S29
-6.5, S31 6.5.1, S32 6.5.2, S33 6.5.3, S34 6.5.4, S35 6.5.5, S36 6.6 and S37 6.6.1), PART 11 with your phone, and send the
+6.5, S31 6.5.1, S32 6.5.2, S33 6.5.3, S34 6.5.4, S35 6.5.5, S36 6.6, S37 6.6.1 and S38 6.6.2), PART 11 with your phone, and send the
 "Report a problem" file. The Proof page (✓ Proof in the panel) prints the HP test sheet with the build's numbers. Look at the website's `sphere/rev-l-living-network` and say when to merge it to main, which
 publishes cavemanfocus.si. A session: if the HP becomes reachable, run PART 10 there and record results here.

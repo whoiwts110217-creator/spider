@@ -200,7 +200,7 @@ The tests that prove each piece works, and the rules that turn results into colo
 - `extension/lib/status.js` (193 lines): Turns recorded evidence into MILLENNIUM colours.
   - snaps onto: `blocks.js`, `records.js`
   - capabilities: UI-MILL, UI-NEEDS, UI-AGAIN, UI-CHAIN
-- `extension/lib/proof-data.js` (1204 lines): Made by tools/make_lego.py from the real code.
+- `extension/lib/proof-data.js` (1221 lines): Made by tools/make_lego.py from the real code.
 - `extension/lib/proof.js` (70 lines): 6.6.1 "Proof you can hold": each piece traced to its code and to what proves it, in words.
   - snaps onto: `checks.js`, `proof-data.js`
   - capabilities: UI-SOURCE
@@ -261,7 +261,7 @@ The panel you work in, and the map, the board, the Python workbench and this Leg
 - `site/site.js` (216 lines): The SPHERE website: a sphere you can spin, and the same spin as Spider's SPHERE page.
 - `extension/millennium.html` (47 lines): The page: MILLENNIUM - Spider's capabilities
   - snaps onto: `millennium.js`
-- `extension/millennium.js` (1135 lines): The capability board.
+- `extension/millennium.js` (1136 lines): The capability board.
   - snaps onto: `again.js`, `blocks.js`, `checks.js`, `emblem.js`, `look.js`, `proof.js`, `records.js`, `status.js`, `util.js`
   - capabilities: UI-MILL, UI-NEEDS, UI-SOURCE, UI-AGAIN, UI-ABILITY, UI-ASSEMBLE, UI-REPLAY, UI-CHAIN
 - `extension/workbench.html` (28 lines): The page: Python workbench - Spider

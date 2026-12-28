@@ -1813,3 +1813,141 @@ plan that moved here (IDEAS.md plan row 6.6.1): proof the owner can hold before 
   previous result title; fixed in the recorder, not in Spider). The third, from d378756's zip, found the faint print
   (above). The fourth, from dbb672c's zip, is the video. In the video's own boxes, long folder paths now wrap and a box
   cut short ends in "..." (the composer, not Spider).
+
+
+# Spider 6.6.2 (2026-12-28, branch spider/6.6.2-connected on top of spider/6.6.1-proof = abffe5f): everything connected
+
+The owner's direction (Christmas): "visuals of everything spider does", "singularity integration" (read as one Spider
+that everything joins; still to be confirmed), "blending without silently removing or re-restricting", and the
+standing "Push and continue working on spider and make sure that it's fitting everything that I asked for and
+desired". 6.6.2 is the IDEAS.md plan row 6.6.2: the connections, the moves and the turns, drawn. Built in five parts,
+each committed locally as work in progress (089502b: A-D; 75a0bb4: D finished; e6ddce0: E), then this release.
+
+- **A. SPHERE's map of everything (UI-KINDS).** `lib/kinds.js` gives each kind of thing a symbol (projects, missions,
+  tasks, applications, repositories, skills, scripts, blocks, documents, evidence, what needs you, the checklist
+  P00-P16, abilities) and each connection one of seven kinds (contains, requires, produces, supports, depends on,
+  blocks, belongs to), each from a real record, never guessed; `lib/graph.js` builds them. A click on a line says why
+  the two are linked in the record's own words; the key hides or shows a kind; the trail keeps how you got there.
+  "Show me everything connected to Caveman Focus" opens SPHERE on it. Lab test 98zr.
+- **B. Moves on the sphere (UI-SPARKS).** Each move travels the sphere itself, a spark along its real lines in the
+  colour Spider at work gives it (Calm: the lines light up instead) (`lib/sphere-moves.js`). A cut-off task's saved
+  moves are grey with a Resume knot, on Spider at work and on SPHERE; a click on the knot offers the panel's Resume
+  (nothing runs until it is pressed there). Every picture is drawn sharp again when the screen's scale changes. Lab
+  test 98zs.
+- **C. Turns (DK-INPUT).** One swarm task pauses on its own (⏸ on its row, on SPHERE, "pause 2" from afar; KEEPER lines
+  in the ledger; the swarm's Resume never wakes it). Steps that use this PC's real mouse and keyboard take them one at
+  a time in the order they asked (`lib/input.js`); the task card's chip says who has them and who waits; STOP gives
+  them back at once, and the helper (3.4.0, new op `desktop.release`) stops typing between its chunks of 20 characters
+  and does no key, click or window change asked for before the STOP. "Goes to" names the site, window, preset,
+  script or skill (`routeTarget` in `lib/brain.js`), never the words typed. Prove it check `input`; lab tests 98zt
+  and 98zu.
+- **D. Site health and one health list (UI-HEALTH, DBG-PAGE).** Read site ends with Site health: broken links with the
+  page that linked to each, slow pages, pages with no title (`lib/site-health.js`), on the result card, at the top of
+  the file it gives, and on Spider's web (a slow knot wears a small clock). Pages Spider chose not to read are never
+  called broken; the ledger gets counts, never words. New setting `crawlSlowSecs` ("A page counts as slow after",
+  3 s): it restricts nothing, only the words follow it (promises guard: `added.crawlSlowSecs`). The Debug page's
+  Health has each worker on its own row (each swarm task, each reader, the mouse and keyboard with how long and who
+  waits, the page spiders, and each SPHERE, MILLENNIUM and Proof page answering for itself) (`lib/health.js`). Prove
+  it check `health`; lab tests 98zv and 98zw.
+- **E. MILLENNIUM: abilities, your capabilities, a failure replayed (UI-ABILITY, UI-ASSEMBLE, UI-REPLAY).**
+  - `lib/abilities.js`: eight abilities, each its steps (pieces) in order and the composite piece whose test runs all
+    of it (BR-OPERATE, PY-EXEC, TL-OPERATE; the other five have none and say so). Stage: finished (that test green
+    and every step green), pieces (every step green, not proved whole), some, none. Ideas 390, 391.
+  - The board's links: solid when the piece they come from is green, dashed when not, nothing crawling along them
+    (the old dash animation was decoration, not an event). The key says it. Idea 389.
+  - `lib/piece-io.js`: what goes in and what comes out, for all 139 pieces (a Node test holds every piece to it). The
+    drawer shows it, the abilities a piece is part of, and its Spider Forge ID. Idea 383.
+  - The Forge hand-off's nine candidate IDs sit on eight pieces, none twice (Node test). SP-SAFE-001 needed a piece of
+    its own: **POL-STOP** (STOP stops everything), proved by the lab's STOP test (test_05). SP-MOUSE-002, a spider that
+    follows the mouse pointer, has no piece and says why: Spider's spiders walk to what Spider uses, never to the
+    pointer. `#piece=SP-...` opens the piece with that ID. Idea 395.
+  - In my assembly: capabilities the owner names and fills by drag (or from a drawer), each piece dashed while
+    something it stands on is missing or not green, what is still missing all the way down (`missingFor`), one click
+    to add. A piece put in is accepted into the assembly. Save my layout writes `spider-millennium-layout-<time>.json`
+    to Downloads (capabilities, accepted pieces, notes; kind and version checked on load); Load a layout file asks
+    first when it would replace anything, leaves out (and names) pieces this Spider lacks, and keeps what was there
+    for Undo the load (`lib/assembly.js`). Ideas 388, 397.
+  - Replay this failure: the Prove it run a failed result came from (same nonce, same environment) plays back on the
+    pieces, each in its result's colour, paced by the run's own timing (at most 7 s), up to the failure, with its
+    words, how what it stands on did in that same run, and its next repair (`lib/replay.js`). Nothing runs again.
+    The drawer closes for it, so the whole board shows. Idea 398.
+  - Prove it's `views` check proves all three on a probe environment (abilities drawn, links, the Forge list; a
+    replay of the probe's failure; a capability made in memory and its layout read back), never touching the owner's
+    assembly. Lab test 98zx (with a real drag, a real file through the file box, the owner's yes recorded, and Undo).
+  - One Spider: each part's folder and owner (idea 191); its "Forge" part's next step now points at the IDs above.
+- **Found and fixed on the way (E):**
+  - MILLENNIUM hears its own messages (the BroadcastChannel delivers to every other channel object, including the
+    page's own listener). With "assembly" newly in the list it reloads on, a drop made while its own earlier save was
+    being read back was lost (seen in the look pictures: three pieces put in, two kept). Its own assembly messages
+    now carry its page id and are skipped. Lab test 98zx drops three pieces back to back; with the old listener it
+    loses BR-CARD (checked), with the fix it keeps all three.
+  - The board's lines were drawn where the pieces were before the replay bar pushed them down. A ResizeObserver on
+    everything above the board now draws them again when any of it changes size.
+  - The words on the page changed a moment after the list they describe (the lab read them in between); the words now
+    change with the state, before it is saved.
+  - `node --check` on a `.js` file here does not report a module's duplicate declaration (a second `PAGE_ID` slipped
+    through it and stopped MILLENNIUM from starting; lab test 98zx caught it). Checks now run on an `.mjs` copy.
+- **Found by the first full lab and fixed (release).** The first full run of the release code: 172 run, 4 failed, each
+  of which had passed alone. All four were the tests' own assumptions about the state the lab is in, none Spider's:
+  - 98zq (6.6.1's Proof page) reloaded the page and read the HP sheet's build lines at once; they come from Who am I
+    a moment after the page says it is ready. It now waits for them.
+  - 98zr expected SPIDER to support one project. SPIDER supports each project it works on: the one in Settings and
+    any a work loop named, and earlier tests run work loops (6 in the full run, correctly). It now counts them.
+  - 98zw read the Debug page while the panel still held the previous swarm's rows (the panel keeps them, each with
+    how it ended, until the next swarm starts: "Swarm task #1 OK Finished · T-0197 · step 2" was the swarm before).
+    It now waits for this swarm's own tasks. A short run of the tests before it (98zt to 98zv) showed the same.
+  - 98zs: a tab opened through the debugging port goes to whichever window Chrome last used, which depends on the
+    windows earlier tests left. In the full run SPHERE counted no move at all; in a short run it was in front in
+    another window, drawing every move, when it should have been behind the work page. It now opens SPHERE as a tab
+    in the panel's own window (so the work page opened next really hides it) and waits for the panel's moves so
+    far; if SPHERE ever counts no move again, the failure says what it had heard and any error on its page.
+  - Also: the Forge list's heading said all nine IDs sit on a piece; one (SP-MOUSE-002) has none. It now says
+    "9, 8 of them on a piece of Spider (none twice), 1 with none".
+  - The first run also wrote its four failures into the shipped lab evidence; the clean run wrote it again.
+- **Found by the second full lab and fixed (release).** 98zq, 98zr and 98zw passed; 98zs again counted no move in
+  the full run (and passed in every shorter run), and two old tests failed for the first time: 99z and 99zz ("a
+  tampered ledger with keep working still works"). Their task, which names no page, started on `/shop?t=4` in a
+  window a swarm had left open (98zt and 98zw never closed their swarm windows; 98s and 98zk do), because Chrome
+  still counted that window as the last one used, though the lab's page opener asks for the panel's own window. The
+  lab AI then had nothing to do there. Reproduced in a short run of the lab's last eleven tests (the time-out now
+  says which page the task started on and what the AI was sent); 98zt and 98zw now close their swarm windows, and
+  the same tests pass. Spider is right to start there: that is the page you were looking at.
+- **Found by the third full lab and fixed (release): the real cause of 98zs.** 98zs failed a third time, now with
+  its new diagnostics: SPHERE had heard no move at all and the panel had drawn none for this task, though the engine
+  was already busy with it. A probe after every lab test (taken out again) found the moves switched on in the engine
+  and the panel throughout, and the panel's count standing still from 98zk to 98zs, which looked like moves had
+  stopped after "stop one swarm task". They had not: in short runs of 98zc to 98zk and of 98zc to 98zr, a move made by
+  hand was counted and drawn at once, and 98zs's own task had simply not made its first move yet when the test
+  looked. The cause was the test's own wait: "two lines Scrolled down" counted every such line in the panel's log,
+  which keeps 300, so with an earlier test's scrolls still there, 98zs checked SPHERE within moments of Go. (Earlier
+  in this release I put it down to the window SPHERE opened in. That was a real problem in the short runs, and it
+  stays fixed, but it was not why the full lab counted nothing.) Shown in a short run: after 98zb and 98zc, the log
+  held 2 such lines before 98zs began. The wait now counts only lines logged after Go, in 98zs and in the two older
+  tests that wait the same way (46 and 98zc). The fourth full run passed.
+  - 98zc (6.5.1's light): since 6.6.2, SPHERE's empty board names a cut-off task once the panel offers it again
+    ("Nothing yet this time: T-… was cut off when Spider closed…"). The test expected only the plain sentence. It
+    passed in the full lab by timing and failed in short runs. It now accepts either.
+  - 99zz failed again, differently: 98zu (the mouse and keyboard, one at a time) also runs a two-task swarm and left
+    its windows open. 99z ran in one of them (and passed, ending on the blue widget's page), so 99zz started where
+    the price was already on screen and needed no step to approve. 98zu now closes its swarm windows too; all ten
+    swarm tests now do.
+- Verification (Linux lab only; nothing has run on Windows):
+  - `python -W default -m unittest tests.test_helper tests.test_spider2`: first run 172 run in 1362 s, 3 failures and
+    1 error (98zq, 98zr, 98zs, 98zw, above); second run 172 run in 1566 s, 3 failures (98zs, 99z, 99zz); third run 172
+    run in 1435 s, 2 failures (98zs, 99zz). Fourth run, on the final code: 172 run in 1361 s, OK, 3 skipped (no
+    tkinter). The shipped evidence is from it (none failed).
+  - Lab evidence 6.6.2: 227 records. One per piece, from the whole run (129: 118 passed, none failed, 11 "not tested
+    here": 9 Windows-only, plus DK-NOTE and DK-CONFIG), and one per Prove it check, from the lab's own Prove it (98:
+    88 passed, 10 not run here: they need Windows). The self-test said: "Spider 6.6.2: 121 of 121 match 6.6.2's list.
+    The helper 3.4.0: 8 of 8 match"; "516 of 516 line ranges in 70 files hash as MILLENNIUM shows them"; "17
+    requirements filled from the probe's evidence, each as the rules give (P15 BLOCKED: AI-SAW failed its latest test
+    here: probe failure; P13 PARTIAL); every check's last proof: 61 checks in 2 environments; the HP test sheet: 16
+    trials, 160 fields, build lines Spider 6.6.2, helper 3.4.0"; the turns: "#1 had them while #2, #3 waited; then #2
+    had them, in the order asked; STOP gave them back (from #2) and #3 never got them"; site health: "DONE: 5 pages,
+    1 broken, 1 slow (/clinic/repairs), 1 with no title, 1 not read".
+  - Before it, in short runs in the lab's order: 98zt to 98zx with 98zq, 98zr and 98zs (OK); the lab's last eleven
+    tests with the time-out's new words (99z and 99zz failed, which showed the window), then its last five and its
+    last eight (OK); 98zb, 98zc and 98zs, counting the old scroll lines first (2 found; OK).
+  - Node 286/286 in 27 files; `node tests/test_stability.mjs` 46 checks, 0 unmet; helper 40/40; `node
+    tests/test_promises.mjs` 9/9 (one setting added, `crawlSlowSecs`, restricting nothing); `make_lego.py --check` and
+    `make_files.py --check` ok.

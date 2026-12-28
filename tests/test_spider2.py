@@ -561,6 +561,13 @@ class Spider2(unittest.TestCase):
         self.tabs.append(t)
         return t
 
+    @staticmethod
+    def scrolls_since(at, n=2):
+        """A wait for n lines "Scrolled down" logged since at (the browser's time, before Go). The panel's log keeps
+        300 lines, so an earlier test's scrolls are often still there: the full 6.6.2 lab found 98zs going on before
+        its own task had made a move."""
+        return lambda s: sum(1 for e in s["log"] if e["text"].startswith("Scrolled down") and e.get("at", "") >= at) >= n
+
     # ------------------------------------------------------------ DO IT
     def test_01_newsletter_asks_then_acts_with_real_clicks(self):
         page = self.work("/shop")
@@ -1226,8 +1233,9 @@ class Spider2(unittest.TestCase):
 
     def test_46_cut_off_task_resumes(self):
         self.work("/long")
+        t0 = H.js("new Date().toISOString()")
         H.go("do", "scroll forever please")
-        H.wait(lambda s: sum(1 for e in s["log"] if e["text"].startswith("Scrolled down")) >= 2, 60, "two scrolls")
+        H.wait(self.scrolls_since(t0), 60, "two scrolls")
         tid = H.js("window.spider.engine.tid")
         H.p.call("Page.reload")                           # the panel (and the engine) is gone mid-task
         time.sleep(1.5)
@@ -4410,7 +4418,10 @@ class Spider2(unittest.TestCase):
         # 6.5.5 (IDEAS 294): no moves yet: the card shows Spider resting, a soft blue glow drawn once (in 6.5 to 6.5.4 it waited, hidden)
         fresh = self.until(lambda: (lambda m: m if m and m["shown"] else None)(sp.js("window.sphere.state().moves")), 10, "SPHERE's board at rest")
         self.assertTrue(fresh["resting"])
-        self.assertEqual(sp.js("document.querySelector('#mvs_sum').textContent"), "Nothing yet: each move Spider makes is drawn here as it happens.")
+        # (6.6.2: once the panel offers the cut-off task again, SPHERE names it: its grey moves and Resume knot, test 98zs)
+        self.assertRegex(sp.js("document.querySelector('#mvs_sum').textContent"),
+                         r"^Nothing yet(: each move Spider makes is drawn here as it happens\.| this time: T-[A-Z0-9-]+ was cut off when Spider closed\. "
+                         r"Its moves are drawn grey, with a Resume knot where it stopped\.)$")
         rest = H.js("window.spider.moves()")
         self.assertTrue(rest["shown"] and rest["resting"], rest)
         self.assertIn("Resting: no task", H.js("document.querySelector('#mv_light').textContent"))
@@ -4420,8 +4431,9 @@ class Spider2(unittest.TestCase):
             self.until(lambda: H.js("!window.spider.state().resume") or None, 10, "the offer dismissed")
         # STOP: the light says how fast Spider stopped and how long it ran
         self.work("/long")
+        t0 = H.js("new Date().toISOString()")
         H.go("do", "scroll forever please")
-        H.wait(lambda s: sum(1 for e in s["log"] if e["text"].startswith("Scrolled down")) >= 2, 60, "two scrolls")
+        H.wait(self.scrolls_since(t0), 60, "two scrolls")
         H.js("window.spider.engine.stop(); true")
         H.wait_idle(60)
         st = self.until(lambda: (lambda m: m if m["lightKey"] == "stopped" else None)(H.js("window.spider.moves()")), 10, "the light: stopped")
@@ -5581,8 +5593,9 @@ return true;
             # (a look while the page reloads finds no page: that is no answer yet; and the old page, marked, is not the new one:
             # a first look can still reach it, ready, an instant before the reload takes it away)
             soft_js(pg, "window.__oldPage = true; location.reload(); true")
-            self.until(lambda: soft_js(pg, "!window.__oldPage && document.body.dataset.ready === '1' && !!document.querySelector('#trials .trial[data-n=\"488\"]')"),
-                       20, "the page again")
+            self.until(lambda: soft_js(pg, "!window.__oldPage && document.body.dataset.ready === '1' && !!document.querySelector('#trials .trial[data-n=\"488\"]')"
+                                           " && !!window.spiderProof.state().who && !!document.querySelector('#sheetbuild td')"),
+                       20, "the page again, with Who am I's build lines")      # (they come a moment after the page is ready: the full 6.6.2 lab met that)
             self.assertEqual(pg.js("document.querySelector('#trials .trial[data-n=\"488\"] [data-field=\"Observed\"]').value"), "Typed in Notepad, window found")
             self.assertTrue(pg.js("document.querySelector('#trials .trial[data-n=\"488\"] input[value=\"INCONCLUSIVE\"]').checked"))
             # 5. printing the sheet prints only the sheet, and no button
@@ -6196,7 +6209,9 @@ return true;
             self.assertEqual(sp.js("[...document.querySelectorAll('#info .rel')][0].querySelectorAll('button').length"), 10, "Spider's ten abilities")
             summary = re.search(r"Spider ((?:[a-z ]+ \d+, )*[a-z ]+ \d+)\.", info).group(1).split(", ")
             self.assertEqual(sorted(re.sub(r" \d+$", "", p) for p in summary), ["contains", "is supported by", "supports"], summary)
-            self.assertIn("supports 1", summary)
+            works = [r for r in sp.js("window.sphere.related('spider')") if r["word"] == "supports"]
+            self.assertTrue(works and all(r["id"].startswith("project:") for r in works), works)   # the projects it works on: the one in Settings, and any a work loop named
+            self.assertIn("supports %d" % len(works), summary)
             counts = [int(p.rsplit(" ", 1)[1]) for p in summary]
             self.assertEqual(counts, sorted(counts, reverse=True), "the most first")
             # back to where you started: the trail stays; Back steps back along it
@@ -6252,6 +6267,46 @@ return true;
                 pass
             sp.close()
 
+    def sphere_in_panel_window(self):
+        """SPHERE as a new tab in the panel's own window, so a page opened after it there (self.work) hides it. A tab
+        from /json/new goes to whichever window Chrome last used, which depends on the windows earlier tests left:
+        the full 6.6.2 lab found SPHERE in front in another window, drawing every move."""
+        url = "chrome-extension://%s/sphere.html" % H.ext
+        before = {t.get("id") for t in H.b._http("/json/list")}
+        H.js("chrome.tabs.getCurrent().then((me) => chrome.tabs.create({windowId: me.windowId, url: %s, active: true})).then(() => true)" % json.dumps(url))
+        for _ in range(80):
+            tg = next((t for t in H.b._http("/json/list") if t.get("type") == "page" and t.get("id") not in before and t.get("url", "").startswith(url)), None)
+            if tg:
+                return Page(H.b, tg)
+            time.sleep(0.25)
+        raise AssertionError("SPHERE did not open in the panel's window")
+
+    @staticmethod
+    def sparks_said(sp):
+        """What SPHERE had heard of Spider's moves (for a failure's message: the full 6.6.2 lab once counted none)."""
+        out = {}
+        for k, expr in (("sparks", "(() => { const s = window.sphere.sparks(); return { run: s.run, done: s.done, last: s.last, made: s.made.length }; })()"),
+                        ("seen", "document.visibilityState"), ("url", "location.href"), ("errors", "(window.__errs || []).slice(0, 5)"),
+                        ("start", "(() => { const e = document.body.firstElementChild; return e && e.tagName === 'PRE' ? e.textContent.slice(0, 300) : ''; })()"),
+                        ("moves", "(() => { const m = window.sphere.state().moves; return m && { heardAgo: m.heardAgo, shown: m.shown }; })()"),
+                        ("tap", "(window.__tap || []).slice(-40)")):
+            try:
+                out[k] = sp.js(expr)
+            except Exception as e:      # noqa: BLE001 (a message never fails the test itself)
+                out[k] = "?" + str(e)[:80]
+        try:
+            out["engine"] = H.js("(() => { const e = window.spider.engine, s = e.settings || {}; return { movesOn: s.movesOn, same: JSON.stringify(s) === JSON.stringify(window.spider.getSettings()),"
+                                 " panelMovesOn: window.spider.getSettings().movesOn, brain: s.brain, ais: s.ais, selftesting: !!e.selftesting, busy: !!e.busy }; })()")
+        except Exception as e:          # noqa: BLE001
+            out["engine"] = "?" + str(e)[:80]
+        try:
+            out["panel"] = (H.state().get("moves") or {}).get("total")
+            out["panels"] = len([t for t in H.b._http("/json/list") if "panel.html" in t.get("url", "")])
+            out["spheres"] = len([t for t in H.b._http("/json/list") if "sphere.html" in t.get("url", "")])
+        except Exception as e:          # noqa: BLE001
+            out["panel"] = "?" + str(e)[:80]
+        return json.dumps(out, default=str)[:4000]
+
     def test_98zs_moves_travel_the_sphere_and_a_cut_off_task_waits_grey_with_its_resume_knot(self):
         """6.6.2: SPHERE draws Spider's moves on the sphere itself, in 3D: each new move a spark along the sphere's own
         lines, in the colour Spider at work gives it (out from SPIDER to Browser, to AI brains and on to the AI by its
@@ -6260,19 +6315,26 @@ return true;
         on Spider at work (its saved moves grey, the knot where it stopped; a click on the knot resumes it) and on
         SPHERE (its bubble grey with the knot; the card's button shows the panel's offer and never starts it)."""
         H.reset_settings(learn=False, replay=False, approveOrdinary="auto")
-        sp = H.b.new_tab("chrome-extension://%s/sphere.html" % H.ext)
+        sp = self.sphere_in_panel_window()                 # so the work page opened next hides it
         try:
-            self.wait_page(sp, "!!(window.sphere && window.sphere.state().nodes > 0)", "SPHERE", 30)
+            self.wait_page(sp, "!!(window.sphere && window.sphere.state().nodes > 0 && window.sphere.state().moves)", "SPHERE, with the panel's moves so far", 30)
             sp.call("Emulation.setDeviceMetricsOverride", {"width": 1400, "height": 900, "deviceScaleFactor": 1, "mobile": False})
             sp.js("window.__fly = 0; window.__flyT = setInterval(() => { window.__fly = Math.max(window.__fly, window.sphere.sparks().now.length); }, 20); true")
+            sp.js("window.__errs = []; addEventListener('error', (e) => window.__errs.push(String(e.message)));"
+                  " addEventListener('unhandledrejection', (e) => window.__errs.push('rejected: ' + String((e.reason && e.reason.message) || e.reason))); true")
+            sp.js("window.__tap = []; window.__tapCh = new BroadcastChannel('spider'); window.__tapCh.onmessage = (e) => { const d = e.data || {};"
+                  " if (/^(move|moves|beat|cmd)$/.test(d.type)) { window.__tap.push([d.type, d.total == null ? null : d.total, d.cmd || '',"
+                  " Array.isArray(d.list) ? d.list.length : null, d.m ? (d.m.station || '-') + ':' + d.m.act : '']);"
+                  " if (window.__tap.length > 120) window.__tap.shift(); } }; true")
             run0 = sp.js("window.sphere.sparks().run")
             # 1. a real task that asks the AI for each step: each of its moves travels the sphere
             self.work("/long")
+            t0 = H.js("new Date().toISOString()")
             H.go("do", "scroll forever please")
-            H.wait(lambda st: sum(1 for e in st["log"] if e["text"].startswith("Scrolled down")) >= 2, 60, "two scrolls")
+            H.wait(self.scrolls_since(t0), 60, "two scrolls of this task (an earlier test's are still in the log)")
             tid = H.js("window.spider.engine.tid")
             self.assertEqual(sp.js("window.__fly"), 0, "SPHERE behind the work tab: nothing animates (each move is counted, never replayed later)")
-            self.assertGreater(sp.js("window.sphere.sparks().done"), run0)
+            self.assertGreater(sp.js("window.sphere.sparks().done"), run0, self.sparks_said(sp))
             sp.call("Page.bringToFront")                       # SPHERE in front, Spider still working in its tab
             time.sleep(0.3)
             a0 = len([m for m in sp.js("window.sphere.sparks()")["made"] if m["station"] == "ai" and m["act"] == "answer"])
@@ -6492,6 +6554,7 @@ return true;
                 H.js("document.querySelector('#stop').click(); true")
                 H.wait_idle(30)
             sp.close()
+            self.close_swarm_windows(H.state().get("swarm"))   # (left open, the last one focused is where a task that names no page starts)
             H.reset_settings(learn=False, replay=False)
 
     def test_98zu_the_mouse_and_keyboard_go_one_at_a_time_and_stop_gives_them_back(self):
@@ -6578,6 +6641,7 @@ return true;
                 H.js("document.querySelector('#stop').click(); true")
                 H.wait_idle(30)
             sp.close()
+            self.close_swarm_windows(H.state().get("swarm"))   # (the full 6.6.2 lab: left open, 99z and 99zz started in one)
             H.reset_settings(learn=False, replay=False)
 
     def test_98zv_read_site_says_the_sites_health(self):
@@ -6676,9 +6740,13 @@ return true;
         row = lambda rs, name: [r for r in rs if r.startswith(name + " ")]
         self.work("/shop")
         many = ", then ".join(["wait 3 seconds"] * 12)
+        old = {r.get("tid") for r in (H.state().get("swarm") or [])} - {None, ""}
         try:
             H.go("swarm", many + "\n" + many)
-            H.wait(lambda s: len(s.get("swarm") or []) == 2 and all(r.get("tid") and r.get("step") for r in (s.get("swarm") or [])), 60, "two workers going")
+            # (the panel keeps the last swarm's rows, each saying how it ended, until a new swarm starts: the full 6.6.2 lab
+            # read the one before this)
+            H.wait(lambda s: len(s.get("swarm") or []) == 2 and all(r.get("tid") and r.get("tid") not in old and r.get("step")
+                                                                     for r in (s.get("swarm") or [])), 60, "two workers going")
             self.assertTrue(H.js("window.spider.inputHold('Spider')"))
             rs = rows()
             for n in (1, 2):
@@ -6740,6 +6808,7 @@ return true;
                         pg.close()
                     except Exception:
                         pass
+            self.close_swarm_windows(H.state().get("swarm"))   # (the full 6.6.2 lab: left open, the next task started in one)
             H.js("window.spider.webMemory.forget(%s)" % json.dumps("%s://%s" % (urllib.parse.urlparse(H.base).scheme, urllib.parse.urlparse(H.base).netloc)))
             H.reset_settings()
 
@@ -6794,7 +6863,7 @@ return true;
             self.assertNotIn("SP-MOUSE-002", text, "the Forge list starts folded")
             mill.js("document.querySelector('#abilities details.forge summary').click(); true")
             text = mill.js("window.millennium.abilitiesText()")
-            self.assertIn("Spider Forge prototype IDs: 9, each on one piece of Spider, none twice", text)
+            self.assertIn("Spider Forge prototype IDs: 9, 8 of them on a piece of Spider (none twice), 1 with none", text)
             self.assertRegex(text, r"SP-SAFE-001\s+STOP\b.*\s+POL-STOP STOP stops everything")
             self.assertRegex(text, r"SP-MOUSE-002\s+.+\s+No piece in Spider: .{40,}\.")
             # 2. the board's links: solid when the piece they come from is green here, dashed when not
@@ -6985,12 +7054,32 @@ return true;
         self.assertFalse(H.busy())
         self.assertEqual(H.js("document.querySelector('#silkbad').classList.contains('hidden')"), False)
 
+    @staticmethod
+    def card_or_where(kind):
+        """H.wait_card, saying on a time-out which page the task started on, the windows and tabs, and the end of
+        what the AI was asked (the full 6.6.2 lab once saw the AI answer "Nothing to do" here)."""
+        try:
+            return H.wait_card(kind)
+        except AssertionError as e:
+            said = {}
+            try:
+                said["tabs"] = H.js("Promise.all([chrome.tabs.query({}), chrome.windows.getLastFocused().catch(() => null)]).then(([ts, w]) => ({"
+                                    " last: w && w.id, brain: window.spider.engine.brainState, tabs: ts.map((t) => [t.id, t.windowId, t.active, (t.url || '').slice(0, 70)]) }))")
+            except Exception as x:      # noqa: BLE001 (a message never fails the test itself)
+                said["tabs"] = "?" + str(x)[:80]
+            try:
+                ai = [t for t in H.b._http("/json/list") if "/ai/" in t.get("url", "")]
+                said["ai"] = [Page(H.b, t).js("document.body.innerText.slice(-900)") for t in ai[:2]]
+            except Exception as x:      # noqa: BLE001
+                said["ai"] = "?" + str(x)[:80]
+            raise AssertionError(str(e) + "\nwhere: " + json.dumps(said, default=str)[:4000]) from None
+
     def test_99z_a_tampered_ledger_with_keep_working_still_works_and_still_says_so(self):
         self.assertTrue(H.js("window.spider.silk.broken || ''").startswith("BROKEN"))
         H.settings(tamperLock="warn", learn=False, replay=False)
         self.work("/store")
         H.go("do", "Find the price of the blue widget")
-        H.wait_card("approve")
+        self.card_or_where("approve")
         H.press("Allow + trust this task")
         st = H.wait(lambda s: s["result"] is not None, 60, "a result")
         self.assertIn("$19", st["result"]["text"])
@@ -7014,7 +7103,7 @@ return true;
         self.assertIn("not checked", H.js("document.querySelector('#silkstat').textContent"))   # ...and the panel says so
         self.work("/store")
         H.go("do", "Find the price of the blue widget")                                  # Spider works (the lock is not in the way)
-        H.wait_card("approve")
+        self.card_or_where("approve")
         H.press("Allow + trust this task")
         st = H.wait(lambda s: s["result"] is not None, 60, "a result")
         self.assertIn("$19", st["result"]["text"])

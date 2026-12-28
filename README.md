@@ -1,4 +1,4 @@
-# Spider 6.6.1: the browser extension, the helper, Spider Desktop, skills, SPHERE, MILLENNIUM, LEGO, Settings and Debug
+# Spider 6.6.2: the browser extension, the helper, Spider Desktop, skills, SPHERE, MILLENNIUM, LEGO, Settings and Debug
 
 **To install it, read INSTRUCTIONS.txt.** This file is for anyone looking under the hood.
 
@@ -82,6 +82,34 @@ mouse and keyboard, where each step goes, and what a read found wrong with a sit
 - **One Spider: each part's folder and owner.** Every part on One Spider (and its card on SPHERE) now says where it
   lives and whose it is: Spider's own parts name their folders in Spider's files; the others say "not seen by
   Spider" where Spider has not seen them.
+- **Found and fixed on the way:** MILLENNIUM heard its own saves and read them back, so a piece dropped into a
+  capability while the one before it was still being saved could be lost (three dropped back to back, two kept). Its
+  own messages are now skipped; lab test 98zx drops three back to back and keeps all three (it lost one with the old
+  code). The board's links are drawn again whenever anything above the board changes size, so they stay on their
+  pieces when the replay bar opens. The Forge list's heading no longer says all nine IDs sit on a piece (one has none).
+- **The lab, made honest about its own state:** the full lab failed three times before it passed, each time on the
+  tests' assumptions about what earlier tests had left, never on Spider (WORKLOG has each one). A wait that counted
+  every "Scrolled down" line in the panel's log (it keeps 300) went on before its own task had moved; three new swarm
+  tests left their windows open, so later tasks that name no page started in one; tests read the previous swarm's
+  rows, Who am I's build lines before they came, and how many projects SPIDER supports after earlier work loops.
+- **New on the Lego map:** POL-STOP (STOP stops everything), UI-KINDS (every kind of thing, and why two are
+  linked), UI-SPARKS (moves on the sphere), DK-INPUT (whose turn the mouse and keyboard are), UI-HEALTH (site health
+  and the health list), UI-ABILITY (abilities made of pieces), UI-ASSEMBLE (your capabilities by drag) and UI-REPLAY
+  (a failure replayed). New self-test checks: `input`, `health`. 139 pieces, 61 self-test checks.
+- **Nothing removed, no new limits:** one setting added, `crawlSlowSecs` (A page counts as slow after, 3 s), which
+  restricts nothing; no setting removed or changed (209 settings). `node tests/test_promises.mjs` passes.
+- **Checked (Linux lab only; nothing 6.x has run on Windows):** the full lab, `python -W default -m unittest
+  tests.test_helper tests.test_spider2`, 172 run in 1361 s, OK, 3 skipped (no tkinter), on the final code (before it,
+  three full runs failed on the tests' own assumptions, above; see WORKLOG). Lab evidence: 227 records: one per piece
+  (129: 118 passed, none failed, 11 not tested here: 9 Windows-only, plus DK-NOTE and DK-CONFIG) and one per Prove it
+  check (98: 88 passed, 10 not run here: they need Windows). Node 286/286 in 27 files; `node tests/test_stability.mjs`
+  46 checks, 0 unmet; helper 40/40; `make_lego.py --check` and `make_files.py --check` ok; `node
+  tests/test_promises.mjs` 9/9. Lab tests 98zr (every kind, and why two are linked), 98zs (moves on the sphere and the
+  Resume knot), 98zt (one swarm task pauses), 98zu (the mouse and keyboard, one at a time), 98zv (site health), 98zw (a
+  row per worker) and 98zx (abilities, your capabilities, a failure replayed) are new; 46, 98zc and 98zq now wait for
+  their own state. The zip is tested unpacked before it is sent (see WORKLOG).
+- Versions: Spider 6.6.2; the helper 3.4.0 (new: `desktop.release`, and typing stops between its chunks of 20
+  characters at STOP); Spider Desktop 1.2.3 as in 6.5.
 
 ## What's new in Spider 6.6.1: proof you can hold
 

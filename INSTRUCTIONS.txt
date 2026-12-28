@@ -1,9 +1,47 @@
-SPIDER 6.6.1 - START HERE
+SPIDER 6.6.2 - START HERE
 =========================
 
-Spider 6.6.1 lives inside your web browser (Microsoft Edge or Google Chrome) and uses the logins
+Spider 6.6.2 lives inside your web browser (Microsoft Edge or Google Chrome) and uses the logins
 you already have. A small helper program on your PC lets it run Python and use the Windows
 desktop. Spider can prove what works on your PC, and it learns skills as it goes.
+
+WHAT'S NEW IN 6.6.2: EVERYTHING CONNECTED
+ - SPHERE shows how everything is connected: each kind of thing (projects, tasks, programs,
+   skills, your documents, evidence, your checklist and Spider's abilities) has its own symbol,
+   and each line its kind (contains, requires, produces, supports, depends on, blocks, belongs
+   to). Click a line and it says why the two are linked. Ask the panel "Show me everything
+   connected to Caveman Focus" and SPHERE opens on it.
+ - Each of Spider's moves travels SPHERE's sphere along its real lines. A task that was cut off
+   waits grey with a knot where it stopped; click the knot to carry it on (nothing runs until
+   you press Resume in the panel).
+ - Who has the mouse and keyboard, at every moment. Steps that type or click on this PC take
+   turns, so two swarm tasks never type into each other. The task card says "Yours" or
+   "Spider #2", and what it does with them. STOP gives them back at once. Each swarm task can
+   also be paused on its own (the pause button on its row, or "pause 2" from your phone).
+ - Beside "Goes to", each step says where exactly: the site, the window, the Auto Clicker
+   preset, the script or the skill (never the words typed).
+ - Read site now ends with Site health: broken links (and the page that linked to each), slow
+   pages and pages with no title. On Spider's web a slow page wears a small clock. A new
+   setting (Settings, Research and reading, "A page counts as slow after", 3 seconds as it
+   ships) changes only the words; Spider reads every page the same way.
+ - Debug page, Health: one list with a row for each worker: each swarm task, each site reader,
+   who has the mouse and keyboard, and each SPHERE, MILLENNIUM and Proof page that is open.
+ - MILLENNIUM, "Abilities": how pieces make a whole ability (Browser interaction: detect the
+   tab, inspect the page, plan the step, your OK, target and act, verify; and seven more). A
+   piece that works on its own is shown apart from an ability that is finished end to end.
+   Links are solid when finished and dashed when not. Each piece says what goes in and what
+   comes out, which abilities it is part of, and its Spider Forge ID; STOP is now a piece of
+   its own.
+ - MILLENNIUM, "In my assembly": make your own capabilities and drag pieces into them; each
+   shows what it still needs, one click each to add. "Save my layout to a file" keeps your
+   arrangement in your Downloads; "Load a layout file" puts it back after you say yes, and
+   "Undo the load" returns what you had.
+ - MILLENNIUM, a failed result: "Replay this failure" plays that run back on the pieces, one by
+   one in its own timing, up to the failure, with its words and the next repair. Nothing runs
+   again.
+ - Owner's bay, One Spider: each part also says its folder and its owner.
+ - 209 settings: the new one above. Nothing was taken away and no limit was tightened. The
+   helper is 3.4.0 (it can let go of the mouse and keyboard at once when you press STOP).
 
 WHAT'S NEW IN 6.6.1: PROOF YOU CAN HOLD
  - "✓ Proof" (in the panel, beside "Prove it on this PC") opens Proof you can hold: your checklist
@@ -414,15 +452,15 @@ ALREADY HAVE SPIDER 2.3 TO 4.3? UPDATE IT (5 minutes, keeps your silk, skills an
 ------------------------------------------------------------------------------------------------
 From 2.4 on, Spider offers new versions itself (see "UPDATES FROM NOW ON" below), but only when
 the bottom of Spider says "Helper ready". If it says "set up for another copy", update by hand
-with U1-U5, then do PART 5 again. You don't need any version in between: go straight to 6.6.1.
+with U1-U5, then do PART 5 again. You don't need any version in between: go straight to 6.6.2.
 COMING FROM 6.3 OR EARLIER, UPDATE BY HAND WITH U0-U7 BELOW, not with the green "Install update"
 bar: the helper you have now (3.1.1) can leave a mix of old and new files if Windows is still using
-one of them. 6.4 and later bring a helper (3.1.2; 3.3.0 in 6.6.1) that checks every file first and
+one of them. 6.4 and later bring a helper (3.1.2; 3.4.0 in 6.6.2) that checks every file first and
 puts everything back if something goes wrong, so once you have 6.4 or later the green bar is safe
 again. (Coming from 6.4 or later, the green bar is fine; U0 is still a good idea.)
 U0. Keep a copy of the Spider you have now (for "GOING BACK" at the end of this file): in File
-    Explorer, right-click C:\Spider2, Copy, then Paste in C:\ and rename the copy  Spider2-before-6.6.1
-U1. Right-click Spider6.6.1.zip and choose "Extract All...". Type   C:\   and click Extract.
+    Explorer, right-click C:\Spider2, Copy, then Paste in C:\ and rename the copy  Spider2-before-6.6.2
+U1. Right-click Spider6.6.2.zip and choose "Extract All...". Type   C:\   and click Extract.
 U2. Windows says files already exist: choose "Replace the files in the destination". If Windows
     says a file is in use, close the Spider panel and the note on your desktop (right-click the
     little spider, Exit), then click Try Again. Never click Skip: that leaves old and new files mixed.
@@ -430,13 +468,13 @@ U3. In Edge, go to   edge://extensions , find Spider, and click its round Reload
     (Edge may say Spider wants new permissions, for notifications and timers. That's expected.)
 U4. Close the Spider panel and open it again (click the orange spider). The log may say
     "Your settings moved to the Spider 4 list": nothing you set was lost.
-U5. Coming from 3.x: do PART 5 again (the helper is 3.3.0 in 6.6.1; U1 put it in place). Coming from 4.x:
+U5. Coming from 3.x: do PART 5 again (the helper is 3.4.0 in 6.6.2; U1 put it in place). Coming from 4.x:
     you don't need to; the helper starts by itself when the panel opens. An update never overwrites
     your helper set-up (unless you switch that off in Settings, Updates). Coming from 4.3.0 or
     earlier: the note on your desktop has the 4.3.1 fixes (it stays where you drag it; Desktop keys
     OFF lets go of the keys); it gets them the next time the note starts.
 U6. Click the green "Prove it on this PC" button (PART 6).
-U7. Do the quick checks in PART 10. They are how we know 6.6.1 works on YOUR PC.
+U7. Do the quick checks in PART 10. They are how we know 6.6.2 works on YOUR PC.
 
 UPDATES FROM NOW ON: when you download a newer Spider zip into your Downloads folder, Spider
 shows a green bar: "Spider 2.x is in your Downloads... Install update". Click it. Spider checks
@@ -568,7 +606,7 @@ HELP AND UPDATES
 
 PART 1 - PUT THE FOLDER IN PLACE (1 minute)
 -------------------------------------------
-1. Right-click the file Spider6.6.1.zip and choose "Extract All...".
+1. Right-click the file Spider6.6.2.zip and choose "Extract All...".
 2. In the box that shows where to extract, delete what's there and type:   C:\
    (that's C, colon, backslash). Click "Extract".
 3. You now have a folder called C:\Spider2 with the folders "extension" and "helper" inside.
@@ -697,8 +735,8 @@ D2. Open the Spider panel (click the orange spider). Within a few seconds:
      - a small spider appears to the right of the note
      - the Spider panel's log says: "Spider is on your desktop: Spider Desktop 1.2.3 answered in ... ms"
 D3. Read the four lines at the top of the note. They only say Connected when it is true:
-       Desktop connection   Connected to the Spider helper 3.3.0
-       Browser connection   Connected: Spider 6.6.1 panel, heard 2s ago
+       Desktop connection   Connected to the Spider helper 3.4.0
+       Browser connection   Connected: Spider 6.6.2 panel, heard 2s ago
        Spider's brain       ChatGPT (chosen in Spider's settings)
        Current task         None
 D4. THE TEST: click in the box at the bottom of the note, type
@@ -833,7 +871,7 @@ Open it: click "Debug" at the bottom of Spider (or the DEBUG link on the Setting
  - The red STOP at the top right stops everything, like the one in the panel.
 
 
-PART 10 - CHECK 6.6.1 ON YOUR PC (about 60 minutes; this is how we know it works on the HP)
+PART 10 - CHECK 6.6.2 ON YOUR PC (about 70 minutes; this is how we know it works on the HP)
 --------------------------------------------------------------------------------------------
 S1. Click "Settings" at the bottom of Spider. The top should say
        "Every protection is at its safest".
@@ -962,8 +1000,8 @@ S29. (6.5) Click Do it and type a small task on a page you know, such as  Open e
     Settings, Look and feel: switch "Spider at work: a picture of every move" off: the picture
     goes. Switch it back on.
 S30. Click "Prove it on this PC" once more (it now also proves the 5.0, 5.2, 6.0, 6.1, 6.2, 6.3,
-    6.4, 6.5, 6.5.1, 6.5.4, 6.5.5, 6.6 and 6.6.1 pieces; 6.5.2 and 6.5.3 add no new piece), then click
-    "Report a problem", type "6.6.1 checks", and send me the file (or tell me which step did not do
+    6.4, 6.5, 6.5.1, 6.5.4, 6.5.5, 6.6, 6.6.1 and 6.6.2 pieces; 6.5.2 and 6.5.3 add no new piece), then
+    click "Report a problem", type "6.6.2 checks", and send me the file (or tell me which step did not do
     what it says).
 S31. (6.5.1) Do S29's task again and keep SPHERE open next to the panel. When the card asks for your
     yes, look at the line above "Spider at work" in both: "Waiting for you · 12 s", and the seconds
@@ -1041,8 +1079,8 @@ S35. (6.5.5) Every screen: when the reader sees nothing, each wait for the page,
     f. Close and open the panel: before any task, Spider at work shows Spider resting in its web
        with a soft blue glow ("Resting: no task"); nothing moves until you give it a task.
 S36. (6.6) One Spider:
-    a. Debug (the Debug button), Health: the top card, "Who am I", says "This is Spider 6.6.1, whole:
-       every file as it shipped, with helper 3.3.0." If it says "Mixed", it names the files that are
+    a. Debug (the Debug button), Health: the top card, "Who am I", says "This is Spider 6.6.2, whole:
+       every file as it shipped, with helper 3.4.0." If it says "Mixed", it names the files that are
        not as they shipped: tell me which. If it says another Spider copy called the helper, keep only
        one Spider switched on in edge://extensions.
     b. Owner's bay (the bottom of the panel), "One Spider": tap Mission Control. It shows the two
@@ -1066,7 +1104,7 @@ S37. (6.6.1) Proof you can hold:
        whether it is switched on (turn one off in edge://extensions). "Auto Clicker" says "Paired
        ... answering" when the Clicker runs with "Enable Spider direct" on; otherwise it says what
        to do.
-    b. In the panel, click "✓ Proof" (beside Prove it). "This build" shows Spider 6.6.1, helper 3.3.0,
+    b. In the panel, click "✓ Proof" (beside Prove it). "This build" shows Spider 6.6.2, helper 3.4.0,
        the extension ID and the folder. Under it, your checklist: 17 cards, P00 to P16, each with its
        status and why. At the top, choose your PC's environment (after S30's Prove it): the cards and
        "Every check's last proof" show your HP's own results, in a column of their own.
@@ -1078,6 +1116,33 @@ S37. (6.6.1) Proof you can hold:
     e. MILLENNIUM, click any piece, "Where it lives": click a line with a name in it. Its code opens,
        and the line under it says "These lines hash as shown". Then click "Prove this piece again":
        only that piece's checks run, and the other pieces keep their colours.
+S38. (6.6.2) Everything connected:
+    a. In the panel, type "Show me everything connected to Caveman Focus" and press Go. SPHERE opens
+       on it. Click a line between two things: it says what kind of link it is and why, in the
+       record's own words. The key at the side hides or shows each kind.
+    b. Do S29's task again with SPHERE open beside the panel: each move travels the sphere along
+       its lines. (With Calm on, the lines light up instead.)
+    c. Click Do it and type  Open Notepad and type hello from Spider  and allow each step. While it
+       types, the task card says "⌨ Spider" in gold and what it does with the mouse and keyboard
+       (the window, never the words); when it ends it says "⌨ Yours". Do it again and press STOP
+       while it types: the typing stops at once and the card says "⌨ Yours".
+    d. Run the S18 swarm again (two tasks at once) and press the pause button on one task's row.
+       Only that task pauses; the other carries on. Press its play button and it carries on.
+    e. Read site on a small site you know: the result card ends with "Site health" (broken links,
+       slow pages, pages with no title). On Spider's web a slow page has a small clock.
+    f. Debug, Health: under "Swarm" there is a row for each task, each site reader, "Mouse and
+       keyboard", and each SPHERE, MILLENNIUM and Proof page you have open.
+    g. MILLENNIUM, click "Abilities": eight abilities, each its pieces in order and then "End to
+       end". After S30's Prove it, Browser interaction says "finished end to end" if every piece of
+       it passed on your HP. Open the "Spider Forge prototype IDs" list: nine IDs, eight on a piece.
+    h. MILLENNIUM, click "In my assembly", then "+ New capability". Drag two pieces from the board
+       into it: it lists what they still need. Click "Save my layout to a file" (it lands in your
+       Downloads), then "Load a layout file" and pick it: it asks first. "Undo the load" puts back
+       what you had.
+    i. If any piece failed on your HP, open it in MILLENNIUM and click "Replay this failure": the
+       run plays back on the pieces, one by one, up to the failure and its next repair. (If none
+       failed, there is nothing to replay: skip this.)
+    j. Owner's bay, One Spider: tap Mission Control. Its card now also says "Folder" and "Owner".
 
 PART 11 - CONTROL SPIDER FROM YOUR PHONE (6.0, once, 5 minutes)
 ----------------------------------------------------------------

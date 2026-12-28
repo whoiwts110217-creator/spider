@@ -1122,7 +1122,7 @@ export const FILES = [
   "path": "extension/lib/proof-data.js",
   "name": "proof-data.js",
   "layer": "proof",
-  "lines": 1204,
+  "lines": 1221,
   "role": "Made by tools/make_lego.py from the real code.",
   "snaps": [],
   "holds": [
@@ -1582,7 +1582,7 @@ export const FILES = [
   "path": "extension/millennium.js",
   "name": "millennium.js",
   "layer": "views",
-  "lines": 1135,
+  "lines": 1136,
   "role": "The capability board.",
   "snaps": [
    "extension/lib/again.js",

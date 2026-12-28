@@ -10,7 +10,7 @@
 
 import { oneAtATime } from './util.js';
 
-export const VERSION = (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.getManifest) ? chrome.runtime.getManifest().version : '6.6.1';
+export const VERSION = (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.getManifest) ? chrome.runtime.getManifest().version : '6.6.2';
 
 // ---------------------------------------------------------------- live events
 let bus = null;

@@ -668,10 +668,11 @@ function abilityRow(x) {
   return row;
 }
 
-// The Spider Forge prototype's candidate IDs, each on the one piece that does that job (none twice)
+// The Spider Forge prototype's candidate IDs, each on the one piece that does that job (none twice), or saying why none does
 function forgeBox(bd) {
   const d = el('details', 'forge');
-  d.append(el('summary', '', `Spider Forge prototype IDs: ${AB.FORGE.length}, each on one piece of Spider, none twice`));
+  const placed = AB.FORGE.filter((f) => f.piece).length, none = AB.FORGE.length - placed;
+  d.append(el('summary', '', `Spider Forge prototype IDs: ${AB.FORGE.length}, ${placed} of them on a piece of Spider (none twice)${none ? `, ${none} with none` : ''}`));
   for (const f of AB.FORGE) {
     const r = el('div', 'forgerow');
     r.dataset.forge = f.id;
