@@ -135,8 +135,8 @@ which restricts nothing: 209 settings); the Debug page's health list has a row p
 abilities from their pieces (a working piece told apart from a finished ability), each piece's in and out and Forge
 ID (STOP became the piece POL-STOP), the owner's own capabilities by drag with save, load and undo, and a recorded
 failure replayed on the pieces; One Spider names each part's folder and owner; see WORKLOG). Its commits (089502b,
-75a0bb4 and e6ddce0, work in progress; the release commit; the delivery notes) are local; pushing them waits for the
-owner's yes.
+75a0bb4 and e6ddce0, work in progress; 14f1f0d, the release; and the delivery notes) are local; pushing them waits for
+the owner's yes. Install package Spider6.6.2.zip (from 14f1f0d, tested unpacked) and a demo video (140 s): see WORKLOG.
 Before it: Spider 6.6.1 on branch `spider/6.6.1-proof`, on GitHub since 12-27 by the owner's yes (6.6 + proof you can hold: a page with the owner's checklist P00-P16
 filled from evidence by fixed rules, every check's last proof in each environment (the HP column) and the printable HP
 test sheet with this build's numbers; each piece's code line by line with a hash in MILLENNIUM, opening into its lines,

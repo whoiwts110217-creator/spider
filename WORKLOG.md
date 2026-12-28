@@ -1951,3 +1951,26 @@ each committed locally as work in progress (089502b: A-D; 75a0bb4: D finished; e
   - Node 286/286 in 27 files; `node tests/test_stability.mjs` 46 checks, 0 unmet; helper 40/40; `node
     tests/test_promises.mjs` 9/9 (one setting added, `crawlSlowSecs`, restricting nothing); `make_lego.py --check` and
     `make_files.py --check` ok.
+- Delivered (12-28): Spider6.6.2.zip (1,420,665 bytes, sha256 a54e3097...1d94afe5, `git archive` of 14f1f0d), tested
+  unpacked: the same files as the commit, version 6.6.2, the file list matches (121 in the extension, 8 of the
+  helper), Node 286/286, stability 0 unmet, LEGO check ok, helper 40/40, lab tests 01, 05, 11, 47, 98zb, 98zq, 98zr,
+  98zs, 98zt, 98zu, 98zv, 98zw and 98zx OK (271 s). No per-PC file and no private word list in it; its only email
+  address is the sample bob@example.com. Demo video Spider6.6.2-connected-demo.mp4 (140 s, 5,644,979 bytes, sha256
+  ee6e64ce...30c42eb2), recorded from the unpacked zip (the lab's sample pages and test AIs, a lab hold standing in
+  for a long typing step, and one made-up environment with one failed run, each labelled as sample data):
+  - SPHERE on Caveman Focus: ten kinds of thing, each with its own symbol; a click on the line between Mission Control
+    and Caveman Focus: "Mission Control belongs to Caveman Focus (one is part of the other)", in the record's own words
+    ("part of Caveman Focus") and the owner's One Spider notes, with its two ends;
+  - a real task ("scroll forever please") with SPHERE in front: each move a spark along the sphere's lines, out to the
+    planner AI by its name and back with its answer, a step as far as Browser (a lab page's own site is not drawn);
+  - Read site on the lab's bike clinic site (sample): its plan card, then "Site health: 1 broken link, 1 slow page
+    (over 1 s), 1 page with no title", the broken link with the page that linked to it, and the web with the slow
+    page's knot wearing a clock; the page robots.txt refused is never called broken;
+  - the Debug page's Health: a row per worker, from the swarm down (readers, the mouse and keyboard with how long and
+    who waits, every open SPHERE and MILLENNIUM page);
+  - MILLENNIUM: the eight abilities from the lab's evidence (3 finished end to end; Windows desktop control and Talk to
+    the AIs with some pieces green; Read a whole site, From your phone and Stop everything with every piece green but
+    no test yet that runs all of it, so not counted as finished); BR-OPERATE's drawer with its in and out and its Forge
+    ID SP-CHROME-004; In my assembly, "Shop by myself (sample)" built by drag, with what it still stands on; a made-up
+    failed run replayed on the pieces up to BR-CLICK's failure, with what it stood on and its next repair.
+  The first recording, from 14f1f0d's zip, is the video.
