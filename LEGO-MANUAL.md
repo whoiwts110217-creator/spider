@@ -183,7 +183,7 @@ Every setting, limit and security check in one list, each with a switch; the rul
   - capabilities: SET-CENTER, SET-CONFIRM, SET-PRESET, SET-AUTONOMOUS
 - `extension/debug.html` (115 lines): The page: Debug - Spider
   - snaps onto: `debug.js`
-- `extension/debug.js` (653 lines): Debug.js (the page) -- health checks, the live debug trail, what Spider is doing right now, quick modes, page tools, the ledger and storage.
+- `extension/debug.js` (668 lines): Debug.js (the page) -- health checks, the live debug trail, what Spider is doing right now, quick modes, page tools, the ledger and storage.
   - snaps onto: `brain.js`, `debug.js`, `local-ai.js`, `records.js`, `remote.js`, `settings-store.js`, `settings.js`, `tab.js`, `web-memory.js`
   - capabilities: DBG-PAGE, DBG-WHOAMI, UI-CRAWL
 
@@ -200,7 +200,7 @@ The tests that prove each piece works, and the rules that turn results into colo
 - `extension/lib/status.js` (193 lines): Turns recorded evidence into MILLENNIUM colours.
   - snaps onto: `blocks.js`, `records.js`
   - capabilities: UI-MILL, UI-NEEDS, UI-AGAIN, UI-CHAIN
-- `extension/lib/proof-data.js` (1145 lines): Made by tools/make_lego.py from the real code.
+- `extension/lib/proof-data.js` (1153 lines): Made by tools/make_lego.py from the real code.
 - `extension/lib/proof.js` (70 lines): 6.6.1 "Proof you can hold": each piece traced to its code and to what proves it, in words.
   - snaps onto: `checks.js`, `proof-data.js`
   - capabilities: UI-SOURCE
@@ -249,7 +249,7 @@ The panel you work in, and the map, the board, the Python workbench and this Leg
   - snaps onto: `sphere.js`
 - `extension/sphere.js` (1631 lines): SPHERE: the navigable map of Caveman Focus, drawn only from Spider's real records.
   - snaps onto: `ai.js`, `blocks.js`, `brain.js`, `checklist.js`, `emblem.js`, `engine-swarm.js`, `graph.js`, `helper.js`, `live.js`, `look.js`, `proof-data.js`, `records.js`, `schedule.js`, `settings.js`, `silk.js`, `skills.js`, `spin.js`, `status.js`, `util.js`, `web-draw.js`, `web.js`
-  - capabilities: AG-MISSION, RC-REMOTE, UI-SPHERE, UI-SPARKS, UI-KINDS, UI-TRAIL, UI-ROUTE, UI-EVIDENCE, UI-DOHERE, UI-WEB, UI-MOVES
+  - capabilities: AG-MISSION, RC-REMOTE, UI-SPHERE, UI-SPARKS, UI-KINDS, UI-TRAIL, DBG-PAGE, UI-ROUTE, UI-EVIDENCE, UI-DOHERE, UI-WEB, UI-MOVES
 - `extension/lib/graph.js` (325 lines): Builds SPHERE's map from Spider's real records: the silk ledger (tasks, loops, steps, sites, AIs, Python runs), the helper's scripts and runs, tool records, MILLENNIUM evidence and the live state.
   - snaps onto: `blocks.js`
   - capabilities: AG-RECOVER, UI-KINDS
@@ -273,7 +273,7 @@ The panel you work in, and the map, the board, the Python workbench and this Leg
 - `extension/lego.js` (323 lines): LEGO: Spider, brick by brick.
   - snaps onto: `blocks.js`, `lego-data.js`, `look.js`, `skills.js`, `status.js`
   - capabilities: UI-LEGO
-- `extension/lib/lego-data.js` (1909 lines): Made by tools/make_lego.py from the real code.
+- `extension/lib/lego-data.js` (1910 lines): Made by tools/make_lego.py from the real code.
 - `extension/welcome.html` (69 lines): The page: Spider 5.0 is installed
   - snaps onto: `welcome.js`
 - `extension/welcome.js` (13 lines): The welcome page: opens Spider in its own window.
@@ -437,7 +437,7 @@ The panel you work in, and the map, the board, the Python workbench and this Leg
 - **SET-ABILITY Switch whole abilities off**: Python, desktop control, the Clicker, skills, tools and screenshots: off means not offered to the AI and refused if asked. *Snaps onto:* SET-POLICY.
 - **SET-PRACTICE Practice mode**: Spider plans and asks as usual, but no step is carried out; the ledger says PRACTICE. *Snaps onto:* SET-POLICY.
 - **SET-STEP Step by step**: Every single step asks, even reading, until you turn it off. *Snaps onto:* SET-POLICY.
-- **DBG-PAGE Debug page**: Health checks in words (panel, helper, note, ledger, protections, storage, Mission Control, Clicker, AIs), what Spider is doing now, page tools, storage and the report. *Snaps onto:* SET-CENTER. *Holds up:* DBG-WHOAMI, UI-BAY.
+- **DBG-PAGE Debug page**: Health checks in words (panel, helper, note, ledger, protections, storage, Mission Control, Clicker, AIs), what Spider is doing now, page tools, storage and the report. 6.6.2: one health list, each worker on its own row: each swarm task (working, waiting for you, paused on its own, finished), each Read site reader and the page it reads, who has the mouse and keyboard, the spiders on pages, and every other Spider page that is open (each SPHERE, MILLENNIUM and Proof page answers for itself). *Snaps onto:* SET-CENTER. *Holds up:* DBG-WHOAMI, UI-BAY.
 - **DBG-WHOAMI Who am I (6.6)**: The Debug page reads back which Spider this really is, from its files and not from a label: the version (manifest.json and the file list), the extension ID and how it was loaded, every file Chrome loaded checked against FILES.json (the first 16 hex digits of each file's SHA-256, made by tools/make_files.py), and the helper: its version, its folder, its own files against the same list, and the Spider copies that called it in the last 7 days. 6.6.1: also the folder the browser loaded it from, its profile folder (never the profile's name) and other Spiders loaded in that browser, read by the helper from the browser's own profile files, and the Auto Clicker's pairing (its file, address and whether it answers; never its token). A half-updated or edited folder is named file by file; another Spider copy talking to the helper is said in the panel once. Nothing leaves the PC; nothing is changed. *Snaps onto:* DBG-PAGE. *Holds up:* UI-SOURCE, UI-PROOF.
 - **DBG-TRAIL Debug trail**: Timings and decisions (never page text or secrets) for finding problems, kept and shown live; how much follows your setting.
 - **SEC-SWITCH Every security check has a switch**: The seven checks that had no switch in 4.0 are settings, on as shipped: real clicks only, other extensions on the helper, the note's key, messages as you, saved script versions, updates inside the folder and the ledger check, plus asking before loosening. *Snaps onto:* SET-CENTER. *Holds up:* SEC-PAGECLICK, SET-AUTONOMOUS, SEC-LEDGERCHECK.

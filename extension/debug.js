@@ -16,6 +16,7 @@ import { LocalChat, localTarget } from './lib/local-ai.js';
 import { topicUrl } from './lib/remote.js';
 import * as WM from './lib/web-memory.js';
 import * as WHO from './lib/whoami.js';
+import { workerRows } from './lib/health.js';
 
 const $ = (s) => document.querySelector(s);
 const store = new SettingsStore();
@@ -74,6 +75,17 @@ async function timedFetch(url, ms) {
   } catch (e) {
     return { ok: false, status: 0, ms: Math.round(performance.now() - t0), error: e.name === 'AbortError' ? `no answer in ${Math.round(ms / 1000)} s` : String(e.message || e) };
   } finally { clearTimeout(timer); }
+}
+
+// 6.6.2: one health list: every other Spider page that is open (SPHERE, MILLENNIUM, Proof) answers for itself.
+function whoIsOpen(ms = 600) {
+  return new Promise((resolve) => {
+    const n = 'w' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    const got = new Map();
+    const stop = R.listen((m) => { if (m && m.type === 'here' && m.n === n && m.id && !got.has(m.id)) got.set(m.id, m); });
+    R.emit('who?', { n });
+    setTimeout(() => { stop(); resolve([...got.values()]); }, ms);
+  });
 }
 
 async function runChecks() {
@@ -146,7 +158,10 @@ async function runChecks() {
     }
     const sw = panelState && panelState.swarm;
     add('Swarm', 'good', `${cur.swarmMax} at once, up to ${cur.swarmTasks} tasks in one swarm, ${cur.swarmWindows === 'tabs' ? 'a tab each' : 'a window each, side by side'}` +
-      (sw ? ` · now: ${sw.working} working, ${sw.waiting} waiting for you, ${sw.done} of ${sw.total} finished` : ' · none running'));
+      (sw ? ` · now: ${sw.working} working, ${sw.paused ? sw.paused + ' paused on its own, ' : ''}${sw.waiting} waiting for you, ${sw.done} of ${sw.total} finished` : ' · none running'));
+    // 6.6.2: one health list: each worker on its own row (each swarm task, each Read site reader, who has the mouse
+    // and keyboard, the spiders on pages, and every other Spider page, each answering for itself)
+    for (const [name, st, words] of workerRows(panelState, await whoIsOpen())) add(name, st, words);
     const r = panelState && panelState.remote;
     if (cur.remotePhone !== true && cur.remoteSphere !== true) {
       add('Remote control', 'off', 'Off: no commands from your phone or the SPHERE website (Settings, Remote control). Spider\'s own SPHERE page always has Stop, Pause and Resume.');

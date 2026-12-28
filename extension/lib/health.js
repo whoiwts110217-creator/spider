@@ -41,13 +41,14 @@ export function readerRows(v) {
   });
 }
 
-// Who has the mouse and keyboard (the panel's state.input; lib/input.js).
+// Who has the mouse and keyboard (the panel's state.input; lib/input.js: who is 'Spider' or a swarm task's '#2').
+const whoWord = (w) => (String(w) === 'Spider' ? 'Spider' : `Spider ${w}`);
 export function inputRow(s, now = Date.now()) {
   if (!s) return null;
-  if (!s.holder) return ['Mouse and keyboard', 'good', `Yours${s.waiting && s.waiting.length ? ` · waiting: ${s.waiting.join(', ')}` : ''}`];
-  const who = s.holder.who === 'Spider' ? 'Spider' : `Spider ${s.holder.who}`;
-  const held = s.holder.took ? ` for ${Math.max(0, Math.round((now - s.holder.took) / 1000))} s` : '';
-  return ['Mouse and keyboard', 'warn', `${who} has them: ${cut(s.holder.what, 70)}${held}${s.waiting && s.waiting.length ? ` · waiting: ${s.waiting.join(', ')}` : ''} · STOP gives them back at once`];
+  const waits = s.waiting && s.waiting.length ? ` · waiting: ${s.waiting.map(whoWord).join(', ')}` : '';
+  if (!s.holder) return ['Mouse and keyboard', 'good', `Yours${waits}`];
+  const held = s.holder.since ? ` for ${Math.max(0, Math.round((now - s.holder.since) / 1000))} s` : '';
+  return ['Mouse and keyboard', 'warn', `${whoWord(s.holder.who)} has them: ${cut(s.holder.what, 70)}${held}${waits} · STOP gives them back at once`];
 }
 
 // The spiders on pages (the panel's snapshot: pageSpiders, pageSpider: what the last one said it is doing).

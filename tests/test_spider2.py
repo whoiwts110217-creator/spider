@@ -136,6 +136,7 @@ LAB_BLOCKS = {
     "test_98zt_one_swarm_task_pauses_on_its_own_and_the_others_carry_on": ["AG-SWARM", "RC-REMOTE"],
     "test_98zu_the_mouse_and_keyboard_go_one_at_a_time_and_stop_gives_them_back": ["DK-INPUT", "UI-ROUTE"],
     "test_98zv_read_site_says_the_sites_health": ["UI-HEALTH", "UI-WEB", "UI-SPHERE"],
+    "test_98zw_the_debug_page_lists_each_worker_on_its_own_row": ["DBG-PAGE", "AG-SWARM", "DK-INPUT"],
 }
 
 CHROME = shutil.which("google-chrome") or shutil.which("chromium") or find_browser()
@@ -6656,6 +6657,87 @@ return true;
                 except Exception:
                     pass
             H.js("window.spider.webMemory.forget(%s)" % json.dumps(origin))
+            H.reset_settings()
+
+    def test_98zw_the_debug_page_lists_each_worker_on_its_own_row(self):
+        """6.6.2: one health list. The Debug page's Health list has each worker on its own row: each swarm task (working,
+        then paused on its own), who has the mouse and keyboard (Spider, for a lab test; then yours again after STOP),
+        Read site's readers after a read, and every other Spider page that is open, each answering for itself (SPHERE
+        says when it last heard from the panel; MILLENNIUM answers); with none open, the list says so."""
+        H.reset_settings(swarmMax=2, crawlDelayMs=150)
+        self.panel_in_front()
+        sp = self.sphere_tab(open_one=True)
+        mp = H.own_page("millennium.html", ready="!!window.millennium")
+        dp = H.own_page("debug.html")
+        rows = lambda: dp.js("window.spiderDebug.runChecks().then(() => [...document.querySelectorAll('#checks tr')].map((r) => r.innerText.replace(/\\s+/g, ' ').trim()))", timeout=60)
+        row = lambda rs, name: [r for r in rs if r.startswith(name + " ")]
+        self.work("/shop")
+        many = ", then ".join(["wait 3 seconds"] * 12)
+        try:
+            H.go("swarm", many + "\n" + many)
+            H.wait(lambda s: len(s.get("swarm") or []) == 2 and all(r.get("tid") and r.get("step") for r in (s.get("swarm") or [])), 60, "two workers going")
+            self.assertTrue(H.js("window.spider.inputHold('Spider')"))
+            rs = rows()
+            for n in (1, 2):
+                self.assertEqual(len(row(rs, "Swarm task #%d" % n)), 1, rs)
+                self.assertRegex(row(rs, "Swarm task #%d" % n)[0], r"^Swarm task #%d OK Working · T-\d+ · step \d+" % n)
+            self.assertRegex(" | ".join(row(rs, "Mouse and keyboard")),
+                             r"^Mouse and keyboard LOOK Spider has them: holding them for a lab test for \d+ s · STOP gives them back at once$")
+            self.assertRegex(" | ".join(row(rs, "SPHERE page")), r"^SPHERE page OK Answers · heard from the panel (just now|\d+ s ago) · \d+ things on the map")
+            self.assertEqual(row(rs, "MILLENNIUM page"), ["MILLENNIUM page OK Answers"])
+            self.assertFalse(row(rs, "Other Spider pages"), "pages are open")
+            names = [r.split(" OK ")[0].split(" LOOK ")[0] for r in rs]
+            self.assertLess(names.index("Swarm"), names.index("Swarm task #1"), "each task's row comes right under the swarm's own")
+            # one task paused on its own: its row says so, the other's still works
+            H.js("document.querySelector('#sw_rows .swpause[data-n=\"2\"]').click(); true")
+            H.wait(lambda s: (s.get("swarm") or [{}, {}])[1].get("state") == "paused", 20, "the second to hold")
+            rs = rows()
+            self.assertRegex(row(rs, "Swarm task #2")[0], r"^Swarm task #2 LOOK Paused on its own \(▶ on its row carries it on\) · T-\d+ · step \d+$")
+            self.assertRegex(row(rs, "Swarm task #1")[0], r"^Swarm task #1 OK Working")
+            self.assertRegex(" | ".join(r for r in rs if re.match(r"^Swarm (OK|LOOK|PROBLEM|OFF) ", r)), r"^Swarm OK .* now: 1 working, 1 paused on its own, ", "the swarm's own row counts it")
+            # STOP: everything ends, and the mouse and keyboard are yours again
+            H.js("document.querySelector('#stop').click(); true")
+            H.wait_idle(30)
+            self.assertFalse(H.js("window.spider.inputHold(null)"), "STOP already gave them back")
+            rs = rows()
+            self.assertEqual(row(rs, "Mouse and keyboard"), ["Mouse and keyboard OK Yours"])
+            for n in (1, 2):
+                self.assertRegex(row(rs, "Swarm task #%d" % n)[0], r"^Swarm task #%d (LOOK Ended: stopped|OFF Not started yet)" % n)
+            # a read: its readers' row
+            self.panel_in_front()
+            H.go("crawl", H.base + "/clinic/", pages=5)
+            H.wait_card("plan")
+            H.press("Run")
+            H.wait(lambda s: s["result"] is not None and (s["result"].get("health") or {}).get("pages") == 5, 90, "the read")
+            self.until(lambda: (H.js("window.spider.web()") or {}).get("status") == "DONE", 15, "the web finished")
+            rs = rows()
+            self.assertRegex(row(rs, "Read site readers")[0], r"^Read site readers OK 1 reader · the last read done \(127\.0\.0\.1:\d+\): 4 read")
+            # the pages close: none open
+            for pg in (sp, mp):
+                try:
+                    pg.close()
+                except Exception:
+                    pass
+            sp = mp = None
+            time.sleep(0.5)
+            rs = rows()
+            self.assertEqual(row(rs, "Other Spider pages"), ["Other Spider pages OFF None open (SPHERE, MILLENNIUM, Proof). Each one answers here for itself while it is open."])
+            self.assertFalse(row(rs, "SPHERE page") or row(rs, "MILLENNIUM page"))
+        finally:
+            try:
+                H.js("window.spider.inputHold(null)")
+            except Exception:
+                pass
+            if H.state().get("busy"):
+                H.js("document.querySelector('#stop').click(); true")
+                H.wait_idle(30)
+            for pg in (sp, mp, dp):
+                if pg:
+                    try:
+                        pg.close()
+                    except Exception:
+                        pass
+            H.js("window.spider.webMemory.forget(%s)" % json.dumps("%s://%s" % (urllib.parse.urlparse(H.base).scheme, urllib.parse.urlparse(H.base).netloc)))
             H.reset_settings()
 
     def test_99_tampered_silk_locks_spider(self):

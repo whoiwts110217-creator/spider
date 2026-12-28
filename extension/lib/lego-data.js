@@ -995,7 +995,7 @@ export const FILES = [
   "path": "extension/debug.js",
   "name": "debug.js",
   "layer": "controls",
-  "lines": 653,
+  "lines": 668,
   "role": "Debug.js (the page) -- health checks, the live debug trail, what Spider is doing right now, quick modes, page tools, the ledger and storage.",
   "snaps": [
    "extension/lib/brain.js",
@@ -1121,7 +1121,7 @@ export const FILES = [
   "path": "extension/lib/proof-data.js",
   "name": "proof-data.js",
   "layer": "proof",
-  "lines": 1145,
+  "lines": 1153,
   "role": "Made by tools/make_lego.py from the real code.",
   "snaps": [],
   "holds": [
@@ -1490,6 +1490,7 @@ export const FILES = [
    "UI-SPARKS",
    "UI-KINDS",
    "UI-TRAIL",
+   "DBG-PAGE",
    "UI-ROUTE",
    "UI-EVIDENCE",
    "UI-DOHERE",
@@ -1667,7 +1668,7 @@ export const FILES = [
   "path": "extension/lib/lego-data.js",
   "name": "lego-data.js",
   "layer": "views",
-  "lines": 1909,
+  "lines": 1910,
   "role": "Made by tools/make_lego.py from the real code.",
   "snaps": [],
   "holds": [

@@ -275,7 +275,7 @@ value and its effect instead, and never lowers it.
 164. Persist Stop through crashes. *D22 P11* 🟡 (stopped tasks stay held; crash test 🔜 7.0)
 165. Resume only eligible work after reconnect, and show which items are eligible. *D22 P11, §5* 🔜 7.0
 166. A bounded endurance test: productive time, idle time, interventions. *D22 P11, P15* 🔜 7.0
-167. Health-check each worker (panel, helper, desktop note, readers). *D19 P11* 🟡 (helper and Mission Control checks; the helper's own files in Who am I ✅ 6.6; one health list 🔜 6.6.2, moved from 6.6.1)
+167. Health-check each worker (panel, helper, desktop note, readers). *D19 P11* ✅ 6.6.2 (the Debug page's one health list: under the panel, helper, desktop note and the rest, each worker on its own row: each swarm task, each Read site reader and the page it reads, who has the mouse and keyboard, the spiders on pages, and each open SPHERE, MILLENNIUM and Proof page answering for itself; the helper's own files in Who am I since 6.6)
 168. Checkpoint long tasks so a restart continues from the last good step. *D19 P11* 🟡 (task-in-progress record; step-level continue 🔜 7.0)
 169. Respect storage, CPU and RAM limits, shown as numbers. *D19 P11, P14* 🔜 7.0
 170. Work with the panel closed (the engine in the background). *NOT_BUILT list* 🔜 7.0
@@ -699,7 +699,7 @@ Each idea here is a check or a display. **None lowers a value the owner chose.**
 525. Operate supported AI pages. *SSM §2 C5* ✅ 4.x
 526. Read one site with the parsed-origin check and the per-page link limit (FX). *FX* ✅ 4.3
 527. Find words across a whole site and show where they are. *6.5 plan (earlier)* ✅ 6.5.4 (Read site's Look for: where, how often and the words around them, sparkles on the web, the file's LOOKED FOR section, `read <site> look for <words>` from afar)
-528. Site health: broken links, slow pages and missing titles from a read. *6.6 plan (earlier)* 🔜 6.6.2
+528. Site health: broken links, slow pages and missing titles from a read. *6.6 plan (earlier)* ✅ 6.6.2 (Read site ends with Site health: broken links with the page that linked to them, slow pages past "A page counts as slow after" (3 s as shipped) and pages with no title, on the result card and at the top of the file; a slow page's knot gets a small clock on the web; pages Spider chose not to read are never called broken)
 529. Export a site read as a list or sheet. *6.7 plan (earlier)* 🔜 6.7
 530. A one-page app route change cancels a planned click. *C631* ✅ 6.4
 531. Keep the Old option, never auto-press "Details" (the Stop test's page). *MC* ✅ (lab /shifty)

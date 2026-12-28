@@ -378,11 +378,11 @@ export class WebView {
         ctx.restore();
       }
       if (k.slow && k.state === 'read') {                                      // 6.6.2: the site was slow to answer: a small clock
-        const r0 = k.id === 0 ? 9.5 : 6.2, cx = p.x + r0 * 0.75, cy = p.y - r0 * 0.75;
+        const cr = this.big ? 4.6 : 3.8, r0 = (k.id === 0 ? 10 : 6.8) + cr * 0.6, cx = p.x + r0 * 0.72, cy = p.y - r0 * 0.72;
         ctx.save();
-        ctx.strokeStyle = hexA(ink, 0.92); ctx.fillStyle = hexA('#10131c', 0.85); ctx.lineWidth = 1;
-        ctx.beginPath(); ctx.arc(cx, cy, 2.9, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-        ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx, cy - 1.9); ctx.moveTo(cx, cy); ctx.lineTo(cx + 1.4, cy + 0.4); ctx.stroke();
+        ctx.strokeStyle = hexA(ink, 0.95); ctx.fillStyle = hexA('#10131c', 0.92); ctx.lineWidth = 1.25; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.arc(cx, cy, cr, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx, cy - cr * 0.62); ctx.moveTo(cx, cy); ctx.lineTo(cx + cr * 0.5, cy + cr * 0.12); ctx.stroke();
         ctx.restore();
       }
       if (k.found > 0) {                                                       // 6.5.4: what you looked for is on this page

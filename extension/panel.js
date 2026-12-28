@@ -636,7 +636,7 @@ function movesSend() {
 // "status" from afar. The line counts the seconds only while Spider has them.
 let inputTick = 0, labInput = null;
 function showInput(s = inputLock.state()) {
-  state.input = { holder: s.holder ? { who: s.holder.who, what: s.holder.what } : null, waiting: s.waiting.map((q) => q.who),
+  state.input = { holder: s.holder ? { who: s.holder.who, what: s.holder.what, since: s.holder.since } : null, waiting: s.waiting.map((q) => q.who),
     history: s.history.slice(-10).map((h) => ({ who: h.who, what: h.what, how: h.how, took: h.took, gave: h.gave })) };
   const chip = $('#m_input'), line = $('#m_inputline');
   if (chip) {

@@ -36,9 +36,10 @@ test('Read site: a row for each reader while it reads, one row after', () => {
 test('the mouse and keyboard: yours, or who has them, for how long, and who waits; never what is typed', () => {
   assert.deepEqual(inputRow({ holder: null, waiting: [] }), ['Mouse and keyboard', 'good', 'Yours']);
   const now = 100000;
-  assert.deepEqual(inputRow({ holder: { who: '#2', what: 'typing into "Lab Notepad"', took: now - 4000 }, waiting: ['Spider #3'] }, now),
+  assert.deepEqual(inputRow({ holder: { who: '#2', what: 'typing into "Lab Notepad"', since: now - 4000 }, waiting: ['#3'] }, now),
     ['Mouse and keyboard', 'warn', 'Spider #2 has them: typing into "Lab Notepad" for 4 s · waiting: Spider #3 · STOP gives them back at once']);
   assert.equal(inputRow({ holder: { who: 'Spider', what: 'a key: Enter' }, waiting: [] }, now)[2], 'Spider has them: a key: Enter · STOP gives them back at once');
+  assert.equal(inputRow({ holder: null, waiting: ['#1', 'Spider'] }, now)[2], 'Yours · waiting: Spider #1, Spider');
   assert.equal(inputRow(null), null);
 });
 

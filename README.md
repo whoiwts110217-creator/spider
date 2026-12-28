@@ -41,11 +41,19 @@ mouse and keyboard, where each step goes, and what a read found wrong with a sit
   the words typed or the code (`routeTarget` in `lib/brain.js`).
 - **Site health from a read.** Read site now ends with **Site health**: broken links (a page that answered with an
   error or could not be reached, with the page that linked to it), slow pages and pages with no title, on the result
-  card (the first five broken links) and at the top of the file it gives you (every one). Pages Spider chose not to
-  read (robots.txt said no, a file that is not a web page) are never called broken. The silk ledger gets the counts
-  (`HEALTH broken=… slow=… untitled=…`), never the pages' words (`lib/site-health.js`).
+  card (the first five broken links) and at the top of the file it gives you (every one). On Spider's web (the panel
+  and SPHERE) a slow page's knot gets a small clock and says how long the site took to answer; the line under the web
+  counts them, and its key says what the clock means. Pages Spider chose not to read (robots.txt said no, a file
+  that is not a web page) are never called broken. The silk ledger gets the counts (`HEALTH broken=… slow=…
+  untitled=…`), never the pages' words (`lib/site-health.js`). New self-test check `health` (piece UI-HEALTH): it
+  reads the lab's small bike clinic site.
   - New setting (Settings, Research and reading): **A page counts as slow after** (`crawlSlowSecs`, 3 seconds as
     Spider ships). It restricts nothing: Spider reads every page the same way; only the report's words follow it.
+- **One health list (the Debug page).** Under the Swarm row, each worker has its own row: each swarm task (working,
+  waiting for you, paused on its own, finished or ended), each Read site reader and the page it reads (one row once
+  the read is over), who has the mouse and keyboard (and for how long, and who waits), the spiders on pages, and
+  every other Spider page that is open: each SPHERE, MILLENNIUM and Proof page answers for itself (SPHERE says when
+  it last heard from the panel). With none open, the list says so (`lib/health.js`).
 
 ## What's new in Spider 6.6.1: proof you can hold
 
