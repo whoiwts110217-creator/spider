@@ -2,6 +2,51 @@
 
 **To install it, read INSTRUCTIONS.txt.** This file is for anyone looking under the hood.
 
+## What's new in Spider 6.6.2: everything connected
+
+The owner asked for visuals of everything Spider does and one Spider that everything joins. 6.6.2 draws the
+connections, the moves and the turns: what is linked to what and why, each move travelling the sphere, who has the
+mouse and keyboard, where each step goes, and what a read found wrong with a site.
+
+- **Everything connected (SPHERE).** Every kind of thing has its own symbol (projects, missions, tasks,
+  applications, repositories, skills, scripts, blocks, your documents, evidence, what needs you; your checklist
+  P00-P16 and Spider's abilities), and every connection is one of seven kinds (contains, requires, produces,
+  supports, depends on, blocks, belongs to), each from a real record (`lib/kinds.js`, `lib/graph.js`). A click on a
+  line says why the two are linked, in the record's own words; the key hides or shows a kind; the trail keeps where
+  you started and how you got to each thing. "Show me everything connected to Caveman Focus" in the panel opens
+  SPHERE on it. One Spider's helper version now comes from the file list Spider shipped with.
+- **Moves on the sphere, in 3D.** Each of Spider's moves travels the sphere itself: a spark along its real lines in
+  the colour Spider at work gives it (with Calm on, the lines light up instead) (`lib/sphere-moves.js`).
+- **A cut-off task waits grey, with its Resume knot.** On Spider at work its saved moves are grey and a knot sits
+  where it stopped, clear of Spider's legs and every station's name; a click on the knot carries it on. On SPHERE the
+  task's bubble and lines are grey with the knot, and its button shows the panel's offer (nothing runs until you
+  press Resume there). SPHERE no longer calls a running task cut off.
+- **Sharp on every screen.** Every picture (SPHERE's map, Spider at work, the site's web, One Spider) is drawn sharp
+  again when the screen's scale changes: a window moved to another screen, or the zoom changed.
+- **Pause one swarm task on its own.** The ⏸ on a task's row (or on SPHERE's line for it, or "pause 2" from afar)
+  pauses only that task at its next safe point; the others carry on. ▶ (or "resume 2") carries it on. Resume for the
+  whole swarm never wakes a task you paused on its own; the swarm's line counts it as paused ("1 paused"), and
+  "status" from afar says "1 paused on its own". Each pause and resume is a KEEPER line in the silk ledger.
+- **Who has the mouse and keyboard, at every moment.** Steps that use this PC's real mouse and keyboard (typing
+  into a window, a key, a click on the screen, bringing a window to the front, opening a program, a live Auto
+  Clicker run) take them one at a time, in the order they asked, so two swarm tasks never type into each other
+  (`lib/input.js`). The task card's chip says "⌨ Yours" or "⌨ Spider #2" (gold), with a line saying what it does
+  with them (the window, never the words typed) and who waits; SPHERE's "Mouse & keys" says the same, and "status"
+  from afar adds it while Spider has them. **STOP gives them back at once:** a step still waiting never gets them,
+  and the helper (3.4.0, new op `desktop.release`) stops typing between its chunks of 20 characters and does no
+  key, click or window change that was asked for before the STOP. A swarm task stopped on its own gives back only
+  its turn. New self-test check `input` (piece DK-INPUT).
+- **Where a step goes, and which one.** Beside "Goes to" (the panel, the step's card and SPHERE): the site, the
+  window, the Auto Clicker preset with "live" or "dry run", the Python script or the skill, as they spell it; never
+  the words typed or the code (`routeTarget` in `lib/brain.js`).
+- **Site health from a read.** Read site now ends with **Site health**: broken links (a page that answered with an
+  error or could not be reached, with the page that linked to it), slow pages and pages with no title, on the result
+  card (the first five broken links) and at the top of the file it gives you (every one). Pages Spider chose not to
+  read (robots.txt said no, a file that is not a web page) are never called broken. The silk ledger gets the counts
+  (`HEALTH broken=… slow=… untitled=…`), never the pages' words (`lib/site-health.js`).
+  - New setting (Settings, Research and reading): **A page counts as slow after** (`crawlSlowSecs`, 3 seconds as
+    Spider ships). It restricts nothing: Spider reads every page the same way; only the report's words follow it.
+
 ## What's new in Spider 6.6.1: proof you can hold
 
 The owner wants proof to hold before the next HP test: which requirement is really done, which check last passed

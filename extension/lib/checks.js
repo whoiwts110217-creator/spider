@@ -5,6 +5,7 @@
 // kind: auto (runs by itself) | click (needs your click on Spider's card) | desktop (Windows test window)
 export const TESTS = [
   { id: 'helper', kind: 'auto', blocks: ['PY-HELPER', 'PY-ENV'], name: 'The helper answers and reports Python' },
+  { id: 'input', kind: 'auto', blocks: ['DK-INPUT'], name: 'The mouse and keyboard go to one step at a time, in the order asked; STOP gives them back at once, a step still waiting never gets them, and the helper takes STOP for typing (6.6.2)' },
   { id: 'tab', kind: 'auto', blocks: ['BR-TAB'], name: 'Open a page and take hold of the tab' },
   { id: 'read', kind: 'auto', blocks: ['BR-READ'], name: 'Read the page: text and a numbered list of controls' },
   { id: 'find', kind: 'auto', blocks: ['BR-FIND'], name: 'Find words anywhere on the page' },
@@ -36,7 +37,7 @@ export const TESTS = [
   { id: 'req', kind: 'auto', blocks: ['TL-REQ'], name: 'Check whether modules and programs are installed' },
   { id: 'tools', kind: 'auto', blocks: ['TL-RECORD', 'TL-STAGES', 'TL-REUSE'], name: 'A tool record goes Found > Understood > Available > Tested > Reusable, and is offered to the brain' },
   { id: 'lego', kind: 'auto', blocks: ['UI-LEGO'], name: 'The LEGO manual matches the code: every brick it shows exists, every flow step names real bricks' },
-  { id: 'views', kind: 'auto', blocks: ['UI-SPHERE', 'UI-MILL', 'UI-DOHERE', 'UI-CHAIN'], name: 'SPHERE opens the real record of a task and every bubble leads somewhere; MILLENNIUM colours follow the evidence and trace what blocks a piece' },
+  { id: 'views', kind: 'auto', blocks: ['UI-SPHERE', 'UI-MILL', 'UI-DOHERE', 'UI-CHAIN', 'UI-KINDS', 'UI-SPARKS'], name: 'SPHERE opens the real record of a task, every bubble leads somewhere and every connection has its kind and why; MILLENNIUM colours follow the evidence and trace what blocks a piece' },
   { id: 'see', kind: 'auto', blocks: ['UI-EVIDENCE', 'UI-BAY', 'UI-LOOK'], name: "Evidence opens the task's lines in the ledger; the owner's bay maps every part and explains every setting; every page shares one look" },
   { id: 'spin', kind: 'auto', blocks: ['UI-SPHERE'], name: 'Spider reads SPHERE and presses Spin with real clicks; the SPHERE website spins the same' },
   { id: 'desknote', kind: 'auto', blocks: ['DK-NOTE'], name: 'Spider Desktop: the note opens on your screen, answers over its locked link, shows a message from Spider, and its ledger checks out' },
@@ -53,6 +54,7 @@ export const TESTS = [
   { id: 'wall', kind: 'auto', blocks: ['UI-WALL'], name: "The live wall: a swarm of two (Spider's own brain, each waits a few seconds on its page), and the panel shows a live picture of each worker's page under the swarm board" },
   { id: 'live', kind: 'auto', blocks: ['RC-LIVE', 'RC-SCREEN'], name: "Live from afar: a short task's live feed and a picture of a test page go to a command topic (the helper's stand-in for ntfy.sh) as ntfy takes them, with no task words; from Spider's SPHERE page the phone-only commands are refused and the ledger says so" },
   { id: 'web', kind: 'auto', blocks: ['UI-WEB'], name: "Spider's web: Read site reads the lab's garden site and the panel draws it as it reads: a knot for each page in the colour of how it went (a page that is not there, one robots.txt keeps Spider off), the threads Spider followed, and the spider's walk to each page" },
+  { id: 'health', kind: 'auto', blocks: ['UI-HEALTH'], name: "Site health: Read site reads the lab's small bike clinic site: exactly 1 broken link (with the page that linked to it), 1 slow page past the line you set (1 s for this check) with its clock on the web, and 1 page with no title; the page robots.txt refuses is not called broken (6.6.2)" },
   { id: 'lookfor', kind: 'auto', blocks: ['UI-FIND'], name: 'Look for words on a whole site: Read site reads the garden site looking for "lake, seed swap": exactly the pages that have them are listed with the words around them, sparkle on the web, and head the file; a word on no page says so' },
   { id: 'changes', kind: 'auto', blocks: ['UI-CHANGES', 'SCH-SITE'], name: "What changed: Read site reads the lab's garden site, the site changes (a new page, a changed page, a page gone), and the next read finds exactly those, on the web and in the file; then a scheduled re-read finds the way back and tells you. The lab's garden is forgotten afterwards" },
   { id: 'readers', kind: 'auto', blocks: ['AG-READERS'], name: "Several readers: Read site reads the lab's garden site with one reader, then with three at once: three spiders on the web, the same pages read, and the pause between pages held at the site (the readers take turns)" },

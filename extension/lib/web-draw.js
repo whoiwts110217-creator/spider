@@ -16,7 +16,7 @@
 // Shared by the panel's board and SPHERE's card; clicking a knot names its page.
 
 import { SiteWeb, knotLabel, MARKED } from './web.js';
-import { drawSpider, hexA, STATE_COLOR } from './emblem.js';
+import { drawSpider, hexA, STATE_COLOR, onScale } from './emblem.js';
 
 const SPEED = 0.34;                       // px per ms while walking
 const WALK_MIN = 220, WALK_MAX = 1100;    // ms
@@ -29,6 +29,8 @@ export const READER_COLORS = ['', '#4cc9f0', '#ff5d8f', '#c3f584', '#f8a5ff', '#
 // The ring around a changed page (and the words for the legend).
 // 6.5.4: Look for: a page where what you looked for was found: a sparkle round its knot.
 export const FOUND_MARK = { color: '#fff3bf', glow: '#ffe066', words: 'has what you looked for' };
+// 6.6.2: site health: a page the site was slow to answer: a small clock beside its knot.
+export const SLOW_MARK = { glyph: '⏱', words: 'slow to answer' };
 
 export const CHANGE_RING = {
   new: { color: '#63e6be', dash: [], words: 'new' },
@@ -53,7 +55,8 @@ function css(el, name, dflt) {
 export function showChanges(el, W) {
   if (!el || !el.ownerDocument) return;
   const found = W && W.find && W.find.length ? W.foundWords() : '';       // 6.5.4: Look for
-  const line = [W ? W.changeLine() : '', found ? 'Looked for: ' + found : ''].filter(Boolean).join(' · ');
+  const slow = W && W.slowWords ? W.slowWords() : '';                       // 6.6.2: site health
+  const line = [W ? W.changeLine() : '', found ? 'Looked for: ' + found : '', slow ? 'Site health: ' + slow : ''].filter(Boolean).join(' · ');
   el.classList.toggle('hidden', !line);
   el.replaceChildren();
   if (!line) return;
@@ -61,7 +64,7 @@ export function showChanges(el, W) {
   el.append(doc.createTextNode(line));
   const shown = MARKED.filter((c) => W.list.some((k) => k.change === c));
   const sparkle = found && W.list.some((k) => k.found > 0);
-  if (!shown.length && !sparkle) return;
+  if (!shown.length && !sparkle && !slow) return;
   const key = doc.createElement('span');
   key.className = 'legend';
   key.append(doc.createTextNode(shown.length ? 'Rings:' : 'Key:'));
@@ -71,6 +74,12 @@ export function showChanges(el, W) {
     dot.style.color = FOUND_MARK.glow;
     dot.textContent = '✦';
     key.append(dot, doc.createTextNode(FOUND_MARK.words));
+  }
+  if (slow) {
+    const dot = doc.createElement('span');
+    dot.className = 'ring slow';
+    dot.textContent = SLOW_MARK.glyph;
+    key.append(dot, doc.createTextNode(SLOW_MARK.words));
   }
   for (const c of shown) {
     const r = CHANGE_RING[c];
@@ -110,6 +119,7 @@ export class WebView {
     canvas.addEventListener('mousemove', (e) => { const k = this.at(e); const id = k ? k.id : -1; if (id !== this.hover) { this.hover = id; canvas.style.cursor = k ? 'pointer' : ''; this.draw(); } });
     canvas.addEventListener('mouseleave', () => { if (this.hover !== -1) { this.hover = -1; this.draw(); } });
     try { this.ro = new ResizeObserver(() => this.resize()); this.ro.observe(canvas); } catch (e) { this.ro = null; }
+    this.offScale = onScale(() => this.resize());            // 6.6.2: a sharper or plainer screen: drawn sharp again
     this.resize();
   }
 
@@ -291,6 +301,7 @@ export class WebView {
   draw() {
     const c = this.canvas, ctx = c.getContext && c.getContext('2d');
     if (!ctx || !this.view) return;
+    if (Math.min(3, globalThis.devicePixelRatio || 1) !== this.dpr) { this.w = 0; this.resize(); return; }   // 6.6.2: the scale changed: sharp again (resize draws)
     const { pos, rings, cx, cy } = this.view;
     const W = this.web;
     const ink = css(c, '--cf-ink', '#eef3ff'), line = css(c, '--cf-line', 'rgba(120,160,255,.2)');
@@ -364,6 +375,14 @@ export class WebView {
         ctx.save();
         ctx.strokeStyle = ring.color; ctx.lineWidth = 1.6; ctx.setLineDash(ring.dash);
         ctx.beginPath(); ctx.arc(p.x, p.y, k.id === 0 ? 10.5 : 6.4, 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+      }
+      if (k.slow && k.state === 'read') {                                      // 6.6.2: the site was slow to answer: a small clock
+        const r0 = k.id === 0 ? 9.5 : 6.2, cx = p.x + r0 * 0.75, cy = p.y - r0 * 0.75;
+        ctx.save();
+        ctx.strokeStyle = hexA(ink, 0.92); ctx.fillStyle = hexA('#10131c', 0.85); ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.arc(cx, cy, 2.9, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx, cy - 1.9); ctx.moveTo(cx, cy); ctx.lineTo(cx + 1.4, cy + 0.4); ctx.stroke();
         ctx.restore();
       }
       if (k.found > 0) {                                                       // 6.5.4: what you looked for is on this page
@@ -471,10 +490,12 @@ export class WebView {
       rings: this.lay ? this.lay.rings.length : 0, frames: this.frames, at: W.at,
       since: W.since, remember: W.remember, changes: W.changeCounts(), changeLine: W.changeLine(), marks: this.marks, pulsed: this.pulsed, pulsing: this.pulses.length,
       find: W.find.slice(), found: W.foundPages().map((k) => k.id), foundWords: W.foundWords(), founds: this.founds || 0,   // 6.5.4
+      slow: W.slowPages().map((k) => k.id), slowWords: W.slowWords(), slowMs: W.slowMs,                                  // 6.6.2: site health
+      readersAt: W.crew.map((c, i) => { const k = W.list[c.at], v = this.crew[i]; return k ? { url: k.url, state: k.state, walking: !!(v && v.walk) } : null; }),   // 6.6.2: one health list
       spider: this.crew[0] && this.crew[0].spider ? { x: Math.round(this.crew[0].spider.x), y: Math.round(this.crew[0].spider.y) } : null,
       spiders: this.crew.map((c) => (c && c.spider ? { x: Math.round(c.spider.x), y: Math.round(c.spider.y) } : null)),
       size: { w: this.w, h: this.h }, pick: this.pick, calm: !!this.calm() };
   }
 
-  dispose() { if (this.ro) this.ro.disconnect(); if (this.raf) cancelAnimationFrame(this.raf); }
+  dispose() { if (this.ro) this.ro.disconnect(); if (this.offScale) this.offScale(); if (this.raf) cancelAnimationFrame(this.raf); }
 }

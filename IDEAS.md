@@ -138,8 +138,8 @@ value and its effect instead, and never lowers it.
 52. Pause, change focus, minimize, disconnect and reopen: no wrong input or duplicate retry. *C631* 🖥 HP
 53. Stop during a harmless wait (a slow AI answer) ends the wait at once. *SH* ✅ 5.x
 54. Reopening leaves stopped work held. *SH, D22 §1* ✅ 4.x (cut-off tasks are offered, never auto-run)
-55. Stop releases the mouse and keyboard at once and says so. *D22 §5* 🟡 (released; the "who owns input" display 🔜 6.6.2)
-56. Show who owns input (which worker has the mouse and keyboard) at every moment. *D22 §5, D19 P06* 🔜 6.6.2
+55. Stop releases the mouse and keyboard at once and says so. *D22 §5* ✅ 6.6.2 (STOP gives them back at once and the log says so; the helper 3.4.0 stops typing between its chunks of 20 characters and does no key or click asked for before the STOP; a step still waiting never gets them. Real typing stopped mid-word is proved only on the HP 🖥)
+56. Show who owns input (which worker has the mouse and keyboard) at every moment. *D22 §5, D19 P06* ✅ 6.6.2 (the task card's chip, "Yours" or "Spider #2", with the window and who waits; SPHERE's "Mouse & keys"; "status" from afar)
 57. Stop on focus loss for real-time control. *D22 P10* 🔜 8.x (reflex path)
 58. Pause between loop runs, between swarm tasks and before each step. *C631, 6.0* ✅ 6.4
 59. A visible reason for every stop (owner, limit, failure, page changed). *D22 P11* ✅ 5.x (result card + ledger)
@@ -191,8 +191,8 @@ value and its effect instead, and never lowers it.
 
 94. Accept a second request during a wait; show the queue order and priority. *D22 P06, D19 P06* 🔜 6.9 (a visible queue)
 95. Check each step's prerequisites, target and expected result just before doing it. *D22 P06* ✅ 4.2 (expectations; batch checks)
-96. One worker gets the mouse and keyboard; independent readers carry on. *D22 P06, D19 P06* 🟡 (swarm tabs and readers run alongside; the desktop input lock 🔜 6.6.2, proved only on the HP 🖥)
-97. Pause or cancel one job without losing unrelated work. *D22 P06* 🟡 (stop one ✅ 6.6: ■ on a swarm task and "stop 2" from afar, the others carry on; pause one task alone 🔜 6.6.2)
+96. One worker gets the mouse and keyboard; independent readers carry on. *D22 P06, D19 P06* ✅ 6.6.2 (swarm tabs and readers run alongside; steps that use the real mouse and keyboard take turns, in the order they asked; proved in the lab with typing steps that fail at once off Windows, and for real typing only on the HP 🖥)
+97. Pause or cancel one job without losing unrelated work. *D22 P06* ✅ 6.6.2 (stop one ✅ 6.6: ■ on a swarm task and "stop 2" from afar; pause one ✅ 6.6.2: ⏸ on its row or on SPHERE, "pause 2" from afar, ▶ or "resume 2" carries it on; the others carry on, and Resume for the whole swarm never wakes a task you paused on its own)
 98. Reject stale steps. *D22 P06* ✅ 6.4 (route changes cancel planned clicks)
 99. A brain reply can carry several structured commands with conditions and expected outcomes. *D19 P06* ✅ 4.2 (batch steps with expectations)
 100. Keep the action cap and approvals unless the owner changes them. *D19 P06* ✅ 4.x
@@ -458,7 +458,7 @@ everywhere.
 318. Approval asked: the step stops at a gate drawn on its thread. *DM* ✅ 6.5 (a gate across the You thread while Spider waits; in a swarm, until every waiting worker has its answer)
 319. Stop pressed: every moving thing freezes, then the spiders climb away. *DM, D19 P01* ✅ 5.2 (page spider) / 🟡 6.5 (STOP turns Spider red at once on the board and SPHERE; ) / ✅ 6.5.1 (STOP freezes every bead where it was)
 320. Pause: everything holds mid-step with a pause mark; nothing fades as if done. *DM* ✅ 6.5 (two bars and the pause colour on the board and SPHERE; nothing is drawn as done)
-321. A cut-off task offered after reopening: its web is drawn grey with a Resume knot. *DM* 🔜 6.6.2 (6.5.1: SPHERE starts again from the reopened panel and the panel offers the task, as before)
+321. A cut-off task offered after reopening: its web is drawn grey with a Resume knot. *DM* ✅ 6.6.2 (on Spider at work: its saved moves grey, the Resume knot where it stopped, a click on it carries on; on SPHERE: the task's bubble and lines grey with the knot, its button shows the panel's offer; SPHERE no longer calls a running task cut off)
 322. Site memory: a page that changed since last read glows, new pages sprout, gone pages fade. *6.3* ✅ 6.3
 323. A dead site: its node stays dark with "could not be read", never the "unchanged" look. *C631* ✅ 6.4
 324. The helper: a small node that blinks on each real message. *DM* ✅ 6.5.5 (the owner's bay map: the Helper blinks on each message from the panel, the workbench or SPHERE, with a dot out to Python, Windows, the note, the Clicker or the files and back; red on a problem; its words count them)
@@ -481,36 +481,36 @@ everywhere.
 341. Find and fix unexplained disappearances across navigation, tab change and sleep. *D19 P01, D22 P01* ✅ 6.5.4 (a page's pop-up, Back and Forward, a reload, a hidden tab's climb that never ended, sleep, a screenshot that never finished, a lost drawing surface, a spider left after its task; lab test 98zd)
 342. Tell apart animation, idle, hidden and a real rendering failure. *D19 P01* ✅ 6.5.4 (Debug, "The page spider": moving, waiting with Spider, resting, hidden for a moment, in a tab you are not looking at, climbing away, NOT DRAWN with why; what it mended this task)
 343. Speed, size and reduced motion checked without hiding job status. *D22 P01* ✅ 5.2 (status stays in the panel); 6.5.4 checks it on the page too: the question mark on the screen at Pace 50%, Show 250% and with Less motion, the card clear of it, clicks through the spider (lab test 98zg); with Less motion it now says it waits
-344. SPHERE draws all of the above in 3D, with the same colours. *SSM §3* 🟡 (web, swarm, blocks and, since 6.5, every move; 3D for the moves 🔜 6.6.2)
+344. SPHERE draws all of the above in 3D, with the same colours. *SSM §3* ✅ 6.6.2 (web, swarm, blocks and every move; since 6.6.2 each move also travels the sphere itself, a spark along its real lines in the colour Spider at work gives it; with Calm the lines light up instead)
 345. The SPHERE website shows the same pictures in coarse form, opt-in. *Rev L* 🟡 (state; pictures 👤, after the owner's yes: the website deploys from main)
 346. The phone feed carries a tiny picture of the current move on request. *6.1* ✅ 6.1 (live picture)
 
 
 ## S. SPHERE, the world you navigate
 
-347. Every node is something real: Caveman Focus, Spider, GitHub, Python, Mission Control, Skill Foundry, clients, research, revenue ideas, modules, documents, finished tasks. *SSM §3* 🟡 (Spider's own parts are real nodes, and since 6.6 the Caveman Focus parts on One Spider; projects, clients and documents 🔜 6.6.2)
-348. Recognizable symbols for each kind of node. *SSM §3* 🟡 (blocks and sites; all kinds 🔜 6.6.2)
-349. Selecting a node brings its relatives into focus; others fade back without vanishing. *SSM §3, §9* ✅ Rev L (website) / 🔜 6.6.2 (extension)
+347. Every node is something real: Caveman Focus, Spider, GitHub, Python, Mission Control, Skill Foundry, clients, research, revenue ideas, modules, documents, finished tasks. *SSM §3* 🟡 (✅ 6.6.2 on SPHERE, each from a record: Caveman Focus and its 23 applications (Mission Control, Skill Foundry...), Spider and its abilities (Python...), GitHub repositories, research and finished tasks, MILLENNIUM's modules, your documents and checklist; clients and revenue ideas: Spider keeps no record of them yet, so none is drawn)
+348. Recognizable symbols for each kind of node. *SSM §3* ✅ 6.6.2 (every kind its own symbol, in SPHERE's key; the key hides or shows a kind)
+349. Selecting a node brings its relatives into focus; others fade back without vanishing. *SSM §3, §9* ✅ Rev L (website) / ✅ 6.6.2 (extension: its relatives named and their lines in the colour of their kind; the rest fades back)
 350. Connections light to show dependencies. *SSM §3* ✅ Rev L
 351. A selected node opens a practical panel of real facts. *SSM §3* ✅ Rev L
 352. The Python node shows scripts, recent runs, errors, tasks and blocks. *SSM §3* 🔜 7.5
 353. Slow rotation when idle; a smooth centre on the selected node. *SSM §3* ✅ 5.1
 354. Navigation works with animation off. *SSM §3, §10* ✅ 5.0
-355. Node kinds: projects, missions, tasks, applications, repositories, skills, scripts, blocks, documents, evidence, owner actions. *SSM §4* 🔜 6.6.2
-356. Relationship kinds: contains, requires, produces, supports, depends on, blocks, belongs to. *SSM §4* 🔜 6.6.2
-357. Selecting Caveman Focus reveals related projects and active missions. *SSM §4* 🔜 6.6.2
-358. Selecting Spider reveals abilities, current work and relationships. *SSM §4* 🟡 (abilities and work; relationships 🔜 6.6.2)
+355. Node kinds: projects, missions, tasks, applications, repositories, skills, scripts, blocks, documents, evidence, owner actions. *SSM §4* ✅ 6.6.2 (all eleven, first in the key, with your checklist P00–P16 and Spider's abilities)
+356. Relationship kinds: contains, requires, produces, supports, depends on, blocks, belongs to. *SSM §4* ✅ 6.6.2 (every line is one of the seven, read both ways; a link SPHERE has no words for would say it is a guess)
+357. Selecting Caveman Focus reveals related projects and active missions. *SSM §4* ✅ 6.6.2 (its applications by ring: in Spider, talking to Spider, not joined yet; the other projects; the work loops running for it and the schedules that run by themselves)
+358. Selecting Spider reveals abilities, current work and relationships. *SSM §4* ✅ 6.6.2 (its ten abilities, what it works on now, and every relationship by kind)
 359. Selecting MILLENNIUM opens the assembly board with current states. *SSM §4* ✅ 5.0
-360. Move between relationships without losing where you started (a breadcrumb back). *SSM §4, §11* 🔜 6.6.2
+360. Move between relationships without losing where you started (a breadcrumb back). *SSM §4, §11* ✅ 6.6.2 (the trail keeps where you started first and says how you got to each thing; ↩ back to where you started keeps the trail)
 361. SPHERE subscribes to real Spider events, never timers. *SSM §5* ✅ 5.1
 362. SPHERE is the navigation, not a second task database. *SSM §1* ✅ 5.1 (it reads Spider's records)
-363. Tap a connection between a mission and a skill: SPHERE says why they are linked. *SSM §9 E* 🔜 6.6.2
+363. Tap a connection between a mission and a skill: SPHERE says why they are linked. *SSM §9 E* ✅ 6.6.2 (a click on any line: its kind and why, in the record's own words; a work loop or a schedule and a skill: which run used it)
 364. "Return to work": one tap back to the current mission and its next action. *SSM §9 F, §11* 🔜 6.7
 365. On a phone, SPHERE is the entry point and nodes open bottom sheets. *SSM §8 mobile* 🟡 (website responsive; bottom sheets 🔜 6.7)
 366. The seven questions always answerable: where am I, what am I looking at, what is Spider doing, what has worked, what is incomplete, what needs me, how do I get back. *SSM §11* 🔜 6.7 (a corner strip that answers each)
 367. Show the source and age of every observation. *OD (continuous vision)* 🔜 6.7
 368. Watch view, alternate themes, local controls and direct routes to tools preserved. *OD (SPHERE design handoff)* ✅ 5.1
-369. Show where a command will go (browser, Windows, or a paired Clicker) before it runs. *OD* 🔜 6.6.2
+369. Show where a command will go (browser, Windows, or a paired Clicker) before it runs. *OD* ✅ 6.6.2 (the route since 5.0, and now which one beside it: the site, the window, the Clicker preset with live or dry run, the script or the skill; in the panel, on the card and on SPHERE)
 370. Every bubble leads to a working action, a labelled setup step or an explanation of what is missing. *OD (Auto Control Interface)* 🟡 (the key explains; every bubble 🔜 6.7)
 371. A master control and an accurate list of running windows and tasks. *OD* 🔜 6.7
 372. A visible mark on an unfinished option. *OD* ✅ 5.0 (GRAY / "not built yet" list)
@@ -588,7 +588,7 @@ everywhere.
 432. "Why does this program fail?" — find the error, reproduce, fix, test, report. *SSM mission 2, workflow C* 🔜 9.0
 433. "Automate this office task" — choose Python, desktop or browser, and say why. *SSM mission 3* 🔜 9.0
 434. "Which parts of your system need work?" — MILLENNIUM filtered, with next repairs. *SSM mission 4* ✅ 6.6 (Needs work, each piece with its next repair)
-435. "Show me everything connected to Caveman Focus." — SPHERE opens on that node. *SSM mission 5* 🔜 6.6.2
+435. "Show me everything connected to Caveman Focus." — SPHERE opens on that node. *SSM mission 5* ✅ 6.6.2 (in the panel or SPHERE's search box; only for a name SPHERE has: anything else is a task as before)
 436. A structured task from plain words, no programming terms needed. *SSM §2 C1* ✅ 4.x (plan card)
 437. Report assumptions and actual results separately. *SSM §2 C1* 🔜 9.0
 438. Five relevant prospects with evidence and drafts for review, no outreach sent. *OD (research brief)* 🔜 9.0
@@ -683,7 +683,7 @@ Each idea here is a check or a display. **None lowers a value the owner chose.**
 512. Windows placed once, or when the chosen corner changes; drags and opacity kept. *FX* ✅ 4.3
 513. Shortcut keys and debug history kept (the five 4.0.1 fixes). *FX* ✅ 4.3
 514. The Clicker always gets the intended window for a live run, and the foreground stop stays. *FX* ✅ 4.3
-515. Exclusive desktop control: one worker owns input at a time. *D22 §5, OD* 🔜 6.6.2 🖥 HP
+515. Exclusive desktop control: one worker owns input at a time. *D22 §5, OD* ✅ 6.6.2 (one step at a time on the real mouse and keyboard, in the order asked, said everywhere; real typing proved only on the HP 🖥)
 516. Continuous vision with Chrome minimized: source and age of each look, pause on freeze or target change. *OD* 🔜 7.x (NOT_BUILT list)
 517. Spider Unified's whole-PC eyes and hands on the board with their own evidence. *WC* 🟡 (on the One Spider board ✅ 6.6, from the owner's notes; its own evidence 🖥 HP)
 518. A system tray icon (the desktop note does this today). *NOT_BUILT list* 🔜 7.x

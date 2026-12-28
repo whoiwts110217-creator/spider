@@ -286,7 +286,7 @@ export const FILES = [
   "path": "extension/lib/brain.js",
   "name": "brain.js",
   "layer": "brains",
-  "lines": 711,
+  "lines": 745,
   "role": "How Spider thinks, cheaply.",
   "snaps": [
    "extension/lib/semantic-controls.js",
@@ -370,7 +370,7 @@ export const FILES = [
   "path": "extension/lib/engine.js",
   "name": "engine.js",
   "layer": "engine",
-  "lines": 1516,
+  "lines": 1551,
   "role": "The Web: Spider's kernel, inside your browser.",
   "snaps": [
    "extension/lib/ai.js",
@@ -413,8 +413,10 @@ export const FILES = [
    "AG-PLAN",
    "AG-VERIFY",
    "AG-MISSION",
+   "AG-RECOVER",
    "TL-REUSE",
    "TL-GITHUB",
+   "DK-INPUT",
    "SET-POLICY",
    "SET-SITES",
    "SET-PRACTICE",
@@ -499,7 +501,7 @@ export const FILES = [
   "path": "extension/lib/engine-research.js",
   "name": "engine-research.js",
   "layer": "engine",
-  "lines": 644,
+  "lines": 663,
   "role": "A brick of the Engine: Ask AIs, Research and Read a site: the same question to several AIs, web research with sources, reading one site politely (robots.txt), and checking which AIs are ready.",
   "snaps": [
    "extension/lib/brain.js",
@@ -521,6 +523,7 @@ export const FILES = [
    "UI-WEB",
    "UI-CHANGES",
    "UI-FIND",
+   "UI-HEALTH",
    "UI-MOVES"
   ]
  },
@@ -550,7 +553,7 @@ export const FILES = [
   "path": "extension/lib/engine-swarm.js",
   "name": "engine-swarm.js",
   "layer": "engine",
-  "lines": 348,
+  "lines": 395,
   "role": "A brick of the Engine: the swarm (6.0), several tasks at once.",
   "snaps": [
    "extension/lib/debug.js",
@@ -684,7 +687,7 @@ export const FILES = [
   "path": "extension/lib/remote.js",
   "name": "remote.js",
   "layer": "own",
-  "lines": 388,
+  "lines": 389,
   "role": "Remote control (6.0): your phone, any message, and the SPHERE website.",
   "snaps": [
    "extension/lib/util.js"
@@ -744,7 +747,7 @@ export const FILES = [
   "path": "helper/spider_helper.py",
   "name": "spider_helper.py",
   "layer": "helper",
-  "lines": 1983,
+  "lines": 2018,
   "role": "Spider helper -- the part of Spider that runs on your PC.",
   "snaps": [
    "helper/selftest_fixtures.py",
@@ -767,6 +770,7 @@ export const FILES = [
    "DK-CURSOR",
    "DK-MOUSE",
    "DK-KEYS",
+   "DK-INPUT",
    "DK-OPEN",
    "DK-READ",
    "DK-NOTE",
@@ -849,7 +853,7 @@ export const FILES = [
   "path": "extension/lib/settings.js",
   "name": "settings.js",
   "layer": "controls",
-  "lines": 1064,
+  "lines": 1066,
   "role": "Every setting Spider has, in one place.",
   "snaps": [],
   "holds": [
@@ -1017,7 +1021,7 @@ export const FILES = [
   "path": "extension/lib/selftest.js",
   "name": "selftest.js",
   "layer": "proof",
-  "lines": 1362,
+  "lines": 1430,
   "role": "\"Prove it on this PC\".",
   "snaps": [
    "extension/lib/ai.js",
@@ -1054,7 +1058,7 @@ export const FILES = [
   "path": "extension/lib/checks.js",
   "name": "checks.js",
   "layer": "proof",
-  "lines": 100,
+  "lines": 102,
   "role": "The list of Prove it's checks, which pieces each one proves, and (6.6.1) what each check needs to run, so one piece can be proven again on its own.",
   "snaps": [],
   "holds": [
@@ -1072,7 +1076,7 @@ export const FILES = [
   "path": "extension/lib/blocks.js",
   "name": "blocks.js",
   "layer": "proof",
-  "lines": 251,
+  "lines": 260,
   "role": "MILLENNIUM: Spider's capabilities as pieces you can inspect.",
   "snaps": [],
   "holds": [
@@ -1117,12 +1121,13 @@ export const FILES = [
   "path": "extension/lib/proof-data.js",
   "name": "proof-data.js",
   "layer": "proof",
-  "lines": 1077,
+  "lines": 1145,
   "role": "Made by tools/make_lego.py from the real code.",
   "snaps": [],
   "holds": [
    "extension/lib/checklist.js",
-   "extension/lib/proof.js"
+   "extension/lib/proof.js",
+   "extension/sphere.js"
   ],
   "bricks": []
  },
@@ -1157,7 +1162,9 @@ export const FILES = [
   ],
   "holds": [
    "extension/lib/selftest.js",
-   "extension/owner-proof.js"
+   "extension/owner-proof.js",
+   "extension/panel.js",
+   "extension/sphere.js"
   ],
   "bricks": [
    "UI-PROOF"
@@ -1184,7 +1191,7 @@ export const FILES = [
   "path": "helper/selftest_fixtures.py",
   "name": "selftest_fixtures.py",
   "layer": "proof",
-  "lines": 1042,
+  "lines": 1071,
   "role": "A tiny fake internet for testing Spider 2, served on 127.0.0.1 only: - websites: a shop with a newsletter form, a store with products, a members login page, a hostile page that tries to trick and auto-approve Spider, a l",
   "snaps": [],
   "holds": [
@@ -1227,7 +1234,7 @@ export const FILES = [
   "path": "extension/lib/emblem.js",
   "name": "emblem.js",
   "layer": "look",
-  "lines": 181,
+  "lines": 197,
   "role": "Spider's living emblem: eight legs, a body in the colour of what Spider is doing, gold eyes that look where the work is.",
   "snaps": [],
   "holds": [
@@ -1284,7 +1291,7 @@ export const FILES = [
   "path": "extension/lib/web.js",
   "name": "web.js",
   "layer": "look",
-  "lines": 341,
+  "lines": 356,
   "role": "Spider's web (6.2): the site \"Read site\" reads, drawn as an orb web that grows while Spider reads it.",
   "snaps": [
    "extension/lib/web-memory.js"
@@ -1298,14 +1305,15 @@ export const FILES = [
    "AG-READERS",
    "UI-WEB",
    "UI-CHANGES",
-   "UI-FIND"
+   "UI-FIND",
+   "UI-HEALTH"
   ]
  },
  {
   "path": "extension/lib/web-draw.js",
   "name": "web-draw.js",
   "layer": "look",
-  "lines": 481,
+  "lines": 502,
   "role": "Draws Spider's web (lib/web.js) on a canvas (6.2): rings like an orb web's spiral, each link a silk thread, each page a knot in the colour of how it went, and Spider's own spider (emblem.js drawSpider) walking the thread",
   "snaps": [
    "extension/lib/emblem.js",
@@ -1319,7 +1327,8 @@ export const FILES = [
    "AG-READERS",
    "UI-WEB",
    "UI-CHANGES",
-   "UI-FIND"
+   "UI-FIND",
+   "UI-HEALTH"
   ]
  },
  {
@@ -1346,7 +1355,7 @@ export const FILES = [
   "path": "extension/panel.html",
   "name": "panel.html",
   "layer": "views",
-  "lines": 236,
+  "lines": 238,
   "role": "The page: Spider",
   "snaps": [
    "extension/panel.js"
@@ -1358,12 +1367,13 @@ export const FILES = [
   "path": "extension/panel.js",
   "name": "panel.js",
   "layer": "views",
-  "lines": 2617,
+  "lines": 2736,
   "role": "The Spider panel: where you give jobs, say yes or no, and see everything Spider does.",
   "snaps": [
    "extension/lib/ai.js",
    "extension/lib/bay.js",
    "extension/lib/brain.js",
+   "extension/lib/checklist.js",
    "extension/lib/debug.js",
    "extension/lib/desktop.js",
    "extension/lib/dom.js",
@@ -1401,6 +1411,7 @@ export const FILES = [
    "AG-RECOVER",
    "TL-GITHUB",
    "SKL-REPO",
+   "DK-INPUT",
    "SCH-RUN",
    "SCH-WATCH",
    "SCH-SITE",
@@ -1410,6 +1421,7 @@ export const FILES = [
    "RC-SCREEN",
    "REP-BUNDLE",
    "UPD-APPLY",
+   "UI-KINDS",
    "UI-NEEDS",
    "UI-AGAIN",
    "UI-SILK",
@@ -1431,7 +1443,7 @@ export const FILES = [
   "path": "extension/sphere.html",
   "name": "sphere.html",
   "layer": "views",
-  "lines": 101,
+  "lines": 109,
   "role": "The page: SPHERE - Caveman Focus",
   "snaps": [
    "extension/sphere.js"
@@ -1443,18 +1455,20 @@ export const FILES = [
   "path": "extension/sphere.js",
   "name": "sphere.js",
   "layer": "views",
-  "lines": 1132,
+  "lines": 1631,
   "role": "SPHERE: the navigable map of Caveman Focus, drawn only from Spider's real records.",
   "snaps": [
    "extension/lib/ai.js",
    "extension/lib/blocks.js",
    "extension/lib/brain.js",
+   "extension/lib/checklist.js",
    "extension/lib/emblem.js",
    "extension/lib/engine-swarm.js",
    "extension/lib/graph.js",
    "extension/lib/helper.js",
    "extension/lib/live.js",
    "extension/lib/look.js",
+   "extension/lib/proof-data.js",
    "extension/lib/records.js",
    "extension/lib/schedule.js",
    "extension/lib/settings.js",
@@ -1473,7 +1487,10 @@ export const FILES = [
    "AG-MISSION",
    "RC-REMOTE",
    "UI-SPHERE",
+   "UI-SPARKS",
+   "UI-KINDS",
    "UI-TRAIL",
+   "UI-ROUTE",
    "UI-EVIDENCE",
    "UI-DOHERE",
    "UI-WEB",
@@ -1484,7 +1501,7 @@ export const FILES = [
   "path": "extension/lib/graph.js",
   "name": "graph.js",
   "layer": "views",
-  "lines": 222,
+  "lines": 325,
   "role": "Builds SPHERE's map from Spider's real records: the silk ledger (tasks, loops, steps, sites, AIs, Python runs), the helper's scripts and runs, tool records, MILLENNIUM evidence and the live state.",
   "snaps": [
    "extension/lib/blocks.js"
@@ -1492,7 +1509,10 @@ export const FILES = [
   "holds": [
    "extension/sphere.js"
   ],
-  "bricks": []
+  "bricks": [
+   "AG-RECOVER",
+   "UI-KINDS"
+  ]
  },
  {
   "path": "extension/lib/spin.js",
@@ -1559,7 +1579,7 @@ export const FILES = [
   "path": "extension/millennium.js",
   "name": "millennium.js",
   "layer": "views",
-  "lines": 599,
+  "lines": 601,
   "role": "The capability board.",
   "snaps": [
    "extension/lib/again.js",
@@ -1647,7 +1667,7 @@ export const FILES = [
   "path": "extension/lib/lego-data.js",
   "name": "lego-data.js",
   "layer": "views",
-  "lines": 1889,
+  "lines": 1909,
   "role": "Made by tools/make_lego.py from the real code.",
   "snaps": [],
   "holds": [
@@ -1701,7 +1721,7 @@ export const FILES = [
   "path": "extension/owner-proof.js",
   "name": "owner-proof.js",
   "layer": "views",
-  "lines": 439,
+  "lines": 441,
   "role": "6.6.1 \"Proof you can hold\": the owner checklist P00-P16 filled from evidence (never typed in), every Prove it check's last proof in each environment (the HP column), and a printable HP test sheet with this build's number",
   "snaps": [
    "extension/lib/again.js",

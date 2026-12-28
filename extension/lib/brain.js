@@ -464,6 +464,40 @@ export function routeOf(a) {
   return c === 'desktop' ? 'windows' : c;
 }
 export function routeLabel(a) { const r = ROUTES[routeOf(a)]; return r ? r.word : ''; }
+// 6.6.2: which one it goes to (idea 369), shown beside "Goes to" before the step runs: the site, the window, the
+// Auto Clicker preset (live, or a dry run that moves nothing), the Python script, the skill. Never the words typed,
+// never the code. '' when there is nothing more to say (a question for you, the list of saved scripts).
+const cutTo = (s, n = 40) => { const t = String(s == null ? '' : s).replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
+export function siteOf(u) {
+  try { const x = new URL(String(u || '')); return /^https?:$/.test(x.protocol) ? x.host.replace(/^www\./, '') : (x.protocol === 'file:' ? 'a file on this PC' : ''); } catch (e) { return ''; }
+}
+export function routeTarget(action, at = {}) {
+  const a = action || {}, act = String(a.action || '');
+  const r = routeOf(act);
+  if (r === 'browser') return siteOf(act === 'goto' ? a.url : (at && at.url));
+  if (r === 'windows') {
+    if (act === 'open_app') return cutTo(a.target);
+    if (act === 'windows') return 'every open window';
+    if (act === 'desktop_click') return Number.isFinite(Number(a.x)) && Number.isFinite(Number(a.y)) && a.x !== '' && a.y !== '' ? `the screen at ${Math.round(a.x)}, ${Math.round(a.y)}` : 'the screen';
+    if (act === 'desktop_look' || act === 'desktop_read') return a.window ? cutTo(a.window) : 'the whole screen';
+    return a.window ? cutTo(a.window) : 'the front window';
+  }
+  if (r === 'clicker') {
+    if (act === 'clicker_run') return `${a.name ? cutTo(a.name, 30) : 'a preset'} · ${a.live ? 'live' : 'dry run'}`;
+    if (act === 'clicker_preset') return cutTo(a.name, 30);
+    return '';
+  }
+  if (r === 'python') return act === 'python' ? cutTo(a.script || a.name, 40) : '';
+  if (r === 'tools') return act === 'learn_skill' ? siteOf(a.url || (at && at.url)) : cutTo(a.name, 40);
+  return '';
+}
+// The chip's words: "Windows · Untitled - Notepad", or only "Browser" when the page is not a website
+export function routeWords(action, at) {
+  const r = ROUTES[routeOf(action && action.action)];
+  if (!r) return '';
+  const t = routeTarget(action, at);
+  return t ? `${r.word} · ${t}` : r.word;
+}
 
 // ---------------------------------------------------------------- what needs your OK
 const RISKY = /\b(send|submit|pay|buy|purchase|order|checkout|check out|delete|remove|erase|post|publish|share|transfer|confirm|agree|accept|sign ?up|sign ?in|log ?in|subscribe|unsubscribe|book|reserve|donate|withdraw|upload|save|apply|cancel)\b/i;

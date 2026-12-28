@@ -35,6 +35,7 @@
       <div class="kv"><b>Using</b><span id="m_cap">-</span></div>
       <div class="kv"><b>Next</b><span id="m_next">-</span></div>
       <div class="kv"><b>Goes to</b><span id="m_route">-</span></div>
+      <div class="kv"><b>Mouse &amp; keys</b><span id="m_input" title="Who has this PC's mouse and keyboard (6.6.2)">Yours</span></div>
       <div id="m_why" class="why hidden"></div>
       <div class="kv"><b>Last</b><span id="m_last">-</span></div>
       <!-- 6.0: the same as the panel's buttons; Spider's panel answers in the line below. -->
@@ -63,7 +64,14 @@
       <div id="spinbar" class="spinbar hidden"><i style="width:0%"></i></div>
       <div id="spinby" class="spinby"></div>
     </section>
-    <section class="card" id="trail"><h4>Where you have been</h4><ol id="crumbs"></ol></section>
+    <section class="card" id="trail"><h4>Where you have been</h4><ol id="crumbs"></ol><button id="tostart" class="small" type="button" disabled title="Back to where you started">↩ Back to where I started</button></section>
+    <section class="card" id="keycard" aria-label="The key: each kind of thing and each kind of connection on the sphere">
+      <h4>Key <small class="keyhint">click a kind to hide or show it</small></h4>
+      <div id="key_kinds" class="keykinds"></div>
+      <h5 class="keyh">Connections <small class="keyhint">click a line on the sphere: why they are linked</small></h5>
+      <div id="key_rels" class="keyrels"></div>
+      <p class="keyhint keymoves" id="key_moves">A spark on a line is one of Spider's moves as it happens, in its colour on Spider at work; the lines it used keep the colour for a moment (with Calm, nothing travels: they just light up). A grey bubble with a knot is a task cut off when Spider closed: the knot is where to carry on.</p>
+    </section>
   </aside>
 
   <main class="center">

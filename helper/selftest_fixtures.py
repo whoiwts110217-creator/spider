@@ -484,6 +484,10 @@ function plan(q) {
     if (/csv-count/.test(q) && /THINGS SPIDER ALREADY KNOWS/.test(q)) return J({action: 'done', summary: 'Spider offered the known tool csv-count'});
     return J({action: 'done', summary: 'no known tools were offered'});
   }
+  if (/keys test/i.test(t)) {             // 6.6.2: a step that types into a window (the mouse and keyboard, one at a time)
+    if (last) return J({action: 'done', summary: 'keys: ' + last.slice(0, 80)});
+    return J({action: 'desktop_type', window: 'Lab Notepad', text: 'typed by the lab', why: 'type the note'});
+  }
   if (/desk test/i.test(t)) {
     if (/^Windows on this PC/.test(last) || /^FAILED/.test(last)) return J({action: 'done', summary: 'desktop: ' + last.slice(0, 60)});
     return J({action: 'windows', why: 'see what is open'});
@@ -631,6 +635,29 @@ def _garden_site():
 
 
 SITE.update(_garden_site())
+
+
+# 6.6.2: a small sample site for site health (Read site's "Site health"): one page answers slowly (/clinic/repairs,
+# about 1.5 s), one has no title, the start page links to one that is missing (404) and to one robots.txt refuses
+# (never read, so never called broken). Made up for the lab.
+def _clinic_site():
+    words = ("The Corner Bike Clinic fixes flat tyres, squeaky brakes and loose chains while you wait. "
+             "Bring your bike on a weekday morning and leave with it rolling smoothly again. ")
+    def page(title, links, head=True):
+        items = "".join("<li><a href='%s'>%s</a></li>" % (h, t) for h, t in links)
+        return ("<html><head>%s</head><body><h1>%s</h1><p>%s</p><ul>%s</ul></body></html>"
+                % ("<title>%s</title>" % title if head else "", title, words * 4, items))
+    return {
+        "/clinic/": page("Corner Bike Clinic", [("/clinic/hours", "Opening hours"), ("/clinic/prices", "Prices"),
+                                                ("/clinic/repairs", "Repairs"), ("/clinic/old-offer", "Summer offer"),
+                                                ("/private/clinic-notes", "Staff notes")]),
+        "/clinic/hours": page("Opening hours", [("/clinic/", "Home")]),
+        "/clinic/prices": page("Prices", [("/clinic/", "Home")], head=False),
+        "/clinic/repairs": page("Repairs", [("/clinic/", "Home"), ("/clinic/hours", "Opening hours")]),
+    }
+
+
+SITE.update(_clinic_site())
 
 
 # 6.3: the garden site as it is after a change (/garden/flip?v=1; v=0 puts it back): the start page links to
@@ -903,6 +930,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             STATE[u.path[8:].replace("-", "_")] = not STATE.get(u.path[8:].replace("-", "_"))
             self.send_response(200); self.end_headers(); self.wfile.write(b"ok")
             return
+        if u.path == "/clinic/repairs":     # 6.6.2: the sample site's slow page (site health)
+            time.sleep(1.5)
         if u.path == "/slowapi":            # a server that takes its time (the quick page check waits for it)
             time.sleep(min(10.0, int(qs.get("ms", ["1000"])[0]) / 1000.0))
             self.send_response(200); self.send_header("Content-Type", "application/json"); self.send_header("Cache-Control", "no-store")

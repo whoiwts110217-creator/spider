@@ -543,7 +543,9 @@ $('#prove').onclick = () => {
   setTimeout(() => { stopListening(); if (!heard) alert('Open the Spider panel first (click the Spider icon), then click "Prove it on this PC" there.'); }, 1500);
 };
 addEventListener('resize', () => requestAnimationFrame(drawLinks));
+const PAGE_ID = Math.random().toString(36).slice(2, 8);             // 6.6.2: this MILLENNIUM page, for the Debug page's health list
 listen((m) => {
+  if (m.type === 'who?') { emit('here', { n: m.n, page: 'millennium', id: PAGE_ID }); return; }     // 6.6.2: one health list
   if (m.type === 'prove') { onProve(m); return; }
   if (m.type === 'record' && ['evidence', 'aichecks'].includes(m.kind)) load();
   if (m.type === 'state' && m.live && emblem) emblem.set(m.live.state);    // the emblem shows what Spider is doing now

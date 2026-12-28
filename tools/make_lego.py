@@ -547,12 +547,19 @@ def idea_state(tail):
 
 
 def owner_items():
-    """{IDEAS: {n: idea}, OWNER: {P00: [n, ...]}, HPRUNS: [n, ...], SOURCES: {code: document}, TOTALS: {state: count}}"""
+    """{IDEAS: {n: idea}, OWNER: {P00: [n, ...]}, HPRUNS: [n, ...], SOURCES: {code: document}, TOTALS: {state: count},
+    DOCIDEAS: {code: {state: count}}}"""
     text = read(IDEAS_MD)
     table = text.split("| Code | Document |", 1)[1].split("\n\n", 1)[0]
     sources = dict(re.findall(r"^\| ([^|]+?) \| ([^|]+?) \|$", table, re.M))
     now = json.loads(read("extension/manifest.json"))["version"]
     ideas, owner, runs, totals, section = {}, {}, [], {}, ""
+    # 6.6.2: each document's ideas by state, over every idea (SPHERE draws the documents); a source that is one of
+    # Spider's own releases ("6.4", "Rev L", "6.5 plan (earlier)") is the "6.x, Rev L" document
+    codes = sorted(sources, key=len, reverse=True)
+    pats = {c: re.compile(r"(?:^|[\s,(])" + re.escape(c) + r"(?=$|[\s,);\u00a7])") for c in codes}
+    own = next((c for c in codes if c.startswith("6.x")), "")
+    docs = {c: {} for c in sources}
     for line in text.split("\n"):
         if line.startswith("## "):
             section = line[3:]
@@ -563,6 +570,10 @@ def owner_items():
         n, words, src, tail = int(m.group(1)), m.group(2), m.group(3), m.group(4).strip()
         state, ver = idea_state(tail)
         totals[state] = totals.get(state, 0) + 1
+        hit = [c for c in codes if pats[c].search(src)] or ([own] if own and re.match(r"^(?:\d+\.\d|Rev L)", src) else [])
+        assert hit, "an idea whose source names none of the documents: %d %s" % (n, src)
+        for c in hit:
+            docs[c][state] = docs[c].get(state, 0) + 1
         idea = {"n": n, "t": words, "src": src, "s": state, "v": ver, "at": tail}
         if state == "partial":   # 6.6.1: "v" is when part of it came (if written); "r" when the rest is planned (its last 🔜)
             rest = re.findall(r"🔜\s*(\d+\.[\dx]+(?:\.\d+)?)", tail)
@@ -576,7 +587,8 @@ def owner_items():
             ideas[n] = idea
     assert sorted(owner) == ["P%02d" % i for i in range(17)], "every owner requirement P00-P16 has ideas: %s" % sorted(owner)
     assert runs, "IDEAS.md has its HP acceptance runs (section Z)"
-    return dict(IDEAS=ideas, OWNER=owner, HPRUNS=runs, SOURCES=sources, TOTALS=dict(sorted(totals.items())))
+    return dict(IDEAS=ideas, OWNER=owner, HPRUNS=runs, SOURCES=sources, TOTALS=dict(sorted(totals.items())),
+                DOCIDEAS={c: dict(sorted(v.items())) for c, v in docs.items()})
 
 
 def proof_js(pd):
@@ -618,6 +630,8 @@ def proof_js(pd):
         L.append(" %s: %s," % (json.dumps(k), json.dumps(v, ensure_ascii=False)))
     L.append("};")
     L.append("export const TOTALS = %s;" % one(ow["TOTALS"]))
+    L.append("// 6.6.2: each document's ideas by state, over all of IDEAS.md (SPHERE's documents)")
+    L.append("export const DOCIDEAS = %s;" % one(ow["DOCIDEAS"]))
     return "\n".join(L) + "\n"
 
 

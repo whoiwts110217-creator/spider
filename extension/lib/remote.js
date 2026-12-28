@@ -25,8 +25,8 @@ export const COMMANDS = [
   { cmd: 'help', cls: 'watch', words: ['help', 'commands', 'h'], use: 'help', says: 'this list' },
   { cmd: 'status', cls: 'watch', words: ['status', 'state', '?', 'where', 'what'], use: 'status', says: 'what Spider is doing now' },
   { cmd: 'stop', cls: 'brake', words: ['stop', 'halt', 'abort', 'cancel', 'kill', 'enough'], arg: 'number', use: 'stop', says: 'stops everything (every swarm worker too); "stop 2" stops only task #2 of a swarm (6.6)' },
-  { cmd: 'pause', cls: 'brake', words: ['pause', 'hold'], use: 'pause', says: 'pauses at the next safe point' },
-  { cmd: 'resume', cls: 'control', words: ['resume', 'continue', 'unpause'], use: 'resume', says: 'carries on after a pause' },
+  { cmd: 'pause', cls: 'brake', words: ['pause', 'hold'], arg: 'number', use: 'pause', says: 'pauses at the next safe point; "pause 2" pauses only task #2 of a swarm (6.6.2)' },
+  { cmd: 'resume', cls: 'control', words: ['resume', 'continue', 'unpause'], arg: 'number', use: 'resume', says: 'carries on after a pause; "resume 2" carries on only task #2 of a swarm (6.6.2)' },
   { cmd: 'allow', cls: 'answer', words: ['allow', 'yes', 'ok', 'okay', 'approve', 'y'], use: 'allow', says: 'Allow (or Run) on the card that waits' },
   { cmd: 'skip', cls: 'answer', words: ['skip', 'no', 'deny', 'n'], use: 'skip', says: 'Skip (or Cancel) on the card that waits' },
   { cmd: 'pick', cls: 'answer', words: ['pick', 'choose', 'option'], arg: true, use: 'pick 2', says: 'the 2nd button on a card with choices' },
@@ -149,7 +149,8 @@ export function statusText(snap = {}, opts = {}) {
     out.push(`A card waits for you: ${what}${details && c.title ? ' - ' + clean(c.title, 140) : ''}`);
     if (details && c.type === 'choice' && Array.isArray(c.buttons) && c.buttons.length) out.push('Choices: ' + c.buttons.map((b, i) => `${i + 1} ${clean(b, 30)}`).join(', '));
   }
-  if (snap.swarm && snap.swarm.total) out.push(`Swarm: ${snap.swarm.working} working, ${snap.swarm.waiting} waiting for you, ${snap.swarm.done} of ${snap.swarm.total} finished`);
+  if (snap.swarm && snap.swarm.total) out.push(`Swarm: ${snap.swarm.working} working, ${snap.swarm.paused ? `${snap.swarm.paused} paused on ${snap.swarm.paused === 1 ? 'its' : 'their'} own, ` : ''}${snap.swarm.waiting} waiting for you, ${snap.swarm.done} of ${snap.swarm.total} finished`);
+  if (snap.input) out.push(String(snap.input).replace(/\.$/, ''));          // 6.6.2: who has the mouse and keyboard
   if (details && snap.busy && snap.task) out.push('Task: ' + clean(snap.task, 160));
   if (opts.brain && snap.brain) out.push('Brain: ' + clean(snap.brain, 40));
   return out.join('. ') + '.';

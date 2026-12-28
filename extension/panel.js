@@ -32,6 +32,8 @@ import { MovesView, showMoves, movesLegend, showLight } from './lib/moves-draw.j
 import { knotWords, hostOf } from './lib/web.js';
 import * as WM from './lib/web-memory.js';
 import * as WHO from './lib/whoami.js';
+import * as KD from './lib/kinds.js';
+import { inputLock, inputWords, inputChip } from './lib/input.js';
 
 const $ = (s) => document.querySelector(s);
 // Every setting, its safe default and its words live in lib/settings.js (the
@@ -185,7 +187,7 @@ function clearWaiting() {
 // Show a card and wait for one of its buttons. stopValue is what STOP returns.
 // auto = seconds: count down, then answer autoValue by itself (your toggle).
 // "Wait" (or turning the toggle off) pauses the countdown for this card.
-function card({ type, head, title, text, lines, risky, buttons, input, stopValue, auto, autoValue, onPause, note, code, route }) {
+function card({ type, head, title, text, lines, risky, buttons, input, stopValue, auto, autoValue, onPause, note, code, route, to }) {
   clearWaiting();
   const w = $('#waiting');
   w.className = risky ? 'risky' : '';
@@ -196,6 +198,7 @@ function card({ type, head, title, text, lines, risky, buttons, input, stopValue
     const r = add('wroute', 'Goes to ');
     const chip = document.createElement('span'); chip.className = 'route ' + route; chip.textContent = rt.word;
     r.append(chip, document.createTextNode(' ' + rt.means));
+    if (to) { const t = document.createElement('b'); t.className = 'wto'; t.textContent = to; r.append(document.createTextNode(': '), t); }   // 6.6.2: which one
   }
   if (title) add('wt', title);
   if (text) add('ww', text);
@@ -324,7 +327,7 @@ const ui = {
   clearWaiting,
   cancelWaiting() { if (pending) { const p = pending; clearWaiting(); p.resolve(p.stopValue); } },
   pauseAuto() { if (pending && pending.pause) pending.pause(); },
-  approve({ title, why, risky, canTrust, auto, onPause, code, rule, route }) {
+  approve({ title, why, risky, canTrust, auto, onPause, code, rule, route, to }) {
     const buttons = [{ label: 'Allow', value: 'allow', kind: 'go' }];
     if (canTrust) buttons.push({ label: 'Allow + trust this task', value: 'trust', kind: 'trust' });
     buttons.push({ label: 'Skip', value: 'skip' }, { label: 'Stop', value: 'stop', kind: 'stop' });
@@ -333,7 +336,7 @@ const ui = {
     const ruleNote = d ? `Asking because of your setting "${d.label}": ${SET.show(rule, settings[rule])}.` : '';
     const autoNote = risky && settings.autoAllow && !auto ? 'Risky steps always wait for your click, even with auto-allow on.' : '';
     return card({ type: 'approve', head: risky ? 'Spider wants to do this - check carefully:' : 'Spider wants to:', title,
-      text: why ? 'Why: ' + why : '', risky, buttons, stopValue: 'stop', auto, autoValue: 'auto', onPause, code, route,
+      text: why ? 'Why: ' + why : '', risky, buttons, stopValue: 'stop', auto, autoValue: 'auto', onPause, code, route, to,
       note: [autoNote, settings.practiceMode ? 'Practice mode is on: even if you allow it, this step is not done for real.' : '', ruleNote].filter(Boolean).join(' ') });
   },
   ask(question) {
@@ -371,16 +374,17 @@ const ui = {
     // Where the next step goes, shown before it runs.
     const rt = live.next && live.route && B.ROUTES[live.route];
     const route = $('#m_route');
+    const to = rt && live.to ? String(live.to) : '';            // 6.6.2: which one (the site, the window, the preset)
     route.className = rt ? 'route ' + live.route : 'route hidden';
-    route.textContent = rt ? rt.word : '';
-    route.title = rt ? 'The next step goes to ' + rt.means : '';
+    route.replaceChildren(...(rt ? [rt.word] : []), ...(to ? [Object.assign(document.createElement('span'), { className: 'rto', textContent: ' · ' + to })] : []));
+    route.title = rt ? 'The next step goes to ' + rt.means + (to ? ': ' + to : '') : '';
     // Why Spider is waiting, in words: the setting that made it ask.
     const why = live.state === 'waiting' ? whyWaiting(live) : '';
     $('#m_why').classList.toggle('hidden', !why);
     $('#m_why').textContent = why;
     trackSteps(live);
     state.mission = { tid: live.tid, state: live.state, cap: live.cap, goal: live.task, next: live.next || '', last: live.last || '',
-      route: rt ? live.route : '', why, steps: steps.list.map((x) => ({ n: x.n, text: x.text, route: x.route, st: x.st })) };
+      route: rt ? live.route : '', to, why, steps: steps.list.map((x) => ({ n: x.n, text: x.text, route: x.route, st: x.st })) };
   },
   // Every change of what Spider does goes to the live feed (6.1, lib/live.js: your phone, when you ask for it).
   feed(live, patch) { if (liveFeed) liveFeed.see(live, patch); },
@@ -416,6 +420,15 @@ const ui = {
         x.setAttribute('aria-label', x.title);
         x.dataset.n = String(r.n);
         x.onclick = (ev) => { ev.stopPropagation(); x.disabled = true; engine.stopOne(r.n, 'you'); };
+        // 6.6.2: pause only this task (it holds at its next safe point), or carry it on; the others carry on
+        if (!queued && r.tid) {
+          const p = el('button', 'swpause', r.held ? '▶' : '⏸');
+          p.title = r.held ? `Carry on #${r.n} (paused on its own)` : `Pause only #${r.n}; the other tasks carry on`;
+          p.setAttribute('aria-label', p.title);
+          p.dataset.n = String(r.n);
+          p.onclick = (ev) => { ev.stopPropagation(); p.disabled = true; if (r.held) engine.resumeOne(r.n, 'you'); else engine.pauseOne(r.n, 'you'); };
+          li.append(p);
+        }
         li.append(x);
       }
       if (r.win != null || r.tab != null) {
@@ -428,9 +441,10 @@ const ui = {
       return li;
     }));
   },
-  result({ title, text, report, file, guess, changes }) {
+  result({ title, text, report, file, guess, changes, health }) {
     state.result = { title, text, report: report || null, file: file ? file.name : null, guess: guess ? { id: guess.id, sure: guess.sure, said: null } : null,
-      changes: changes || null };                                   // (6.3: Read site's "what changed since the last read")
+      changes: changes || null,                                     // (6.3: Read site's "what changed since the last read")
+      health: health || null };                                     // (6.6.2: Read site's "Site health": counts)
     const r = $('#result');
     r.className = /problem|stopped|could not/i.test(title) ? 'bad' : '';
     r.replaceChildren();
@@ -508,7 +522,8 @@ function webEvent(ev) {
   const W = webView.web;
   $('#web_sum').textContent = W.summary() + (W.status ? ` · ${W.status === 'DONE' ? 'finished' : W.status.toLowerCase()}` : '');
   showChanges($('#web_chg'), W);                                         // 6.3: what changed since the last read
-  state.web = { host: W.host, status: W.status, counts: W.counts(), summary: W.summary(), since: W.since, changes: W.changeCounts(), changeLine: W.changeLine(), readers: W.readers || 1 };
+  state.web = { host: W.host, status: W.status, counts: W.counts(), summary: W.summary(), since: W.since, changes: W.changeCounts(), changeLine: W.changeLine(), readers: W.readers || 1,
+    slow: W.slowPages().length };                                     // (6.6.2: site health: pages drawn with the slow clock)
   webSeq++;
   R.emit('web', { ev, seq: webSeq });
   if (ev.op === 'start' || ev.op === 'end') debug('web', ev.op, { host: W.host, counts: W.counts() }, 2);
@@ -548,7 +563,10 @@ function movesBoard() {
   if (movesView) return movesView;
   const cv = $('#mv_canvas');
   if (!cv) return null;
-  movesView = new MovesView(cv, { log: movesLog, calm: webCalm, onPick: (s) => { movesPick = s; movesInfo(); } });
+  movesView = new MovesView(cv, { log: movesLog, calm: webCalm, onPick: (s) => {
+    if (s === 'knot') { movesPick = null; movesInfo(); resume(); return; }          // 6.6.2: the Resume knot is Resume it
+    movesPick = s; movesInfo();
+  } });
   movesView.onFilm = () => { movesWords(); movesTicker(); };       // 6.5.1: the film of the last task
   movesLegend($('#mv_key'));
   return movesView;
@@ -610,7 +628,41 @@ function movesTick() {
 }
 // The moves so far, to every SPHERE (it asked, or this panel has just opened and a cut-off task's moves are history).
 function movesSend() {
-  R.emit('moves', { list: movesLog.snapshot(80), total: movesLog.total, known: Object.fromEntries(movesLog.known), quiet: Number(settings.movesQuietSec) || 20, told: movesLog.told, on: movesOn() });
+  R.emit('moves', { list: movesLog.snapshot(80), total: movesLog.total, known: Object.fromEntries(movesLog.known), quiet: Number(settings.movesQuietSec) || 20, told: movesLog.told, on: movesOn(),
+    cut: movesLog.cut });                                    // 6.6.2: a cut-off task offered again (grey, with its Resume knot)
+}
+// 6.6.2: who has this PC's mouse and keyboard, at every moment (lib/input.js; ideas 55, 56, 96, 515): the chip in the
+// task card ("Yours", or "Spider #2"), a line while Spider has them or a step waits for them, SPHERE's card and
+// "status" from afar. The line counts the seconds only while Spider has them.
+let inputTick = 0, labInput = null;
+function showInput(s = inputLock.state()) {
+  state.input = { holder: s.holder ? { who: s.holder.who, what: s.holder.what } : null, waiting: s.waiting.map((q) => q.who),
+    history: s.history.slice(-10).map((h) => ({ who: h.who, what: h.what, how: h.how, took: h.took, gave: h.gave })) };
+  const chip = $('#m_input'), line = $('#m_inputline');
+  if (chip) {
+    chip.textContent = '⌨ ' + inputChip(s);
+    chip.className = 'inchip' + (s.holder ? ' held' : '');
+    chip.title = inputWords(s);
+  }
+  if (line) {
+    line.classList.toggle('hidden', !s.holder && !s.waiting.length);
+    line.textContent = s.holder || s.waiting.length ? inputWords(s) : '';
+  }
+  if (s.holder && !inputTick) inputTick = setInterval(() => showInput(), 1000);
+  if (!s.holder && inputTick) { clearInterval(inputTick); inputTick = 0; }
+  R.emit('input', { held: !!s.holder, chip: inputChip(s), words: inputWords(s) });
+}
+inputLock.on((s) => showInput(s));
+showInput();
+
+// 6.6.2: the cut-off task on Spider at work (idea 321): its moves grey, the Resume knot where it stopped (clicked:
+// Resume it). SPHERE draws it too. It goes when you resume or dismiss it, or another task starts.
+function cutShow(cur) {
+  movesLog.setCut(cur || null);
+  const v = movesBoard();
+  if (v && !v.film) v.draw();
+  movesWords();
+  movesSend();
 }
 function movesBeat() {
   movesBeatAt = Date.now();
@@ -918,6 +970,21 @@ async function openSettingsPage(hash = '') {
   return openOwnPage('settings.html' + hash);
 }
 // 6.6: what needs work on this PC, in one line, and MILLENNIUM filtered to it (each piece with its next repair)
+// 6.6.2: the names SPHERE draws that a sentence can ask about (the big lists load only when a sentence asks)
+async function sphereNames() {
+  const names = ['Spider', 'Caveman Focus', settings.project || '', 'Browser', 'Python', 'Desktop', 'AI brains', 'Boba', 'Tools', 'Skills', 'Schedules', 'MILLENNIUM', 'Silk ledger'];
+  try {
+    const [os, cl] = await Promise.all([import('./lib/one-spider.js'), import('./lib/checklist.js')]);
+    names.push(...os.PARTS.map((p) => p.word));
+    for (const q of cl.REQS) names.push(q.id, q.title);
+    names.push(...Object.keys(cl.SOURCES || {}));
+  } catch (e) { debugError('panel', e, { part: 'sphere names' }); }
+  try { names.push(...Object.values(await R.loadTools()).map((t) => t.name)); } catch (e) { /* no tools yet */ }
+  try { names.push(...Object.values(await SK.loadSkills()).map((k) => k.name)); } catch (e) { /* no skills yet */ }
+  try { names.push(...(await SC.loadSchedules()).map((x) => x.name)); } catch (e) { /* no schedules yet */ }
+  return names.filter(Boolean);
+}
+
 async function needsWorkAnswer() {
   const envs = await ST.environments();
   let mine = '';
@@ -1153,6 +1220,17 @@ async function go(opts = {}) {
   if (engine.busy || engine.looping || selftesting) return;
   // 6.6: "Spider, which parts of you aren't working?" is about Spider itself: answered here, never sent as a task
   if (!from && ST.isNeedsWorkAsk(text)) { await needsWorkAnswer(); return; }
+  // 6.6.2: "Show me everything connected to Caveman Focus" is about SPHERE's map: it opens SPHERE on that thing. Only
+  // for a name SPHERE has (a project, a part of Spider or of Caveman Focus, a requirement, a document, a tool...);
+  // anything else is a task as before
+  if (!from && (mode === 'do' || mode === 'ask') && KD.looksConnected(text)) {
+    const name = KD.connectedAsk(text, await sphereNames());
+    if (name) {
+      openView('sphere.html#focus=' + encodeURIComponent(name));
+      log('◎', `SPHERE opens on ${name}: everything connected to it is bright, the rest fades back. Click a line between two things to see why they are linked.`);
+      return;
+    }
+  }
   if (!silk.writable()) { showSilk(); return; }
   if (silk.broken) log('⚠', 'The silk ledger was changed by someone: Spider keeps working because of your setting (Settings, Protections). ' + silk.broken);
   $('#result').className = 'hidden';
@@ -1330,6 +1408,7 @@ async function offerResume(cut) {
     (cur.source ? ` (from ${cur.source}${cur.loop ? ' loop ' + cur.loop : ''})` : '');
   $('#resume').classList.remove('hidden');
   state.resume = { tid: cur.tid, task: cur.task };
+  cutShow(cur);
 }
 
 async function resume() {
@@ -1338,7 +1417,9 @@ async function resume() {
   state.resume = null;
   const cur = await R.loadCurrent();
   $('#resume').classList.add('hidden');
-  if (cur?.tid !== offered || engine.busy || engine.looping) return;
+  cutShow(null);
+  if (cur?.tid !== offered) { log('ℹ', `${offered} can no longer be resumed: ${cur ? `another task (${cur.tid}) was saved since` : 'it is no longer saved'}.`); return; }
+  if (engine.busy || engine.looping) return;
   let tab = null;
   if (cur.url && workable(cur.url)) tab = await chrome.tabs.create({ url: cur.url, active: true });
   else tab = await workTab(cur.task);
@@ -1772,7 +1853,8 @@ function snapshot() {
     brains: { brain: settings.brain, brainLabel: engine ? engine.label(settings.brain) : settings.brain, judge: settings.judge || '',
       judgeLabel: settings.judge ? (engine ? engine.label(settings.judge) : settings.judge) : '', pre: settings.preBrain !== false },
     swarm: state.swarm && state.swarm.length ? Object.assign(swarmCounts(state.swarm),
-      { rows: state.swarm.map((r) => ({ n: r.n, state: r.state, tid: r.tid || '', step: r.step || 0, status: r.status || '', cap: String(r.cap || '').slice(0, 80) })) }) : null,
+      { rows: state.swarm.map((r) => ({ n: r.n, state: r.state, tid: r.tid || '', step: r.step || 0, status: r.status || '', cap: String(r.cap || '').slice(0, 80), held: !!r.held })) }) : null,
+    input: state.input || null,                                // 6.6.2: who has the mouse and keyboard (never what is typed)
     remote: remote ? Object.assign({}, remote.info, { holder: remoteHolder, locked: pinLocked(), lockedMins: pinLocked() ? Math.ceil((pinLockUntil - Date.now()) / 60000) : 0 }) : null,
     live: liveFeed ? liveFeed.state() : null,                  // 6.1: the live feed to your phone
     wall: { on: settings.liveWall !== false, every: Number(settings.liveWallEvery) || 3, running: !!wall.timer || wall.busy,
@@ -1951,7 +2033,7 @@ const pinMisses = [];          // when wrong PINs came
 let pinLockUntil = 0;
 const CHANNEL_ICON = { phone: '📱', sphere: '🌐', page: '🕸' };
 
-function remoteSnapshot() {
+function remoteSnapshot(details = false) {
   const live = (engine && engine.live) || {};
   const busy = !!(engine && (engine.busy || engine.looping));
   const w = state.waiting;
@@ -1964,6 +2046,7 @@ function remoteSnapshot() {
     swarm: busy && rows.length ? swarmCounts(rows) : null,
     brain: engine ? engine.label(settings.brain) : String(settings.brain || ''),
     last: !busy && end && end.tid ? `${end.tid} ${end.status}` : '',
+    input: inputLock.holder ? inputWords(inputLock.state(), { details }) : '',     // 6.6.2: only while Spider has them (the window only with details)
   };
 }
 
@@ -2060,12 +2143,29 @@ function remoteDetails(channel) {
   return channel === 'sphere' && settings.sphereSiteDetails === true;
 }
 
+// 6.6.2: "pause 2" and "resume 2" from afar: one task of a swarm, the others carry on (pause alone pauses them all)
+function swarmHold(want, n, where) {
+  const rows = engine.swarmRows || [];
+  const row = rows.find((r) => r.n === n);
+  if (!row) return `The swarm has no task #${n} (it has ${rows.length}); nothing changed (${want} alone ${want === 'pause' ? 'pauses' : 'carries on'} them all).`;
+  if (row.status || row.byYou) return `Task #${n} of the swarm has already ${row.byYou ? 'been stopped' : 'finished'}; nothing changed.`;
+  if (want === 'pause') {
+    if (row.held) return `Task #${n} of the swarm is already paused on its own ("resume ${n}" carries it on).`;
+    if (engine.pauseOne(n, where)) return `Pausing only task #${n} of the swarm at its next safe point; the other tasks carry on ("resume ${n}" carries it on).`;
+    return row.state === 'queued' ? `Task #${n} of the swarm has not started yet, so there is nothing to pause ("stop ${n}" skips it).` : `Task #${n} of the swarm could not be paused just now; nothing changed.`;
+  }
+  if (!row.held) return `Task #${n} of the swarm is not paused on its own; nothing changed${engine.paused ? ' ("resume" carries on the whole swarm)' : ''}.`;
+  const swarmPaused = !!engine.paused;
+  if (engine.resumeOne(n, where)) return swarmPaused ? `Task #${n} is no longer paused on its own, but the whole swarm is paused ("resume" carries them all on).` : `Carrying on task #${n} of the swarm.`;
+  return `Task #${n} of the swarm could not be carried on just now; nothing changed.`;
+}
+
 async function doRemote(c, channel) {
   const details = remoteDetails(channel);
   const where = RM.CHANNELS[channel] || channel;
   switch (c.cmd) {
     case 'help': return RM.helpText(settings, channel);
-    case 'status': return RM.statusText(remoteSnapshot(), { details, brain: channel !== 'sphere' || details });
+    case 'status': return RM.statusText(remoteSnapshot(details), { details, brain: channel !== 'sphere' || details });
     case 'stop': {
       const n = Number(c.arg || 0);                      // 6.6: "stop 2" stops only task #2 of a swarm
       if (n && engine.swarmOn && engine.swarmOn()) {
@@ -2079,19 +2179,25 @@ async function doRemote(c, channel) {
       stopAll(where);
       return was ? 'Stopping everything Spider was doing.' : 'Spider was not doing anything.';
     }
-    case 'pause':
+    case 'pause': {
+      const n = Number(c.arg || 0);                      // 6.6.2: "pause 2" pauses only task #2 of a swarm
+      if (n && engine.swarmOn && engine.swarmOn()) return swarmHold('pause', n, where);
       if (await pauseOrResume(where, 'pause')) return 'Pausing at the next safe point (resume carries on, stop still stops).';
       return engine.paused ? 'Spider is already paused.' : 'Nothing to pause: Spider is idle.';
-    case 'resume':
+    }
+    case 'resume': {
+      const n = Number(c.arg || 0);                      // 6.6.2: "resume 2" carries on only task #2 of a swarm
+      if (n && engine.swarmOn && engine.swarmOn()) return swarmHold('resume', n, where);
       if (await pauseOrResume(where, 'resume')) return 'Carrying on.';
       return 'Nothing to resume: Spider is not paused.';
+    }
     case 'allow': case 'skip': case 'pick': case 'answer': return answerFromAfar(c.cmd, c.arg, details);
     case 'do': case 'swarm': return remoteStart(c.cmd, c.arg, channel, details);
     case 'read': return remoteStart('crawl', c.arg, channel, details);           // 6.5.4: Read site from afar (and Look for)
     case 'brain': return c.arg ? remoteBrain(c.arg, channel) : brainWords();
     case 'live': {                                   // 6.1: the live feed (lib/live.js)
       const said = liveFeed.start();
-      return engine.busy || engine.looping ? `${said} Now: ${RM.statusText(remoteSnapshot(), { details })}` : said;
+      return engine.busy || engine.looping ? `${said} Now: ${RM.statusText(remoteSnapshot(details), { details })}` : said;
     }
     case 'quiet': return liveFeed.quiet();
     case 'screen': return remoteScreen(c.arg, details);
@@ -2430,8 +2536,15 @@ async function main() {
     else if (m.cmd === 'prefill') { R.emit('ack', { cmd: 'prefill' }); prefillFrom('SPHERE', m.mode, m.text); }
     else if (m.cmd === 'open') { R.emit('ack', { cmd: 'open' }); openSheet(m.sheet, m.find); }
     else if (m.cmd === 'checkais') { R.emit('ack', { cmd: 'checkais' }); $('#checkais').click(); }
+    else if (m.cmd === 'resume-show') {                       // 6.6.2: SPHERE's cut-off task: the panel shows its offer (you click Resume it here)
+      const on = !!state.resume && (!m.tid || state.resume.tid === m.tid) && !$('#resume').classList.contains('hidden');
+      R.emit('ack', { cmd: 'resume-show', said: on ? `The Spider panel shows the offer: click "Resume it" there (or the knot on Spider at work).`
+        : `The Spider panel has no offer for ${m.tid || 'it'} now: it was resumed or dismissed, or another task started since.` });
+      if (on) { const b = $('#resume'); b.scrollIntoView({ block: 'nearest' }); b.classList.remove('flash'); void b.offsetWidth; b.classList.add('flash'); }
+    }
     else if (m.cmd === 'web-sync') R.emit('web', webSnapshot());          // SPHERE joined late: the web so far
     else if (m.cmd === 'moves-sync') movesSend();            // 6.5: SPHERE joined late: the moves so far
+    else if (m.cmd === 'input-sync') showInput();            // 6.6.2: SPHERE joined late: who has the mouse and keyboard
   });
   $('#proveit').addEventListener('click', () => proveIt());
   // 6.5.1: the film of the last task (Spider at work): play it again, or stop it
@@ -2442,7 +2555,7 @@ async function main() {
     movesWords(); movesTicker();
   });
   $('#resumego').addEventListener('click', resume);
-  $('#resumeno').addEventListener('click', async () => { $('#resume').classList.add('hidden'); const id = state.resume?.tid; state.resume = null; if (id) await R.clearCurrent(id); });
+  $('#resumeno').addEventListener('click', async () => { $('#resume').classList.add('hidden'); const id = state.resume?.tid; state.resume = null; cutShow(null); if (id) await R.clearCurrent(id); });
   $('#helperbtn').addEventListener('click', () => { showHelper(); $('#helperbox').classList.remove('hidden'); });
   $('#closehelper').addEventListener('click', () => $('#helperbox').classList.add('hidden'));
   $('#helperretry').addEventListener('click', async () => { $('#helpertxt').textContent = 'Checking...'; await helper.connect(); showHelper(); });
@@ -2560,6 +2673,12 @@ window.spider = {
   remote: () => (remote ? Object.assign(JSON.parse(JSON.stringify(remote.info)), { holder: remoteHolder, locked: pinLocked() }) : null),
   remoteCommand: (text, channel = 'phone') => runRemote(String(text), channel),
   whoAmI: (o) => whoAmI(o || {}),                                     // 6.6: Who am I
+  // 6.6.2: the lab holds the mouse and keyboard the way a slow typing step would (the lab is not Windows: it cannot type)
+  inputHold: async (who) => {
+    if (labInput) { labInput(); labInput = null; }
+    if (who) labInput = await inputLock.take(String(who), 'holding them for a lab test');
+    return !!labInput;
+  },
   pageSpiders: () => crawlPorts.size,
   web: () => (webView ? webView.state() : null),          // Spider's web (6.2)
   moves: () => movesState(),                               // Spider at work (6.5)

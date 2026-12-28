@@ -391,8 +391,10 @@ $('#printlist').onclick = () => { document.body.dataset.print = 'list'; window.p
 addEventListener('afterprint', () => { delete document.body.dataset.print; });
 $('#clearsheet').onclick = async () => { draft = {}; await put(SHEET_KEY, draft); drawSheet(); $('#sheetsaved').textContent = 'Cleared.'; };
 
+const PAGE_ID = Math.random().toString(36).slice(2, 8);             // 6.6.2: this Proof page, for the Debug page's health list
 listen((m) => {
   if (!m) return;
+  if (m.type === 'who?') { emit('here', { n: m.n, page: 'proof', id: PAGE_ID }); return; }          // 6.6.2: one health list
   if (m.type === 'record' && ['evidence', 'aichecks'].includes(m.kind)) load();
   if (m.type === 'prove') {
     const was = !!proving;

@@ -34,6 +34,7 @@ import { debug } from './debug.js';
 import { makeMove, stationOfRoute } from './moves.js';
 import { sawWords, sawBrief } from './saw.js';
 import { CHANNELS as FROM_AFAR } from './remote.js';
+import { inputLock, takesInput, inputWhat } from './input.js';
 
 const MODE_WORD = { ask: 'Question', research: 'Research', crawl: 'Read site', do: 'Task' };   // (6.5: the start and end moves)
 
@@ -150,7 +151,7 @@ export class Engine {
   resumeTask() {
     if (!this.paused) return false;
     this.paused = false;
-    for (const w of this.workers || []) w.resumeTask();
+    for (const w of this.workers || []) if (!w.alone) w.resumeTask();   // (6.6.2: a swarm task paused on its own stays paused)
     this.signal({ paused: false });
     if (!this.worker) this.move('', 'resume', 'Resumed: Spider carries on');
     return true;
@@ -160,8 +161,9 @@ export class Engine {
     if (!this.paused) return;
     const was = { state: this.live.state, cap: this.live.cap };
     this.ui.status('Paused', 'wait');
-    this.signal({ state: 'paused', cap: 'Paused: press Resume to carry on' });
-    await this.silk.append('SPIDER', 'NOTE', `${this.tid ? 'TASK ' + this.tid + ' ' : ''}PAUSED at a safe point (asked from ${this.pausedFrom || 'the panel'})`);
+    this.signal({ state: 'paused', cap: this.alone ? 'Paused on its own: ▶ on its row carries it on (the other tasks carry on)' : 'Paused: press Resume to carry on' });
+    await this.silk.append('SPIDER', 'NOTE', `${this.tid ? 'TASK ' + this.tid + ' ' : ''}PAUSED at a safe point (asked from ${this.pausedFrom || 'the panel'}` +
+      `${this.alone ? ', this task alone' : ''})`);
     while (this.paused) { this.check(); await sleep(250); }
     this.check();
     await this.silk.append('SPIDER', 'NOTE', `${this.tid ? 'TASK ' + this.tid + ' ' : ''}RESUMED`);
@@ -180,6 +182,32 @@ export class Engine {
     if (this.ui.cancelWaiting) this.ui.cancelWaiting();
     if (this.pyToken && this.helper) this.helper.call('python.stop', { token: this.pyToken }, 5000).catch(() => {});
     if (this.clickerRunning && this.helper) this.helper.call('clicker.stop', {}, 15000).catch(() => {});
+    this.inputBack(by);
+  }
+
+  // 6.6.2: the PC's real mouse and keyboard, one step at a time (lib/input.js). A desktop step that takes them waits
+  // while another has them (a swarm worker), and says so; every other kind of step carries on meanwhile.
+  async takeInput(action) {
+    const who = this.worker ? '#' + this.worker.n : 'Spider';
+    const h = inputLock.holder;
+    if (h) {
+      this.ui.log('⌨', `Waiting for the mouse and keyboard: ${h.who === 'Spider' ? 'Spider' : 'Spider ' + h.who} has them (${h.what}).`);
+      this.signal({ cap: `Waiting for the mouse and keyboard (${h.who === 'Spider' ? 'Spider' : h.who} has them)` });
+    }
+    try { return await inputLock.take(who, inputWhat(action), () => this.stopped); } catch (e) { this.check(); throw e; }
+  }
+
+  // STOP gives them back at once and says so (idea 55). The helper also stops typing what it has not typed yet
+  // (helper 3.4.0: an older helper finishes the words it was given, then stops). A worker stopped on its own gives back
+  // only its own turn.
+  inputBack(by) {
+    try {
+      const had = this.worker ? inputLock.giveBackFrom('#' + this.worker.n, 'stopped') : inputLock.giveBack(by === 'closing' ? 'the panel closed' : 'STOP');
+      if (!had) return;
+      if (this.helper) this.helper.call('desktop.release', {}, 5000).catch(() => {});
+      this.ui.log('⌨', `${this.worker ? `#${this.worker.n} stopped` : 'STOP'}: the mouse and keyboard are yours again (Spider was ${had.what || 'using them'}).`);
+      this.silk.append('SPIDER', 'NOTE', `${this.tid ? 'TASK ' + this.tid + ' ' : ''}INPUT given back at once (${this.worker ? 'stopped' : 'STOP'})`).catch(() => {});
+    } catch (e) { /* never in STOP's way */ }
   }
 
   // Tell the panel, SPHERE and MILLENNIUM what Spider is really doing now.
@@ -218,6 +246,11 @@ export class Engine {
       if (!this.ui || !this.ui.move || (this.settings && this.settings.movesOn === false)) return null;
       const m = makeMove(station, act, text, Object.assign({ tid: this.tid || '', worker: this.worker ? this.worker.n : 0 }, o));
       if (m) this.ui.move(m);
+      if (m && m.tid && !this.worker) {             // 6.6.2: this task's moves (where, what, colour; never the words), saved with
+        if (this.trailTid !== m.tid) { this.trailTid = m.tid; this.trail = []; }      // each step, so a cut-off task is drawn from them
+        this.trail.push({ s: m.station, a: m.act, c: m.color });
+        if (this.trail.length > 60) this.trail.shift();
+      }
       return m;
     } catch (e) { return null; }
   }
@@ -574,13 +607,14 @@ export class Engine {
     const remember = async (url) => {
       if (opts.selftest || this.worker) return;
       const saved = await R.saveCurrent({ tid: this.tid, task, source: ctx.source, loop: opts.loop || '',
-      url: url || '', steps: (opts.resume ? opts.resume.steps : []).concat(ctx.history).slice(-(Number(this.settings.historySteps) || 12)), at: new Date().toISOString() });
+      url: url || '', steps: (opts.resume ? opts.resume.steps : []).concat(ctx.history).slice(-(Number(this.settings.historySteps) || 12)), at: new Date().toISOString(),
+      trail: this.trailTid === this.tid ? (this.trail || []).slice(-60) : [] });     // 6.6.2: its moves so far (a cut-off task is drawn from them)
       if (!saved && !warnedRecovery) {
         warnedRecovery = true;
         this.ui.log('⚠', 'Could not save the current step. Recovery may be incomplete.');
       }
     };
-    this.signal({ state: 'thinking', tid: this.tid, task, step: 0, cap: 'Starting', next: '', last: '', made: [], route: '', waitWhy: '', waitSetting: '', plan: [], planStop: '', planCut: [], source: ctx.source, selftest: !!opts.selftest });
+    this.signal({ state: 'thinking', tid: this.tid, task, step: 0, cap: 'Starting', next: '', last: '', made: [], route: '', to: '', waitWhy: '', waitSetting: '', plan: [], planStop: '', planCut: [], source: ctx.source, selftest: !!opts.selftest });
     const fromWord = ctx.source && ctx.source !== 'panel' ? ctx.source : opts.from ? FROM_AFAR[opts.from] || opts.from : '';   // 6.5.3: a task from afar says so
     this.move('', 'start', `Task ${this.tid}${fromWord ? ' (from ' + fromWord + ')' : ''}: ${task}`,
       { from: ctx.source || (opts.from ? 'remote:' + opts.from : 'panel'), loop: opts.loop || '', run: opts.run || 0 });   // 6.5.1: only what started a task counts into its picture (6.5.3: a loop's run says which)
@@ -797,7 +831,7 @@ export class Engine {
         const sid = `${this.tid}#${step}`;
         await this.silk.append('SPIDER', 'INTENT', `STEP ${sid} PROPOSE ${clean(desc, 200)}${action.why ? ' :: ' + clean(action.why, 150) : ''}`);
         this.ui.log('→', desc + (action.why ? ' - ' + action.why : ''));
-        this.signal({ next: desc, route: B.routeOf(action.action) });       // where it goes, before it runs
+        this.signal({ next: desc, route: B.routeOf(action.action), to: kind === 'secret' ? '' : B.routeTarget(action, { url: (info && info.url) || (ctx.obs && ctx.obs.url) || '' }) });   // where it goes, before it runs (6.6.2: and which one)
         if (from === 'ai') { this.move('ai', 'answer', `${ctx.chat ? ctx.chat.label() : 'The AI'}: ${desc}`, { who: ctx.chat ? ctx.chat.label() : '', saw: ctx.sawBrief || null }); ctx.sawBrief = null; }
         else if (from === 'skill') this.move('tools', 'replay', `A learned step: ${desc}`);
         else if (from === 'own') this.move('', 'own', `Spider's own brain: ${desc}`);   // 6.5.2: no AI asked, and you see it
@@ -950,7 +984,8 @@ export class Engine {
         } else {
           try {
             await this.holdIfPaused(); this.check();
-            result = off ? await this.actOff(ctx, action) : await this.act(ctx, action, el);
+            const release = off && takesInput(action) ? await this.takeInput(action) : null;     // 6.6.2: one at a time
+            try { result = off ? await this.actOff(ctx, action) : await this.act(ctx, action, el); } finally { if (release) release(); }
           } catch (e) {
             if (e instanceof StopError) throw e;
             result = 'FAILED: ' + String((e && e.message) || e).slice(0, 200);
@@ -1002,7 +1037,7 @@ export class Engine {
       if (!opts.loop) await this.endBrain();
       // The final state goes out BEFORE Spider says it is free, so nothing (SPHERE, the
       // panel, a test) ever sees "thinking" on a task that has already ended.
-      this.signal({ state: status === 'DONE' ? 'done' : (status === 'FAILED' ? 'error' : 'idle'), cap: status, result: note.slice(0, 300), next: '', route: '', waitWhy: '', waitSetting: '' });
+      this.signal({ state: status === 'DONE' ? 'done' : (status === 'FAILED' ? 'error' : 'idle'), cap: status, result: note.slice(0, 300), next: '', route: '', to: '', waitWhy: '', waitSetting: '' });
       this.move('', 'end', `Task ${this.tid} ${status}${note ? ': ' + note : ''}`, { status, loop: opts.loop || '', run: opts.run || 0 });
       this.crawlStop();                           // (the spider has its last word: done, a problem, or stopped, and leaves)
       // 6.4: guesses settled, what the task taught saved and the cut-off record cleared BEFORE Spider says it
@@ -1177,7 +1212,7 @@ export class Engine {
       { retry: false }).catch(() => 'gone');
     let pageRaw = onPageCard(auto);
     if (!B.OFF_PAGE.has(action.action) && action.id && tab === this.work) this.crawlTell('go', { id: action.id, how: 'ask' });   // the spider waits beside it
-    const inPanel = this.ui.approve({ title: desc, why: action.why || '', risky, canTrust: !!pol.canTrust, auto, code, rule: pol.setting, route: B.routeOf(action.action),
+    const inPanel = this.ui.approve({ title: desc, why: action.why || '', risky, canTrust: !!pol.canTrust, auto, code, rule: pol.setting, route: B.routeOf(action.action), to: (this.live && this.live.to) || '',
       onPause: () => { tab.dom('autopause', {}, { retry: false }).catch(() => {}); } });
     this.approvedBy = 'you';
     for (;;) {

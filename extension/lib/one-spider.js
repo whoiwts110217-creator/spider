@@ -6,7 +6,7 @@
 // for show. A label alone never counts as joined: "In Spider" needs a piece proved in the lab, and what comes
 // only from the owner's notes says so. The owner chooses which part joins next (kept on this PC only).
 
-import { drawSpider, hexA } from './emblem.js';
+import { drawSpider, hexA, onScale } from './emblem.js';
 
 const TAU = Math.PI * 2;
 
@@ -32,7 +32,7 @@ export const STATUS = {
 // from: where the facts come from. 'spider' = Spider's own files and lab; anything else = the owner's notes (Drive),
 // which Spider has not checked itself.
 export const PARTS = [
-  { id: 'helper', ring: 'in', status: 'joined', word: 'Helper', ver: 'ships with each Spider (3.2.0 with 6.6)', from: 'spider', live: true,
+  { id: 'helper', ring: 'in', status: 'joined', word: 'Helper', ver: 'ships with each Spider', from: 'spider', live: true,
     what: 'The small Python program that comes with Spider: it runs Python, uses Windows and the Auto Clicker, and proves Spider on this PC.',
     proof: 'PY-HELPER and the helper\'s own tests; Who am I (the Debug page) checks its files.', next: '', set: 'pyInstall', piece: 'PY-HELPER' },
   { id: 'desknote', short: 'Desktop', ring: 'in', status: 'joined', word: 'Spider Desktop', ver: 'the note, 1.2.3', from: 'spider', live: true,
@@ -145,9 +145,23 @@ export function boardWords(next = []) {
   return `${PARTS.length} parts of Caveman Focus: ${bits.join(', ')}.` + (first.length ? ` You chose to join next: ${first.map((p) => p.word).join(', then ')}.` : ' You have not chosen which part joins next (tap a part, then "Join next").');
 }
 
+// 6.6.2: what this Spider knows of itself (its file list, FILES.json): the helper's version comes from there, never typed in
+// (6.6 said "3.2.0 with 6.6" while 6.6.1 shipped helper 3.3.0). The pages call setFacts once they have read the list.
+let FACTS = {};
+export function setFacts(f) { FACTS = Object.assign({}, FACTS, f || {}); }
+export async function loadFacts() {
+  if (FACTS.helper) return FACTS;
+  try { const f = await (await fetch(chrome.runtime.getURL('FILES.json'), { cache: 'no-store' })).json(); setFacts({ helper: f.helper || '', spider: f.spider || '' }); } catch (e) { /* no file list here */ }
+  return FACTS;
+}
+export function verOf(p) {
+  if (p.id === 'helper' && FACTS.helper) return `${p.ver} (${FACTS.helper} with Spider ${FACTS.spider || 'this one'})`;
+  return p.ver || '';
+}
 export function partLines(p, heard) {
   const s = STATUS[p.status];
-  const lines = [[p.word, `${s.word}${p.ver ? ' · ' + p.ver : ''}`], ['What it is', p.what], ['What proves it', p.proof]];
+  const v = verOf(p);
+  const lines = [[p.word, `${s.word}${v ? ' · ' + v : ''}`], ['What it is', p.what], ['What proves it', p.proof]];
   if (p.from !== 'spider') lines.push(['Where this comes from', 'Your notes (Drive): Spider has not checked this itself.']);
   if (p.live) lines.push(['Last heard', heard ? `${heard.words} · ${agoWords(Date.now() - heard.at)}` : 'Not since this panel opened.']);
   if (p.next) lines.push(['Next step', p.next]);
@@ -247,7 +261,8 @@ export class OneBoard {
     cv.addEventListener('mouseleave', () => { this.hover = null; this.draw(); });
     cv.addEventListener('click', (e) => { const id = this.hit(e); if (id) this.pick(id); });
     hooks.listen((m) => { for (const [id, words] of heardParts(m)) this.heardFrom(id, words); });
-    this.loadNext().then(() => { this.size(); this.pick(this.sel); this.words(); });
+    Promise.all([this.loadNext(), loadFacts()]).then(() => { this.size(); this.pick(this.sel); this.words(); });
+    onScale(() => this.size());                              // 6.6.2: a sharper or plainer screen: drawn sharp again
   }
 
   async loadNext() {
@@ -263,6 +278,7 @@ export class OneBoard {
     const w = Math.max(220, Math.round(this.cv.parentElement.clientWidth || 360)), h = boardHeight(w);
     this.fontName = nameFont(w);
     const dpr = Math.min(2, globalThis.devicePixelRatio || 1);
+    this.dpr = dpr;
     this.cv.width = w * dpr; this.cv.height = h * dpr; this.cv.style.width = w + 'px'; this.cv.style.height = h + 'px';
     this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     this.w = w; this.hh = h;
@@ -338,7 +354,7 @@ export class OneBoard {
         li.dataset.part = p.id;
         const dot = el('span', 'one-dot' + (STATUS[p.status].dash ? ' dash' : '')); dot.style.setProperty('--c', STATUS[p.status].color);
         const at = this.next.indexOf(p.id);
-        li.append(dot, el('b', '', p.word), document.createTextNode(` · ${STATUS[p.status].word}${p.ver ? ' · ' + p.ver : ''}${at >= 0 ? ` · ★ joins next (#${at + 1})` : ''}`));
+        li.append(dot, el('b', '', p.word), document.createTextNode(` · ${STATUS[p.status].word}${verOf(p) ? ' · ' + verOf(p) : ''}${at >= 0 ? ` · ★ joins next (#${at + 1})` : ''}`));
         if (p.next) li.append(el('div', 'one-next', 'Next: ' + p.next));
         li.onclick = () => { this.pick(p.id); this.cv.scrollIntoView({ block: 'nearest' }); };
         ul.append(li);
@@ -350,6 +366,7 @@ export class OneBoard {
 
   draw() {
     if (!this.w) return;
+    if (Math.min(2, globalThis.devicePixelRatio || 1) !== this.dpr) { this.size(); return; }   // 6.6.2: the scale changed: sharp again (size draws)
     const ctx = this.ctx, L = this.lay, now = performance.now(), calm = this.h.calm();
     const cs = getComputedStyle(document.body);
     const ink = cs.getPropertyValue('--cf-ink').trim() || '#e8eef6', ink2 = cs.getPropertyValue('--cf-ink-2').trim() || '#9aa4b2';

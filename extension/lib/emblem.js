@@ -109,6 +109,22 @@ export function drawSpider(ctx, x, y, size, o = {}) {
 }
 
 // "#4dabf7" or "rgb(...)" with alpha a.
+// 6.6.2: the screen's scale changed (the window moved to a sharper or plainer screen, or the page zoom changed):
+// fn runs, so a picture is drawn sharp again at the new scale. A size watcher misses this: the size stays the same.
+// Nothing happens where there is no screen (the Node tests). Returns a function that stops listening.
+export function onScale(fn) {
+  if (typeof matchMedia !== 'function') return () => {};
+  let mq = null, off = false;
+  const fire = () => { if (off) return; arm(); try { fn(); } catch (e) { /* the next draw tries again */ } };
+  const arm = () => {
+    if (mq) mq.removeEventListener('change', fire);
+    mq = matchMedia(`(resolution: ${globalThis.devicePixelRatio || 1}dppx)`);
+    mq.addEventListener('change', fire);
+  };
+  arm();
+  return () => { off = true; if (mq) mq.removeEventListener('change', fire); };
+}
+
 export function hexA(c, a) {
   const rgb = toRgb(c);
   return `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${a})`;

@@ -46,6 +46,40 @@ test('a route never claims less than the step\'s part: desktop steps never say B
   }
 });
 
+test('6.6.2: and which one: the site, the window, the preset (live or a dry run), the script, the skill; never the words typed or the code', () => {
+  const T = (a, at) => B.routeTarget(a, at);
+  assert.equal(T({ action: 'click', id: 3 }, { url: 'https://www.example.com/shop' }), 'example.com');
+  assert.equal(T({ action: 'goto', url: 'https://news.site.org/a?b=1' }, { url: 'https://www.example.com/' }), 'news.site.org', 'a new page: where it goes, not where it is');
+  assert.equal(T({ action: 'read' }, { url: 'chrome-extension://abc/panel.html' }), '', 'not a website: only the word Browser');
+  assert.equal(T({ action: 'read' }, { url: 'file:///C:/x.html' }), 'a file on this PC');
+  assert.equal(T({ action: 'read' }, {}), '');
+  assert.equal(T({ action: 'desktop_type', window: 'Untitled - Notepad', text: 'my secret words' }), 'Untitled - Notepad');
+  assert.equal(T({ action: 'desktop_type', text: 'x' }), 'the front window');
+  assert.equal(T({ action: 'desktop_click', x: 10.4, y: 22 }), 'the screen at 10, 22');
+  assert.equal(T({ action: 'desktop_click' }), 'the screen');
+  assert.equal(T({ action: 'open_app', target: 'notepad' }), 'notepad');
+  assert.equal(T({ action: 'windows' }), 'every open window');
+  assert.equal(T({ action: 'desktop_look' }), 'the whole screen');
+  assert.equal(T({ action: 'clicker_run', name: 'practice1', live: true }), 'practice1 · live');
+  assert.equal(T({ action: 'clicker_run', name: 'practice1' }), 'practice1 · dry run', 'a dry run says so: it moves nothing');
+  assert.equal(T({ action: 'clicker_status' }), '');
+  assert.equal(T({ action: 'python', name: 'add numbers', code: 'import os; print(os.listdir())' }), 'add numbers');
+  assert.equal(T({ action: 'python', script: 'tidy.py', args: ['a'] }), 'tidy.py');
+  assert.equal(T({ action: 'use_skill', name: 'Fill the order form' }), 'Fill the order form');
+  assert.equal(T({ action: 'learn_skill', url: 'https://docs.x.io/how' }), 'docs.x.io');
+  assert.equal(T({ action: 'ask_user', question: 'ok?' }), '');
+  assert.equal(T({ action: 'done' }), '');
+  assert.equal(T(null), '');
+  assert.equal(T({ action: 'desktop_type', window: 'w'.repeat(90) }).length, 40, 'a long name is cut short');
+  for (const a of B.ACTIONS) {
+    const t = T({ action: a, text: 'TYPED-WORDS', code: 'CODE-HERE', question: 'Q', window: 'Win', name: 'N', url: 'https://a.b/' }, { url: 'https://c.d/' });
+    assert.ok(!/TYPED-WORDS|CODE-HERE/.test(t), `${a}: never the words typed or the code (${t})`);
+  }
+  assert.equal(B.routeWords({ action: 'desktop_key', window: 'Notepad', key: 'ctrl+s' }), 'Windows · Notepad');
+  assert.equal(B.routeWords({ action: 'scripts' }), 'Python');
+  assert.equal(B.routeWords({ action: 'done' }), '');
+});
+
 // ---------------------------------------------------------------- the timeline
 function run(signals) {
   const tl = TL.newTimeline();

@@ -131,6 +131,11 @@ LAB_BLOCKS = {
     "test_98zo_prove_one_piece_again_adds_to_the_results_and_brings_what_it_needs": ["UI-AGAIN"],
     "test_98zp_each_piece_shows_its_code_line_by_line_and_prove_it_hashes_the_same_lines": ["UI-SOURCE", "UI-MILL"],
     "test_98zq_proof_you_can_hold_fills_the_checklist_from_evidence_and_prints_the_hp_sheet": ["UI-PROOF"],
+    "test_98zr_sphere_draws_every_kind_and_says_why_two_things_are_linked": ["UI-KINDS", "UI-SPHERE", "UI-ONE"],
+    "test_98zs_moves_travel_the_sphere_and_a_cut_off_task_waits_grey_with_its_resume_knot": ["UI-SPARKS", "AG-RECOVER", "UI-MOVES"],
+    "test_98zt_one_swarm_task_pauses_on_its_own_and_the_others_carry_on": ["AG-SWARM", "RC-REMOTE"],
+    "test_98zu_the_mouse_and_keyboard_go_one_at_a_time_and_stop_gives_them_back": ["DK-INPUT", "UI-ROUTE"],
+    "test_98zv_read_site_says_the_sites_health": ["UI-HEALTH", "UI-WEB", "UI-SPHERE"],
 }
 
 CHROME = shutil.which("google-chrome") or shutil.which("chromium") or find_browser()
@@ -1283,9 +1288,12 @@ class Spider2(unittest.TestCase):
                   "UI-CHANGES", "SCH-SITE",                                                                             # 6.3
                   "AG-READERS",                                                                                         # 6.4
                   "UI-MOVES",                                                                                           # 6.5
-                  "BR-FIND", "UI-FIND", "AI-SAW"):              # 6.5.5 (the page's Find test runs again: in 6.5.4 it shared a name)
+                  "BR-FIND", "UI-FIND", "AI-SAW",               # 6.5.5 (the page's Find test runs again: in 6.5.4 it shared a name)
+                  "UI-KINDS", "UI-SPARKS",                      # 6.6.2
+                  "DK-INPUT",                                   # 6.6.2: the mouse and keyboard's turns and the helper's STOP: testable on any PC
+                  "UI-HEALTH"):                                 # 6.6.2: site health
             self.assertIn(b, passed)
-        desk = [x for x in r["records"] if x["block"].startswith("DK-") and x["block"] != "DK-NOTE"]
+        desk = [x for x in r["records"] if x["block"].startswith("DK-") and x["block"] not in ("DK-NOTE", "DK-INPUT")]
         self.assertTrue(desk and all(x["pass"] is None for x in desk), "off Windows the desktop pieces are 'not testable here', not passed")
         note = [x for x in r["records"] if x["block"] == "DK-NOTE"]           # Spider Desktop needs tkinter and a screen, not Windows
         self.assertTrue(note)
@@ -2986,7 +2994,13 @@ class Spider2(unittest.TestCase):
             chip = H.js("document.querySelector('#waiting .wroute').textContent")
             self.assertIn("Goes to Browser", chip)
             self.assertEqual(c["mission"]["route"], "browser")
-            self.assertEqual(H.js("document.querySelector('#m_route').textContent"), "Browser")
+            # 6.6.2: and which one: the site the page is on (idea 369), on the chip, the card and the mission
+            route_text = H.js("document.querySelector('#m_route').textContent")
+            self.assertTrue(route_text.startswith("Browser · "), route_text)
+            self.assertIn("127.0.0.1", route_text)
+            self.assertEqual(c["mission"]["to"], route_text.split(" · ", 1)[1])
+            self.assertIn(": " + c["mission"]["to"], chip)
+            self.assertEqual(H.js("getComputedStyle(document.querySelector('#m_route .rto')).textTransform"), "none")
             # why it waits: the setting that made it ask, in words
             self.assertIn("Waiting for your click, because of your setting", c["mission"]["why"])
             self.assertFalse(H.js("document.querySelector('#m_why').classList.contains('hidden')"))
@@ -5046,8 +5060,10 @@ return true;
         self.work("/shop")
         n0 = len(H.silk_lines())
         H.go("swarm", "wait 40 seconds\nwait 40 seconds\nopen %s/store?sw=8, then click Products\nwait 40 seconds" % H.base)
-        # (this swarm's own four rows: an earlier test's swarm can still be in the state for a moment)
-        H.wait(lambda s: len(s.get("swarm") or []) == 4 and sum(1 for r in (s.get("swarm") or []) if r.get("tid")) >= 2, 60, "two workers going")
+        # (this swarm's own four rows: an earlier test's swarm can still be in the state for a moment; test 98s ends with
+        # the same four tasks, stopped, so a row with an ending is never this swarm's)
+        H.wait(lambda s: len(s.get("swarm") or []) == 4 and sum(1 for r in (s.get("swarm") or []) if r.get("tid")) >= 2
+               and not any(r.get("status") for r in (s.get("swarm") or [])), 60, "two workers going")
         rows = H.state().get("swarm") or []
         btn = lambda n: "document.querySelector('#sw_rows .swstop[data-n=\"%d\"]')" % n
         try:
@@ -6091,6 +6107,555 @@ return true;
             self.assertRegex("\n".join(H.silk_lines()[-12:]), r"\|REMOTE\|DECISION\|STOP from page :: Stopping everything")
         finally:
             sp.close()
+            H.reset_settings()
+
+    def test_98zr_sphere_draws_every_kind_and_says_why_two_things_are_linked(self):
+        """6.6.2 "Everything connected": "Show me everything connected to Caveman Focus" in the panel opens SPHERE on
+        Caveman Focus (never a task); every kind of thing has its own symbol in the key, and the key hides or shows a
+        kind; a click on a line between two things says why they are linked (the record's own words); the breadcrumb
+        keeps where you started and how you got to each thing; Spider shows its abilities, work and relationships;
+        One Spider's helper version comes from the file list Spider shipped with."""
+        files = H.js("fetch('FILES.json').then((r) => r.json()).then((f) => ({ spider: f.spider, helper: f.helper }))")
+        silk0 = len(H.silk_lines())
+        H.go("do", "Show me everything connected to Caveman Focus")
+        tg = self.until(lambda: next((t for t in H.b._http("/json/list") if t.get("type") == "page" and "/sphere.html" in t.get("url", "")), None), 20, "SPHERE opened")
+        sp = Page(H.b, tg)
+        try:
+            self.assertTrue(tg["url"].endswith("/sphere.html#focus=Caveman%20Focus"), tg["url"])
+            self.assertFalse(H.js("window.spider.engine.busy"), "the phrase is never a task")
+            self.assertIn("SPHERE opens on Caveman Focus: everything connected to it is bright", H.js("document.querySelector('#log').innerText"))
+            sp.call("Emulation.setDeviceMetricsOverride", {"width": 1400, "height": 900, "deviceScaleFactor": 1, "mobile": False})
+            self.until(lambda: sp.js("!!(window.sphere && window.sphere.state().selected === 'project:Caveman Focus')"), 30, "SPHERE on Caveman Focus")
+            time.sleep(2.0)                         # the turn to the front settles
+            self.assertEqual(len(H.silk_lines()), silk0, "nothing was written to the ledger: no task started")
+            self.assertEqual(sp.js("window.sphere.crumbs()"), [{"id": "project:Caveman Focus", "via": "", "label": "Caveman Focus"}])
+            self.assertEqual(sp.js("document.querySelector('#crumbs li.start').innerText"), "Started at Caveman Focus")
+            info = sp.js("window.sphere.state().info").lower()
+            for want in ("projects and applications in caveman focus (23)", "in spider (6)", "talks to spider (6)", "not joined yet (11)", "active missions",
+                         "no work loop is running for caveman focus now"):
+                self.assertIn(want, info)
+            kinds = sp.js("window.sphere.kinds()")
+            for k, n in (("application", 21), ("requirement", 17), ("document", 17), ("ability", 10)):
+                self.assertEqual(kinds.get(k), n, kinds)
+            self.assertGreaterEqual(kinds.get("project", 0), 1, "Caveman Focus, and any project an earlier task named")
+            self.assertEqual(sp.js("window.sphere.guesses()"), [], "every link is of a kind SPHERE knows")
+            self.assertTrue({"contains", "belongs to", "requires", "supports"} <= set(sp.js("window.sphere.rels()")))
+            # the key: each kind with its symbol and how many there are, the owner's eleven first; the seven kinds of line
+            key = sp.js("[...document.querySelectorAll('#key_kinds .keykind')].map((b) => [b.dataset.kind, b.querySelector('.kn').textContent, !!b.querySelector('canvas.keysym')])")
+            self.assertEqual([k[0] for k in key[:11]], ["project", "mission", "task", "application", "repository", "skill", "script", "block", "document", "evidence", "action"])
+            self.assertTrue(all(k[2] for k in key), "every kind has its symbol")
+            self.assertIn(["application", "21", True], key)
+            self.assertEqual(sp.js("[...document.querySelectorAll('#key_rels .keyrel .kw')].map((x) => x.textContent)"),
+                             ["contains", "belongs to", "requires", "produces", "supports", "depends on", "blocks"])
+            # a real click on the line from Mission Control to Caveman Focus: why they are linked
+            pt = None
+            for u in (0.5, 0.42, 0.58, 0.34, 0.66, 0.26, 0.74):
+                q = sp.js("window.sphere.edgeAt('app:mc', 'project:Caveman Focus', %s)" % u)
+                if q and sp.js("window.sphere.hitAt(%s, %s)" % (q["x"], q["y"]))["edge"] == {"a": "app:mc", "b": "project:Caveman Focus"}:
+                    pt = q
+                    break
+            self.assertTrue(pt, "a point on the line that is not under a symbol")
+            left, top = sp.js("(() => { const r = document.querySelector('#sky').getBoundingClientRect(); return [r.left, r.top]; })()")
+            x, y = left + pt["x"], top + pt["y"]
+            sp.call("Input.dispatchMouseEvent", {"type": "mouseMoved", "x": x, "y": y, "button": "none", "buttons": 0})
+            time.sleep(0.2)
+            self.assertEqual(sp.js("document.querySelector('#tip').textContent"), "Mission Control belongs to Caveman Focus · click: why they are linked")
+            for typ in ("mousePressed", "mouseReleased"):
+                sp.call("Input.dispatchMouseEvent", {"type": typ, "x": x, "y": y, "button": "left", "clickCount": 1, "buttons": 1 if typ == "mousePressed" else 0})
+            time.sleep(0.4)
+            self.assertEqual(sp.js("window.sphere.state().edge"), {"a": "app:mc", "b": "project:Caveman Focus"})
+            info = sp.js("window.sphere.state().info")
+            self.assertIn("Mission Control belongs to Caveman Focus (one is part of the other).", info)
+            self.assertIn('The record calls it "part of Caveman Focus" (from Mission Control to Caveman Focus).', info)
+            self.assertIn("One Spider, from your notes: Mission Control is a part of Caveman Focus (talks to Spider).", info)
+            # from the line to one of its ends: the trail says how you got there
+            sp.js("[...document.querySelectorAll('#info .rel button')].find((b) => b.textContent === 'Application: Mission Control').click(); true")
+            time.sleep(0.4)
+            self.assertEqual(sp.js("window.sphere.state().selected"), "app:mc")
+            self.assertEqual([(c["via"], c["label"]) for c in sp.js("window.sphere.crumbs()")], [("", "Caveman Focus"), ("contains", "Mission Control")])
+            info = sp.js("window.sphere.state().info")
+            self.assertIn("Talks to Spider", info)
+            self.assertEqual(sp.js("document.querySelector('#info a.btnlink[href^=\"settings.html#\"]').getAttribute('href')"), "settings.html#missionControlUrl")
+            # each connection by kind, with the record's words, and Why?
+            groups = sp.js("[...document.querySelectorAll('#info .relgroup h5')].map((h) => h.textContent)")
+            self.assertEqual(sorted(groups), ["Mission Control belongs to (1)", "Mission Control supports (1)"])
+            sp.js("[...document.querySelectorAll('#info .relgroup')].find((g) => /supports/.test(g.querySelector('h5').textContent)).querySelector('.relwhy').click(); true")
+            why = sp.js("document.querySelector('#info .whyline:not(.hidden)').innerText")
+            self.assertIn("Mission Control supports SPIDER (one helps or proves the other).", why)
+            self.assertIn('The record calls it "talks to Spider" (from Mission Control to SPIDER).', why)
+            self.assertIn("One Spider, from your notes: Mission Control talks to Spider (its setting: missionControlUrl).", why)
+            sp.js("[...document.querySelectorAll('#info .relgo')].find((b) => b.textContent === 'SPIDER').click(); true")
+            time.sleep(0.4)
+            self.assertEqual([(c["via"], c["label"]) for c in sp.js("window.sphere.crumbs()")], [("", "Caveman Focus"), ("contains", "Mission Control"), ("supports", "SPIDER")])
+            info = sp.js("window.sphere.state().info")
+            self.assertIn("Nothing: Spider is idle.", info)
+            self.assertEqual(sp.js("[...document.querySelectorAll('#info .rel')][0].querySelectorAll('button').length"), 10, "Spider's ten abilities")
+            summary = re.search(r"Spider ((?:[a-z ]+ \d+, )*[a-z ]+ \d+)\.", info).group(1).split(", ")
+            self.assertEqual(sorted(re.sub(r" \d+$", "", p) for p in summary), ["contains", "is supported by", "supports"], summary)
+            self.assertIn("supports 1", summary)
+            counts = [int(p.rsplit(" ", 1)[1]) for p in summary]
+            self.assertEqual(counts, sorted(counts, reverse=True), "the most first")
+            # back to where you started: the trail stays; Back steps back along it
+            sp.js("document.querySelector('#tostart').click(); true")
+            time.sleep(0.3)
+            self.assertEqual(sp.js("window.sphere.state().selected"), "project:Caveman Focus")
+            self.assertEqual(len(sp.js("window.sphere.crumbs()")), 3)
+            self.assertTrue(sp.js("document.querySelector('#tostart').disabled"))
+            sp.js("document.querySelector('#back').click(); true")
+            time.sleep(0.3)
+            self.assertEqual(sp.js("window.sphere.state().selected"), "app:mc")
+            # the key hides a kind (and says so), and shows it again
+            sp.js("document.querySelector('#key_kinds .keykind[data-kind=\"document\"]').click(); true")
+            time.sleep(0.5)
+            self.assertIn("17 hidden by the key (Document)", sp.js("document.querySelector('#subtitle').textContent"))
+            self.assertEqual(sp.js("JSON.parse(localStorage.getItem('spider.sphere.hide'))"), ["document"])
+            self.assertIsNone(sp.js("window.sphere.nodeAt('doc:D19')"), "a hidden kind is not drawn")
+            self.assertEqual(sp.js("document.querySelector('#key_kinds .keykind[data-kind=\"document\"]').getAttribute('aria-pressed')"), "false")
+            sp.js("document.querySelector('#key_kinds .keykind[data-kind=\"document\"]').click(); true")
+            time.sleep(0.5)
+            self.assertNotIn("hidden", sp.js("document.querySelector('#subtitle').textContent"))
+            self.assertTrue(sp.js("!!window.sphere.nodeAt('doc:D19')"))
+            # the same words in SPHERE's own search box; a requirement, its pieces and why it needs them
+            sp.js("(() => { const i = document.querySelector('#search'); i.value = 'everything connected to P04'; i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); return true; })()")
+            time.sleep(0.4)
+            self.assertEqual(sp.js("window.sphere.state().selected"), "req:P04")
+            self.assertEqual([c["label"] for c in sp.js("window.sphere.crumbs()")], ["P04 One Spider, synchronized interfaces"], "the trail starts again there")
+            self.assertEqual(sp.js("document.querySelectorAll('#info .envstat').length"), 6, "its six pieces, each with its colour here")
+            rel = sp.js("window.sphere.related('req:P04')")
+            grp = [r for r in rel if r["word"] == "requires"]
+            self.assertTrue(grp, rel)
+            w = sp.js("window.sphere.why('req:P04', %s)" % json.dumps(grp[0]["id"]))
+            self.assertRegex(w["lines"][2], r"^P04 is proved by [A-Z]+-[A-Z0-9]+(, [A-Z]+-[A-Z0-9]+)* \(your checklist\)\.$")
+            self.assertIn({"id": "doc:D19", "word": "belongs to", "kind": "lists"}, [dict(r) for r in rel])
+            # the address works on an open SPHERE too
+            sp.js("location.hash = '#focus=Mission%20Control'; true")
+            time.sleep(0.5)
+            self.assertEqual(sp.js("window.sphere.state().selected"), "app:mc")
+            cov = sp.js("window.sphere.doCoverage()")
+            self.assertEqual(cov["covered"], cov["nodes"], cov["none"])
+            # One Spider: the helper's version is the one Spider shipped with
+            sp.js("window.sphere.select('app:helper'); true")
+            time.sleep(0.3)
+            self.assertIn("Helper\tIn Spider · ships with each Spider (%s with Spider %s)" % (files["helper"], files["spider"]), sp.js("window.sphere.state().info"))
+            H.js("window.spiderBay.open('one'); true")
+            self.until(lambda: (lambda x: x if x and x["drawn"] > 0 else None)(H.js("window.spiderBay.one()")), 10, "the bay's One Spider drawn")
+            H.js("window.spiderBay.onePick('helper'); true")
+            self.until(lambda: "ships with each Spider (%s with Spider %s)" % (files["helper"], files["spider"]) in H.js("document.querySelector('#one_info').innerText"), 10, "the bay's One Spider says the helper's version")
+        finally:
+            try:
+                sp.js("localStorage.removeItem('spider.sphere.hide'); true")
+            except CDPError:
+                pass
+            sp.close()
+
+    def test_98zs_moves_travel_the_sphere_and_a_cut_off_task_waits_grey_with_its_resume_knot(self):
+        """6.6.2: SPHERE draws Spider's moves on the sphere itself, in 3D: each new move a spark along the sphere's own
+        lines, in the colour Spider at work gives it (out from SPIDER to Browser, to AI brains and on to the AI by its
+        name, back for each answer; a move of Spider itself rings SPIDER), and the lines it used keep the colour for a
+        moment; with Calm nothing travels. A task cut off when Spider closed is offered again grey with a Resume knot:
+        on Spider at work (its saved moves grey, the knot where it stopped; a click on the knot resumes it) and on
+        SPHERE (its bubble grey with the knot; the card's button shows the panel's offer and never starts it)."""
+        H.reset_settings(learn=False, replay=False, approveOrdinary="auto")
+        sp = H.b.new_tab("chrome-extension://%s/sphere.html" % H.ext)
+        try:
+            self.wait_page(sp, "!!(window.sphere && window.sphere.state().nodes > 0)", "SPHERE", 30)
+            sp.call("Emulation.setDeviceMetricsOverride", {"width": 1400, "height": 900, "deviceScaleFactor": 1, "mobile": False})
+            sp.js("window.__fly = 0; window.__flyT = setInterval(() => { window.__fly = Math.max(window.__fly, window.sphere.sparks().now.length); }, 20); true")
+            run0 = sp.js("window.sphere.sparks().run")
+            # 1. a real task that asks the AI for each step: each of its moves travels the sphere
+            self.work("/long")
+            H.go("do", "scroll forever please")
+            H.wait(lambda st: sum(1 for e in st["log"] if e["text"].startswith("Scrolled down")) >= 2, 60, "two scrolls")
+            tid = H.js("window.spider.engine.tid")
+            self.assertEqual(sp.js("window.__fly"), 0, "SPHERE behind the work tab: nothing animates (each move is counted, never replayed later)")
+            self.assertGreater(sp.js("window.sphere.sparks().done"), run0)
+            sp.call("Page.bringToFront")                       # SPHERE in front, Spider still working in its tab
+            time.sleep(0.3)
+            a0 = len([m for m in sp.js("window.sphere.sparks()")["made"] if m["station"] == "ai" and m["act"] == "answer"])
+            self.until(lambda: len([m for m in sp.js("window.sphere.sparks()")["made"] if m["station"] == "ai" and m["act"] == "answer"]) >= a0 + 1
+                       and sp.js("window.__fly") > 0, 30, "a spark on its way, with SPHERE in front")
+            sk = sp.js("window.sphere.sparks()")
+            made = sk["made"]
+            self.assertGreaterEqual(sk["run"] - run0, 6, sk)
+            starts = [m for m in made if m["act"] == "start"]
+            self.assertTrue(starts and starts[-1]["path"] == [] and starts[-1]["ring"] == "spider", "a task starts: SPIDER rings")
+            asks = [m for m in made if m["station"] == "ai" and m["act"] == "ask"]
+            answers = [m for m in made if m["station"] == "ai" and m["act"] == "answer"]
+            self.assertEqual(asks[-1]["path"], ["spider", "hub:brains", "ai:planner"], "on to the AI by its name")
+            self.assertEqual(asks[-1]["dir"], "out")
+            self.assertEqual(answers[-1]["path"], ["ai:planner", "hub:brains", "spider"], "and back for its answer")
+            self.assertEqual(answers[-1]["dir"], "in")
+            thinking = sp.js("getComputedStyle(document.body).getPropertyValue('--state-thinking').trim()")
+            self.assertEqual(asks[-1]["color"].lower(), thinking.lower(), "the colour Spider at work gives the AI")
+            steps = [m for m in made if m["station"] == "page" and m["act"] == "step"]
+            self.assertTrue(steps, made)
+            self.assertEqual(steps[-1]["path"], ["spider", "hub:browser"], "a test page's site is not drawn, so as far as Browser")
+            browser = sp.js("getComputedStyle(document.body).getPropertyValue('--state-browser').trim()")
+            self.assertEqual(steps[-1]["color"].lower(), browser.lower(), "the colour Spider at work gives a step on the page")
+            self.assertTrue(sp.js("window.sphere.sparks()")["traces"] or sp.js("window.sphere.sparks()")["now"], "a line keeps the move's colour for a moment")
+            heard = sp.js("window.sphere.state().moves.log.acts")
+            self.assertIn("ai:ask", heard)
+            # 2. Calm: nothing travels, the lines light up at once
+            sp.js("document.querySelector('#calm').click(); true")
+            time.sleep(0.1)
+            sp.js("window.__fly = 0; true")
+            n0 = len([m for m in sp.js("window.sphere.sparks()")["made"] if m["calm"]])
+            self.until(lambda: len([m for m in sp.js("window.sphere.sparks()")["made"] if m["calm"] and m["path"]]) >= n0 + 2, 30, "moves while Calm is on")
+            self.assertEqual(sp.js("window.__fly"), 0, "with Calm nothing travels")
+            self.assertTrue(sp.js("window.sphere.sparks()")["traces"], "the lines it used, lit")
+            sp.js("document.querySelector('#calm').click(); true")
+            # 3. Spider closes mid-task: the task is cut off
+            self.assertEqual(sp.js("window.sphere.cut()"), [], "a running task is never drawn as cut off")
+            self.assertNotIn("action:resume", sp.js("window.sphere.state().ids"))
+            H.p.call("Page.reload")                           # the panel (and the engine) is gone mid-task
+            time.sleep(1.5)
+            for _ in range(80):
+                try:
+                    if H.js("!!(window.spider && window.spider.engine) && !!window.spider.state().resume"):
+                        break
+                except CDPError:
+                    pass
+                time.sleep(0.25)
+            H.settings()
+            self.assertEqual(H.state()["resume"]["tid"], tid)
+            # Spider at work: its saved moves grey, the Resume knot where it stopped
+            H.p.call("Page.bringToFront")
+            time.sleep(0.3)
+            mv = H.js("window.spider.moves()")
+            cut = mv["log"]["cut"]
+            self.assertEqual(cut["tid"], tid, mv["log"])
+            self.assertGreaterEqual(cut["steps"], 2)
+            self.assertGreaterEqual(cut["per"].get("page", 0), 2, cut)
+            self.assertGreaterEqual(cut["per"].get("ai", 0), 1, cut)
+            self.assertIn(cut["last"], ("page", "ai"))
+            self.assertRegex(cut["line"], r"^%s was cut off when Spider closed, after \d+ steps, at (Page|AI): \"scroll forever please\"\. Its \d+ moves are drawn grey \(.+\)\. The knot is where it stopped: Resume it carries on from there\.$" % tid)
+            self.assertTrue(mv["knot"], "the knot is drawn")
+            self.assertIn("%s was cut off when Spider closed" % tid, mv["log"]["summary"])
+            H.js("document.querySelector('#mv_canvas').scrollIntoView({ block: 'center' }); true")
+            time.sleep(0.3)
+            px = H.js("""(() => { const c = document.querySelector('#mv_canvas'), r = c.getBoundingClientRect(), k = window.spider.moves().knot, d = c.width / r.width;
+                const p = c.getContext('2d').getImageData(Math.round(k.x * d), Math.round(k.y * d), 1, 1).data;
+                return { px: [p[0], p[1], p[2]], want: getComputedStyle(c).getPropertyValue('--state-waiting').trim(), x: r.left + k.x, y: r.top + k.y }; })()""")
+            want = [int(px["want"].lstrip("#")[i:i + 2], 16) for i in (0, 2, 4)] if px["want"].startswith("#") and len(px["want"]) == 7 else None
+            if want:
+                self.assertTrue(all(abs(a - b) <= 40 for a, b in zip(px["px"], want)), "the knot in the colour of what needs you: %r vs %r" % (px["px"], want))
+            # SPHERE: the panel sent it; the task's bubble is grey with the knot
+            sp.call("Page.bringToFront")
+            self.until(lambda: (sp.js("window.sphere.state().moves.log.cut") or {}).get("tid") == tid, 15, "SPHERE's Spider at work has the cut-off task")
+            self.until(lambda: [c for c in sp.js("window.sphere.cut()") if c["id"] == "task:" + tid], 20, "the cut-off task grey on the sphere")
+            sp.js("window.sphere.select('task:%s'); true" % tid)
+            time.sleep(1.6)                                    # the turn to the front settles
+            k = self.until(lambda: (lambda c: c[0]["knot"] if c and c[0]["knot"] else None)(sp.js("window.sphere.cut()")), 10, "the knot drawn")
+            info = sp.js("window.sphere.state().info")
+            self.assertRegex(info, r"Cut off when Spider closed, after \d+ steps .*Drawn grey, with the Resume knot")
+            self.assertIn("action:resume", sp.js("window.sphere.state().ids"))
+            spx = sp.js("""(() => { const c = document.querySelector('#sky'), d = c.width / c.getBoundingClientRect().width;
+                const p = c.getContext('2d').getImageData(Math.round(%s * d), Math.round(%s * d), 1, 1).data; return [p[0], p[1], p[2]]; })()""" % (k["x"], k["y"]))
+            gold = sp.js("getComputedStyle(document.documentElement).getPropertyValue('--cf-gold').trim()")
+            if gold.startswith("#") and len(gold) == 7:
+                g = [int(gold[i:i + 2], 16) for i in (1, 3, 5)]
+                self.assertTrue(all(abs(a - b) <= 50 for a, b in zip(spx, g)), "the knot is gold on the sphere: %r vs %r" % (spx, g))
+            # its card's button shows the panel's offer; nothing starts
+            sp.js("[...document.querySelectorAll('#info button')].find((b) => b.textContent === 'Show the Resume offer').click(); true")
+            note = self.until(lambda: sp.js("(document.querySelector('#info .donote') || {}).textContent || ''"), 5, "the panel answered")
+            self.assertEqual(note, 'The Spider panel shows the offer: click "Resume it" there (or the knot on Spider at work).')
+            self.assertTrue(H.js("document.querySelector('#resume').classList.contains('flash')"))
+            self.assertFalse(H.js("window.spider.engine.busy"), "SPHERE never starts it")
+            # a real click on the knot: it resumes (measured again: the panel scrolled to show its offer)
+            H.p.call("Page.bringToFront")
+            H.js("document.querySelector('#mv_canvas').scrollIntoView({ block: 'center' }); true")
+            time.sleep(0.4)
+            px = H.js("(() => { const r = document.querySelector('#mv_canvas').getBoundingClientRect(), k = window.spider.moves().knot; return { x: r.left + k.x, y: r.top + k.y }; })()")
+            H.p.call("Input.dispatchMouseEvent", {"type": "mouseMoved", "x": px["x"], "y": px["y"], "button": "none", "buttons": 0})
+            time.sleep(0.2)
+            self.assertEqual(H.js("document.querySelector('#mv_canvas').title"), "Resume %s: carry on from where it stopped" % tid)
+            for typ in ("mousePressed", "mouseReleased"):
+                H.p.call("Input.dispatchMouseEvent", {"type": typ, "x": px["x"], "y": px["y"], "button": "left", "clickCount": 1, "buttons": 1 if typ == "mousePressed" else 0})
+            H.wait(lambda st: st.get("mission") and st["mission"]["tid"] != tid and st["mission"]["state"] in ("thinking", "browser"), 60, "the resumed task")
+            new_tid = H.js("window.spider.engine.tid")
+            self.assertRegex("\n".join(H.silk_lines()), r"TASK %s START mode=do .*resumes=%s" % (new_tid, tid))
+            self.assertIsNone(H.js("window.spider.moves().log.cut"), "resumed: no longer grey")
+            self.assertIsNone(H.js("window.spider.moves().knot"))
+            self.until(lambda: sp.js("window.sphere.state().moves.log.cut") is None, 10, "SPHERE's Spider at work let it go")
+            H.js("window.spider.engine.stop(); true")
+            H.wait_idle(60)
+            self.until(lambda: not sp.js("window.sphere.cut()"), 20, "nothing grey on the sphere once it carried on")
+            # a sharper screen (the window moved, or the zoom changed): the map and its board are drawn again at the new
+            # scale, not left blurry (before 6.6.2 they waited for a change of size, which never came)
+            sp.call("Page.bringToFront")
+            sharp = "(() => { const c = document.querySelector('%s'), r = c.getBoundingClientRect(); return c.width === Math.round(r.width * Math.min(%s, devicePixelRatio)); })()"
+            self.assertTrue(sp.js(sharp % ("#sky", 2)) and sp.js(sharp % ("#mvs_canvas", 3)))
+            sp.call("Emulation.setDeviceMetricsOverride", {"width": 1400, "height": 900, "deviceScaleFactor": 2, "mobile": False})
+            self.until(lambda: sp.js("devicePixelRatio") == 2 and sp.js(sharp % ("#sky", 2)), 10, "the map drawn again at twice the pixels, by itself")
+            # the lab's pretend screen sends no media event (a real one does, and the board redraws at once): here the
+            # board redraws sharp the next time it draws, so the pointer passes over it
+            sp.js("document.querySelector('#mvs_canvas').scrollIntoView({ block: 'center' }); true")
+            time.sleep(0.3)
+            b = sp.js("(() => { const r = document.querySelector('#mvs_canvas').getBoundingClientRect(); return { x: r.left + r.width * 0.3, y: r.top + r.height * 0.3 }; })()")
+            sp.call("Input.dispatchMouseEvent", {"type": "mouseMoved", "x": b["x"], "y": b["y"], "button": "none", "buttons": 0})
+            sp.call("Input.dispatchMouseEvent", {"type": "mouseMoved", "x": b["x"] + 60, "y": b["y"] + 40, "button": "none", "buttons": 0})
+            self.until(lambda: sp.js(sharp % ("#mvs_canvas", 3)), 10, "the board drawn again at twice the pixels")
+            sp.call("Emulation.setDeviceMetricsOverride", {"width": 1400, "height": 900, "deviceScaleFactor": 1, "mobile": False})
+            self.until(lambda: sp.js("devicePixelRatio") == 1 and sp.js(sharp % ("#sky", 2)), 10, "and back")
+        finally:
+            try:
+                sp.js("clearInterval(window.__flyT); true")
+            except CDPError:
+                pass
+            sp.close()
+
+    # ---- 6.6.2 C: pause one swarm task alone; who has the mouse and keyboard
+    def test_98zt_one_swarm_task_pauses_on_its_own_and_the_others_carry_on(self):
+        """6.6.2 (idea 97): the ⏸ on a swarm task's row pauses only that task at its next safe point;
+        the other tasks carry on. ▶ on its row, or "resume 2" from afar, carries it on. Resume for the
+        whole swarm never wakes a task you paused on its own; Pause and Resume alone still hold and
+        carry on them all."""
+        auto = {"approve" + k: "auto" for k in ("Ordinary", "Send", "Money", "Agree")}
+        H.reset_settings(learn=False, replay=False, swarmMax=2, **auto)
+        sp = self.sphere_tab(open_one=True)
+        self.work("/shop")
+        n0 = len(H.silk_lines())
+        many = ", then ".join(["wait 3 seconds"] * 12)          # a safe point every 3 seconds (a pause holds between steps)
+        H.go("swarm", many + "\n" + many)
+        H.wait(lambda s: len(s.get("swarm") or []) == 2 and all(r.get("tid") for r in (s.get("swarm") or [])), 60, "two workers going")
+        pz = lambda n: "document.querySelector('#sw_rows .swpause[data-n=\"%d\"]')" % n
+        cmd = lambda t: H.js("window.spider.remoteCommand(%s, 'page')" % json.dumps(t))
+        try:
+            self.assertEqual(H.js("%s.title" % pz(1)), "Pause only #1; the other tasks carry on")
+            self.assertEqual(H.js("%s.textContent" % pz(1)), "⏸")
+            H.js("%s.click(); true" % pz(1))
+            st = H.wait(lambda s: (s.get("swarm") or [{}])[0].get("state") == "paused", 20, "the first to hold at its next safe point")
+            rows = st["swarm"]
+            self.assertEqual(rows[0]["cap"], "Paused on its own: ▶ on its row carries it on (the other tasks carry on)")
+            self.assertTrue(rows[0]["held"])
+            self.assertNotEqual(rows[1].get("state"), "paused", "the second carries on: %r" % rows[1])
+            self.assertIn("1 paused", st["mission"]["cap"])
+            self.assertEqual(H.js("%s.textContent" % pz(1)), "▶")
+            self.assertEqual(H.js("%s.title" % pz(1)), "Carry on #1 (paused on its own)")
+            self.assertEqual(H.js("%s.textContent" % pz(2)), "⏸")
+            # the second really carries on: its step count goes up while the first holds still
+            step1 = rows[0].get("step") or 0
+            step2 = rows[1].get("step") or 0
+            st = H.wait(lambda s: ((s.get("swarm") or [{}, {}])[1].get("step") or 0) > step2, 25, "the second's next step")
+            self.assertEqual(st["swarm"][0].get("step") or 0, step1, "the first holds still")
+            self.assertEqual(st["swarm"][0]["state"], "paused")
+            # from afar: what cannot be done says so and changes nothing
+            self.assertEqual(cmd("pause 9"), "The swarm has no task #9 (it has 2); nothing changed (pause alone pauses them all).")
+            self.assertEqual(cmd("pause 1"), 'Task #1 of the swarm is already paused on its own ("resume 1" carries it on).')
+            self.assertEqual(cmd("resume 2"), "Task #2 of the swarm is not paused on its own; nothing changed.")
+            self.assertIn("1 paused on its own", cmd("status"))
+            # Pause and Resume for the whole swarm: Resume carries on the second, never the first (you paused it on its own)
+            self.assertEqual(cmd("pause"), "Pausing at the next safe point (resume carries on, stop still stops).")
+            H.wait(lambda s: (s.get("swarm") or [{}, {}])[1].get("state") == "paused", 25, "the whole swarm to hold")
+            self.assertEqual(cmd("resume 2"), 'Task #2 of the swarm is not paused on its own; nothing changed ("resume" carries on the whole swarm).')
+            self.assertEqual(cmd("resume"), "Carrying on.")
+            st = H.wait(lambda s: (s.get("swarm") or [{}, {}])[1].get("state") not in ("paused", None), 15, "the second to carry on")
+            time.sleep(1.5)
+            st = H.state()
+            self.assertEqual(st["swarm"][0]["state"], "paused", "Resume never wakes a task paused on its own: %r" % st["swarm"][0])
+            self.assertTrue(st["swarm"][0]["held"])
+            # "resume 1" from SPHERE's line for worker #1 (▶): it carries on
+            wb = "document.querySelector('#m_workers .wpause[data-n=\"1\"]')"
+            self.until(lambda: sp.js("!!%s && %s.textContent === '▶'" % (wb, wb)), 15, "SPHERE's ▶ for worker #1")
+            self.assertEqual(sp.js("%s.title" % wb), "Carry on #1 (paused on its own)")
+            sp.js("%s.click(); true" % wb)
+            self.until(lambda: sp.js("document.querySelector('#m_reply').textContent").startswith("Carrying on"), 10, "SPHERE's answer")
+            self.assertEqual(sp.js("document.querySelector('#m_reply').textContent"), "Carrying on task #1 of the swarm.")
+            st = H.wait(lambda s: (s.get("swarm") or [{}])[0].get("state") != "paused", 15, "the first to carry on")
+            self.assertFalse(st["swarm"][0].get("held"))
+            self.assertEqual(H.js("%s.textContent" % pz(1)), "⏸")
+            # pause the second from afar, then carry it on with its ▶
+            self.assertEqual(cmd("pause 2"), 'Pausing only task #2 of the swarm at its next safe point; the other tasks carry on ("resume 2" carries it on).')
+            H.wait(lambda s: (s.get("swarm") or [{}, {}])[1].get("state") == "paused", 25, "the second to hold")
+            H.js("%s.click(); true" % pz(2))
+            H.wait(lambda s: not (s.get("swarm") or [{}, {}])[1].get("held"), 10, "the second to carry on")
+            st = H.wait(lambda s: s["result"] is not None, 120, "the swarm to end")
+            H.wait_idle(30)
+            self.assertEqual([r["status"] for r in st["swarm"]], ["DONE", "DONE"], st["swarm"])
+            text = "\n".join(H.silk_lines()[n0:])
+            sid = re.search(r"\|SWARM (S-\d+) START n=2 at_once=2\b", text).group(1)
+            self.assertRegex(text, r"\|KEEPER\|DECISION\|SWARM %s #1 T-\d+ PAUSE_ONE by=you :: the other tasks carry on" % sid)
+            self.assertRegex(text, r"\|KEEPER\|DECISION\|SWARM %s #1 T-\d+ RESUME_ONE by=Spider's_SPHERE_page\b" % sid)
+            self.assertRegex(text, r"\|KEEPER\|DECISION\|SWARM %s #2 T-\d+ PAUSE_ONE by=" % sid)
+            self.assertRegex(text, r"\|KEEPER\|DECISION\|SWARM %s #2 T-\d+ RESUME_ONE by=you\b" % sid)
+            self.assertRegex(text, r"\|NOTE\|TASK T-\d+ PAUSED at a safe point \(asked from you, this task alone\)")
+            log = "\n".join(e["text"] for e in st["log"])
+            self.assertIn("#1 paused by you: it holds at its next safe point. The other tasks carry on (▶ on its row carries it on).", log)
+            self.assertIn("#1 carries on.", log)
+            self.assertEqual(H.js("document.querySelectorAll('#sw_rows .swpause').length"), 0, "no ⏸ once the swarm has ended")
+        finally:
+            if H.busy():
+                H.js("document.querySelector('#stop').click(); true")
+                H.wait_idle(30)
+            sp.close()
+            H.reset_settings(learn=False, replay=False)
+
+    def test_98zu_the_mouse_and_keyboard_go_one_at_a_time_and_stop_gives_them_back(self):
+        """6.6.2 (ideas 55, 56, 96, 515): steps that use this PC's real mouse and keyboard take them one at
+        a time, in the order they asked; the panel's chip, SPHERE and "status" say who has them; STOP
+        gives them back at once and the step waiting never gets them. (The lab is not Windows: each typing
+        step takes them, fails at once and gives them back; on the HP it types for real.)"""
+        auto = {"approve" + k: "auto" for k in ("Ordinary", "Send", "Money", "Agree", "Desktop")}
+        H.reset_settings(learn=False, replay=False, swarmMax=2, useDesktop=True, **auto)
+        sp = self.sphere_tab(open_one=True)
+        self.work("/store")
+        hold = lambda who: H.js("window.spider.inputHold(%s)" % json.dumps(who))
+        chip = lambda: H.js("document.querySelector('#m_input').textContent")
+        try:
+            hold(None)
+            self.assertEqual(chip(), "⌨ Yours")
+            self.assertTrue(H.js("document.querySelector('#m_inputline').classList.contains('hidden')"))
+            self.until(lambda: sp.js("document.querySelector('#m_input').textContent") == "Yours", 10, "SPHERE: yours")
+            n0 = len(H.silk_lines())
+            # a slow step has them (the lab holds them, as typing a long note would)
+            self.assertTrue(hold("Spider"))
+            self.assertEqual(chip(), "⌨ Spider")
+            self.assertTrue(H.js("document.querySelector('#m_input').classList.contains('held')"))
+            self.until(lambda: sp.js("document.querySelector('#m_input').textContent") == "Spider", 10, "SPHERE: Spider has them")
+            self.assertTrue(sp.js("document.querySelector('#m_input').classList.contains('held')"))
+            self.assertIn("holding them for a lab test", sp.js("document.querySelector('#m_input').title"))
+            # two swarm tasks both type into a window: each waits its turn
+            H.go("swarm", "keys test one\nkeys test two")
+            st = H.wait(lambda s: len(((s.get("input") or {}).get("waiting") or [])) == 2, 90, "both swarm tasks to wait for the mouse and keyboard")
+            order = st["input"]["waiting"]
+            self.assertEqual(sorted(order), ["#1", "#2"])
+            line = H.js("document.querySelector('#m_inputline').textContent")
+            self.assertRegex(line, r"^Mouse and keyboard: Spider has them, holding them for a lab test \(\d+ s\)\. STOP gives them back at once\. "
+                                   r"Spider #[12], Spider #[12] wait for them\.$")
+            self.assertFalse(H.js("document.querySelector('#m_inputline').classList.contains('hidden')"))
+            st = H.wait(lambda s: all("Waiting for the mouse and keyboard" in (r.get("cap") or "") for r in (s.get("swarm") or [])), 10, "each row to say why it waits")
+            said = H.js("window.spider.remoteCommand('status', 'page')")
+            self.assertIn("Mouse and keyboard: Spider has them", said)
+            self.assertIn("wait for them", said)
+            # given back: the first in line gets them, types (here it fails at once: not Windows) and gives them back; then the second
+            hold(None)
+            st = H.wait(lambda s: s["result"] is not None, 90, "the swarm to end")
+            H.wait_idle(30)
+            st = H.state()
+            hist = [h for h in st["input"]["history"] if h["who"] in ("#1", "#2")]
+            self.assertEqual([h["who"] for h in hist], order, "in the order they asked: %r" % hist)
+            self.assertEqual([h["how"] for h in hist], ["done", "done"])
+            self.assertEqual([h["what"] for h in hist], ['typing into "Lab Notepad"'] * 2, "the window, never the words typed")
+            self.assertGreaterEqual(hist[1]["took"], hist[0]["gave"], "never two at once")
+            self.assertIsNone(st["input"]["holder"])
+            self.assertEqual(chip(), "⌨ Yours")
+            self.until(lambda: sp.js("document.querySelector('#m_input').textContent") == "Yours", 10, "SPHERE: yours again")
+            log = "\n".join(e["text"] for e in st["log"])
+            self.assertIn("only built for Windows", log)
+            self.assertRegex(log, r"Waiting for the mouse and keyboard: Spider has them \(holding them for a lab test\)\.")
+            self.assertNotIn("typed by the lab", json.dumps(st["input"]))
+            # STOP gives them back at once, and the step waiting for them never gets them
+            self.assertTrue(hold("Spider"))
+            H.go("do", "keys test three")
+            H.wait(lambda s: len((s.get("input") or {}).get("waiting") or []) == 1, 60, "the task to wait for them")
+            # (idea 369) where it goes, and which one: the window's name beside "Goes to", in the panel and on SPHERE
+            self.assertEqual(H.js("document.querySelector('#m_route').textContent"), "Windows · Lab Notepad")
+            self.until(lambda: sp.js("document.querySelector('#m_route').textContent") == "Windows · Lab Notepad", 10, "SPHERE: Goes to Windows · Lab Notepad")
+            self.assertIn("Lab Notepad", sp.js("document.querySelector('#m_route .route').title"))
+            t0 = time.time()
+            H.js("document.querySelector('#stop').click(); true")
+            st = H.wait(lambda s: not (s.get("input") or {}).get("holder") and not (s.get("input") or {}).get("waiting"), 10, "STOP to give them back")
+            self.assertLess(time.time() - t0, 5)
+            self.assertEqual([h["how"] for h in st["input"]["history"][-2:]], ["STOP", "never had them: STOP"], st["input"]["history"][-2:])
+            H.wait_idle(30)
+            st = H.state()
+            log = "\n".join(e["text"] for e in st["log"])
+            self.assertIn("STOP: the mouse and keyboard are yours again (Spider was holding them for a lab test).", log)
+            self.assertEqual(chip(), "⌨ Yours")
+            self.assertFalse(H.js("window.spider.inputHold(null)"), "the lab's hold went with STOP")
+            text = "\n".join(H.silk_lines()[n0:])
+            self.assertIn("INPUT given back at once (STOP)", text)
+        finally:
+            try:
+                hold(None)
+            except CDPError:
+                pass
+            if H.busy():
+                H.js("document.querySelector('#stop').click(); true")
+                H.wait_idle(30)
+            sp.close()
+            H.reset_settings(learn=False, replay=False)
+
+    def test_98zv_read_site_says_the_sites_health(self):
+        """6.6.2: site health. Read site reads the lab's bike clinic site (the start page links to a missing page, one
+        robots.txt refuses, one with no title and one the site takes about 1.5 s to answer) with the line for slow at 1 s:
+        the result card counts them and names the broken link with the page that linked to it; the file starts with
+        every list; the slow page's knot gets its clock on the web in the panel and on SPHERE, and says how long; the
+        page robots.txt refused is not called broken; the silk ledger only counts. Then the line at 3 s (as Spider
+        ships): nothing slow."""
+        H.reset_settings(crawlDelayMs=150, crawlSlowSecs=1)
+        self.panel_in_front()
+        host = urllib.parse.urlparse(H.base).netloc
+        origin = "%s://%s" % (urllib.parse.urlparse(H.base).scheme, host)
+        base = H.base + "/clinic"
+        sp = None
+        try:
+            H.js("window.spider.webMemory.forget(%s)" % json.dumps(origin))
+            H.go("crawl", base + "/", pages=10)
+            H.wait_card("plan")
+            H.press("Run")
+            st = H.wait(lambda s: s["result"] is not None, 90, "result")
+            res = st["result"]
+            self.assertEqual(res["title"], "Read 4 pages")
+            self.assertEqual(res["health"], {"pages": 5, "broken": 1, "slow": 1, "untitled": 1, "skipped": 1, "slowMs": 1000})
+            lines = res["text"].split("\n")
+            self.assertIn("Site health: 1 broken link, 1 slow page (over 1 s), 1 page with no title.", lines)
+            self.assertIn("⚠ %s/old-offer (HTTP 404), linked from %s/" % (base, base), lines)
+            self.assertFalse([l for l in lines if "clinic-notes" in l], "the page robots.txt refused is never called broken")
+            self.assertTrue([l for l in lines if re.match(r"^• Repairs\b", l)], "every page read is still listed")
+            # the file: every list, at the top
+            f = H.js("window.spider.lastFile().text")
+            top = f.split("=" * 70)[0]
+            self.assertTrue(top.startswith("SITE HEALTH (what Spider saw while it read; nothing is guessed)\nSite health: 1 broken link, 1 slow page (over 1 s), 1 page with no title."), top[:160])
+            self.assertIn("Broken links (1):\n- %s/old-offer (HTTP 404), linked from %s/" % (base, base), top)
+            self.assertRegex(top, r"Slow pages \(over 1 s\) \(1\):\n- %s/repairs: [12]\.\d s \(\"Repairs\"\)" % re.escape(base))
+            self.assertIn("Pages with no title (1):\n- %s/prices" % base, top)
+            self.assertIn("Not counted as broken: 1 page Spider chose not to read (robots.txt said no, or not a web page).", top)
+            # the web: the slow page's clock, its words, and the line under the web
+            end = self.until(lambda: (lambda w: w if w and w["status"] == "DONE" and not w["walking"] and not w["settling"] else None)(H.js("window.spider.web()")),
+                             15, "the web finished")
+            self.assertEqual(end["slowWords"], "1 slow page (over 1 s)")
+            self.assertEqual(end["slowMs"], 1000)
+            knots = H.js("(() => window.spider.webSnapshot().snap.list.map((k) => ({u: k.url, st: k.state, slow: !!k.slow, ms: k.ms || 0})))()")
+            by = {k["u"][len(base):]: k for k in knots}
+            self.assertEqual(sorted(p for p, k in by.items() if k["slow"]), ["/repairs"])
+            self.assertGreaterEqual(by["/repairs"]["ms"], 1400, "the time the site took, not Spider's own wait")
+            self.assertTrue(all(0 < k["ms"] < 1000 for p, k in by.items() if k["st"] == "read" and p != "/repairs"), by)
+            self.assertEqual((by["/old-offer"]["st"], by.get("/private/clinic-notes", {}).get("st")), ("failed", None))
+            self.assertEqual(H.js("window.spider.webSnapshot().snap.list.filter((k) => /clinic-notes/.test(k.url)).map((k) => k.state)"), ["refused"])
+            words = H.js("import('./lib/web.js').then((W) => W.knotWords(window.spider.webSnapshot().snap.list.find((k) => /repairs$/.test(k.url)), ''))")
+            self.assertRegex(words, r" · ⏱ slow: the site took [12]\.\d s to answer$")
+            chg = H.js("(document.querySelector('#web_chg') || {}).textContent || ''")
+            self.assertIn("Site health: 1 slow page (over 1 s)", chg)
+            self.assertIn("slow to answer", chg, "the key says what the clock means")
+            self.assertEqual(H.state()["web"]["slow"], 1)
+            # SPHERE draws the same clock
+            sp = self.sphere_tab(open_one=True)
+            got = self.until(lambda: (lambda w: w if w and w["status"] == "DONE" else None)(sp.js("window.sphere.state().web")), 20, "SPHERE's web")
+            self.assertEqual(len(got["slow"]), 1)
+            self.assertIn("1 slow page (over 1 s)", sp.js("(document.querySelector('#w_chg') || {}).textContent || ''"))
+            # the ledger counts, never pages or words
+            said = silk_text(H.silk_lines()[-40:]).split("\n")
+            hl = [l for l in said if " HEALTH " in l]
+            self.assertTrue(hl and hl[-1].endswith("HEALTH broken=1 slow=1 untitled=1 skipped=1 slow_after=1s"), hl[-3:])
+            self.assertFalse(any("clinic" in l.lower() and " HEALTH " in l for l in said), hl)
+            # the line as Spider ships it (3 s): the same read finds nothing slow
+            H.reset_settings(crawlDelayMs=150)
+            self.panel_in_front()
+            H.go("crawl", base + "/", pages=10)
+            H.wait_card("plan")
+            H.press("Run")
+            st = H.wait(lambda s: s["result"] is not None and (s["result"].get("health") or {}).get("slowMs") == 3000, 90, "the second read")
+            self.assertEqual(st["result"]["health"]["slow"], 0)
+            self.assertIn("Site health: 1 broken link, no slow pages (none over 3 s), 1 page with no title.", st["result"]["text"].split("\n"))
+            self.assertEqual(H.js("window.spider.web()")["slowWords"], "")
+        finally:
+            if sp:
+                try:
+                    sp.close()
+                except Exception:
+                    pass
+            H.js("window.spider.webMemory.forget(%s)" % json.dumps(origin))
             H.reset_settings()
 
     def test_99_tampered_silk_locks_spider(self):

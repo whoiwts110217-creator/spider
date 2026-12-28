@@ -18,7 +18,7 @@
 // task plays its moves again, said as a film (never as live). The light (showLight) says the same in words.
 
 import { MoveLog, STATIONS, STATION_IDS, ACTS, GREY, say } from './moves.js';
-import { drawSpider, hexA, stateColor, stateKind } from './emblem.js';
+import { drawSpider, hexA, stateColor, stateKind, onScale } from './emblem.js';
 
 const BEAD_MS = 650, BEAD_IN_MS = 520;      // ms: a move's bead along its thread
 const RING_MS = 460;                         // ms: a station's one ring as a move arrives
@@ -27,6 +27,7 @@ const MOST_BEADS = 24;                       // beads at once (the oldest finish
 const REUSE_PACE = 0.55;                     // a learned step used again runs this much faster (a known path)
 const GOLD = '#f59f00';                      // the gold star of a learned step used again
 const GATE_AT = 0.5;                         // where a refused command stops: halfway, at your settings' gate
+const KNOT_AT = 0.8;                         // 6.6.2: where the Resume knot sits on the free part of the cut-off task's last thread
 const FAN_MOST = 8, FACE_MOST = 12;          // dots around a station: a fan of threads, or the clock's face
 const TAU = Math.PI * 2;
 // 6.5.5: the wait for the page to settle after a step, at Page
@@ -145,9 +146,16 @@ export class MovesView {
     this.w = 0; this.h = 0; this.dpr = 1;
     this.pos = null;
     canvas.addEventListener('click', (e) => { this.pick = this.at(e); this.draw(); if (this.onPick) this.onPick(this.pick); });
-    canvas.addEventListener('mousemove', (e) => { const s = this.at(e); if (s !== this.hover) { this.hover = s; canvas.style.cursor = s === null ? '' : 'pointer'; this.draw(); } });
+    canvas.addEventListener('mousemove', (e) => {
+      const s = this.at(e);
+      if (s === this.hover) return;
+      this.hover = s; canvas.style.cursor = s === null ? '' : 'pointer';
+      canvas.title = s === 'knot' && this.log.cut ? `Resume ${this.log.cut.tid}: carry on from where it stopped` : '';   // 6.6.2
+      this.draw();
+    });
     canvas.addEventListener('mouseleave', () => { if (this.hover !== null) { this.hover = null; this.draw(); } });
     try { this.ro = new ResizeObserver(() => this.resize()); this.ro.observe(canvas); } catch (e) { this.ro = null; }
+    this.offScale = onScale(() => this.resize());            // 6.6.2: a sharper or plainer screen: drawn sharp again
     try { document.addEventListener('visibilitychange', () => { if (hidden()) this.rest(); }); } catch (e) { /* no page around it (tests) */ }
     this.resize();
   }
@@ -333,11 +341,35 @@ export class MovesView {
     return { x: p.x + (L.cx - p.x) * GATE_AT, y: p.y + (L.cy - p.y) * GATE_AT };
   }
 
+  // 6.6.2: where the Resume knot sits: on the cut-off task's last thread, most of the way out (where it stopped);
+  // beside that station when a short thread has no room between Spider's legs and the station's name; under Spider
+  // when none of its moves was kept. word: where its word goes ('below' it, or 'right'/'left' of it on an
+  // up-and-down thread, where below it is the next thing).
+  knotPoint() {
+    const L = this.pos || this.layout(), c = this.log.cut, s = this.big ? 13 : 9;
+    const p = c && c.last ? L.st[c.last] : null;
+    if (!p) return { x: L.cx, y: L.cy + L.spider * 0.82, s, word: 'below' };
+    const dx = p.x - L.cx, dy = p.y - L.cy, d = Math.hypot(dx, dy) || 1, ux = dx / d, uy = dy / d;
+    const from = L.spider * 0.62 + s + 2;                               // clear of Spider's legs
+    let to = d - L.r - s - 4;                                           // clear of the station
+    if (uy < -0.5) to -= this.big ? 16 : 13;                            // a station above Spider has its name on the thread
+    const side = p.x > L.cx + 1 ? 'left' : 'right';
+    if (to >= from) {
+      const f = from + (to - from) * KNOT_AT;
+      return { x: L.cx + ux * f, y: L.cy + uy * f, s, word: Math.abs(uy) >= 0.5 ? side : 'below' };
+    }
+    return { x: p.x + (side === 'left' ? -1 : 1) * (L.r + s + 8), y: p.y, s, word: side };
+  }
+
   at(e) {
     const L = this.pos;
     if (!L) return null;
     const b = this.canvas.getBoundingClientRect();
     const x = e.clientX - b.left, y = e.clientY - b.top;
+    if (this.log.cut && !this.film) {                  // 6.6.2: the Resume knot, before the station under it
+      const k = this.knotPoint();
+      if ((k.x - x) ** 2 + (k.y - y) ** 2 <= (k.s + 6) ** 2) return 'knot';
+    }
     let best = null, bd = (L.r + 8) ** 2;
     for (const id of STATION_IDS) {
       const p = L.st[id];
@@ -454,6 +486,7 @@ export class MovesView {
   draw(now = performance.now()) {
     const c = this.canvas, ctx = c.getContext && c.getContext('2d');
     if (!ctx || !this.pos) return;
+    if (Math.min(3, globalThis.devicePixelRatio || 1) !== this.dpr) { this.w = 0; this.resize(); return; }   // 6.6.2: the scale changed: sharp again (resize draws)
     const L = this.pos, log = this.log, big = this.big;
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     ctx.clearRect(0, 0, this.w, this.h);
@@ -474,6 +507,8 @@ export class MovesView {
       ctx.beginPath(); ctx.moveTo(L.cx, L.cy); ctx.lineTo(p.x, p.y); ctx.stroke();
       ctx.restore();
     }
+    // 6.6.2: a task cut off when Spider closed: its threads grey, a grey knot for each of its moves, the Resume knot
+    if (log.cut && !this.film) this.drawCut(ctx, L, c, ink);
     // the gate on the You thread while Spider waits for you
     if (log.gate) this.drawGate(ctx, L, c);
     // each AI, reader or channel on a thread of its own; the clock's face (6.5.1)
@@ -524,6 +559,36 @@ export class MovesView {
       ctx.lineWidth = 1.2;
       ctx.beginPath(); ctx.arc(L.cx, L.cy, L.spider * 0.55, 0, TAU); ctx.stroke();
     }
+  }
+
+  // 6.6.2: the cut-off task (idea 321), never moving: what it did, drawn grey, and where it stopped, the Resume knot.
+  drawCut(ctx, L, c, ink) {
+    const cut = this.log.cut, big = this.big;
+    ctx.save();
+    for (const id of STATION_IDS) {
+      const n = cut.per[id] || 0;
+      if (!n) continue;
+      const p = L.st[id];
+      ctx.strokeStyle = hexA(GREY, 0.8); ctx.lineWidth = big ? 2.2 : 1.6; ctx.setLineDash(big ? [6, 4] : [4, 3]);
+      ctx.beginPath(); ctx.moveTo(L.cx, L.cy); ctx.lineTo(p.x, p.y); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = hexA(GREY, 0.95);
+      const k = Math.min(8, n);
+      for (let i = 0; i < k; i++) {                      // its moves there, side by side on the thread (up to 8)
+        const f = 0.24 + 0.3 * (k === 1 ? 0.5 : i / (k - 1));
+        ctx.beginPath(); ctx.arc(L.cx + (p.x - L.cx) * f, L.cy + (p.y - L.cy) * f, big ? 3.2 : 2.3, 0, TAU); ctx.fill();
+      }
+    }
+    const q = this.knotPoint(), col = stateColor('waiting', c);
+    drawKnot(ctx, q.x, q.y, q.s, col, this.pick === 'knot' || this.hover === 'knot' ? hexA(ink, 0.85) : '');
+    ctx.font = `600 ${big ? 12 : 10}px system-ui, sans-serif`; ctx.fillStyle = col;
+    const word = big ? `Resume ${cut.tid}` : 'Resume';
+    if (q.word === 'below') { ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.fillText(word, q.x, q.y + q.s * 1.55 + 2); }
+    else {
+      ctx.textBaseline = 'middle'; ctx.textAlign = q.word === 'left' ? 'right' : 'left';
+      ctx.fillText(word, q.x + (q.word === 'left' ? -1 : 1) * (q.s * 1.3 + 3), q.y);
+    }
+    ctx.restore();
   }
 
   drawGate(ctx, L, c) {
@@ -716,12 +781,30 @@ export class MovesView {
       settling: !!this.waitAt, snaps: this.snaps.length, snapsRun: this.snapsRun,                         // 6.5.5
       resting: !this.film && this.log.lightNow() === 'idle', running: !!this.raf,                          // 6.5.5
       face: Math.round(((this.face * 180 / Math.PI) + 450) % 360), pick: this.pick, calm: !!this.calm(), log: this.log.state(),
+      knot: this.log.cut && this.pos ? (({ x, y }) => ({ x: Math.round(x), y: Math.round(y) }))(this.knotPoint()) : null,   // 6.6.2
       stations: this.pos ? Object.fromEntries(STATION_IDS.map((id) => [id, { x: Math.round(this.pos.st[id].x), y: Math.round(this.pos.st[id].y) }])) : null,
       spider: this.pos ? { x: Math.round(this.pos.cx), y: Math.round(this.pos.cy) } : null };
   }
 }
 
 void ACTS; void say;
+
+// 6.6.2: the Resume knot (idea 321): where a cut-off task stopped. A knot tied on a thread, with "carry on" (a play
+// mark) in it, in the colour of what needs you. SPHERE draws the same knot on the cut-off task's bubble.
+export function drawKnot(ctx, x, y, s, col, ring) {
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = col; ctx.lineWidth = Math.max(1.2, s * 0.17);
+  for (const k of [-1, 1]) {                         // the two thread ends
+    ctx.beginPath(); ctx.moveTo(x + k * s * 0.6, y + s * 0.6); ctx.quadraticCurveTo(x + k * s * 1.05, y + s * 0.95, x + k * s * 1.2, y + s * 1.45); ctx.stroke();
+  }
+  ctx.fillStyle = hexA(col, 0.24);
+  ctx.beginPath(); ctx.arc(x, y, s, 0, TAU); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = col;
+  ctx.beginPath(); ctx.moveTo(x - s * 0.3, y - s * 0.46); ctx.lineTo(x + s * 0.5, y); ctx.lineTo(x - s * 0.3, y + s * 0.46); ctx.closePath(); ctx.fill();
+  if (ring) { ctx.strokeStyle = ring; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(x, y, s + 3.5, 0, TAU); ctx.stroke(); }
+  ctx.restore();
+}
 
 function css(el, name, dflt) {
   try { const v = getComputedStyle(el).getPropertyValue(name).trim(); return v || dflt; } catch (e) { return dflt; }

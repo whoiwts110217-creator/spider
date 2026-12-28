@@ -356,6 +356,56 @@ class HelperTests(unittest.TestCase):
         self.assertIn("20", r["stdout"])                          # as shipped: 20 arguments
         self.assertEqual(len(r["files"]), 8)
 
+    def test_24_stop_gives_the_mouse_and_keyboard_back_at_once(self):
+        # 3.4.0: STOP in Spider sends desktop.release. It answers on any PC (nothing to give back off Windows)...
+        r = self.ch.call("desktop.release")
+        self.assertTrue(r["ok"], r)
+        self.assertTrue(r["released"])
+        if os.name != "nt":                                       # ...and the steps that take them still say Windows only
+            for op in ("desktop.type", "desktop.key", "desktop.focus"):
+                r = self.ch.call(op, window="x", text="hi", key="enter")
+                self.assertFalse(r["ok"])
+                self.assertIn("Windows", r["error"])
+        # typing asked for before the STOP stops between its chunks of 20 characters; nothing more is typed
+        d = object.__new__(spider_helper.Desktop)
+        sent = []
+        d._key = lambda *a, **k: 0
+        d.u = type("U", (), {"VkKeyScanW": staticmethod(lambda ch: 0x41)})()
+        d._send = lambda items: sent.append(len(items))
+        with self.assertRaises(RuntimeError) as e:
+            d.type_text("a" * 100, halted=lambda: len(sent) >= 2)
+        self.assertEqual(len(sent), 2, "two chunks typed, then nothing")
+        self.assertIn("typing stopped after 40 of 100 characters", str(e.exception))
+        sent.clear()
+        self.assertEqual(d.type_text("b" * 45, halted=lambda: False), 45)
+        self.assertEqual(len(sent), 3, "without STOP every chunk is typed")
+        # requests are told apart by when they arrived: a STOP stops what came before it, never what comes after
+        host = object.__new__(spider_helper.Host)
+        host.input_halt = 0
+        me = threading.current_thread()
+        old = getattr(me, "spider_seq", None)
+        try:
+            me.spider_seq = 5
+            host.op_desktop_release({})
+            self.assertEqual(host.input_halt, 5)
+            me.spider_seq = 4                                     # asked before the STOP
+            with self.assertRaises(RuntimeError) as e:
+                host._not_halted("pressing Enter")
+            self.assertIn("STOP: pressing Enter was not done", str(e.exception))
+            self.assertTrue(host._halted(4)())
+            me.spider_seq = 6                                     # asked after it: it runs
+            host._not_halted("pressing Enter")
+            self.assertFalse(host._halted(6)())
+            me.spider_seq = 3
+            host.op_desktop_release({})
+            self.assertEqual(host.input_halt, 5, "an older STOP never undoes a newer one")
+            self.assertFalse(host._halted(0)(), "a request with no arrival number is never stopped by mistake")
+        finally:
+            if old is None:
+                del me.spider_seq
+            else:
+                me.spider_seq = old
+
 
 class ClickerLimitTests(unittest.TestCase):
     """The Auto Clicker limits come from Spider's Settings (no Clicker needed: the HTTP side is stubbed)."""

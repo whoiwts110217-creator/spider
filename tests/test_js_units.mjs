@@ -513,7 +513,10 @@ test('6.0: swarm tasks are one per line; the board counts what is done, waiting,
   assert.deepEqual(SW.swarmTasks('- open a.com\n\n# a note\n2. click Buy\n  * wait 3 seconds  \n'), ['open a.com', 'click Buy', 'wait 3 seconds']);
   assert.deepEqual(SW.swarmTasks('a\nb\nc', 2), ['a', 'b']);
   assert.deepEqual(SW.swarmCounts([{ status: 'DONE' }, { status: 'FAILED' }, { state: 'waiting' }, { state: 'queued' }, { state: 'thinking' }]),
-    { total: 5, done: 2, waiting: 1, queued: 1, working: 1 });
+    { total: 5, done: 2, waiting: 1, queued: 1, paused: 0, working: 1 });
+  // 6.6.2: a task paused on its own is counted as paused, from the moment it is asked (held) until it carries on
+  assert.deepEqual(SW.swarmCounts([{ state: 'paused', held: true }, { state: 'thinking', held: true }, { state: 'thinking' }, { state: 'waiting', held: true }, { status: 'DONE', held: true }]),
+    { total: 5, done: 1, waiting: 1, queued: 0, paused: 2, working: 1 });
 });
 
 test('6.6: a swarm row and its end say each title once', () => {

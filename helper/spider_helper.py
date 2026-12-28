@@ -47,7 +47,7 @@ import uuid
 import zipfile
 from pathlib import Path
 
-VERSION = "3.3.0"
+VERSION = "3.4.0"
 HOST = "com.cavemanfocus.spider"
 HERE = Path(__file__).resolve().parent
 WIN = os.name == "nt"
@@ -617,8 +617,10 @@ class Desktop:
         i.u.ki = self.KEYBDINPUT(vk, scan, flags, 0, 0)
         return i
 
-    def type_text(self, text):
+    def type_text(self, text, halted=None):
         for chunk_start in range(0, len(text), 20):
+            if halted is not None and halted():           # 3.4.0: STOP in Spider: the rest is not typed
+                raise RuntimeError("STOP: typing stopped after %d of %d characters; the mouse and keyboard are yours again" % (chunk_start, len(text)))
             items = []
             for ch in text[chunk_start:chunk_start + 20]:
                 if ch == "\n":
@@ -821,6 +823,7 @@ class Host:
         self.ws = workspace()
         self.bench = Workbench(self.ws)
         self.desk = None
+        self.input_halt = 0            # 3.4.0: the arrival number of the newest desktop.release (STOP in Spider)
         self.fixtures = None
         self.testwin = None
         self.testform = None
@@ -860,6 +863,7 @@ class Host:
         return self.desk
 
     def handle(self, msg):
+        threading.current_thread().spider_seq = int(msg.get("_seq") or 0)    # 3.4.0: when it arrived (desktop.release)
         mid = msg.get("id")
         op = str(msg.get("op") or "")
         args = msg.get("args") or {}
@@ -1279,6 +1283,7 @@ class Host:
         return d.window_text(d.find(a.get("window") if a.get("window") is not None else a.get("hwnd")), max(200, int(a.get("limit") or 4000)))
 
     def op_desktop_focus(self, a):
+        self._not_halted("bringing the window to the front")
         d = self.desktop()
         h = d.find(a.get("window") if a.get("window") is not None else a.get("hwnd"))
         ok = d.focus(h)
@@ -1291,9 +1296,29 @@ class Host:
         return self.desktop().move(a["x"], a["y"])
 
     def op_desktop_click(self, a):
+        self._not_halted("the click")
         return self.desktop().click(a["x"], a["y"], a.get("button") or "left", bool(a.get("double")))
 
+    # ---- 3.4.0: STOP in Spider gives the mouse and keyboard back at once. Typing asked for before the STOP stops
+    # between its chunks of 20 characters, and a key, click or window change asked for before it is not done at all.
+    # Requests are told apart by when they arrived, so a STOP that arrives just after a request still stops it.
+    @staticmethod
+    def _seq():
+        return getattr(threading.current_thread(), "spider_seq", 0)
+
+    def _halted(self, seq):
+        return lambda: self.input_halt > seq if seq else False
+
+    def _not_halted(self, what):
+        if self._halted(self._seq())():
+            raise RuntimeError("STOP: %s was not done; the mouse and keyboard are yours again" % what)
+
+    def op_desktop_release(self, a):
+        self.input_halt = max(self.input_halt, self._seq())
+        return {"released": True}
+
     def _front_or_fail(self, a):
+        self._not_halted("bringing the window to the front")
         d = self.desktop()
         if a.get("window") is None and a.get("hwnd") is None:
             return d, None
@@ -1303,14 +1328,17 @@ class Host:
         return d, h
 
     def op_desktop_type(self, a):
+        seq = self._seq()
         d, h = self._front_or_fail(a)
-        n = d.type_text(str(a.get("text") or ""))
+        n = d.type_text(str(a.get("text") or ""), halted=self._halted(seq))
         if a.get("enter"):
+            self._not_halted("pressing Enter")
             d.key("enter")
         return {"typed": n, "hwnd": h, "front": int(d.u.GetForegroundWindow() or 0) == int(h or 0) if h else None}
 
     def op_desktop_key(self, a):
         d, h = self._front_or_fail(a)
+        self._not_halted("pressing %s" % a.get("key"))
         return {"pressed": d.key(a.get("key")), "hwnd": h}
 
     def op_desktop_open(self, a):
@@ -1380,6 +1408,8 @@ class Host:
         return {"hwnd": h, "title": title or d._text(h), "controls": out}
 
     def op_desktop_use(self, a):
+        seq = self._seq()
+        self._not_halted("using the control")
         d, w = self.winui()
         h = self._hwnd(a)
         items = self.controls_cache.get(int(h))
@@ -1397,6 +1427,7 @@ class Host:
         if not r.get("ok"):
             raise RuntimeError("could not use [%d] %s: %s" % (n, item.get("name") or item.get("type"), r.get("why")))
         if r.get("how") == "mouse":                      # no button behaviour exposed: a real click on its middle
+            self._not_halted("the click")
             if not d.focus(h):
                 raise RuntimeError("could not bring the window to the front to click it")
             d.click(r["x"], r["y"])
@@ -1404,7 +1435,7 @@ class Host:
         elif r.get("how") == "type":                     # no value behaviour exposed: real typing into it
             if not d.focus(h):
                 raise RuntimeError("could not bring the window to the front to type into it")
-            d.type_text(text)
+            d.type_text(text, halted=self._halted(seq))
             r["how"] = "typed with the keyboard"
         return {"hwnd": h, "n": n, "name": item.get("name") or "", "type": item.get("type"), "how": r["how"], "value": r.get("value")}
 
@@ -1576,6 +1607,7 @@ def serve():
     sys.stdout = sys.stderr            # a stray print() must never corrupt the channel
     host = Host(out)
     host.log("started (helper %s, python %s, %s)" % (VERSION, sys.version.split()[0], " ".join(sys.argv[1:2])))
+    seq = 0
     try:
         while True:
             raw = inp.read(4)
@@ -1590,6 +1622,9 @@ def serve():
             except Exception:
                 host.send({"id": None, "ok": False, "error": "could not read the message"})
                 continue
+            seq += 1
+            if isinstance(msg, dict):
+                msg["_seq"] = seq           # 3.4.0: the order they arrived in (desktop.release stops what came before it)
             threading.Thread(target=host.handle, args=(msg,), daemon=True).start()
     finally:
         host.close()

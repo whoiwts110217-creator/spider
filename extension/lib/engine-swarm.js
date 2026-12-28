@@ -60,7 +60,8 @@ export function swarmCounts(rows) {
   const done = by((r) => !!WORD[r.status]);
   const waiting = by((r) => !WORD[r.status] && r.state === 'waiting');
   const queued = by((r) => !WORD[r.status] && r.state === 'queued');
-  return { total: list.length, done, waiting, queued, working: list.length - done - waiting - queued };
+  const paused = by((r) => !WORD[r.status] && r.state !== 'waiting' && r.state !== 'queued' && (r.state === 'paused' || !!r.held));   // 6.6.2
+  return { total: list.length, done, waiting, queued, paused, working: list.length - done - waiting - queued - paused };
 }
 
 export const Swarm = {
@@ -98,7 +99,7 @@ export const Swarm = {
       debug('swarm', 'start', { sid, tasks: tasks.length, atOnce: lanes.length, where: st.swarmWindows || 'tile' }, 1);
       this.move?.('', 'start', `Swarm ${sid}: ${tasks.length} task${tasks.length === 1 ? '' : 's'}, ${lanes.length} at once (each worker's moves carry its number)`);
       this.signal({ state: 'thinking', tid: sid, task: `Swarm: ${tasks.length} tasks`, step: 0, cap: `Swarm: ${tasks.length} tasks, ${lanes.length} at once`,
-        next: '', last: '', made: [], route: '', waitWhy: '', waitSetting: '', source: 'Swarm' });
+        next: '', last: '', made: [], route: '', to: '', waitWhy: '', waitSetting: '', source: 'Swarm' });
       this.showSwarm();
       let next = 0;
       // every lane runs to its end before the swarm ends, even if one of them breaks
@@ -138,7 +139,7 @@ export const Swarm = {
       this.ui.result({ title, text: results.map((r) => `#${r.n}${r.tid ? ' ' + r.tid : ''} ` +
         saidOnce(r.byYou ? BY_YOU : (WORD[r.status] || r.status), clean(r.note || '', 160))).join('\n') });
       this.signal({ state: this.stopped ? 'idle' : (all || (fine && done) ? 'done' : fine ? 'idle' : 'error'), cap: title,
-        result: `${done} of ${results.length} done${byYou ? `, ${byYou} stopped by you` : ''}`, next: '', route: '' });
+        result: `${done} of ${results.length} done${byYou ? `, ${byYou} stopped by you` : ''}`, next: '', route: '', to: '' });
       if (sid) this.move?.('', 'end', `Swarm ${sid}: ${done} of ${results.length} done${count('STOPPED') ? `, ${count('STOPPED')} stopped` : ''}` +
         `${byYou ? ` (${byYou} by you)` : ''}`, { status: this.stopped ? 'STOPPED' : (all || (fine && done) ? 'DONE' : fine ? 'STOPPED' : 'FAILED') });
       debug('swarm', 'end', { sid, done, failed, stopped: count('STOPPED') }, 1);
@@ -158,6 +159,7 @@ export const Swarm = {
     const row = (this.swarmRows || []).find((r) => r.n === Number(n));
     if (!row || row.status || row.byYou || this.stopped || !this.swarmOn()) return false;
     row.byYou = true;
+    row.held = false;                               // (6.6.2: a task paused on its own stops too)
     const w = (this.workers || []).find((x) => x.badge && x.badge.n === row.n);
     const before = !w && row.state === 'queued';
     if (before) { row.state = 'idle'; row.cap = 'Skipped: stopped by you before it started'; }
@@ -168,6 +170,50 @@ export const Swarm = {
       `${before ? ' before_start' : ''} :: the other tasks carry on`).catch(() => {});
     this.ui.log('■', `#${row.n} ${before ? 'skipped: stopped by you before it started' : 'stopped by you'}. The other tasks carry on.`);
     debug('swarm', 'stop-one', { sid: this.tid, n: row.n, before, by }, 1);
+    this.showSwarm();
+    this.swarmLive();
+    return true;
+  },
+
+  // 6.6.2: pause one task of a swarm (⏸ on its row or its line on SPHERE, or "pause 2" from afar): its worker holds at
+  // its next safe point and the others carry on; ▶ (or "resume 2") carries it on. Pause alone still pauses them all,
+  // Resume alone carries on all but a task paused on its own, and STOP stops them all. Says so in the log and the
+  // ledger. Only a task that has a worker: one still waiting for a free worker can be skipped (■), not paused.
+  pauseOne(n, by = 'you') {
+    const row = (this.swarmRows || []).find((r) => r.n === Number(n));
+    const w = row && (this.workers || []).find((x) => x.badge && x.badge.n === row.n);
+    if (!row || !w || row.status || row.byYou || row.held || this.stopped || !this.swarmOn()) return false;
+    row.held = true;
+    w.alone = true;
+    w.pauseTask(by);                                // (already held by Pause alone: it stays held when Resume is pressed)
+    w.signal({ alone: true });
+    row.cap = 'Pausing on its own: it holds at its next safe point (the other tasks carry on)';
+    this.silk.append('KEEPER', 'DECISION', `SWARM ${this.tid} #${row.n}${row.tid ? ' ' + row.tid : ''} PAUSE_ONE by=${clean(by, 20).replace(/\s+/g, '_')}` +
+      ' :: the other tasks carry on').catch(() => {});
+    this.ui.log('⏸', `#${row.n} paused by you: it holds at its next safe point. The other tasks carry on (▶ on its row carries it on).`);
+    this.move?.('', 'pause', `#${row.n} paused on its own (${by}): the other tasks carry on`);
+    debug('swarm', 'pause-one', { sid: this.tid, n: row.n, by }, 1);
+    this.showSwarm();
+    this.swarmLive();
+    return true;
+  },
+
+  resumeOne(n, by = 'you') {
+    const row = (this.swarmRows || []).find((r) => r.n === Number(n));
+    if (!row || !row.held || row.status || row.byYou || this.stopped || !this.swarmOn()) return false;
+    const w = (this.workers || []).find((x) => x.badge && x.badge.n === row.n);
+    row.held = false;
+    if (w) {
+      w.alone = false;
+      w.signal({ alone: false });
+      if (!this.paused) w.resumeTask();             // a swarm paused as a whole stays paused: Resume carries them all on
+    }
+    row.cap = this.paused ? 'Paused with the swarm: Resume carries them all on' : 'Carrying on';
+    this.silk.append('KEEPER', 'DECISION', `SWARM ${this.tid} #${row.n}${row.tid ? ' ' + row.tid : ''} RESUME_ONE by=${clean(by, 20).replace(/\s+/g, '_')}` +
+      `${this.paused ? ' swarm_paused' : ''}`).catch(() => {});
+    this.ui.log('▶', this.paused ? `#${row.n} is no longer paused on its own; the swarm is still paused (Resume carries them all on).` : `#${row.n} carries on.`);
+    this.move?.('', 'resume', this.paused ? `#${row.n} no longer paused on its own (the swarm is still paused)` : `#${row.n} carries on (${by})`);
+    debug('swarm', 'resume-one', { sid: this.tid, n: row.n, by, swarmPaused: !!this.paused }, 1);
     this.showSwarm();
     this.swarmLive();
     return true;
@@ -201,7 +247,7 @@ export const Swarm = {
     let r;
     try {
       const tab = await this.swarmTab(lane);
-      while (this.paused && !this.stopped && !row.byYou) await sleep(50);
+      while ((this.paused || row.held) && !this.stopped && !row.byYou && !w.stopped) await sleep(50);     // (6.6.2: or this task alone)
       if (this.stopped || w.stopped || row.byYou) throw new StopError();
       row.win = lane.win;
       row.tab = tab.id;
@@ -338,7 +384,8 @@ export const Swarm = {
   // The coordinator's line in the panel: how many are working, waiting for you, done.
   swarmLive() {
     const c = swarmCounts(this.swarmRows);
-    this.signal({ state: c.waiting ? 'waiting' : 'thinking', step: c.done, cap: `Swarm: ${c.working} working, ${c.waiting} waiting for you, ${c.done} of ${c.total} finished` });
+    this.signal({ state: c.waiting ? 'waiting' : 'thinking', step: c.done,
+      cap: `Swarm: ${c.working} working, ${c.paused ? `${c.paused} paused, ` : ''}${c.waiting} waiting for you, ${c.done} of ${c.total} finished` });
   },
 
   showSwarm() {

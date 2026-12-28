@@ -118,6 +118,12 @@ test('what Spider says: coarse unless you asked for details; never the brain or 
   assert.match(RM.statusText({ ...snap, card: { type: 'choice', buttons: ['Use another AI', 'Stop'] } }, { details: true }), /Choices: 1 Use another AI, 2 Stop/);
   assert.equal(RM.statusText({ busy: false, last: 'T-0041 DONE' }, {}), 'Spider is idle (last: T-0041 DONE).');
   assert.match(RM.statusText({ busy: true, state: 'thinking', tid: 'S-0002', swarm: { total: 4, working: 2, waiting: 1, done: 1 } }, {}), /Swarm: 2 working, 1 waiting for you, 1 of 4 finished/);
+  assert.match(RM.statusText({ busy: true, state: 'thinking', tid: 'S-0002', swarm: { total: 4, working: 1, paused: 1, waiting: 1, done: 1 } }, {}),
+    /Swarm: 1 working, 1 paused on its own, 1 waiting for you, 1 of 4 finished/);         // 6.6.2
+  // 6.6.2: who has the mouse and keyboard, only while Spider has them
+  assert.match(RM.statusText({ busy: true, state: 'acting', input: 'Mouse and keyboard: Spider #2 has them (3 s). STOP gives them back at once.' }, {}),
+    /Mouse and keyboard: Spider #2 has them \(3 s\)\. STOP gives them back at once\.$/);
+  assert.doesNotMatch(RM.statusText({ busy: true, state: 'acting' }, {}), /Mouse and keyboard/);
   const h = RM.helpText({});
   assert.match(h, /status · stop · pause · resume/);
   assert.match(h, /Answering cards is off/);

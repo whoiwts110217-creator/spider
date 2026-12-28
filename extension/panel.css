@@ -241,6 +241,7 @@ button.k-trust { background: color-mix(in srgb, var(--cf-green) 16%, transparent
 .webchg .ring, .wchg .ring { display: inline-block; width: .62rem; height: .62rem; border-radius: 50%; border: 2px solid currentColor; vertical-align: -.08rem; margin: 0 .2rem 0 .45rem; }
 .webchg .ring.dash, .wchg .ring.dash { border-style: dashed; }
 .webchg .ring.found, .wchg .ring.found { width: auto; height: auto; border: 0; border-radius: 0; font-size: .8rem; line-height: 1; vertical-align: 0; text-shadow: 0 0 6px currentColor; }   /* 6.5.4: Look for */
+.webchg .ring.slow, .wchg .ring.slow { width: auto; height: auto; border: 0; border-radius: 0; font-size: .8rem; line-height: 1; vertical-align: 0; }   /* 6.6.2: site health */
 .webchg .legend, .wchg .legend { display: block; margin-top: .15rem; color: var(--cf-ink-3); font-weight: 500; }
 
 #swarm {
@@ -261,6 +262,15 @@ button.k-trust { background: color-mix(in srgb, var(--cf-green) 16%, transparent
 #swarm .swstop { flex: 0 0 auto; margin-left: auto; min-width: 1.7rem; padding: .1rem .35rem; font-size: .7rem; line-height: 1.2;
   color: var(--cf-red, #ff6b6b); border-color: color-mix(in srgb, var(--cf-red, #ff6b6b) 45%, transparent); background: transparent; }
 #swarm .swstop:hover:not(:disabled) { background: color-mix(in srgb, var(--cf-red, #ff6b6b) 14%, transparent); }
+#swarm .swpause { flex: 0 0 auto; margin-left: auto; min-width: 1.7rem; padding: .1rem .35rem; font-size: .7rem; line-height: 1.2;
+  color: var(--cf-gold, #ffd43b); border-color: color-mix(in srgb, var(--cf-gold, #ffd43b) 45%, transparent); background: transparent; }
+#swarm .swpause:hover:not(:disabled) { background: color-mix(in srgb, var(--cf-gold, #ffd43b) 14%, transparent); }
+#swarm .swpause + .swstop { margin-left: .3rem; }
+/* 6.6.2: who has the mouse and keyboard */
+.inchip { flex: none; font: 600 .7rem/1.5 var(--cf-font-body); color: var(--cf-ink-2); padding: 0 .45rem; border-radius: 99px;
+  border: 1px solid var(--cf-line); white-space: nowrap; }
+.inchip.held { color: var(--cf-gold); border-color: color-mix(in srgb, var(--cf-gold) 55%, transparent); background: color-mix(in srgb, var(--cf-gold) 12%, transparent); }
+.inputline { font-size: .78rem; color: var(--cf-gold); margin: .15rem 0 .1rem; overflow-wrap: anywhere; }
 #swarm .swtask { font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #swarm .swcap { color: var(--cf-ink-2); font-size: .78rem; overflow-wrap: anywhere; }
 #swarm .sw.end-done .swcap { color: var(--cf-green); }
@@ -375,6 +385,11 @@ pre.code {
 }
 
 #resume { background: color-mix(in srgb, var(--cf-amber) 12%, var(--cf-surface-1)); color: var(--cf-ink); border-color: color-mix(in srgb, var(--cf-amber) 50%, transparent); }
+/* 6.6.2: SPHERE asked to see the offer of a cut-off task: the banner says "here" twice (once with Less motion) */
+#resume.flash { animation: resumeflash 0.8s ease-in-out 2; }
+@keyframes resumeflash { 50% { box-shadow: 0 0 0 3px color-mix(in srgb, var(--cf-gold) 70%, transparent); } }
+@media (prefers-reduced-motion: reduce) { #resume.flash { animation: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--cf-gold) 70%, transparent); } }
+body.calm #resume.flash { animation: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--cf-gold) 70%, transparent); }
 #update { background: color-mix(in srgb, var(--cf-green) 12%, var(--cf-surface-1)); color: var(--cf-ink); border-color: color-mix(in srgb, var(--cf-green) 50%, transparent); }
 
 /* ---------------------------------------------------------------- sheets (Helper, Silk, Skills, Schedules) */

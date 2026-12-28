@@ -413,6 +413,8 @@ export const SETTINGS = [
     label: 'Lines remembered per page', help: 'Spider compares the first this-many different lines of each page. A change further down still shows the page as changed, and "What changed" says it was past these lines. More lines: a bigger record for each page. (Until 6.5.2 this was fixed at 400.)' },
   { key: 'crawlChangeLines', group: 'research', kind: 'limit', type: 'number', min: 0, max: 200, step: 1, unit: 'lines', default: 8,
     label: 'New lines shown for each changed page', help: 'In "What changed", at the top of the file Read a site gives you: the first new lines of each page that changed (they come from the page as Spider reads it now). 0: only how many.' },
+  { key: 'crawlSlowSecs', group: 'research', kind: 'choice', type: 'number', min: 0.1, max: 120, step: 0.1, unit: 's', default: 3,
+    label: 'A page counts as slow after', help: 'In "Site health", at the top of the file Read a site gives you (6.6.2): pages the site took longer than this to answer. It only changes what the report calls slow; Spider reads every page the same way.' },
   { key: 'crawlChangeIgnoreNumbers', group: 'research', kind: 'choice', type: 'toggle', default: false,
     label: 'Ignore numbers when comparing (dates, times, counters)', help: 'For a site that shows a date, a time or a counter on every page, so that every read would find its pages "changed". On: Spider compares each line with its numbers left out, so "Updated 10:31" and "Updated 10:32" count as the same line, and so do "$19" and "$17". Off as Spider ships: every change counts. Changing it starts each site afresh on its next read (what Spider kept was made the other way).' },
   { key: 'renderThin', group: 'research', kind: 'choice', type: 'toggle', default: true,

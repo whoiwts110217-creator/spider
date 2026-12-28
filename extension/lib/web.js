@@ -9,6 +9,8 @@
 //   go    {url, reader}                   Spider starts reading this page: that reader's spider walks to it
 //                                         (6.4: Read site can read with several readers at once, 0, 1, 2...)
 //   read  {url, final, title, chars, via} read ('light': fetched; 'browser': opened in Spider's window)
+//                                         6.6.2: ms (how long the site took to answer) and slow (Read site
+//                                         decided it, lib/site-health.js isSlow; start says slowMs, the line)
 //   fail  {url, why}                      could not be read (HTTP 404, a timeout, not a web page...)
 //   skip  {url, why}                      refused: robots.txt, or your Never / Only lists
 //   end   {status, changes}
@@ -22,6 +24,7 @@
 // Pure module (no DOM, no chrome.*): Node tests load it; lib/web-draw.js draws it.
 
 import { sinceWords, sayChanges, AFRESH } from './web-memory.js';
+import { secsOf } from './site-health.js';
 
 export const KNOT_STATES = ['queued', 'reading', 'read', 'failed', 'refused'];
 export const MARKED = ['new', 'changed', 'fails', 'back'];        // changes drawn on the web (the rest are only counted)
@@ -57,7 +60,8 @@ export function changeWords(k, since) {
 export function knotWords(k, since, o = {}) {
   if (!k) return '';
   const how = { queued: 'waiting to be read', reading: 'reading now',
-    read: `read${k.n ? ' (page ' + k.n + ')' : ''}, ${k.chars} characters${o.via && k.via === 'browser' ? ', opened in Spider\'s window' : ''}`,
+    read: `read${k.n ? ' (page ' + k.n + ')' : ''}, ${k.chars} characters${o.via && k.via === 'browser' ? ', opened in Spider\'s window' : ''}` +
+      (k.slow ? ` · ⏱ slow: the site took ${secsOf(k.ms)} to answer` : ''),                    // 6.6.2: site health
     failed: 'could not be read: ' + (k.why || '?'), refused: 'refused: ' + (k.why || '?') }[k.state] || k.state;
   const ch = changeWords(k, since);
   const found = k.found ? ` · ✦ what you looked for is here ${k.found === 1 ? 'once' : k.found + ' times'}${k.snip ? ': ' + k.snip : ''}` : '';   // 6.5.4
@@ -81,6 +85,7 @@ export class SiteWeb {
     this.readers = 1;                // 6.4: readers at once, each with its own spider
     this.crew = [];                  // ... where each reader's spider stands: [{ at }]
     this.depthMax = 3;
+    this.slowMs = 0;                 // 6.6.2: site health: a page counts as slow past this (0: not said)
     this.pages = 0;                  // the most pages this read may read
     this.host = '';
     this.more = 0;                   // links counted, not drawn
@@ -131,6 +136,7 @@ export class SiteWeb {
       this.readers = Math.max(1, Math.min(16, Number(ev.readers) || 1));
       this.crew = Array.from({ length: this.readers }, () => ({ at: this.at }));      // every reader starts at the hub
       this.find = Array.isArray(ev.find) ? ev.find.slice(0, 8).map((t) => String(t).slice(0, 80)) : [];   // 6.5.4
+      this.slowMs = Math.max(0, Number(ev.slowMs) || 0);                       // 6.6.2: site health
       return out;
     }
     if (!this.root) return out;                       // events of a read that started before we listened
@@ -165,6 +171,8 @@ export class SiteWeb {
       k.final = String(ev.final || '');
       k.chars = Math.max(0, Number(ev.chars) || 0);
       k.via = ev.via === 'browser' ? 'browser' : 'light';
+      k.ms = Math.max(0, Math.round(Number(ev.ms) || 0));                   // 6.6.2: site health (how long the site took)
+      k.slow = !!ev.slow && k.ms > 0;
       k.n = ++this.readN;
       this.changed(k, ev, out);
       k.found = Math.max(0, Math.min(9999, Number(ev.found) || 0));             // 6.5.4: Look for: found here, how often
@@ -244,6 +252,13 @@ export class SiteWeb {
     return parts.join(' · ');
   }
 
+  // 6.6.2: site health: the pages drawn that the site was slow to answer, in words ('1 slow page (over 3 s)').
+  slowPages() { return this.list.filter((k) => k.slow); }
+  slowWords() {
+    const n = this.slowPages().length;
+    return n ? `${n} slow page${n === 1 ? '' : 's'}${this.slowMs ? ' (over ' + secsOf(this.slowMs) + ')' : ''}` : '';
+  }
+
   // 6.5.4: Look for: the pages drawn where it was found, in words ('found "lake" on 2 pages', or not yet).
   foundPages() { return this.list.filter((k) => k.found > 0); }
   foundWords() {
@@ -314,7 +329,7 @@ export class SiteWeb {
     return { v: 1, most: this.most, depthMax: this.depthMax, pages: this.pages, host: this.host, more: this.more, readN: this.readN,
       status: this.status, at: this.at, walks: this.walks, events: this.events, cross: this.cross.slice(),
       readers: this.readers, crew: this.crew.map((c) => ({ at: c.at })),
-      since: this.since, remember: this.remember, afresh: this.afresh, ended: this.ended, find: this.find.slice(),
+      since: this.since, remember: this.remember, afresh: this.afresh, ended: this.ended, find: this.find.slice(), slowMs: this.slowMs,
       list: this.list.map((k) => Object.assign({}, k, { kids: k.kids.slice() })) };
   }
 
@@ -327,7 +342,7 @@ export class SiteWeb {
       readers: Math.max(1, Math.min(16, Number(s.readers) || 1)),
       crew: Array.isArray(s.crew) && s.crew.length ? s.crew.map((c) => ({ at: Number(c && c.at) >= 0 ? Number(c.at) : -1 })) : [{ at: s.at == null ? -1 : s.at }],
       since: s.since || '', remember: !!s.remember, afresh: !!s.afresh, ended: s.ended || null,
-      find: Array.isArray(s.find) ? s.find.slice(0, 8).map(String) : [] });
+      find: Array.isArray(s.find) ? s.find.slice(0, 8).map(String) : [], slowMs: Math.max(0, Number(s.slowMs) || 0) });
     for (const k of s.list) {
       const c = Object.assign({}, k, { kids: (k.kids || []).slice() });
       this.list.push(c);

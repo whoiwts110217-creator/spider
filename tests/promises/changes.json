@@ -23,6 +23,10 @@
   "creditsLine": {
    "kind": "choice",
    "why": "6.6: Spider's files no longer carry anyone's name (its GitHub repository is public). The credits line the bay used to show is now the owner's own: typed in Settings and kept in this browser on this PC only, never in Spider's files, zip or repository. Empty as it ships, so the credits name no one."
+  },
+  "crawlSlowSecs": {
+   "kind": "choice",
+   "why": "6.6.2: Read site's new Site health report calls a page slow when the site took longer than this to answer (3 seconds as Spider ships). It restricts nothing: Spider reads every page the same way, and only the report's words follow it."
   }
  },
  "defaults": {

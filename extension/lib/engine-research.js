@@ -10,6 +10,7 @@ import * as P from './policy.js';
 import { def } from './settings.js';
 import * as WM from './web-memory.js';
 import * as FIND from './find.js';
+import * as HEALTH from './site-health.js';
 import { GREY } from './moves.js';
 
 export function sameOrigin(u, origin) {
@@ -161,7 +162,7 @@ export const Research = {
     await this.begin('ask', text, 'from=desktop brain=' + order[0], 'desktop');
     let status = 'DONE', note = '', got = null;
     const tried = [];
-    this.signal({ state: 'thinking', tid: this.tid, task: 'Question from your desktop: ' + clean(text, 80), step: 0, cap: 'Asking ' + this.label(order[0]), next: '', last: '', made: [], route: 'ai', waitWhy: '', waitSetting: '', source: 'desktop' });
+    this.signal({ state: 'thinking', tid: this.tid, task: 'Question from your desktop: ' + clean(text, 80), step: 0, cap: 'Asking ' + this.label(order[0]), next: '', last: '', made: [], route: 'ai', to: '', waitWhy: '', waitSetting: '', source: 'desktop' });
     try {
       for (const n of order) {
         this.check();
@@ -176,7 +177,7 @@ export const Research = {
       [status, note] = this.failed(e);
     } finally {
       await this.endBrain();
-      this.signal({ state: status === 'DONE' ? 'done' : (status === 'FAILED' ? 'error' : 'idle'), cap: status, result: note.slice(0, 300), next: '', route: '', waitWhy: '', waitSetting: '' });
+      this.signal({ state: status === 'DONE' ? 'done' : (status === 'FAILED' ? 'error' : 'idle'), cap: status, result: note.slice(0, 300), next: '', route: '', to: '', waitWhy: '', waitSetting: '' });
       await this.end(status, note);
       this.finish(status);
     }
@@ -232,22 +233,25 @@ export const Research = {
     await this.polite(url);
     this.check();                                                          // (6.4: a stop pressed while a reader waited its turn)
     let page;
+    const t0 = Date.now();                                                 // 6.6.2: how long the site took to answer (site health)
     try {
       const r = await fetchT(url, (Number(this.settings.fetchSecs) || 20) * 1000);
       const ct = r.headers.get('content-type') || '';
-      if (!r.ok) return { url, ok: false, error: 'HTTP ' + r.status };
+      if (!r.ok) return { url, ok: false, error: 'HTTP ' + r.status, ms: Date.now() - t0 };
       if (ct && !/html|text|xml/.test(ct)) return { url, ok: false, error: 'not a web page' };
       let body = await r.text();
       const most = Number(this.settings.pageMaxChars) || 2000000;        // Settings, Sizes and amounts
       if (body.length > most) body = body.slice(0, most);
-      page = Object.assign({ url: r.url || url, ok: true, via: 'light' }, extractHtml(body, r.url || url));
+      page = Object.assign({ url: r.url || url, ok: true, via: 'light', ms: Date.now() - t0, type: ct.split(';')[0].trim() }, extractHtml(body, r.url || url));
     } catch (e) {
-      page = { url, ok: false, error: String(e.message || e), text: '', links: [] };
+      page = { url, ok: false, error: String(e.message || e), text: '', links: [], ms: Date.now() - t0 };
     }
     if ((!page.ok || page.text.length < (this.settings.thinChars == null ? 400 : Number(this.settings.thinChars))) && this.settings.renderThin !== false) {
       this.check();                                                        // (6.4: a stop pressed while it read; the thin page opens straight away, as before 6.4)
       const full = await this.renderPage(url);
-      if (full.ok && full.text.length > (page.text || '').length) page = full;
+      // (6.6.2: a page opened in Spider's window keeps the time the site took to answer the plain read, when it
+      // answered; Spider's own wait for the page to settle is not the site's slowness)
+      if (full.ok && full.text.length > (page.text || '').length) page = Object.assign(full, page.ok ? { ms: page.ms } : {});
     }
     return page;
   },
@@ -417,7 +421,8 @@ export const Research = {
     const mem = {}, tried = new Set(), parentOf = new Map(), slots = [], live = new Map();
     let changes = null;
     this.crawlReadersNow = readers;
-    this.webSay({ op: 'start', url: start, pages: maxPages, depth: depthMax, most: Number(st.crawlWebMost) || 150, since: before ? before.at : '', remember, afresh, readers, find: terms });
+    const slowMs = HEALTH.slowMsOf(st.crawlSlowSecs);                    // 6.6.2: site health: past this a page is slow
+    this.webSay({ op: 'start', url: start, pages: maxPages, depth: depthMax, most: Number(st.crawlWebMost) || 150, since: before ? before.at : '', remember, afresh, readers, slowMs, find: terms });
     let status = 'DONE', note = '';
     try {
       const seen = new Set(), queue = [[start, 0]], free = Array.from({ length: readers }, (_, i) => i);
@@ -452,7 +457,8 @@ export const Research = {
         }
         const said = ch ? { change: ch.change, addedN: ch.addedN, goneN: ch.goneN, first: ch.added[0] ? ch.added[0].slice(0, 140) : '', titleWas: ch.title ? ch.title.was : '' } : {};
         if (slot.found) Object.assign(said, { found: slot.found.n, snip: slot.found.snips[0] ? slot.found.snips[0].text.slice(0, 200) : '' });
-        if (p.ok) this.webSay(Object.assign({ op: 'read', url, final: p.url, title: p.title, chars: (p.text || '').length, via: p.via, reader: r }, said));
+        if (p.ok) this.webSay(Object.assign({ op: 'read', url, final: p.url, title: p.title, chars: (p.text || '').length, via: p.via, reader: r,
+          ms: p.ms || 0, slow: HEALTH.isSlow(p.ms, slowMs) }, said));
         else {                                                               // (a page that now fails keeps the name it had when Spider read it)
           const had = !refused && before && before.pages[url] && before.pages[url].t;
           this.webSay(Object.assign({ op: refused ? 'skip' : 'fail', url, why: p.error, reader: r }, refused ? {} : said, had ? { title: had } : {}));
@@ -501,6 +507,12 @@ export const Research = {
       const ok = pages.filter((p) => p.ok);
       note = `${ok.length} page${ok.length === 1 ? '' : 's'} read from ${host(start)}`;
       await this.silk.append('SPIDER', 'RESULT', `TASK ${this.tid} READ ${ok.length} pages`);
+      // 6.6.2: the site's health from this read (idea 528): broken links (with the page that linked to them), slow
+      // pages (Settings, Research and reading: "A page counts as slow after") and pages with no title
+      const health = HEALTH.healthOf(done.map((x) => Object.assign({}, x.p, { url: x.p.ok ? x.p.url : x.url, from: parentOf.get(x.url) || '' })),
+        { slowSecs: st.crawlSlowSecs });
+      await this.silk.append('SPIDER', 'RESULT', `TASK ${this.tid} HEALTH broken=${health.broken.length} slow=${health.slow.length} untitled=${health.untitled.length}` +
+        ` skipped=${health.skipped.length} slow_after=${health.slowMs / 1000}s`);           // (counts only)
       if (before) {
         changes = WM.tally(Object.fromEntries(rows.map((r) => [r.url, r])), before, tried);
         await this.silk.append('SPIDER', 'RESULT', `TASK ${this.tid} CHANGES ${WM.sayChanges(changes, before.at)}`);   // (counts only, never words)
@@ -510,13 +522,18 @@ export const Research = {
       const found = terms.length ? done.filter((x) => x.p.ok && x.found) : [];
       if (terms.length) await this.silk.append('SPIDER', 'RESULT', `TASK ${this.tid} FOUND ${found.length} of ${ok.length} pages (${terms.length} thing${terms.length === 1 ? '' : 's'} looked for)`);
       const findText = terms.length ? FIND.findReport(terms, found.map((x) => ({ url: x.p.url, title: x.p.title, f: x.found })), ok.length) + sep : '';
-      const text = findText + (changes ? WM.changeReport(rows, changes, before.at) + sep : '') + ok.map((p) => `URL: ${p.url}\nTITLE: ${p.title}\n\n${p.text}`).join(sep);
+      const healthText = health.pages ? HEALTH.healthReport(health) + sep : '';
+      const text = findText + (changes ? WM.changeReport(rows, changes, before.at) + sep : '') + healthText + ok.map((p) => `URL: ${p.url}\nTITLE: ${p.title}\n\n${p.text}`).join(sep);
       const mark = (ch) => !ch ? '' : ({ new: ' (new)', back: ' (works again)',
         changed: ` (changed: ${ch.quiet ? WM.quietWords(ch) : `${ch.addedN} new line${ch.addedN === 1 ? '' : 's'}, ${ch.goneN} gone`})` }[ch.change] || '');
       const head = changes ? [WM.sayChanges(changes, before.at)] : (remember ? [WM.sayChanges(null, '') + (afresh ? WM.AFRESH : '')] : []);
       if (terms.length) {                                                   // 6.5.4: where what you looked for is, first
         head.unshift(FIND.findSay(terms, found.map((x) => x.found), ok.length), ...found.map((x) => `✦ ${x.p.title || x.p.url} (${x.found.n === 1 ? 'once' : x.found.n + ' times'})`
           + x.found.snips.slice(0, FIND.SNIPS_MOST).map((sn) => '\n    ' + sn.text).join('')));
+      }
+      if (health.pages) {                                                   // 6.6.2: the site's health, after what changed
+        head.push(HEALTH.healthWords(health), ...health.broken.slice(0, 5).map((b) => `⚠ ${b.url} (${b.why})${b.from ? ', linked from ' + b.from : ''}`),
+          ...(health.broken.length > 5 ? [`⚠ ... and ${health.broken.length - 5} more broken links (all of them in the file)`] : []));
       }
       const list = head.concat(done.filter((x) => x.p.ok).map((x) => '• ' + (x.p.title || x.p.url) + mark(x.ch)),
         done.filter((x) => x.ch && x.ch.change === 'fails').map((x) => `✕ ${(before.pages[x.url] && before.pages[x.url].t) || x.url}: now fails (${x.ch.why || '?'})`));
@@ -528,7 +545,8 @@ export const Research = {
       resultCard = { title: terms.length && ok.length ? (found.length ? `Found on ${found.length} of ${ok.length} pages` : `Read ${ok.length} pages: not found`) : `Read ${ok.length} pages`, text: list.join('\n'),     // (shown once the memory is saved: below)
         found: terms.length ? { terms, pages: found.map((x) => ({ url: x.p.url, title: x.p.title, n: x.found.n })) } : null,
         file: { name: `spider-${host(start).replace(/[^\w.-]/g, '_')}.txt`, text },
-        changes: changes ? { since: before.at, counts: changes, words: WM.sayChanges(changes, before.at) } : null };
+        changes: changes ? { since: before.at, counts: changes, words: WM.sayChanges(changes, before.at) } : null,
+        health: HEALTH.healthCounts(health) };
     } catch (e) {
       [status, note] = this.failed(e);
     } finally {
@@ -553,7 +571,8 @@ export const Research = {
       await this.end(status, note);
       this.finish(status);
     }
-    return { status, note, changes, since: before ? before.at : '', found: resultCard && resultCard.found ? resultCard.found.pages.length : null };
+    return { status, note, changes, since: before ? before.at : '', found: resultCard && resultCard.found ? resultCard.found.pages.length : null,
+      health: resultCard && resultCard.health ? resultCard.health : null };                  // (6.6.2: site health: counts)
   },
 
   // Spider's web (6.2, lib/web.js): what Read site really does, one event at a time, for the panel's

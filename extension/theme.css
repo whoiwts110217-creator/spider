@@ -170,6 +170,9 @@ body.light {
 .route.python { --rc: var(--route-python); }
 .route.tools { --rc: var(--route-tools); }
 .route.ai { --rc: var(--route-ai); }
+/* 6.6.2: which one it goes to, as the site or window spells it */
+.route .rto { text-transform: none; letter-spacing: 0; font-weight: 600; max-width: 26ch; overflow: hidden; text-overflow: ellipsis; display: inline-block; vertical-align: bottom; }
+.wroute .wto { color: var(--cf-ink); font-weight: 650; overflow-wrap: anywhere; }
 
 /* what Spider is doing: a dot and a word */
 .state-dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; flex: none; background: var(--sc, var(--state-idle)); }

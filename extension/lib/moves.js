@@ -85,6 +85,20 @@ export const GREY = '#868e96';
 const END_COLOR = { DONE: 'done', FAILED: 'error', STOPPED: 'error', LIMIT: 'waiting', ASK: 'waiting' };
 let seq = 0;
 
+// 6.6.2: a task cut off when Spider closed, offered again when the panel reopens (idea 321). Its moves as Spider
+// saved them with its last step (lib/engine.js remember: where each went, what it was and its colour, never its
+// words), drawn grey, with a Resume knot where it stopped. Nothing is guessed: with no saved moves, only the knot.
+export function cutOff(cur) {
+  if (!cur || typeof cur !== 'object' || !/^T-[A-Z0-9-]{1,20}$/.test(String(cur.tid || ''))) return null;
+  const trail = (Array.isArray(cur.trail) ? cur.trail : []).filter((x) => x && typeof x === 'object' && (x.s === '' || STATIONS[x.s]) && ACTS[x.a])
+    .slice(-60).map((x) => ({ s: x.s, a: x.a, c: typeof x.c === 'string' ? x.c.slice(0, 20) : '' }));
+  const per = {};
+  for (const x of trail) if (x.s) per[x.s] = (per[x.s] || 0) + 1;
+  const last = trail.slice().reverse().find((x) => x.s);
+  return { tid: cur.tid, task: oneLine(String(cur.task || ''), 160), steps: Array.isArray(cur.steps) ? cur.steps.length : Math.max(0, Math.floor(Number(cur.steps) || 0)),
+    trail, per, last: last ? last.s : '', at: String(cur.at || '').slice(0, 40) };
+}
+
 // One move record, or null when the station or act is unknown (a picture never guesses).
 export function makeMove(station, act, text, o = {}) {
   const A = ACTS[act];
@@ -178,11 +192,24 @@ export class MoveLog {
     this.loop = null;               // 6.5.3: the Boba loop, kept across its runs' own tasks: { id, of, runs: [{ n, state, at }], ended, endAt }
     this.saws = [];                 // 6.5.5: each time an AI's reader saw nothing, this task: { who, chars, where, used, pic, at }
     this.settles = freshSettles();  // 6.5.5: Spider's waits for the page to settle after a step, this task
+    this.cut = null;                // 6.6.2: a task cut off when Spider closed (cutOff): grey, with a Resume knot, until a task starts
+  }
+
+  // 6.6.2: the cut-off task the panel offers again (null: none; it goes when a task starts, or you resume or dismiss it)
+  setCut(cur) { this.cut = cur ? cutOff(cur) : null; return this.cut; }
+  cutLine() {
+    const c = this.cut;
+    if (!c) return '';
+    const where = STATION_IDS.filter((s) => c.per[s]).map((s) => `${STATIONS[s].word} ${c.per[s]}`);
+    return `${c.tid} was cut off when Spider closed${c.steps ? `, after ${c.steps} step${c.steps === 1 ? '' : 's'}` : ''}${c.last ? `, at ${STATIONS[c.last].word}` : ''}: "${c.task}". ` +
+      (c.trail.length ? `Its ${c.trail.length} move${c.trail.length === 1 ? '' : 's'} are drawn grey (${where.join(', ') || 'Spider itself'}). ` : 'Its moves were not kept (Spider at work was off, or it stopped before its first move). ') +
+      'The knot is where it stopped: Resume it carries on from there.';
   }
 
   // A new task: a fresh picture. A schedule that came due, a command from afar or Boba's answer just before it
   // belongs to it only when it started it (6.5.1; 6.5 counted anything in the minute before).
   newTask(m) {
+    this.cut = null;                // (6.6.2: a new task: the cut-off one is no longer offered here)
     const from = String(m.from || '');
     const lead = this.lead.filter((x) => m.at - x.at < 60000 && leadsInto(x, from));
     this.task = { tid: m.tid || '', start: m.at, count: 0, from };
@@ -405,7 +432,8 @@ export class MoveLog {
 
   // In words, for the line under the picture and for screen readers.
   summary() {
-    if (!this.list.length) return 'Nothing yet: each move Spider makes is drawn here as it happens.';
+    if (!this.list.length) return this.cut ? `Nothing yet this time: ${this.cut.tid} was cut off when Spider closed. Its moves are drawn grey, with a Resume knot where it stopped.`
+      : 'Nothing yet: each move Spider makes is drawn here as it happens.';
     const used = STATION_IDS.filter((s) => this.countAt(s)).map((s) => `${STATIONS[s].word} ${this.countAt(s)}`);
     const where = this.ended ? `finished (${this.ended.text})` : this.stopping ? 'stopping' : this.paused ? 'paused' : this.gate ? 'waiting for you' : this.now ? `now at ${STATIONS[this.now].word}` : 'resting';
     return `${this.task.count} move${this.task.count === 1 ? '' : 's'} this task, ${where}${used.length ? '. ' + used.join(', ') : ''}.`;
@@ -432,6 +460,7 @@ export class MoveLog {
 
   // "What am I looking at": a station (or Spider, '') in words.
   explain(station) {
+    if (station === 'knot') return this.cutLine();                    // 6.6.2
     if (!station) {
       const L = this.light();
       return `Spider itself: ${STATE_WORDS[this.doing] || this.doing}. ${L.word}. ${this.summary()}`;
@@ -530,7 +559,8 @@ export class MoveLog {
       loop: this.loop ? { id: this.loop.id, of: this.loop.of, ended: this.loop.ended, runs: this.loop.runs.map((r) => `${r.n}:${r.state}`), line: this.loopLine() } : null,
       saws: this.saws.map((x) => Object.assign({}, x)), sawLine: this.sawLine(),
       settles: { n: this.settles.n, early: this.settles.early, timeouts: this.settles.timeouts, most: this.settles.most, open: !!this.settles.open,
-        avgEarly: this.settles.early ? Math.round(this.settles.earlyTotal / this.settles.early) : 0 }, settleLine: this.settleLine() };
+        avgEarly: this.settles.early ? Math.round(this.settles.earlyTotal / this.settles.early) : 0 }, settleLine: this.settleLine(),
+      cut: this.cut ? { tid: this.cut.tid, steps: this.cut.steps, per: Object.assign({}, this.cut.per), last: this.cut.last, moves: this.cut.trail.length, line: this.cutLine() } : null };
   }
 }
 

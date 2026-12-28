@@ -92,7 +92,8 @@ test('the result lists pages in the order they were started, not the order they 
   const { e, ev, results } = engine({ crawlReaders: 3 }, site(spec));
   await e.crawl(S + '/', 10);
   assert.deepEqual(ev.filter((x) => x.op === 'read').map((x) => x.title), ['Home', 'Quicker', 'Quick', 'Slow'], 'they finished quickest first');
-  assert.deepEqual(results.at(-1).text.split('\n'), ['• Home', '• Slow', '• Quick', '• Quicker'], 'the result keeps the order they were started in');
+  assert.deepEqual(results.at(-1).text.split('\n'), ['Site health: no broken links, no slow pages (none over 3 s), every page has a title.',   // (6.6.2)
+    '• Home', '• Slow', '• Quick', '• Quicker'], 'the result keeps the order they were started in');
   assert.deepEqual(results.at(-1).file.text.match(/^TITLE: .*/gm), ['TITLE: Home', 'TITLE: Slow', 'TITLE: Quick', 'TITLE: Quicker'], 'and so does the file');
 });
 

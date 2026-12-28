@@ -31,6 +31,10 @@ body.cf { overflow: hidden; display: flex; flex-direction: column; height: 100vh
 #m_workers .wstop { float: right; font-size: 10px; line-height: 1.3; padding: 0 5px; margin: 0 0 0 6px; color: var(--cf-red, #ff6b6b);
   background: transparent; border: 1px solid color-mix(in srgb, var(--cf-red, #ff6b6b) 45%, transparent); border-radius: 4px; cursor: pointer; }
 #m_workers .wstop:hover:not(:disabled) { background: color-mix(in srgb, var(--cf-red, #ff6b6b) 14%, transparent); }
+#m_workers .wpause { float: right; font-size: 10px; line-height: 1.3; padding: 0 5px; margin: 0 0 0 4px; color: var(--cf-gold, #ffd43b);
+  background: transparent; border: 1px solid color-mix(in srgb, var(--cf-gold, #ffd43b) 45%, transparent); border-radius: 4px; cursor: pointer; }
+#m_workers .wpause:hover:not(:disabled) { background: color-mix(in srgb, var(--cf-gold, #ffd43b) 14%, transparent); }
+#m_input.held { color: var(--cf-gold, #ffd43b); font-weight: 650; }
 #m_workers .sub { color: var(--cf-ink-2); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #m_workers .state { font-size: 10px; padding: 0 6px; margin: 0 0 0 4px; letter-spacing: .04em; }
 .swn { display: inline-grid; place-items: center; width: 16px; height: 16px; margin-right: 4px; border-radius: 50%; background: var(--c, var(--cf-blue)); color: #111; font-size: 10px; font-weight: 800; vertical-align: 1px; }
@@ -47,6 +51,31 @@ body.cf { overflow: hidden; display: flex; flex-direction: column; height: 100vh
 .why { margin-top: 6px; padding: 5px 8px; border-radius: 8px; font-size: 12px; background: var(--wait-bg); border: 1px solid color-mix(in srgb, var(--cf-gold) 45%, transparent); border-left: 3px solid var(--cf-gold); }
 #crumbs { margin: 0; padding-left: 18px; font-size: 12px; }
 #crumbs li { cursor: pointer; color: var(--cf-blue); margin: 2px 0; }
+/* 6.6.2: where you started stays first; each step says how you got there */
+#crumbs li.start { color: var(--cf-gold); }
+#crumbs li.here .nm { font-weight: 600; }
+#crumbs li.gap { cursor: default; color: var(--cf-ink-2); list-style: none; }
+#crumbs .via { color: var(--cf-ink-2); font-size: 11px; }
+#trail #tostart { font-size: 11px; padding: 2px 8px; margin-top: 6px; }
+/* the key: each kind's symbol (click to hide or show it) and each connection's line */
+#keycard h4, #keycard .keyh { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
+#keycard .keyh { margin: 8px 0 4px; font-size: 12px; }
+.keyhint { color: var(--cf-ink-2); font-weight: 400; font-size: 10.5px; }
+.keymoves { margin: 8px 0 0; line-height: 1.4; }                 /* 6.6.2: what a spark and a knot are */
+.keykinds { display: grid; grid-template-columns: 1fr; gap: 1px; }
+.keykind { display: flex; align-items: center; gap: 5px; background: none; border: 1px solid transparent; border-radius: 6px; padding: 1px 4px; color: var(--cf-ink); font-size: 11.5px; text-align: left; cursor: pointer; min-width: 0; }
+.keykind:hover { border-color: var(--cf-line, rgba(140,160,220,.3)); }
+.keykind.own .kw { font-weight: 600; }
+.keykind.off { opacity: .42; }
+.keykind.off .kw { text-decoration: line-through; }
+.keykind .kw { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.keykind .kn, .keyrel .kn { color: var(--cf-ink-2); font-size: 10.5px; font-variant-numeric: tabular-nums; }
+.keysym { width: 18px; height: 18px; flex: none; }
+.keyrels { display: grid; grid-template-columns: 1fr; gap: 3px; font-size: 11.5px; padding: 0 4px; }
+.keyrel { display: flex; align-items: center; gap: 6px; }
+.keyrel .kw { flex: 1; }
+.relsw { display: inline-block; width: 22px; height: 0; border-top: 2px solid var(--cf-blue); flex: none; vertical-align: middle; margin-right: 4px; }
+#sky.overedge { cursor: pointer; }
 .center { position: relative; min-width: 0; }
 #sky { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; }
 #sky.drag { cursor: grabbing; }
@@ -62,6 +91,23 @@ body.cf { overflow: hidden; display: flex; flex-direction: column; height: 100vh
 .info td:first-child { color: var(--cf-ink-2); width: 32%; }
 .info .rel { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
 .info .rel button { font-size: 11.5px; padding: 2px 8px; }
+/* 6.6.2: connections by kind, each with the record's words and a Why? */
+.info .rels { margin-top: 6px; }
+.info .relgroup { margin: 6px 0 8px; }
+.info .relgroup h5 { margin: 0 0 3px; font-size: 11.5px; display: flex; align-items: center; color: var(--cf-ink); }
+.info .relrow { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 6px; margin: 2px 0 2px 26px; }
+.info .relgo { font-size: 11.5px; padding: 1px 7px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.info .relwords { color: var(--cf-ink-2); font-size: 10.5px; }
+.info .relwhy { font-size: 10.5px; padding: 0 6px; }
+.info .whyline { flex-basis: 100%; font-size: 11px; color: var(--cf-ink-2); border-left: 2px solid var(--cf-gold); padding: 2px 0 2px 7px; margin: 1px 0 3px; }
+.info .whyline div + div { margin-top: 2px; }
+.info .whybox p { margin: 4px 0; }
+.info .ringname { margin: 6px 0 2px; font-size: 11px; color: var(--cf-ink-2); }
+.info .warnline { color: var(--cf-amber); margin: 0 0 6px; }
+/* a piece's colour, its word and its name (these rows were cramped on SPHERE before 6.6.2: their style lived in
+   millennium.css only) */
+.info .envstat { display: flex; gap: 8px; align-items: baseline; margin: 3px 0; font-size: 12px; }
+.info .envstat b { min-width: 56px; font-size: 11px; }
 .info .steps { font-size: 12px; max-height: 260px; overflow: auto; border-left: 2px solid var(--cf-line); padding-left: 8px; }
 .info .steps div { margin: 2px 0; }
 .info .stages { display: flex; gap: 4px; flex-wrap: wrap; margin: 6px 0; }
@@ -116,6 +162,7 @@ body.cf { overflow: hidden; display: flex; flex-direction: column; height: 100vh
 .webcard .wchg .ring { display: inline-block; width: 9px; height: 9px; border-radius: 50%; border: 2px solid currentColor; vertical-align: -1px; margin: 0 3px 0 7px; }
 .webcard .wchg .ring.dash { border-style: dashed; }
 .webcard .wchg .ring.found { width: auto; height: auto; border: 0; border-radius: 0; font-size: 12px; line-height: 1; vertical-align: 0; text-shadow: 0 0 6px currentColor; }   /* 6.5.4: Look for */
+.webcard .wchg .ring.slow { width: auto; height: auto; border: 0; border-radius: 0; font-size: 12px; line-height: 1; vertical-align: 0; }   /* 6.6.2: site health */
 .webcard .wchg .legend { display: block; margin-top: 2px; color: var(--cf-ink-3); font-weight: 500; }
 /* Spider at work (6.5): every move Spider makes, drawn as it happens (lib/moves-draw.js) */
 .movescard { background: radial-gradient(120% 90% at 50% 50%, color-mix(in srgb, var(--cf-cyan) 9%, var(--cf-glass)), var(--cf-glass)); }

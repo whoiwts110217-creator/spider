@@ -42,6 +42,7 @@ const withTimeout = (p, ms, what) => Promise.race([p, new Promise((_, rej) => se
 // The checks (each kind: auto, click or desktop) and what each needs are in checks.js
 export { TESTS, NEEDS, checksFor, planFor, planWords } from './checks.js';
 import { TESTS } from './checks.js';
+import { InputLock, inputLock, inputWords } from './input.js';
 
 export class SelfTest {
   constructor({ engine, helper, ui, settings, hooks }) {
@@ -78,6 +79,37 @@ export class SelfTest {
     const i = this.helper.info;
     if (!i || !i.python) return [false, 'no hello from the helper'];
     return [true, `helper ${i.version}, Python ${i.python} at ${i.executable}; workspace ${i.workspace}`];
+  }
+
+  // 6.6.2 (DK-INPUT): the mouse and keyboard go to one step at a time, in the order asked; STOP gives them back at
+  // once and a step still waiting never gets them (on a lock of its own, so a task running now is never touched);
+  // and the helper takes desktop.release (3.4.0), which stops typing asked for before a STOP between its chunks.
+  async t_input() {
+    const L = new InputLock();
+    const order = [];
+    const r1 = await L.take('#1', 'typing into "a test window"');
+    const p2 = L.take('#2', 'typing into "a test window"').then((r) => { order.push('#2'); return r; });
+    const p3 = L.take('#3', 'opening "a test program"').then(() => { order.push('#3 got them'); }, (e) => { order.push('#3 never got them (' + String(e && e.message || e) + ')'); });
+    const waited = L.state().waiting.map((q) => q.who).join(', ');
+    r1();
+    const r2 = await p2;
+    const turn = !!L.state().holder && L.state().holder.who === '#2' && L.state().waiting.length === 1;
+    const had = L.giveBack('STOP');
+    await p3;
+    const back = !!had && !L.state().holder && !L.state().waiting.length && /never got them \(STOP\)/.test(order[1] || '');
+    const late = r2() === false;                    // the stopped step giving them back later changes nothing
+    const words = inputWords({ holder: { who: '#2', what: 'typing into "a test window"', ms: 2000 }, waiting: [{ who: '#3' }] });
+    const plain = words === 'Mouse and keyboard: Spider #2 has them, typing into "a test window" (2 s). STOP gives them back at once. Spider #3 waits for them.';
+    const i = this.helper.info;
+    if (!i || !i.version) return [null, 'the helper is not connected, so its part (stopping the typing) was not tried; the one-at-a-time part ' + (turn && back ? 'worked' : 'did not work')];
+    let rel;
+    try { rel = await this.helper.call('desktop.release', {}, 5000); } catch (e) { rel = { error: String(e && e.message || e) }; }
+    const helperOk = !!(rel && rel.released);
+    return [turn && back && late && plain && helperOk,
+      `#1 had them while ${waited} waited; then ${order[0] || 'nobody'} had them, in the order asked; STOP gave them back (from ${had ? had.who : 'nobody'}) and #3 ${/never got them/.test(order[1] || '') ? 'never got them' : 'got them'}; ` +
+      `${late ? 'giving them back late changed nothing' : 'a late give-back changed the lock'}; the words: "${words}"; ` +
+      `helper ${i.version} ${helperOk ? 'took desktop.release (it stops typing asked for before a STOP)' : 'did not take desktop.release: ' + (rel && rel.error || 'no answer') + ' (it needs helper 3.4.0: set the helper up again from this Spider\'s folder)'}; ` +
+      `now: "${inputWords(inputLock.state())}"`];
   }
 
   async t_tab() {
@@ -453,6 +485,18 @@ export class SelfTest {
     const okC = ['BR-CLICK', 'BR-KEY', 'BR-READ', 'BR-TAB'].every((x) => up.includes(x)) && !bl.some((x) => x.id === 'BR-CLICK') &&
       bl.some((x) => x.id === 'BR-KEY') && mi.drawn > 0 && /what blocks this piece/i.test(mi.drawer || '');      // on screen the heading is in capitals
     this.rec('UI-CHAIN', 'views', !!okC, mi.chain ? `BR-COMBO stands on ${up.join(', ')}; not green yet: ${bl.map((x) => x.id + ' ' + x.color).join(', ') || 'none'} (the passed BR-CLICK is not listed); ${mi.drawn} chain line(s) drawn` : 'no answer');
+    // 6.6.2: every kind of thing and of connection, none guessed, the key drawn, and why two things are linked
+    const kd = sp.kinds || {}, rl = sp.rels || {}, need = ['task', 'application', 'requirement', 'document', 'ability'];
+    const okK = need.every((k) => kd[k] > 0) && Array.isArray(sp.guesses) && !sp.guesses.length && sp.key >= 11 && sp.related > 0 &&
+      ['contains', 'belongs to', 'requires', 'supports'].every((r) => rl[r] > 0) && !!sp.why && sp.why.title === 'Mission Control belongs to Caveman Focus';
+    this.rec('UI-KINDS', 'views', !!okK, sp.kinds ? `${Object.values(kd).reduce((a, b) => a + b, 0)} things of ${Object.keys(kd).length} kinds` +
+      ` (${need.map((k) => `${kd[k] || 0} ${k}`).join(', ')}); connections: ${Object.entries(rl).map(([k, v]) => `${v} ${k}`).join(', ')}` +
+      `; ${(sp.guesses || []).length} guessed; ${sp.key} kinds in the key; the task has ${sp.related} connections; why: ${sp.why ? sp.why.title : 'none'}` : 'no answer');
+    // 6.6.2: every place a move can go has its way on this PC's sphere: out from SPIDER along real lines (You: only while
+    // Spider waits for you, so it rings SPIDER now)
+    const ways = sp.ways || {}, travel = ['page', 'ai', 'tools', 'python', 'windows', 'clock', 'phone'];
+    const okW = travel.every((s) => ways[s] && ways[s].path.length >= 2 && ways[s].path[0] === 'spider' && ways[s].dir === 'out') && !!ways.you && ways.you.ring === 'spider';
+    this.rec('UI-SPARKS', 'views', okW, sp.ways ? Object.entries(ways).map(([s, w]) => `${s}: ${w ? (w.path.length ? w.path.join(' > ') : 'rings ' + (w.ring || 'nothing')) : 'none'}`).join('; ') : 'no answer');
     return [!!okS, okS ? `selecting ${tid} showed its task text and its ${sp.info.match(/steps in silk \((\d+)\)/i)?.[1] || '?'} silk steps` : 'the task record did not show', ['UI-SPHERE']];
   }
 
@@ -1110,6 +1154,30 @@ export class SelfTest {
       if (k('/garden/old-news').state !== 'failed') bits.push('the missing page was drawn as ' + (k('/garden/old-news').state || 'nothing'));
       if (k('/private/garden-notes').state !== 'refused') bits.push('the robots.txt page was drawn as ' + (k('/private/garden-notes').state || 'nothing'));
       return [ok, bits.join('; ')];
+    } finally { e.settings = was; }
+  }
+
+  // 6.6.2: site health. The lab's bike clinic site: the start page links to a page that is missing (404), one robots.txt
+  // refuses, one with no title and one the site takes about 1.5 s to answer; with the line at 1 s, exactly those.
+  async t_health() {
+    if (!this.hooks.web) return [null, 'needs the panel'];
+    const e = this.engine;
+    const was = e.settings;
+    e.settings = Object.assign({}, was, { approvePlans: 'auto', crawlDelayMs: 150, crawlDepth: 2, crawlSameSite: true, crawlRobots: true, crawlWeb: true, crawlWebMost: 150,
+      crawlRemember: false, crawlSlowSecs: 1 });
+    try {
+      const r = await e.crawl(`${this.base}/clinic/`, 10);
+      const h = r.health || {};
+      const W = this.hooks.web() && this.hooks.web().web;
+      const file = this.hooks.lastFile ? this.hooks.lastFile() : '';
+      const slow = W ? W.slowPages().map((k) => k.url.replace(this.base, '')) : [];
+      const ok = r.status === 'DONE' && h.pages === 5 && h.broken === 1 && h.slow === 1 && h.untitled === 1 && h.skipped === 1 && h.slowMs === 1000
+        && JSON.stringify(slow) === '["/clinic/repairs"]'
+        && file.startsWith('SITE HEALTH (what Spider saw while it read; nothing is guessed)\nSite health: 1 broken link, 1 slow page (over 1 s), 1 page with no title.')
+        && file.includes(`- ${this.base}/clinic/old-offer (HTTP 404), linked from ${this.base}/clinic/`) && file.includes(`Pages with no title (1):\n- ${this.base}/clinic/prices`)
+        && !file.includes('/private/clinic-notes (');
+      return [ok, `${r.status}: ${h.pages || 0} pages, ${h.broken || 0} broken, ${h.slow || 0} slow (${slow.join(', ') || 'none on the web'}), ${h.untitled || 0} with no title, `
+        + `${h.skipped || 0} not read${ok ? '' : '; the file starts: ' + String(file).slice(0, 120).replace(/\n/g, ' | ')}`];
     } finally { e.settings = was; }
   }
 
