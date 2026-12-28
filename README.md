@@ -54,6 +54,34 @@ mouse and keyboard, where each step goes, and what a read found wrong with a sit
   the read is over), who has the mouse and keyboard (and for how long, and who waits), the spiders on pages, and
   every other Spider page that is open: each SPHERE, MILLENNIUM and Proof page answers for itself (SPHERE says when
   it last heard from the panel). With none open, the list says so (`lib/health.js`).
+- **Abilities made of pieces (MILLENNIUM).** A new Abilities view draws eight abilities from their pieces, in the
+  order they work: Browser interaction (detect the tab, inspect the page, plan the step, your OK, target and act,
+  verify), Python start to finish, skills from outside, Windows desktop control, reading a whole site, talking to the
+  AIs, from your phone, and stop everything. Each piece is in its own colour, joined solid where both sides are green
+  and dashed where a link is not finished, then the test that runs all of it. **A working piece is told apart from a
+  finished ability:** an ability counts as finished only when the test that runs all of it passed here and every
+  piece in it is green; one with no such test says so (`lib/abilities.js`). The board's links are now solid when the
+  piece they come from is green and dashed when not, and nothing crawls along them any more.
+- **Each piece says what goes in and what comes out**, which abilities it is part of (a click shows that ability),
+  and its Spider Forge ID: the Forge prototype's nine candidate IDs sit on eight pieces, none twice
+  (`lib/piece-io.js`). STOP is now a piece of its own, **POL-STOP** (SP-SAFE-001), proved by the lab's STOP test.
+  SP-MOUSE-002, a spider that follows your mouse pointer, has no piece in Spider and says why. A link such as
+  `millennium.html#piece=SP-SAFE-001` opens the piece with that ID.
+- **Your capabilities, by drag (In my assembly).** Make a capability, name it, and drag pieces from the board into
+  it (or use "Add to this capability" in a piece's drawer). It shows its pieces in your order, a piece dashed while
+  something it stands on is missing or not green, and what is still missing all the way down, each a click to add.
+  Putting a piece in accepts it into your assembly. **Save my layout** writes your capabilities, accepted pieces and
+  notes to a file in your Downloads; **Load a layout file** puts them back after your yes (pieces this Spider does
+  not have are left out, and named), and **Undo the load** returns what you had (`lib/assembly.js`). Spider never
+  adds, moves or removes anything there.
+- **A failure, replayed on the pieces.** A failed result in a piece's drawer has **Replay this failure**: the Prove
+  it run it came from plays back on the board, each piece lighting up in turn in its result's colour, in the run's
+  own timing, up to the failure, with its words, how what it stands on did in that same run, and its next repair.
+  Nothing runs again (`lib/replay.js`). Calm shows it all at once. Prove it's `views` check now also proves these
+  three (pieces UI-ABILITY, UI-REPLAY, UI-ASSEMBLE), and never touches your own assembly.
+- **One Spider: each part's folder and owner.** Every part on One Spider (and its card on SPHERE) now says where it
+  lives and whose it is: Spider's own parts name their folders in Spider's files; the others say "not seen by
+  Spider" where Spider has not seen them.
 
 ## What's new in Spider 6.6.1: proof you can hold
 

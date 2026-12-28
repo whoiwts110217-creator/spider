@@ -15,7 +15,10 @@
 .legend .key-chain i { margin: 0 3px; }
 .kl { display: inline-block; width: 22px; height: 0; border-top: 2px solid; vertical-align: middle; }
 .kl.up { border-color: var(--cf-gold); }
-.kl.down { border-color: var(--cf-blue); border-top-style: dashed; }
+.kl.down { border-color: var(--cf-blue); }
+/* 6.6.2: a finished link is solid; an unfinished one is dashed */
+.kl.done { border-color: var(--cf-ink-2); }
+.kl.open { border-color: var(--cf-ink-2); border-top-style: dashed; }
 
 .summary { position: relative; z-index: 2; padding: 2px 18px 8px; font-size: .92rem; display: flex; flex-direction: column; gap: 6px; }
 
@@ -76,10 +79,11 @@
 .links .ln.direct { stroke-width: 2.2; opacity: .95; }
 .links .ln.up { stroke: var(--cf-gold); }
 .links .ln.down { stroke: var(--cf-blue); }
-.links .ln.weak { stroke-dasharray: 6 4; }
-.links .ln.direct:not(.peek) { stroke-dasharray: 9 9; animation: cf-flow .9s linear infinite; }
-.links .ln.direct.weak:not(.peek) { stroke-dasharray: 4 5; }
-.links .ln.peek { stroke-width: 1.4; opacity: .55; stroke-dasharray: 3 4; }
+/* 6.6.2: a link is finished when the piece it comes from is green here (solid), unfinished when not (dashed); the
+   preview under the pointer is dotted. Nothing crawls along them: motion here follows real events only. */
+.links .ln.weak { stroke-dasharray: 6 5; }
+.links .ln.direct.weak:not(.peek) { stroke-dasharray: 8 6; }
+.links .ln.peek { stroke-width: 1.6; opacity: .6; stroke-dasharray: 0.5 5; }
 
 /* the card under the pointer */
 .peek { position: absolute; z-index: 9; max-width: 300px; background: var(--cf-surface-1); border: 1px solid var(--cf-line-2); border-radius: 10px;
@@ -145,3 +149,99 @@ details.srccode > summary::before { content: '▸ '; color: var(--blue); }
 details.srccode[open] > summary::before { content: '▾ '; }
 details.srccode pre.code { margin: 4px 0 2px; max-height: 320px; font-size: 11px; }
 details.srccode p { margin: 0 0 6px; }
+
+/* 6.6.2: an ability's whole test, apart from a single piece */
+.tile .e2e { font-size: .68rem; letter-spacing: .03em; color: var(--cf-gold); }
+
+/* 6.6.2: a recorded failure, replayed on the pieces: each piece of that run lit in turn in the colour its result had */
+.tile[data-replay] { box-shadow: 0 0 0 2px var(--rp); }
+.tile[data-replay="pass"] { --rp: color-mix(in srgb, var(--green) 75%, transparent); }
+.tile[data-replay="fail"] { --rp: var(--red); }
+.tile[data-replay="open"] { --rp: color-mix(in srgb, var(--yellow) 75%, transparent); }
+.tile.replaying { box-shadow: 0 0 0 3px var(--rp), 0 0 22px var(--rp); transform: translateY(-2px); }
+.replaybar { border-color: color-mix(in srgb, var(--red) 45%, var(--cf-line)); background: color-mix(in srgb, var(--red) 6%, var(--cf-surface-1)); }
+.replaybar.ended { border-color: color-mix(in srgb, var(--red) 65%, var(--cf-line)); background: color-mix(in srgb, var(--red) 8%, var(--cf-surface-1)); }
+.rprows { display: flex; flex-wrap: wrap; gap: 4px; }
+.rprow { font: .72rem var(--cf-font-mono); padding: 1px 6px; border-radius: 6px; border: 1px solid var(--cf-line); }
+.rprow.pass { border-color: color-mix(in srgb, var(--green) 60%, transparent); }
+.rprow.fail { border-color: var(--red); color: var(--red); font-weight: 700; }
+.rprow.open { border-color: color-mix(in srgb, var(--yellow) 60%, transparent); }
+.rprow.now { box-shadow: 0 0 0 2px var(--cf-blue); }
+.rpfail { display: flex; flex-direction: column; gap: 3px; border-left: 3px solid var(--red); padding-left: 8px; }
+.rpdetail { font-size: .86rem; overflow-wrap: anywhere; }
+.rpstood, .rpnow { font-size: .8rem; color: var(--cf-ink-2); }
+.rpbtns { display: flex; gap: 8px; flex-wrap: wrap; }
+.rpbtns button { font-size: .8rem; }
+
+/* 6.6.2: abilities made of pieces */
+.abilities, .assemble { position: relative; z-index: 2; margin: 0 18px 8px; padding: 8px 10px; border: 1px solid var(--cf-line); border-radius: var(--cf-radius-l);
+  background: var(--cf-surface-1); display: flex; flex-direction: column; gap: 8px; max-width: 1240px; }
+.absum, .assum { margin: 0; font-size: .9rem; }
+.abrow { border: 1px solid var(--cf-line); border-radius: 10px; padding: 7px 9px; background: var(--cf-surface-2); display: flex; flex-direction: column; gap: 6px; transition: border-color var(--cf-fast), box-shadow var(--cf-fast); }
+.abrow.lit { border-color: var(--cf-gold); box-shadow: 0 0 0 1px var(--cf-gold); }
+.abrow.stage-finished { border-color: color-mix(in srgb, var(--green) 55%, var(--cf-line)); }
+.abtop { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+.abname { font: 700 .95rem var(--cf-font-display); letter-spacing: .02em; }
+.abstage { font-size: .76rem; padding: 1px 8px; border-radius: 99px; border: 1px solid var(--cf-line-2); color: var(--cf-ink-2); }
+.stage-finished .abstage { color: var(--green); border-color: color-mix(in srgb, var(--green) 60%, transparent); }
+.stage-pieces .abstage { color: var(--yellow); border-color: color-mix(in srgb, var(--yellow) 50%, transparent); }
+.abcount { margin-left: auto; font-size: .8rem; color: var(--cf-ink-2); }
+.abstrip { display: flex; align-items: center; flex-wrap: wrap; gap: 5px 0; }
+.abstep, .abend { position: relative; display: inline-flex; flex-direction: column; align-items: flex-start; gap: 1px; padding: 5px 9px 5px 12px; border-radius: 8px;
+  border: 1px solid var(--cf-line); background: var(--cf-surface-1); font-size: .8rem; text-align: left; min-width: 96px; color: var(--cf-ink); }
+.abstep::before, .abend[data-color]::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; border-radius: 8px 0 0 8px; background: var(--st, var(--gray)); }
+.abstep .abn { font: 700 .64rem var(--cf-font-mono); color: var(--cf-ink-3); }
+.abstep .abw, .abend .abw { font-weight: 600; line-height: 1.2; }
+.abstep .abid, .abend .abid { font: .64rem var(--cf-font-mono); color: var(--cf-ink-2); }
+.abjoin { display: inline-block; width: 16px; height: 0; border-top: 2px solid var(--green); }
+.abjoin.open { border-top: 2px dashed var(--cf-ink-3); }
+.abjoin.whole { width: 26px; }
+.abend { border-width: 2px; border-color: var(--cf-line-2); }
+.abend.done { border-color: var(--green); background: color-mix(in srgb, var(--green) 10%, var(--cf-surface-1)); }
+.abend.none { border-style: dashed; border-width: 1px; color: var(--cf-ink-3); padding-left: 9px; }
+.abwords { margin: 0; font-size: .8rem; color: var(--cf-ink-2); }
+details.forge { font-size: .84rem; border-top: 1px solid var(--cf-line); padding-top: 6px; }
+details.forge summary { cursor: pointer; font-weight: 600; }
+.forgerow { display: grid; grid-template-columns: 118px minmax(140px, 1fr) minmax(200px, 1.6fr); gap: 8px; align-items: baseline; padding: 4px; border-bottom: 1px solid var(--cf-line); }
+.forgerow .fpiece { justify-self: start; display: inline-flex; gap: 6px; align-items: center; font-size: .82rem; padding: 2px 8px; }
+.forgerow .fnone { color: var(--cf-ink-2); font-size: .8rem; }
+@media (max-width: 760px) { .forgerow { grid-template-columns: 1fr; gap: 2px; } }
+
+/* 6.6.2: your capabilities (In my assembly), by drag */
+.ashead { display: flex; flex-direction: column; gap: 6px; }
+.astools { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.astools .asnew { border-color: var(--cf-gold); color: var(--cf-gold); }
+.assaid { margin: 0; font-size: .82rem; color: var(--cf-ink-2); min-height: 1.1em; }
+.caps { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 10px; }
+.cap { border: 1px solid var(--cf-line); border-radius: 10px; padding: 8px; background: var(--cf-surface-2); display: flex; flex-direction: column; gap: 6px; transition: border-color var(--cf-fast), box-shadow var(--cf-fast); }
+.cap.complete { border-color: color-mix(in srgb, var(--green) 55%, var(--cf-line)); }
+body.dragging .cap { border-style: dashed; border-color: color-mix(in srgb, var(--cf-gold) 70%, var(--cf-line)); }
+.cap.over { border-style: solid; border-color: var(--cf-gold); box-shadow: 0 0 0 2px color-mix(in srgb, var(--cf-gold) 55%, transparent); }
+.caph { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.capname { font: 700 .95rem var(--cf-font-display); }
+.capcount { color: var(--cf-ink-2); font-size: .8rem; margin-right: auto; }
+.capbtn { font-size: .76rem; padding: 1px 8px; }
+.capchips { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+.capchip { position: relative; display: inline-flex; align-items: center; gap: 0; padding: 0 0 0 8px; border-radius: 7px; border: 1px solid var(--cf-line-2); background: var(--cf-surface-1); font-size: .78rem; cursor: grab; }
+.capchip::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; border-radius: 7px 0 0 7px; background: var(--st, var(--gray)); }
+.capchip.open { border-style: dashed; }
+.capchip button { border: 0; background: none; padding: 3px 5px; font-size: .78rem; color: var(--cf-ink); box-shadow: none; }
+.capchip .capx { color: var(--cf-ink-3); }
+.capchip .capx:hover { color: var(--red); }
+.capdrop { flex: 1 1 120px; min-height: 26px; border: 1px dashed var(--cf-line-2); border-radius: 7px; color: var(--cf-ink-3); font-size: .76rem; display: flex; align-items: center; justify-content: center; padding: 2px 8px; }
+body.dragging .capdrop { border-color: var(--cf-gold); color: var(--cf-gold); }
+.capmiss { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; font-size: .78rem; }
+.capmisshead { color: var(--cf-ink-2); margin-right: 4px; }
+.capghost { border-style: dashed; font-size: .74rem; padding: 1px 7px; display: inline-flex; gap: 4px; align-items: center; opacity: .88; }
+.capwords { margin: 0; font-size: .78rem; color: var(--cf-ink-2); }
+.board.assembling .tile.faded { opacity: .62; }
+
+/* 6.6.2: the drawer: what goes in and out, the abilities a piece is part of, its Forge ID, your capabilities */
+.detail .io { display: grid; grid-template-columns: 38px 1fr; gap: 3px 8px; font-size: .86rem; }
+.detail .io b { color: var(--cf-ink-2); font-size: .72rem; letter-spacing: .1em; text-transform: uppercase; padding-top: 2px; }
+.detail .partof { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
+.detail .partbtn { font-size: .82rem; padding: 2px 8px; text-align: left; }
+.detail .forgeid { margin: 4px 0 0; font-size: .8rem; }
+.detail .replaybtn { margin-top: 4px; font-size: .78rem; padding: 2px 8px; border-color: color-mix(in srgb, var(--red) 55%, var(--cf-line)); }
+.detail .capadd { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 6px 0; font-size: .84rem; }
+.detail .capsel { background: var(--cf-bg-1); color: var(--cf-ink); border: 1px solid var(--cf-line); border-radius: 6px; padding: 2px 4px; max-width: 220px; }

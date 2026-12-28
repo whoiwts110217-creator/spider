@@ -35,6 +35,7 @@ LAB_BLOCKS = {
     "test_04_page_cannot_approve_for_you": ["BR-CARD"],
     "test_06_login_pause_then_switch_to_another_ai": ["AI-FAILOVER"],
     "test_07_hung_ai_fails_over_without_resending": ["AI-FAILOVER", "AI-CHAT"],
+    "test_05_stop_button_stops_everything": ["POL-STOP"],          # 6.6.2: STOP, a piece of its own
     "test_09_ask_several_ais_and_cross_check": ["AI-CROSSCHECK"],
     "test_14_risk_rules": ["POL-RISKY"],
     "test_20_read_never_goes_past_the_last_part_and_resets": ["BR-READ"],
@@ -137,6 +138,7 @@ LAB_BLOCKS = {
     "test_98zu_the_mouse_and_keyboard_go_one_at_a_time_and_stop_gives_them_back": ["DK-INPUT", "UI-ROUTE"],
     "test_98zv_read_site_says_the_sites_health": ["UI-HEALTH", "UI-WEB", "UI-SPHERE"],
     "test_98zw_the_debug_page_lists_each_worker_on_its_own_row": ["DBG-PAGE", "AG-SWARM", "DK-INPUT"],
+    "test_98zx_millennium_draws_abilities_from_pieces_keeps_your_capabilities_and_replays_a_failure": ["UI-ABILITY", "UI-ASSEMBLE", "UI-REPLAY", "UI-ONE"],
 }
 
 CHROME = shutil.which("google-chrome") or shutil.which("chromium") or find_browser()
@@ -1292,7 +1294,8 @@ class Spider2(unittest.TestCase):
                   "BR-FIND", "UI-FIND", "AI-SAW",               # 6.5.5 (the page's Find test runs again: in 6.5.4 it shared a name)
                   "UI-KINDS", "UI-SPARKS",                      # 6.6.2
                   "DK-INPUT",                                   # 6.6.2: the mouse and keyboard's turns and the helper's STOP: testable on any PC
-                  "UI-HEALTH"):                                 # 6.6.2: site health
+                  "UI-HEALTH",                                  # 6.6.2: site health
+                  "UI-ABILITY", "UI-REPLAY", "UI-ASSEMBLE"):    # 6.6.2: MILLENNIUM's abilities, a replayed failure, your capabilities
             self.assertIn(b, passed)
         desk = [x for x in r["records"] if x["block"].startswith("DK-") and x["block"] not in ("DK-NOTE", "DK-INPUT")]
         self.assertTrue(desk and all(x["pass"] is None for x in desk), "off Windows the desktop pieces are 'not testable here', not passed")
@@ -6739,6 +6742,226 @@ return true;
                         pass
             H.js("window.spider.webMemory.forget(%s)" % json.dumps("%s://%s" % (urllib.parse.urlparse(H.base).scheme, urllib.parse.urlparse(H.base).netloc)))
             H.reset_settings()
+
+    def test_98zx_millennium_draws_abilities_from_pieces_keeps_your_capabilities_and_replays_a_failure(self):
+        """6.6.2 (IDEAS 383, 388-391, 395, 397, 398, 191; the Spider Forge prototype): MILLENNIUM's Abilities view draws
+        each ability from its pieces, a working piece told apart from a finished ability, unfinished links dashed; a
+        piece's drawer says what goes in and out, which abilities it is part of and its Forge ID; your capabilities take
+        pieces by drag, say what they still stand on, go to a layout file and come back from one after your yes (Undo
+        puts back what you had); a recorded failure replays on the pieces, paced by its own run; One Spider gives each
+        part its folder and owner."""
+        mill = H.b.new_tab("chrome-extension://%s/millennium.html" % H.ext)
+        bp = None
+        keep = None
+        down = tempfile.mkdtemp()
+        version = json.load(open(os.path.join(EXT, "manifest.json"), encoding="utf-8"))["version"]
+        try:
+            self.until(lambda: mill.js("!!(window.millennium && window.millennium.state().envs.length)"), 15, "MILLENNIUM")
+            keep = H.js("chrome.storage.local.get(['assembly', 'assemblies', 'assemblyBefore'])")      # the lab profile's own, put back after
+            # a made-up environment: one Prove it run in which the click failed after the tab and the read passed
+            H.js("""window.spider.records.addEvidence({id: 'replay-test', label: 'Replay test', os: 'Test'}, [
+                {block: 'BR-TAB', test: 'tab', pass: true, detail: 'tab 7', ms: 300, selftest: 'rp-sample'},
+                {block: 'BR-READ', test: 'observe', pass: true, detail: '14 controls (sample)', ms: 900, selftest: 'rp-sample'},
+                {block: 'BR-CLICK', test: 'click', pass: false, detail: 'the click did not land (sample)', ms: 1500, selftest: 'rp-sample'},
+                {block: 'BR-TYPE', test: 'type', pass: true, detail: 'typed (sample)', ms: 400, selftest: 'rp-sample'}]).then(() => true)""")
+            self.until(lambda: "replay-test" in mill.js("window.millennium.state()")["envs"], 10, "the test environment")
+            self.assertTrue(mill.js("window.millennium.setEnv('replay-test')"))
+            mill.call("Page.bringToFront")
+            # 1. abilities made of pieces: two working pieces are not a finished ability
+            mill.js("location.hash = 'abilities'; true")
+            self.until(lambda: mill.js("window.millennium.filter()") == "abilities", 10, "the Abilities view, from its link")
+            ab = {x["id"]: x for x in mill.js("window.millennium.abilities()")}
+            self.assertEqual(sorted(ab), ["afar", "ais", "browse", "desktop", "python", "site", "skills", "stop"])
+            br = ab["browse"]
+            self.assertEqual([(s["word"], s["id"]) for s in br["steps"]], [("Detect the tab", "BR-TAB"), ("Inspect the page", "BR-READ"), ("Plan the step", "AG-PLAN"),
+                                                                          ("Your OK", "POL-APPROVE"), ("Target and act", "BR-CLICK"), ("Verify", "AG-VERIFY")])
+            self.assertEqual([s["color"] for s in br["steps"]][:2] + [br["steps"][4]["color"]], ["GREEN", "GREEN", "RED"])
+            self.assertEqual((br["green"], br["of"], br["stage"], br["finished"], br["end"]["id"]), (2, 6, "some", False, "BR-OPERATE"))
+            self.assertFalse(any(x["finished"] for x in ab.values()), "nothing is finished end to end here")
+            text = mill.js("window.millennium.abilitiesText()")
+            self.assertIn("Replay test: 0 of 8 abilities finished end to end. A piece that works on its own is not yet a finished ability", text)
+            self.assertIn("Browser interaction: 2 of its 6 pieces work on their own here, but it is not finished end to end yet (BR-OPERATE, the test that runs all of it, is ", text)
+            self.assertIn("Windows desktop control: 0 of its 6 pieces work on their own here, but no single test runs all of it yet, so it is not counted as finished.", text)
+            joins = mill.js("""[...document.querySelectorAll('#abilities .abrow[data-ability="browse"] .abjoin')].map((j) => [j.className, getComputedStyle(j).borderTopStyle])""")
+            self.assertEqual(joins, [["abjoin done", "solid"], ["abjoin open", "dashed"], ["abjoin open", "dashed"], ["abjoin open", "dashed"], ["abjoin open", "dashed"], ["abjoin whole open", "dashed"]],
+                             "the tab-to-read link is finished (solid); every other link is not (dashed)")
+            # the Forge prototype's IDs: eight on a piece, none twice, one without a piece that says why
+            fg = mill.js("window.millennium.forge()")
+            self.assertEqual(len(fg), 9)
+            placed = [f["piece"] for f in fg if f["piece"]]
+            self.assertEqual(len(placed), 8)
+            self.assertEqual(len(set(placed)), 8, "no piece holds two IDs")
+            self.assertNotIn("SP-MOUSE-002", text, "the Forge list starts folded")
+            mill.js("document.querySelector('#abilities details.forge summary').click(); true")
+            text = mill.js("window.millennium.abilitiesText()")
+            self.assertIn("Spider Forge prototype IDs: 9, each on one piece of Spider, none twice", text)
+            self.assertRegex(text, r"SP-SAFE-001\s+STOP\b.*\s+POL-STOP STOP stops everything")
+            self.assertRegex(text, r"SP-MOUSE-002\s+.+\s+No piece in Spider: .{40,}\.")
+            # 2. the board's links: solid when the piece they come from is green here, dashed when not
+            mill.js("window.millennium.setFilter('all'); window.millennium.select('BR-OPERATE'); true")
+            self.until(lambda: mill.js("window.millennium.links().length") > 0, 10, "BR-OPERATE's links")
+            ln = mill.js("""[...document.querySelectorAll('#links path')].map((p) => ({ c: p.getAttribute('class'), d: getComputedStyle(p).strokeDasharray, a: getComputedStyle(p).animationName }))""")
+            weak = [x for x in ln if " weak" in x["c"] and "peek" not in x["c"]]
+            done = [x for x in ln if " weak" not in x["c"] and "peek" not in x["c"]]
+            self.assertTrue(weak and done, ln)
+            self.assertTrue(all(x["d"] not in ("none", "") for x in weak), "an unfinished link is dashed")
+            self.assertTrue(all(x["d"] in ("none", "") for x in done), "a finished link is solid")
+            self.assertTrue(all(x["a"] == "none" for x in ln), "nothing crawls along a link")
+            # 3. the drawer: what goes in and out, the abilities it is part of, its Forge ID, Replay this failure
+            mill.js("window.millennium.select('BR-READ'); true")
+            io = mill.js("window.millennium.io('BR-READ')")
+            words = mill.js("window.millennium.detailText()")
+            self.assertIn("WHAT GOES IN, WHAT COMES OUT", words.upper())
+            self.assertIn(io["in"], words)
+            self.assertIn(io["out"], words)
+            self.assertIn("PART OF AN ABILITY", words.upper())
+            self.assertIn('Browser interaction: step 2 of 6, "Inspect the page"', words)
+            self.assertIn("Spider Forge ID: SP-CHROME-003", words)
+            mill.js("location.hash = 'piece=sp-safe-001'; true")
+            self.until(lambda: "POL-STOP" in mill.js("window.millennium.detailText()"), 10, "a Forge ID opens its piece")
+            stop = mill.js("window.millennium.detailText()")
+            self.assertIn("STOP stops everything", stop)
+            self.assertIn("Spider Forge ID: SP-SAFE-001", stop)
+            self.assertIn("Stop everything: step 1 of 5", stop)
+            mill.js("location.hash = 'piece=SP-MOUSE-002'; true")
+            self.until(lambda: mill.js("window.millennium.filter() === 'abilities' && document.querySelector('#abilities details.forge').open"), 10, "an ID with no piece opens the list that says why")
+            # 4. your capabilities: by drag, with what they still stand on
+            mill.js("location.hash = 'assembly'; true")
+            self.until(lambda: mill.js("window.millennium.filter()") == "accepted", 10, "In my assembly, from its link")
+            before_ids = [c["id"] for c in mill.js("window.millennium.caps()")["caps"]]
+            cid = mill.js("window.millennium.capNew('Shop by myself (sample)')")
+            self.assertRegex(cid, r"^cap-\d+$")
+            self.assertNotIn(cid, before_ids)
+            self.assertTrue(mill.js("window.millennium.capPut(%s, 'BR-OPERATE')" % json.dumps(cid)))
+            # a real drag from the board: the tile hands over its id and the page shows where it can go
+            drag = mill.js("""(() => { const t = document.querySelector('.tile[data-id="BR-TAB"]'); const dt = new DataTransfer();
+                t.dispatchEvent(new DragEvent('dragstart', { dataTransfer: dt, bubbles: true }));
+                const r = { id: dt.getData('application/x-spider-piece'), dragging: document.body.classList.contains('dragging') };
+                const card = document.querySelector('.cap[data-cap=%s]');
+                card.dispatchEvent(new DragEvent('dragover', { dataTransfer: dt, bubbles: true, cancelable: true }));
+                r.over = card.classList.contains('over');
+                card.querySelector('.capdrop').dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }));
+                t.dispatchEvent(new DragEvent('dragend', { dataTransfer: dt, bubbles: true }));
+                r.after = document.body.classList.contains('dragging');
+                return r; })()""" % json.dumps(cid))
+            self.assertEqual(drag, {"id": "BR-TAB", "dragging": True, "over": True, "after": False}, drag)
+            x = self.until(lambda: (lambda s: s if s and len(s["pieces"]) == 2 else None)(mill.js("window.millennium.capState(%s)" % json.dumps(cid))), 10, "the dropped piece")
+            self.assertEqual([p["id"] for p in x["pieces"]], ["BR-OPERATE", "BR-TAB"])
+            self.assertEqual([m["id"] for m in x["missing"]], ["AG-PLAN", "BR-CARD", "BR-CLICK", "BR-NAV", "BR-READ", "POL-APPROVE", "AI-CHAT"])
+            self.assertEqual(mill.js("window.millennium.capSaid()"), 'Put BR-TAB in "Shop by myself (sample)".')
+            # dropped on a piece already there: it goes just before it
+            mill.js("""(() => { const dt = new DataTransfer(); dt.setData('application/x-spider-piece', 'BR-READ');
+                document.querySelector('.cap[data-cap=%s] .capchip[data-id="BR-TAB"]').dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true })); return true; })()""" % json.dumps(cid))
+            self.until(lambda: [p["id"] for p in mill.js("window.millennium.capState(%s)" % json.dumps(cid))["pieces"]] == ["BR-OPERATE", "BR-READ", "BR-TAB"], 10, "put just before BR-TAB")
+            card = mill.js("""(() => { const c = document.querySelector('.cap[data-cap=%s]');
+                return { open: [...c.querySelectorAll('.capchip.open')].map((e) => [e.dataset.id, getComputedStyle(e).borderTopStyle]),
+                  shut: [...c.querySelectorAll('.capchip:not(.open)')].map((e) => [e.dataset.id, getComputedStyle(e).borderTopStyle]),
+                  ghosts: [...c.querySelectorAll('.capghost')].map((e) => e.dataset.id), words: c.querySelector('.capwords').textContent }; })()""" % json.dumps(cid))
+            self.assertEqual(card["open"], [["BR-OPERATE", "dashed"]], "a piece with something it stands on missing is unfinished (dashed)")
+            self.assertEqual(card["shut"], [["BR-READ", "solid"], ["BR-TAB", "solid"]])
+            self.assertEqual(card["ghosts"], ["AG-PLAN", "BR-CARD", "BR-CLICK", "BR-NAV", "POL-APPROVE", "AI-CHAT"])
+            self.assertEqual(card["words"], "Shop by myself (sample): 3 pieces, 2 green here. Still missing 6 pieces they stand on: AG-PLAN, BR-CARD, BR-CLICK, BR-NAV, POL-APPROVE, AI-CHAT.")
+            mill.js("document.querySelector('.cap[data-cap=%s] .capghost[data-id=\"AG-PLAN\"]').click(); true" % json.dumps(cid))
+            self.until(lambda: "AG-PLAN" in [p["id"] for p in mill.js("window.millennium.capState(%s)" % json.dumps(cid))["pieces"]], 10, "a missing piece, added with one click")
+            acc = mill.js("window.millennium.accepted()")
+            self.assertTrue({"BR-OPERATE", "BR-TAB", "BR-READ", "AG-PLAN"} <= set(acc), "putting a piece in accepts it into your assembly")
+            # quick drops, one right after another, are all kept: the page never reads its own save back over a newer drop
+            mill.js("(async () => { for (const id of ['BR-NAV', 'BR-CARD', 'POL-APPROVE']) await window.millennium.capPut(%s, id); return true; })()" % json.dumps(cid))
+            time.sleep(0.8)       # every message those saves sent has arrived
+            want = ["BR-OPERATE", "BR-READ", "BR-TAB", "AG-PLAN", "BR-NAV", "BR-CARD", "POL-APPROVE"]
+            self.assertEqual([p["id"] for p in mill.js("window.millennium.capState(%s)" % json.dumps(cid))["pieces"]], want)
+            stored = H.js("chrome.storage.local.get('assemblies').then((g) => g.assemblies)")
+            self.assertEqual([c["pieces"] for c in stored["caps"] if c["id"] == cid], [want], "kept, for the panel and every page")
+            # 5. the layout file: written to Downloads, then loaded back after your yes; Undo puts back what you had
+            ver = H.b._http("/json/version")
+            bp = Page(H.b, {"id": "browser", "webSocketDebuggerUrl": ver["webSocketDebuggerUrl"]})
+            bp.call("Browser.setDownloadBehavior", {"behavior": "allow", "downloadPath": down})
+            mill.js("document.querySelector('#assemble .assave').click(); true")
+            saved = self.until(lambda: [f for f in os.listdir(down) if f.startswith("spider-millennium-layout-") and f.endswith(".json")], 15, "the layout file in Downloads")
+            lay = json.load(open(os.path.join(down, saved[0]), encoding="utf-8"))
+            self.assertEqual((lay["kind"], lay["v"], lay["spider"]), ("spider-millennium-layout", 1, version))
+            self.assertEqual([c["pieces"] for c in lay["caps"] if c["name"] == "Shop by myself (sample)"], [want])
+            self.assertTrue({"BR-OPERATE", "BR-TAB"} <= set(lay["accepted"]))
+            self.assertRegex(mill.js("window.millennium.capSaid()"), r"^Saved \d+ capabilit(y|ies) and \d+ accepted pieces? as spider-millennium-layout-[\d-]+\.json, in your Downloads\. It stays on this PC\.$")
+            other = {"kind": "spider-millennium-layout", "v": 1, "spider": "6.6.1", "caps": [{"name": "From a file (sample)", "pieces": ["PY-RUN", "ZZ-GONE", "PY-OUT"]}],
+                     "accepted": ["PY-RUN"], "notes": {"PY-RUN": "a sample note"}}
+            f2 = os.path.join(down, "other-layout.json")
+            with open(f2, "w", encoding="utf-8") as fh:
+                json.dump(other, fh)
+            mill.js("window.__asked = []; window.__confirm = window.confirm; window.confirm = (q) => { window.__asked.push(q); return true; }; true")     # your yes, recorded
+            node = mill.call("Runtime.evaluate", {"expression": "document.querySelector('#layoutfile')"})["result"]["objectId"]
+            mill.call("DOM.setFileInputFiles", {"files": [f2], "objectId": node})
+            self.until(lambda: mill.js("window.millennium.caps().caps.map((c) => c.name).join()") == "From a file (sample)", 10, "the file's capabilities")
+            asked = mill.js("window.__asked")
+            self.assertEqual(len(asked), 1, "it asked before replacing your assembly")
+            self.assertRegex(asked[0], r"^Replace your assembly \(\d+ capabilit(y|ies)\) with the file's \(1\)\? What you have now is kept: \"Undo the load\" puts it back\.$")
+            self.assertEqual(mill.js("window.millennium.capSaid()"), 'Loaded 1 capability (2 pieces) and 1 accepted piece, saved by Spider 6.6.1. Left out 1 this Spider has no piece for: ZZ-GONE. What you had before is kept: "Undo the load" puts it back.')
+            self.assertEqual(mill.js("window.millennium.accepted()"), ["PY-RUN"])
+            self.assertTrue(mill.js("window.millennium.hasBefore()"))
+            self.assertTrue(H.js("chrome.storage.local.get('assemblyBefore').then((g) => !!g.assemblyBefore)"))
+            self.assertIn("Undo the load", mill.js("window.millennium.assembleText()"))
+            # a file that is not a layout changes nothing
+            r = mill.js("window.millennium.loadLayout({kind: 'other'}, true)")
+            self.assertEqual((r["ok"], r["why"]), (False, 'it is not a MILLENNIUM layout (kind "other")'))
+            self.assertEqual(mill.js("window.millennium.capSaid()"), 'Not loaded: it is not a MILLENNIUM layout (kind "other"). Nothing changed.')
+            mill.js("[...document.querySelectorAll('#assemble button')].find((b) => b.textContent === 'Undo the load').click(); true")
+            self.until(lambda: cid in [c["id"] for c in mill.js("window.millennium.caps()")["caps"]], 10, "what you had, back")
+            self.assertEqual(mill.js("window.millennium.capSaid()"), "Put back what you had before the load.")
+            self.assertTrue({"BR-OPERATE", "BR-TAB", "BR-READ", "AG-PLAN"} <= set(mill.js("window.millennium.accepted()")))
+            self.until(lambda: not H.js("chrome.storage.local.get('assemblyBefore').then((g) => !!g.assemblyBefore)"), 10, "the kept copy, gone once used")
+            # 6. a recorded failure, replayed on the pieces: each lights in turn in its result's colour, paced by its own run
+            mill.js("window.millennium.setFilter('all'); window.millennium.select('BR-CLICK'); true")
+            self.assertIn("▶ Replay this failure", mill.js("window.millennium.detailText()"))
+            mill.call("Page.bringToFront")
+            mill.js("document.querySelector('#dbody button.replaybtn').click(); true")
+            first = mill.js("window.millennium.replayState()")
+            self.assertTrue(mill.js("document.querySelector('#detail').classList.contains('hidden')"), "the replay plays on the whole board: the drawer closes")
+            self.assertEqual([r["block"] for r in first["rows"]], ["BR-TAB", "BR-READ", "BR-CLICK"], "the run up to the failure, in its order")
+            self.assertEqual(first["lit"], ["BR-TAB"], "the first piece of the run lights first")
+            rs = self.until(lambda: (lambda s: s if s and s["done"] else None)(mill.js("window.millennium.replayState()")), 15, "the replay reached the failure")
+            self.assertEqual(rs["tiles"], {"BR-TAB": "pass", "BR-READ": "pass", "BR-CLICK": "fail"})
+            self.assertEqual(rs["lit"], ["BR-CLICK"])
+            log = mill.js("window.millennium.replayLog()")
+            self.assertEqual([x["block"] for x in log], ["BR-TAB", "BR-READ", "BR-CLICK"])
+            g1, g2 = log[1]["at"] - log[0]["at"], log[2]["at"] - log[1]["at"]
+            self.assertGreater(g2, g1, "the longer test waited longer (paced by the run's own timing)")
+            self.assertLess(log[2]["at"] - log[0]["at"], 7500)
+            w = rs["words"]
+            self.assertIn("Replaying a recorded failure on Replay test: the Prove it run rp-sample, 3 results up to the failure (1 more came after it). Nothing runs again: these are the saved results.", w)
+            self.assertRegex(w, r"The failure: 3\. FAILED BR-CLICK .+ · test \"click\" · 1\.5 s")
+            self.assertIn("the click did not land (sample)", w)
+            self.assertIn("What it stood on, in that same run: BR-READ passed.", w)
+            self.assertIn("Next repair: ", w)
+            ring = mill.js("""getComputedStyle(document.querySelector('.tile[data-id="BR-CLICK"]')).boxShadow""")
+            self.assertNotEqual(ring, "none", "the failed piece wears its ring")
+            mill.js("[...document.querySelectorAll('#replaybar button')].find((b) => b.textContent === 'Close the replay').click(); true")
+            self.until(lambda: mill.js("window.millennium.replayState()") is None, 5, "closed")
+            self.assertEqual(mill.js("document.querySelectorAll('.tile[data-replay]').length"), 0, "no mark left behind")
+            # 7. One Spider: each part's folder and owner (idea 191)
+            H.js("window.spiderBay.open('one'); true")
+            self.until(lambda: H.js("window.spiderBay.one()"), 10, "the board")
+            H.js("window.spiderBay.onePick('mc'); true")
+            info = H.js("document.querySelector('#one_info').innerText")
+            self.assertIn("its own folder on your PC, outside Spider (its CHECK-HP-HOST.cmd says where it runs)", info)
+            self.assertIn("Mission Control's own project", info)
+        finally:
+            if bp:
+                try:
+                    bp.call("Browser.setDownloadBehavior", {"behavior": "default"})
+                    bp.ws.close()
+                except Exception:
+                    pass
+            # the lab profile's own assembly and evidence, as they were
+            H.js("""chrome.storage.local.get('evidence').then((g) => { const all = g.evidence || {}; delete all['replay-test'];
+                return chrome.storage.local.set({ evidence: all }); }).then(() => true)""")
+            if keep is not None:
+                H.js("chrome.storage.local.remove(['assembly', 'assemblies', 'assemblyBefore']).then(() => chrome.storage.local.set(%s)).then(() => true)" % json.dumps(keep))
+            try:
+                mill.js("if (window.__confirm) window.confirm = window.__confirm; true")
+            except Exception:
+                pass
+            mill.close()
+            shutil.rmtree(down, ignore_errors=True)
 
     def test_99_tampered_silk_locks_spider(self):
         H.js("""new Promise((res) => { const r = indexedDB.open('spider', 1); r.onsuccess = () => {

@@ -47,9 +47,12 @@ test('words: the board in one sentence, each part line by line, notes and last h
   assert.equal(ONE.boardWords([]), '23 parts of Caveman Focus: 5 in Spider, 5 talking to Spider, 1 held, 4 separate, 4 listed to join, 2 candidates, 2 missing. You have not chosen which part joins next (tap a part, then "Join next").');
   assert.match(ONE.boardWords(['unified', 'mc', 'nope']), /You chose to join next: Spider Unified, then Mission Control\.$/);
   const mc = ONE.partLines(ONE.partOf('mc'), null);
-  assert.deepEqual(mc.map((l) => l[0]), ['Mission Control', 'What it is', 'What proves it', 'Where this comes from', 'Last heard', 'Next step']);
-  assert.equal(mc[4][1], 'Not since this panel opened.');
-  assert.match(ONE.partLines(ONE.partOf('mc'), { at: Date.now() - 5000, words: 'answered 200 in 4 ms' })[4][1], /^answered 200 in 4 ms · [456] s ago$/);
+  assert.deepEqual(mc.map((l) => l[0]), ['Mission Control', 'Folder', 'What it is', 'What proves it', 'Where this comes from', 'Last heard', 'Owner', 'Next step']);   // 6.6.2: folder and owner (idea 191)
+  assert.equal(mc[5][1], 'Not since this panel opened.');
+  assert.match(ONE.partLines(ONE.partOf('mc'), { at: Date.now() - 5000, words: 'answered 200 in 4 ms' })[5][1], /^answered 200 in 4 ms · [456] s ago$/);
+  assert.equal(mc[1][1], 'its own folder on your PC, outside Spider (its CHECK-HP-HOST.cmd says where it runs)');
+  assert.equal(mc[6][1], "Mission Control's own project");
+  for (const p of ONE.PARTS) assert.ok(p.folder && p.owner, `${p.id}: a folder and an owner`);
   const silk = ONE.partLines(ONE.partOf('silk'), null).map((l) => l[0]);
   assert.ok(!silk.includes('Where this comes from'), 'Spider\'s own parts need no note about where the facts come from');
   assert.ok(!silk.includes('Last heard'), 'a part that sends nothing has no "last heard"');

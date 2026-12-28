@@ -5,7 +5,7 @@ Made by `tools/make_lego.py` from the code itself. Inside Spider, the **LEGO** b
 Three kinds of bricks:
 
 - **Code bricks** are the files. Each has one job and snaps onto the files it uses.
-- **Capability bricks** are the 135 things Spider can do. MILLENNIUM colours them by proof.
+- **Capability bricks** are the 139 things Spider can do. MILLENNIUM colours them by proof.
 - **Skill bricks** are procedures Spider learned or was given. They snap onto each other with `uses:`.
 
 ## One task, start to finish
@@ -89,7 +89,7 @@ The worker. It runs a task step by step: look, ask the AI, ask you, act, write i
 
 - `extension/lib/engine.js` (1551 lines): The Web: Spider's kernel, inside your browser.
   - snaps onto: `ai.js`, `brain.js`, `debug.js`, `engine-actions.js`, `engine-crawl.js`, `engine-loop.js`, `engine-replay.js`, `engine-research.js`, `engine-swarm.js`, `guess.js`, `instinct.js`, `local-ai.js`, `policy.js`, `records.js`, `remote.js`, `semantic-controls.js`, `skills.js`, `tab.js`, `util.js`
-  - capabilities: BR-CLICK, BR-COMBO, BR-TYPE, BR-NAV, BR-NEWTAB, BR-OPERATE, POL-APPROVE, POL-RISKY, POL-CODEGATE, VIS-LOOK, AI-FAILOVER, AI-SAW, AI-OWN, AG-PLAN, AG-VERIFY, AG-MISSION, AG-RECOVER, TL-REUSE, TL-GITHUB, DK-INPUT, SET-POLICY, SET-SITES, SET-PRACTICE, FAST-SETTLE, FAST-PLAN, FAST-EXPECT, SEC-PAGECLICK, UI-ROUTE, UI-WHY, UI-MOVES
+  - capabilities: BR-CLICK, BR-COMBO, BR-TYPE, BR-NAV, BR-NEWTAB, BR-OPERATE, POL-APPROVE, POL-RISKY, POL-CODEGATE, POL-STOP, VIS-LOOK, AI-FAILOVER, AI-SAW, AI-OWN, AG-PLAN, AG-VERIFY, AG-MISSION, AG-RECOVER, TL-REUSE, TL-GITHUB, DK-INPUT, SET-POLICY, SET-SITES, SET-PRACTICE, FAST-SETTLE, FAST-PLAN, FAST-EXPECT, SEC-PAGECLICK, UI-ROUTE, UI-WHY, UI-MOVES
 - `extension/lib/engine-replay.js` (270 lines): A brick of the Engine: Replay and guessing: same task again replays saved steps, a similar one is guessed from them, a renamed control is matched, and every guess is scored.
   - snaps onto: `guess.js`, `semantic-controls.js`, `skills.js`, `util.js`
   - capabilities: SKL-LEARN, SKL-REPLAY, SKL-GUESS, FAST-PLANDONE, FAST-FINISH
@@ -191,16 +191,16 @@ Every setting, limit and security check in one list, each with a switch; the rul
 
 The tests that prove each piece works, and the rules that turn results into colours. Since 6.6.1, each piece's code line by line, proving one piece again, and your checklist P00-P16 filled from evidence.
 
-- `extension/lib/selftest.js` (1430 lines): "Prove it on this PC".
+- `extension/lib/selftest.js` (1448 lines): "Prove it on this PC".
   - snaps onto: `ai.js`, `blocks.js`, `brain.js`, `checklist.js`, `checks.js`, `guess.js`, `lego-data.js`, `live.js`, `local-ai.js`, `policy.js`, `proof.js`, `records.js`, `remote.js`, `schedule.js`, `settings.js`, `silk.js`, `skills.js`, `status.js`, `tab.js`, `util.js`, `web-memory.js`
   - capabilities: UI-NEEDS, UI-SOURCE
 - `extension/lib/checks.js` (102 lines): The list of Prove it's checks, which pieces each one proves, and (6.6.1) what each check needs to run, so one piece can be proven again on its own.
   - capabilities: UI-AGAIN
-- `extension/lib/blocks.js` (260 lines): MILLENNIUM: Spider's capabilities as pieces you can inspect.
+- `extension/lib/blocks.js` (270 lines): MILLENNIUM: Spider's capabilities as pieces you can inspect.
 - `extension/lib/status.js` (193 lines): Turns recorded evidence into MILLENNIUM colours.
   - snaps onto: `blocks.js`, `records.js`
   - capabilities: UI-MILL, UI-NEEDS, UI-AGAIN, UI-CHAIN
-- `extension/lib/proof-data.js` (1153 lines): Made by tools/make_lego.py from the real code.
+- `extension/lib/proof-data.js` (1204 lines): Made by tools/make_lego.py from the real code.
 - `extension/lib/proof.js` (70 lines): 6.6.1 "Proof you can hold": each piece traced to its code and to what proves it, in words.
   - snaps onto: `checks.js`, `proof-data.js`
   - capabilities: UI-SOURCE
@@ -244,7 +244,7 @@ The panel you work in, and the map, the board, the Python workbench and this Leg
   - snaps onto: `panel.js`
 - `extension/panel.js` (2736 lines): The Spider panel: where you give jobs, say yes or no, and see everything Spider does.
   - snaps onto: `ai.js`, `bay.js`, `brain.js`, `checklist.js`, `debug.js`, `desktop.js`, `dom.js`, `emblem.js`, `engine-swarm.js`, `engine.js`, `guess.js`, `helper.js`, `live.js`, `look.js`, `notify.js`, `records.js`, `remote.js`, `schedule.js`, `selftest.js`, `settings.js`, `silk.js`, `skills.js`, `status.js`, `steps.js`, `util.js`, `web-draw.js`, `web-memory.js`, `web.js`
-  - capabilities: BR-TAB, POL-APPROVE, AI-SAW, AG-SWARM, AG-MISSION, AG-RECOVER, TL-GITHUB, SKL-REPO, DK-INPUT, SCH-RUN, SCH-WATCH, SCH-SITE, RC-REMOTE, RC-LIVE, UI-WALL, RC-SCREEN, REP-BUNDLE, UPD-APPLY, UI-KINDS, UI-NEEDS, UI-AGAIN, UI-SILK, SET-LEDGER, DBG-PAGE, DBG-WHOAMI, SEC-LEDGERCHECK, UI-ROUTE, UI-STEPS, UI-WHY, UI-EVIDENCE, UI-DOHERE, UI-WEB, UI-FIND, UI-MOVES
+  - capabilities: BR-TAB, POL-APPROVE, POL-STOP, AI-SAW, AG-SWARM, AG-MISSION, AG-RECOVER, TL-GITHUB, SKL-REPO, DK-INPUT, SCH-RUN, SCH-WATCH, SCH-SITE, RC-REMOTE, RC-LIVE, UI-WALL, RC-SCREEN, REP-BUNDLE, UPD-APPLY, UI-KINDS, UI-NEEDS, UI-AGAIN, UI-SILK, SET-LEDGER, DBG-PAGE, DBG-WHOAMI, SEC-LEDGERCHECK, UI-ROUTE, UI-STEPS, UI-WHY, UI-EVIDENCE, UI-DOHERE, UI-WEB, UI-FIND, UI-MOVES
 - `extension/sphere.html` (109 lines): The page: SPHERE - Caveman Focus
   - snaps onto: `sphere.js`
 - `extension/sphere.js` (1631 lines): SPHERE: the navigable map of Caveman Focus, drawn only from Spider's real records.
@@ -259,11 +259,11 @@ The panel you work in, and the map, the board, the Python workbench and this Leg
 - `site/index.html` (49 lines): The page: SPHERE website - Caveman Focus
   - snaps onto: `site.js`
 - `site/site.js` (216 lines): The SPHERE website: a sphere you can spin, and the same spin as Spider's SPHERE page.
-- `extension/millennium.html` (43 lines): The page: MILLENNIUM - Spider's capabilities
+- `extension/millennium.html` (47 lines): The page: MILLENNIUM - Spider's capabilities
   - snaps onto: `millennium.js`
-- `extension/millennium.js` (601 lines): The capability board.
+- `extension/millennium.js` (1135 lines): The capability board.
   - snaps onto: `again.js`, `blocks.js`, `checks.js`, `emblem.js`, `look.js`, `proof.js`, `records.js`, `status.js`, `util.js`
-  - capabilities: UI-MILL, UI-NEEDS, UI-SOURCE, UI-AGAIN, UI-CHAIN
+  - capabilities: UI-MILL, UI-NEEDS, UI-SOURCE, UI-AGAIN, UI-ABILITY, UI-ASSEMBLE, UI-REPLAY, UI-CHAIN
 - `extension/workbench.html` (28 lines): The page: Python workbench - Spider
   - snaps onto: `workbench.js`
 - `extension/workbench.js` (90 lines): The Python workbench: every script Spider saved, every run, the exact code, what it printed, its errors and the files it made.
@@ -273,7 +273,7 @@ The panel you work in, and the map, the board, the Python workbench and this Leg
 - `extension/lego.js` (323 lines): LEGO: Spider, brick by brick.
   - snaps onto: `blocks.js`, `lego-data.js`, `look.js`, `skills.js`, `status.js`
   - capabilities: UI-LEGO
-- `extension/lib/lego-data.js` (1910 lines): Made by tools/make_lego.py from the real code.
+- `extension/lib/lego-data.js` (1915 lines): Made by tools/make_lego.py from the real code.
 - `extension/welcome.html` (69 lines): The page: Spider 5.0 is installed
   - snaps onto: `welcome.js`
 - `extension/welcome.js` (13 lines): The welcome page: opens Spider in its own window.
@@ -285,7 +285,7 @@ The panel you work in, and the map, the board, the Python workbench and this Leg
   - snaps onto: `again.js`, `blocks.js`, `checklist.js`, `checks.js`, `debug.js`, `records.js`, `status.js`
   - capabilities: UI-PROOF
 
-## What it can do (135 capability bricks)
+## What it can do (139 capability bricks)
 
 ### Browser
 
@@ -310,6 +310,7 @@ The panel you work in, and the map, the board, the Python workbench and this Leg
 - **POL-RISKY Risky steps always ask (as shipped)**: Send, buy, delete, post, log in: your click every time, even with auto-allow on or a Boba task, unless you change that kind in Settings.
 - **POL-SECRET Never types secrets (as shipped)**: Passwords and card numbers are never typed; Spider asks you to do it. A setting can change it.
 - **POL-CODEGATE Python asks every time (as shipped)**: Every Python run and program launch waits for your Allow, with the code shown (SP-CODE-GATE), unless you change it in Settings. *Holds up:* PY-EXEC.
+- **POL-STOP STOP stops everything**: STOP stops everything at once: the task, every swarm task, a card waiting for you, a running Python script and a live Auto Clicker run, and it gives the mouse and keyboard back. It works from the panel, the card on the page, the note on your desktop, your phone and the SPHERE page; the ledger says STOPPED, and nothing more happens after it. (6.6.2: a piece of its own, the Forge prototype's SP-SAFE-001.)
 
 ### AI brains
 
@@ -418,12 +419,15 @@ The panel you work in, and the map, the board, the Python workbench and this Leg
 - **UI-SPARKS Moves on the sphere (6.6.2)**: SPHERE draws each of Spider's moves on the sphere itself, in 3D, in the colour Spider at work gives it: a spark along the sphere's own lines, out from SPIDER to the ability it went to and on to the thing itself (the site of the tab Spider works in, the AI by its name, the schedule that came due, your phone), back the same way for an answer; the lines it used keep the colour for a moment. A move of Spider itself rings SPIDER. With Calm nothing travels: the lines light up. Only real moves, only real lines. *Snaps onto:* UI-SPHERE, UI-MOVES.
 - **UI-KINDS Everything connected (6.6.2)**: SPHERE draws every kind of thing with its own symbol (projects, missions, tasks, applications, repositories, skills, scripts, blocks, your documents, evidence, what needs you; your checklist P00-P16 and Spider's abilities), and every connection as one of seven kinds (contains, requires, produces, supports, depends on, blocks, belongs to), each from a real record. A click on a line says why the two are linked, in the record's own words; the key hides or shows a kind; the trail keeps where you started and how you got to each thing; "Show me everything connected to Caveman Focus" in the panel opens SPHERE on it. *Snaps onto:* UI-SPHERE, UI-ONE, UI-PROOF.
 - **UI-TRAIL SPHERE: the swarm and the newest steps (6.1)**: On SPHERE, a swarm's workers each on a line of their own in their colours (the "Spider now" card stays the swarm instead of flipping between workers), and "Recent steps": the newest steps of the main task and every worker, newest first. With "Show what Spider is doing on the SPHERE website" on, the website hears the swarm in numbers only: working, waiting for you, finished. *Snaps onto:* UI-SPHERE, AG-SWARM.
-- **UI-MILL MILLENNIUM evidence**: Each piece shows the recorded test result for each environment, never an assumed one. *Holds up:* UI-LEGO, UI-NEEDS, UI-SOURCE, UI-AGAIN, UI-PROOF, UI-CHAIN.
+- **UI-MILL MILLENNIUM evidence**: Each piece shows the recorded test result for each environment, never an assumed one. *Holds up:* UI-LEGO, UI-NEEDS, UI-SOURCE, UI-AGAIN, UI-PROOF, UI-ABILITY, UI-ASSEMBLE, UI-REPLAY, UI-CHAIN.
 - **UI-LEGO LEGO manual**: Every piece of Spider as a brick: its job, its file, what it snaps onto and what it holds up, and one task traced through them. Made from the real code, so it cannot drift. *Snaps onto:* UI-MILL.
-- **UI-NEEDS What needs work, live (6.6)**: MILLENNIUM's Needs work view: the red and yellow pieces of one environment, failing first, then the ones the most pieces stand on, each with its next repair (a failing piece that stands on another failing piece points at the one furthest down; otherwise the words come from what its test said). The next repair is also written on each red piece and in its drawer. "Spider, which parts of you aren't working?" in the panel opens it, never sent as a task. During Prove it, each piece changes colour as its own result comes in, the piece being tested is outlined, and a strip says which test runs and how many passed so far; the saved evidence follows at the end. *Snaps onto:* UI-MILL. *Holds up:* UI-AGAIN.
+- **UI-NEEDS What needs work, live (6.6)**: MILLENNIUM's Needs work view: the red and yellow pieces of one environment, failing first, then the ones the most pieces stand on, each with its next repair (a failing piece that stands on another failing piece points at the one furthest down; otherwise the words come from what its test said). The next repair is also written on each red piece and in its drawer. "Spider, which parts of you aren't working?" in the panel opens it, never sent as a task. During Prove it, each piece changes colour as its own result comes in, the piece being tested is outlined, and a strip says which test runs and how many passed so far; the saved evidence follows at the end. *Snaps onto:* UI-MILL. *Holds up:* UI-AGAIN, UI-REPLAY.
 - **UI-SOURCE Each piece's code, line by line (6.6.1)**: MILLENNIUM's drawer shows where each piece's code is: the file, the function or branch, its lines and the start of their SHA-256, made by tools/make_lego.py from the code this version shipped; what that code touches (Chrome's debugger, tabs, storage, the helper and its operations), with the permission each needs; and what proves the piece: its Prove it checks and the lab tests, with where their code is. Prove it's "source" check reads every one of those line ranges again from the files Chrome loaded and hashes them again. *Snaps onto:* UI-MILL, DBG-WHOAMI.
 - **UI-AGAIN Prove one piece again (6.6.1)**: MILLENNIUM's drawer proves one piece again: only the Prove it checks that cover it run, with the checks those need brought along first (a page check needs the tab check, "views" needs the whole task, a replay needs the learned task), after the panel shows the plan and you press Run. The results add to the environment's results: every piece not tested keeps its own, the results shipped with Spider stay underneath this browser's own lab results, each evidence line says where it was earned, and a piece's newest result is never trimmed away. A busy panel says so instead of starting. *Snaps onto:* UI-MILL, UI-NEEDS. *Holds up:* UI-PROOF.
 - **UI-PROOF Proof you can hold (6.6.1)**: Your checklist P00-P16 (your priority review of Dec 19) filled from evidence, never typed in: each requirement VERIFIED, PARTIAL, MISSING, BLOCKED or NOT APPLICABLE (that one only when you say so), with the pieces that prove it, their colours and dated tests in the environment you choose, the ideas behind it still open, and Prove it again for just its pieces. Beside it every Prove it check's last proof in each environment (the HP column), and a printable HP test sheet with this build's numbers filled in (Spider, helper, extension ID, files, where it was loaded from, profile folder, browser, date) and a block per HP trial for you to fill in: wanted, observed, missing evidence, next test, PASS, FAIL or INCONCLUSIVE. Opened from the bay, the Debug page and MILLENNIUM. *Snaps onto:* UI-MILL, UI-AGAIN, DBG-WHOAMI. *Holds up:* UI-KINDS.
+- **UI-ABILITY Abilities made of pieces (6.6.2)**: MILLENNIUM's Abilities view draws each ability from its pieces in the order they work (Browser interaction: detect the tab, inspect the page, plan the step, your OK, target and act, verify; and Python, skills from outside, the Windows desktop, reading a whole site, the AIs, your phone, stop everything), each piece in its own colour, joined solid where both are green and dashed where a link is not finished, then the whole of it: finished end to end only when the test that runs all of it passed here. A working piece is shown apart from a finished ability. Each piece's drawer says what goes in and what comes out, which abilities it is part of, and its Spider Forge ID (the prototype's nine candidate IDs sit on eight pieces, none twice; one has no piece yet, and says why). The board's links are solid when finished, dashed when not. *Snaps onto:* UI-MILL, UI-CHAIN.
+- **UI-ASSEMBLE Your assembly by drag (6.6.2)**: In my assembly: you make capabilities, name them and drag pieces from the board into them (or add them from a piece's drawer). Each capability shows its pieces in your order, each piece dashed while something it stands on is missing or not green, and what is still missing all the way down, each one a click to add. Putting a piece in accepts it into your assembly. Save my layout writes your capabilities, accepted pieces and notes to a file in your Downloads; Load a layout file puts them back after you say so, and Undo the load returns what you had. Spider never adds, moves or removes anything in it. *Snaps onto:* UI-MILL.
+- **UI-REPLAY A failure replayed on the pieces (6.6.2)**: A failed result in a piece's drawer has Replay this failure: the Prove it run it came from plays back on the board, each piece it tested lighting up in turn in the colour its result had then, paced by the run's own timing, up to the failure, which shows its words, how the pieces it stands on did in that same run, and its next repair. Nothing runs again: only the saved results are shown. Calm mode shows it all at once. *Snaps onto:* UI-MILL, UI-NEEDS.
 - **UI-SILK Silk Ledger Inspector**: Search, filter, and cryptographically verify the hash-chained silk ledger right inside the Spider panel (in browser or via Python). *Snaps onto:* SK-CHAIN. *Holds up:* UI-EVIDENCE.
 
 ### Settings and debug (4.0)
@@ -453,7 +457,7 @@ The panel you work in, and the map, the board, the Python workbench and this Leg
 - **UI-WHY Why it is waiting**: While Spider waits for your click, the mission box names the rule or the setting that made it ask, so you know where to change it. *Snaps onto:* POL-APPROVE, SET-CENTER.
 - **UI-EVIDENCE Evidence one click away**: From the mission box, Evidence opens the ledger at this task's lines and See it in SPHERE opens the task on the map. *Snaps onto:* UI-SILK, UI-SPHERE.
 - **UI-DOHERE Every SPHERE bubble leads somewhere**: Each node on the SPHERE map says what you can do there with a working button, the setup step it needs first, or what is missing. Buttons that need the panel say so when it is closed. *Snaps onto:* UI-SPHERE.
-- **UI-CHAIN What blocks a piece**: MILLENNIUM traces every piece a capability stands on and every piece that stands on it, draws the chain, and lists the pieces that are not green yet, worst first. *Snaps onto:* UI-MILL.
+- **UI-CHAIN What blocks a piece**: MILLENNIUM traces every piece a capability stands on and every piece that stands on it, draws the chain, and lists the pieces that are not green yet, worst first. *Snaps onto:* UI-MILL. *Holds up:* UI-ABILITY.
 - **UI-BAY Owner's bay**: At the bottom of the panel: a map and key of every part of Spider and the pieces around it, every setting with what it does and what off means, quick checks, developer tools and the serial plate. Since 6.5.5 the map is live: the Helper blinks on each real message one of Spider's pages sends it, toward the part of this PC it is for, and Mission Control on each real check from the Debug page. *Snaps onto:* SET-CENTER, DBG-PAGE. *Holds up:* UI-ONE.
 - **UI-ONE One Spider (6.6)**: In the owner's bay: every part of Caveman Focus on one board, Spider in the middle. The first ring is what is in Spider now, proved in the lab; the second, the programs Spider talks to (the helper, Spider Desktop, the Auto Clicker, Mission Control, Boba, a local AI, your phone, the SPHERE website), each blinking only when it really sends or answers; the outer ring, the parts the owner's notes name that have not joined yet (separate, listed to join, candidates, missing). Tap a part: what it is, what proves it, where the facts come from (Spider's own lab, or the owner's notes that Spider has not checked), when it was last heard, the next step, its settings and its piece. The owner chooses which part joins next, kept on this PC only. *Snaps onto:* UI-BAY. *Holds up:* UI-KINDS.
 - **UI-LOOK One look, light or dark, calm or moving**: Every page shares one set of colours and type, follows the light theme, the text size and calm mode, and the Spider emblem shows what Spider is doing. Since 6.6.2 every picture (SPHERE's map, Spider at work, the site's web, One Spider) is drawn sharp again when the screen's scale changes: a window moved to a sharper or plainer screen, or the zoom changed (before, it stayed blurry until its size changed).

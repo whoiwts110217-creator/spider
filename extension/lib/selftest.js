@@ -472,9 +472,9 @@ export class SelfTest {
         `${dc.none.length ? '; nothing on ' + dc.none.slice(0, 5).join(', ') : ''}; the task's node: ${(sp.dotext || '').split('\n').slice(0, 2).join(' ')}` : 'no answer');
     const envId = 'probe-' + this.nonce;
     await R.addEvidence({ id: envId, label: 'Self-test probe', os: 'test' }, [
-      { block: 'BR-CLICK', test: 'probe', pass: true, detail: 'probe pass' }, { block: 'BR-SCROLL', test: 'probe', pass: false, detail: 'probe failure' }]);
+      { block: 'BR-CLICK', test: 'probe', pass: true, detail: 'probe pass', selftest: this.nonce }, { block: 'BR-SCROLL', test: 'probe', pass: false, detail: 'probe failure', selftest: this.nonce }]);
     let mi;
-    try { mi = await this.probe('millennium.html', { env: envId, chain: 'BR-COMBO' }); } finally {
+    try { mi = await this.probe('millennium.html', { env: envId, chain: 'BR-COMBO', more: 'BR-SCROLL' }); } finally {
       const all = (await chrome.storage.local.get('evidence')).evidence || {};
       delete all[envId];
       await chrome.storage.local.set({ evidence: all });
@@ -485,6 +485,24 @@ export class SelfTest {
     const okC = ['BR-CLICK', 'BR-KEY', 'BR-READ', 'BR-TAB'].every((x) => up.includes(x)) && !bl.some((x) => x.id === 'BR-CLICK') &&
       bl.some((x) => x.id === 'BR-KEY') && mi.drawn > 0 && /what blocks this piece/i.test(mi.drawer || '');      // on screen the heading is in capitals
     this.rec('UI-CHAIN', 'views', !!okC, mi.chain ? `BR-COMBO stands on ${up.join(', ')}; not green yet: ${bl.map((x) => x.id + ' ' + x.color).join(', ') || 'none'} (the passed BR-CLICK is not listed); ${mi.drawn} chain line(s) drawn` : 'no answer');
+    // 6.6.2: MILLENNIUM's abilities (a working piece apart from a finished ability, unfinished links dashed), the Forge
+    // IDs, the recorded failure replayed on the pieces, and a capability with what it still needs and its layout file
+    const mo = mi.more || {};
+    const ab = Object.fromEntries((mo.abilities || []).map((x) => [x.id, x]));
+    const okAb = mo.shown && mo.shown.length === 8 && ab.browse && ab.browse.green === 1 && ab.browse.stage === 'some' && !Object.values(ab).some((x) => x.stage === 'finished') &&
+      mo.joins && mo.joins.done === 0 && mo.joins.open > 20 && mo.forgeRows === 9 && mo.forge === 8 && mo.io === mo.pieces;
+    this.rec('UI-ABILITY', 'views', !!okAb, mo.abilities ? `${(mo.shown || []).length} abilities drawn, none finished end to end with one piece proved (Browser interaction ${ab.browse ? ab.browse.green + ' of ' + ab.browse.of : '?'} green); ` +
+      `${mo.joins.done} finished and ${mo.joins.open} unfinished (dashed) links; ${mo.forgeRows} Forge IDs listed, ${mo.forge} on a piece; in and out written for ${mo.io} of ${mo.pieces} pieces` : 'no answer');
+    const rp = mo.replay || {};
+    const okRp = (rp.rows || []).join(' ') === 'BR-CLICK:pass BR-SCROLL:fail' && rp.tiles && rp.tiles['BR-CLICK'] === 'pass' && rp.tiles['BR-SCROLL'] === 'fail' && rp.done &&
+      /The failure: 2\. FAILED BR-SCROLL/.test(rp.words || '') && /probe failure/.test(rp.words || '') && /BR-TAB was not in this run/.test(rp.words || '');
+    this.rec('UI-REPLAY', 'views', !!okRp, mo.replay ? `the recorded failure replayed on the pieces: ${(rp.rows || []).join(', ')}; lit: ${Object.entries(rp.tiles || {}).map(([k, v]) => k + ' ' + v).join(', ')}; ` +
+      `${(rp.words || '').split('\n').find((l) => /^The failure/.test(l)) || 'no failure line'}` : 'nothing to replay');
+    const cp = mo.cap || {};
+    const okAs = cp.missing === 7 && (cp.direct || []).join(',') === 'AG-PLAN,BR-CARD,BR-CLICK,BR-NAV,BR-READ,POL-APPROVE' && cp.ghosts === 7 &&
+      (cp.open || []).join(',') === 'BR-OPERATE' && cp.roundTrip === true;
+    this.rec('UI-ASSEMBLE', 'views', !!okAs, mo.cap ? `a capability of BR-OPERATE and BR-TAB still misses ${cp.missing} pieces (${(cp.direct || []).join(', ')} directly), ` +
+      `${cp.ghosts} shown to add; unfinished: ${(cp.open || []).join(', ') || 'none'}; the layout file ${cp.roundTrip ? 'read back the same' : 'did not read back the same'} (your own assembly untouched)` : 'no answer');
     // 6.6.2: every kind of thing and of connection, none guessed, the key drawn, and why two things are linked
     const kd = sp.kinds || {}, rl = sp.rels || {}, need = ['task', 'application', 'requirement', 'document', 'ability'];
     const okK = need.every((k) => kd[k] > 0) && Array.isArray(sp.guesses) && !sp.guesses.length && sp.key >= 11 && sp.related > 0 &&

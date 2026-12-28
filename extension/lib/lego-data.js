@@ -406,6 +406,7 @@ export const FILES = [
    "POL-APPROVE",
    "POL-RISKY",
    "POL-CODEGATE",
+   "POL-STOP",
    "VIS-LOOK",
    "AI-FAILOVER",
    "AI-SAW",
@@ -1021,7 +1022,7 @@ export const FILES = [
   "path": "extension/lib/selftest.js",
   "name": "selftest.js",
   "layer": "proof",
-  "lines": 1430,
+  "lines": 1448,
   "role": "\"Prove it on this PC\".",
   "snaps": [
    "extension/lib/ai.js",
@@ -1076,7 +1077,7 @@ export const FILES = [
   "path": "extension/lib/blocks.js",
   "name": "blocks.js",
   "layer": "proof",
-  "lines": 260,
+  "lines": 270,
   "role": "MILLENNIUM: Spider's capabilities as pieces you can inspect.",
   "snaps": [],
   "holds": [
@@ -1121,7 +1122,7 @@ export const FILES = [
   "path": "extension/lib/proof-data.js",
   "name": "proof-data.js",
   "layer": "proof",
-  "lines": 1153,
+  "lines": 1204,
   "role": "Made by tools/make_lego.py from the real code.",
   "snaps": [],
   "holds": [
@@ -1405,6 +1406,7 @@ export const FILES = [
   "bricks": [
    "BR-TAB",
    "POL-APPROVE",
+   "POL-STOP",
    "AI-SAW",
    "AG-SWARM",
    "AG-MISSION",
@@ -1568,7 +1570,7 @@ export const FILES = [
   "path": "extension/millennium.html",
   "name": "millennium.html",
   "layer": "views",
-  "lines": 43,
+  "lines": 47,
   "role": "The page: MILLENNIUM - Spider's capabilities",
   "snaps": [
    "extension/millennium.js"
@@ -1580,7 +1582,7 @@ export const FILES = [
   "path": "extension/millennium.js",
   "name": "millennium.js",
   "layer": "views",
-  "lines": 601,
+  "lines": 1135,
   "role": "The capability board.",
   "snaps": [
    "extension/lib/again.js",
@@ -1601,6 +1603,9 @@ export const FILES = [
    "UI-NEEDS",
    "UI-SOURCE",
    "UI-AGAIN",
+   "UI-ABILITY",
+   "UI-ASSEMBLE",
+   "UI-REPLAY",
    "UI-CHAIN"
   ]
  },
@@ -1668,7 +1673,7 @@ export const FILES = [
   "path": "extension/lib/lego-data.js",
   "name": "lego-data.js",
   "layer": "views",
-  "lines": 1910,
+  "lines": 1915,
   "role": "Made by tools/make_lego.py from the real code.",
   "snaps": [],
   "holds": [

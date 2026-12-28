@@ -18,14 +18,18 @@
 <section class="bar">
   <div id="envs" class="envs" role="tablist" aria-label="Environment"></div>
   <div class="filters" role="group" aria-label="Show">
-    <button data-f="all" class="on">All</button><button data-f="work" title="Red and yellow pieces, failing first, each with its next repair">Needs work</button><button data-f="RED">Problems</button><button data-f="YELLOW">Not proven here</button>
-    <button data-f="GRAY">Not built</button><button data-f="accepted">In my assembly</button>
+    <button data-f="all" class="on">All</button><button data-f="work" title="Red and yellow pieces, failing first, each with its next repair">Needs work</button><button data-f="abilities" title="How pieces make whole abilities, in the order they work, and which abilities are finished end to end">Abilities</button><button data-f="RED">Problems</button><button data-f="YELLOW">Not proven here</button>
+    <button data-f="GRAY">Not built</button><button data-f="accepted" title="Your own capabilities: drag pieces into them, see what is still missing, save the layout to a file">In my assembly</button>
   </div>
 </section>
 <section class="legend" id="legend"></section>
 <section id="summary" class="summary"></section>
 <section id="live" class="livebar hidden" aria-live="polite"></section>
 <section id="worklist" class="worklist hidden" aria-label="What needs work"></section>
+<section id="replaybar" class="livebar replaybar hidden" aria-live="polite"></section>
+<section id="abilities" class="abilities hidden" aria-label="Abilities: how pieces make whole abilities"></section>
+<section id="assemble" class="assemble hidden" aria-label="Your assembly: your capabilities"></section>
+<input type="file" id="layoutfile" accept=".json,application/json" hidden>
 
 <main id="board" class="board"></main>
 <svg id="links" class="links" aria-hidden="true"></svg>
